@@ -178,7 +178,7 @@ def lint_file(path: str, fix: bool = False) -> Tuple[bool, str]:
 
 def iter_py_files(path: str) -> Iterator[str]:
     if os.path.isdir(path):
-        for root, _, files in os.walk(path):
+        for root, _subdirs, files in os.walk(path):
             for name in files:
                 if name.endswith(".py") and name != "__init__.py":
                     yield os.path.join(root, name)
