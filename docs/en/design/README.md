@@ -11,6 +11,18 @@ status: proposed
 **Proposal under review.** Strategies written in different languages should reproduce decisions from the same inputs. Each venue executor should check current state before sending an order.
 See the [architecture map](../architecture/README.md) for current contracts and [implementation traceability](../architecture/implementation_traceability.md) for evidence.
 
+## What should carry forward?
+
+Review the next contracts on `next`. Reproduce Python behavior at the fixed `legacy-python-baseline` tag on `legacy/python`. Treat existing test expectations as evidence of prior behavior. Derive new expectations independently from inputs and invariants.
+
+| Area | Candidate invariant | Open decision |
+| --- | --- | --- |
+| [Causal inputs](../architecture/semantic_types.md) | Information received after a decision cannot change that historical decision. | How to handle missing receipt times and distinguish recomputed outputs |
+| [Order intents and commands](../architecture/decision_algebra.md) | Separate intent generation from authority to send. | Which executor owns final checks and reservations |
+| [Graphs and execution context](../architecture/dag-manager.md) | Isolate mutable state across worlds and domains. | Logical graph identity and compatibility with existing NodeIDs |
+
+Start by comparing the temporal alignment observations below with the desired behavior. Language, deployment topology and API compatibility remain open.
+
 ## Who decides and who executes?
 
 | Boundary | Responsibility | Information crossing the boundary |
@@ -38,7 +50,21 @@ Inspect stored graphs and consumers before deciding how to support existing IDs.
 
 ## Start with temporal alignment
 
-Attach a small scenario to [causal inputs](../architecture/semantic_types.md) under `SEM-CAUSAL-STREAM`. The research baseline is the Python alignment implementation and tests at QMTL commit `1fd37df7`. Classify existing behavior as preserved, intentionally changed or undecided.
+Attach a small scenario to [causal inputs](../architecture/semantic_types.md) under `SEM-CAUSAL-STREAM`. Commit `1fd37df7` introduced [Python temporal alignment](../guides/temporal_alignment.md).
+
+### Observations at the Python baseline
+
+Using the late-input case in `tests/qmtl/runtime/sdk/test_temporal_alignment.py`, we fixed one completed bar at event time 1000 and the trigger at 1100, varying only `received_ts`. These results come from `CacheView.align_temporal` with the default policy for each domain.
+
+| Receipt time | live | backtest |
+| --- | --- | --- |
+| 1100 | Ready | Ready |
+| 1105 | Marked late, unavailable | Marked late, ready |
+| Field absent | Ready without a late flag | Ready without a late flag |
+
+An absent field leaves actual receipt order unknown. The first design question is whether to withhold the decision or accept other evidence of receipt order. Compare retrospective recomputation separately from decisions available at the time.
+
+### Scenario for the proposed contract
 
 Suppose the quote triggers a decision at 10:00:00 with the same receipt cutoff. A previously received bar that closed at 09:59 is still fresh.
 

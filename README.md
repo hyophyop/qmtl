@@ -5,6 +5,9 @@
 
 # QMTL
 
+> **`next`에서 차세대 설계를 검토하고 있습니다.** [설계 방향과 검증 계획](docs/ko/design/README.md)에서 시작하세요.
+> 아래 사용법과 현재 소스는 기존 Python 구현을 설명합니다. 비교 기준은 `legacy/python` 브랜치의 `legacy-python-baseline` 태그입니다.
+
 **QMTL**은 트레이딩 전략을 DAG(Directed Acyclic Graph)로 오케스트레이션하는 플랫폼입니다.
 전략 작성자는 **전략 로직에만 집중**하고, 시스템이 최적화·평가·배포를 자동으로 처리합니다.
 
