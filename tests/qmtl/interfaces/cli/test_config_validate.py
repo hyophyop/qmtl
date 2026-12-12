@@ -105,6 +105,7 @@ def test_validate_runs_all_when_sections_present(tmp_path: Path, monkeypatch, ca
     assert "gateway:" in captured.out
     assert "dagmanager:" in captured.out
     assert "Neo4j unavailable" in captured.out
+    assert "\ncomposition:" not in captured.out
 
 
 def test_validate_schema_type_errors(
@@ -209,3 +210,22 @@ def test_validate_seamless_errors_without_url_in_prod(
     assert exc.value.code == 1
     captured = capsys.readouterr()
     assert "Prod profile requires seamless.coordinator_url" in captured.out
+
+
+def test_validate_composition_requires_an_executable_manifest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config_path = tmp_path / "composition.yml"
+    config_path.write_text(
+        yaml.safe_dump({"composition": {"bundle": "local-lite"}})
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        config_cli.run(
+            ["validate", "--config", str(config_path), "--target", "composition"]
+        )
+
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert "composition:" in captured.out
+    assert "not registered as executable" in captured.out

@@ -102,15 +102,27 @@ async def test_monitor_gathers_alerts_concurrently():
     cluster = FakeCluster()
     kafka = FakeKafka()
     stream = FakeStream(status=AckStatus.TIMEOUT)
+    expected_messages = {
+        "Neo4j leader down",
+        "Kafka session lost",
+        "Diff stream stalled",
+    }
+    started_messages: set[str] = set()
+    all_alerts_started = asyncio.Event()
+    release_alerts = asyncio.Event()
+
+    async def mark_started(msg: str) -> None:
+        started_messages.add(msg)
+        if started_messages == expected_messages:
+            all_alerts_started.set()
+        await release_alerts.wait()
 
     class SlowPagerDuty(FakePagerDuty):
         async def send(
             self, msg: str, *, topic: str | None = None, node: str | None = None
         ) -> None:  # type: ignore[override]
             assert cluster.elected == 1
-            fut = asyncio.get_running_loop().create_future()
-            asyncio.get_running_loop().call_later(0.05, fut.set_result, None)
-            await fut
+            await mark_started(msg)
             await super().send(msg, topic=topic, node=node)
 
     class SlowSlack(FakeSlack):
@@ -121,9 +133,7 @@ async def test_monitor_gathers_alerts_concurrently():
                 assert kafka.retried == 1
             elif msg == "Diff stream stalled":
                 assert stream.resumed == 1
-            fut = asyncio.get_running_loop().create_future()
-            asyncio.get_running_loop().call_later(0.05, fut.set_result, None)
-            await fut
+            await mark_started(msg)
             await super().send(msg, topic=topic, node=node)
 
     pd = SlowPagerDuty()
@@ -131,11 +141,13 @@ async def test_monitor_gathers_alerts_concurrently():
     manager = AlertManager(pd, slack)
     monitor = Monitor(metrics, cluster, kafka, stream, manager)
 
-    start = asyncio.get_running_loop().time()
-    await monitor.check_once()
-    elapsed = asyncio.get_running_loop().time() - start
+    monitor_task = asyncio.create_task(monitor.check_once())
+    await asyncio.wait_for(all_alerts_started.wait(), timeout=1.0)
+    assert not monitor_task.done()
 
-    assert elapsed < 0.1
+    release_alerts.set()
+    await asyncio.wait_for(monitor_task, timeout=1.0)
+
     assert pd.sent == [("Neo4j leader down", None, None)]
     assert slack.sent.count(("Kafka session lost", None, None)) == 1
     assert slack.sent.count(("Diff stream stalled", None, None)) == 1

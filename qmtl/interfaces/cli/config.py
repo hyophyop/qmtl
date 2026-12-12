@@ -6,7 +6,7 @@ import json
 import sys
 import textwrap
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping
+from typing import Collection, Dict, Iterable, List, Mapping
 
 from qmtl.foundation.config import find_config_file, load_config
 from qmtl.foundation.config_validation import (
@@ -14,6 +14,7 @@ from qmtl.foundation.config_validation import (
     validate_config_structure,
     validate_dagmanager_config,
     validate_gateway_config,
+    validate_runtime_composition,
     validate_seamless_config,
     validate_worldservice_config,
 )
@@ -38,7 +39,7 @@ def _build_help_parser() -> argparse.ArgumentParser:
             Configuration utilities.
 
             Subcommands:
-              validate  Check connectivity and readiness for Gateway, DAG Manager, WorldService, and Seamless coordinator.
+              validate  Check connectivity and readiness for services, Seamless coordinator, and explicit composition bundles.
               generate  Scaffold configuration files from packaged templates.
             """
         )
@@ -60,9 +61,17 @@ def _build_validate_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--target",
-        choices=["schema", "gateway", "dagmanager", "worldservice", "seamless", "all"],
+        choices=[
+            "schema",
+            "gateway",
+            "dagmanager",
+            "worldservice",
+            "seamless",
+            "composition",
+            "all",
+        ],
         default="all",
-        help=_("Limit validation to a specific service"),
+        help=_("Limit validation to a specific service or composition bundle"),
     )
     parser.add_argument(
         "--offline",
@@ -138,7 +147,7 @@ async def _execute_validate(args: argparse.Namespace) -> Mapping[str, Mapping[st
         raise SystemExit(2)
 
     unified = _load_or_exit(cfg_path)
-    targets = _resolve_targets(args.target)
+    targets = _resolve_targets(args.target, present_sections=unified.present_sections)
     _ensure_sections_present(cfg_path, targets, unified.present_sections)
 
     results = await _validate_targets(unified, targets, args.offline)
@@ -160,7 +169,7 @@ def _load_or_exit(cfg_path: str):
         raise SystemExit(2) from exc
 
 
-def _resolve_targets(target: str) -> List[str]:
+def _resolve_targets(target: str, *, present_sections: Collection[str]) -> List[str]:
     targets: List[str] = []
     if target in {"gateway", "all"}:
         targets.append("gateway")
@@ -170,10 +179,14 @@ def _resolve_targets(target: str) -> List[str]:
         targets.append("worldservice")
     if target in {"seamless", "all"}:
         targets.append("seamless")
+    if target == "composition" or (
+        target == "all" and "composition" in present_sections
+    ):
+        targets.append("composition")
     return targets
 
 
-def _ensure_sections_present(cfg_path: str, targets: List[str], present_sections: List[str]) -> None:
+def _ensure_sections_present(cfg_path: str, targets: List[str], present_sections: Collection[str]) -> None:
     missing = [section for section in targets if section not in present_sections]
     if not missing:
         return
@@ -205,6 +218,11 @@ async def _validate_targets(unified, targets: List[str], offline: bool) -> Dict[
     if "seamless" in targets:
         results["seamless"] = await validate_seamless_config(
             unified.seamless, offline=offline, profile=unified.profile
+        )
+    if "composition" in targets:
+        results["composition"] = validate_runtime_composition(
+            unified.composition,
+            profile=unified.profile,
         )
     return results
 

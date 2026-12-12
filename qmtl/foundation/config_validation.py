@@ -29,13 +29,21 @@ from qmtl.foundation.config_types import (
     _type_matches,
     _value_type_name,
 )
+from qmtl.foundation.runtime_bundle import (
+    EMPTY_RUNTIME_BUNDLE_REGISTRY,
+    RuntimeBundleError,
+    RuntimeBundleId,
+    RuntimeBundleManifest,
+    RuntimeBundleSelection,
+    resolve_runtime_bundle,
+)
 from qmtl.foundation.seamless_health import (
     format_coordinator_probe,
     probe_coordinator_health_async,
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    from qmtl.foundation.config import SeamlessConfig
+    from qmtl.foundation.config import RuntimeCompositionConfig, SeamlessConfig
     from qmtl.services.dagmanager.config import DagManagerConfig
     from qmtl.services.gateway.config import GatewayConfig
     from qmtl.services.worldservice.config import WorldServiceServerConfig
@@ -47,6 +55,51 @@ class ValidationIssue:
 
     severity: str
     hint: str
+
+
+def validate_runtime_composition(
+    config: "RuntimeCompositionConfig",
+    *,
+    profile: DeploymentProfile,
+    registry: Mapping[
+        RuntimeBundleId, RuntimeBundleManifest
+    ] = EMPTY_RUNTIME_BUNDLE_REGISTRY,
+) -> Dict[str, ValidationIssue]:
+    """Validate an explicit bundle request against executable manifests.
+
+    The config section is deliberately optional for existing service commands.
+    Once a caller explicitly selects a bundle, however, it must resolve to the
+    exact registered manifest; profile mismatch, missing capabilities, and
+    unsupported actions are all errors rather than fallback candidates.
+    """
+
+    try:
+        selection = RuntimeBundleSelection.from_config(
+            config.bundle,
+            required_capabilities=config.required_capabilities,
+            requested_actions=config.requested_actions,
+        )
+        manifest = resolve_runtime_bundle(selection, registry, profile=profile)
+    except RuntimeBundleError as exc:
+        return {"bundle": ValidationIssue("error", str(exc))}
+
+    owned = sum(resource.ownership.value == "owned" for resource in manifest.resources)
+    borrowed = len(manifest.resources) - owned
+    capabilities = ", ".join(sorted(manifest.capabilities)) or "none"
+    requested_actions = ", ".join(sorted(selection.requested_actions)) or "none"
+    return {
+        "bundle": ValidationIssue(
+            "ok",
+            f"{manifest.bundle.value} revision {manifest.revision} is registered for {profile.value}",
+        ),
+        "capabilities": ValidationIssue("ok", f"Declared capabilities: {capabilities}"),
+        "actions": ValidationIssue(
+            "ok", f"Requested actions eligible in this manifest: {requested_actions}"
+        ),
+        "resources": ValidationIssue(
+            "ok", f"Lifecycle declarations: {owned} owned, {borrowed} borrowed"
+        ),
+    }
 
 
 def _normalise_sqlite_path(dsn: str | None) -> str:
@@ -797,6 +850,7 @@ __all__ = [
     "ValidationIssue",
     "validate_gateway_config",
     "validate_dagmanager_config",
+    "validate_runtime_composition",
     "validate_seamless_config",
     "validate_config_structure",
     "validate_worldservice_config",

@@ -178,6 +178,20 @@ class RuntimeConfig:
 
 
 @dataclass
+class RuntimeCompositionConfig:
+    """Optional request for a future service-composition bundle.
+
+    This section only records an explicit bundle request and the capabilities
+    the caller needs.  Deployment profile remains the top-level ``profile``
+    setting, while ExecutionDomain remains a WorldService-owned input.
+    """
+
+    bundle: str | None = None
+    required_capabilities: list[str] = field(default_factory=list)
+    requested_actions: list[str] = field(default_factory=list)
+
+
+@dataclass
 class TelemetryConfig:
     """Telemetry sinks and tracing exporters."""
 
@@ -302,6 +316,7 @@ CONFIG_SECTION_NAMES: tuple[str, ...] = (
     "telemetry",
     "cache",
     "runtime",
+    "composition",
     "test",
     "project",
     "risk_hub",
@@ -409,6 +424,7 @@ class UnifiedConfig:
     telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     cache: CacheConfig = field(default_factory=CacheConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    composition: RuntimeCompositionConfig = field(default_factory=RuntimeCompositionConfig)
     test: TestConfig = field(default_factory=TestConfig)
     project: ProjectConfig = field(default_factory=ProjectConfig)
     risk_hub: RiskHubConfig = field(default_factory=RiskHubConfig)
@@ -564,6 +580,7 @@ def load_config(path: str) -> UnifiedConfig:
     telemetry_data = sections["telemetry"]
     cache_data = sections["cache"]
     runtime_data = sections["runtime"]
+    composition_data = sections["composition"]
     test_data = sections["test"]
     project_data = sections["project"]
     risk_hub_data = sections.get("risk_hub", {})
@@ -579,6 +596,7 @@ def load_config(path: str) -> UnifiedConfig:
     telemetry_cfg = TelemetryConfig(**telemetry_data)
     cache_cfg = CacheConfig(**cache_data)
     runtime_cfg = RuntimeConfig(**runtime_data)
+    composition_cfg = RuntimeCompositionConfig(**composition_data)
     test_cfg = TestConfig(**test_data)
     project_cfg = ProjectConfig(**project_data)
     risk_hub_cfg = RiskHubConfig(**risk_hub_data)
@@ -595,6 +613,7 @@ def load_config(path: str) -> UnifiedConfig:
         telemetry=telemetry_cfg,
         cache=cache_cfg,
         runtime=runtime_cfg,
+        composition=composition_cfg,
         test=test_cfg,
         project=project_cfg,
         risk_hub=risk_hub_cfg,
