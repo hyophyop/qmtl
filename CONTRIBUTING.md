@@ -1,91 +1,22 @@
-# Contributing to QMTL
+# QMTL 기여 방법
 
-Please verify AlphaDocs remain in sync with the registry and module annotations before committing:
+[개발 지침](AGENTS.md)과 [설계 지도](docs/ko/index.md)를 먼저 읽습니다. 설계 변경은 관측 가능한 차이를 한 가지 사례로 설명합니다. 영향을 받는 소비자, 변경 전후 입력과 기대 결과, 실패 후 복구 조건을 명시합니다.
 
-```bash
-uv run scripts/check_doc_sync.py
+## 문서 변경
+
+1. [결정 기록](docs/ko/design/README.md)에서 제안, 채택 범위, 아직 검증할 질문을 구분합니다. 공개 동작의 정본 한 곳을 수정하고 다른 문서에서는 상대 링크로 참조합니다.
+2. 같은 경로의 영어 번역과 [탐색 목록](mkdocs.yml)을 맞춥니다. 제목 구조와 링크 대상을 유지합니다. 운영 자료와 테스트 데이터는 문서 트리 밖에서 관리합니다.
+3. 규칙을 옮길 때는 기존 Concept ID를 유지하고 [구현 추적표](docs/ko/architecture/implementation_traceability.md)의 출처를 바꿉니다. 설계 판본을 변경할 때는 [버전 목록](qmtl/foundation/spec.py)을 함께 갱신합니다. 구현과 시험의 증거가 생기면 실제 경로를 연결합니다.
+
+## 로컬 확인
+
+문서 도구는 Python 3.11 환경에서 실행합니다. 새 환경에서는 `uv venv --python 3.11`과 `uv pip install -e '.[dev]'`로 준비합니다.
+
+```sh
+uv run mkdocs build --strict
+uv run python scripts/check_docs_links.py
+uv run python scripts/check_design_drift.py
+uv run python scripts/check_i18n_core_parity.py
 ```
 
-Run the script from the repository root and fix any reported issues.
-
-## Python and Tooling
-
-- Use `uv` to manage Python and dependencies for all tasks.
-- Required Python: `>=3.11`. Pin the local project to Python 3.11 to ensure consistent behavior:
-
-```bash
-uv python install 3.11
-uv python pin 3.11
-uv pip install -e .[dev]
-```
-
-- Run tests via `uv run` so the pinned interpreter is used:
-
-```bash
-uv run -m pytest -W error -n auto
-```
-
-If `pytest-xdist` is missing, install it with:
-
-```bash
-uv pip install pytest-xdist
-```
-
-## Testing Conventions
-
-- Fast preflight (hang detection) before running the full suite:
-
-  ```bash
-  PYTHONFAULTHANDLER=1 uv run --with pytest-timeout -m pytest -q \
-    --timeout=60 --timeout-method=thread --maxfail=1
-  ```
-
-  - Optional: `uv run -m pytest --collect-only -q` to catch import-time issues.
-  - After preflight: `uv run -m pytest -W error -n auto` for the full run.
-
-- Pytest plugins must be registered only in the repository top-level `conftest.py`:
-
-  ```python
-  # conftest.py (repo root)
-  pytest_plugins = (
-      "tests.e2e.world_smoke.fixtures_inprocess",
-      "tests.e2e.world_smoke.fixtures_docker",
-  )
-  ```
-
-  Do not declare `pytest_plugins` in nested `conftest.py` files; pytest 8 rejects non-top-level declarations. If you need shared fixtures for a subtree, put them in a normal module and register from the root `conftest.py` as above.
-
-## HTTPX Usage (tests and examples)
-
-QMTL targets httpx 0.28.x. To avoid regressions across environments:
-
-- The project pins `httpx>=0.28,<0.29` in `pyproject.toml`.
-- In asynchronous tests using ASGI apps, always use the context-managed `ASGITransport` introduced in 0.28:
-
-```python
-async with httpx.ASGITransport(app=app) as transport:
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        resp = await client.get("/status")
-```
-
-- Do not instantiate `ASGITransport(app)` without a context manager, and do not call `aclose()` manually on the transport; the context handles cleanup.
-- For backend stubs, prefer `httpx.MockTransport` over ad-hoc servers.
-
-## Network and Asynchronous Operations
-
-Use explicit state polling or event-driven communication instead of unconditional `sleep` calls or arbitrary timeouts in network or asynchronous code. Utilities such as `asyncio.wait_for` and `asyncio.Event.wait` help manage these workflows:
-
-```python
-await asyncio.wait_for(event.wait(), timeout=5)
-```
-
-## Documentation
-
-When adding new markdown files under `docs/`, copy `docs/templates/template.md` and update the front matter fields (`title`, `tags`, `author`, `last_modified`).
-
-- Link to source files using the macros provided in `main.py` to keep MkDocs strict builds green across environments:
-  - Use `{{ code_url('relative/path/from/repo/root.py#L123') }}` inside markdown links, e.g., `[SizingNode]({{ code_url('qmtl/runtime/transforms/execution_nodes.py#L80') }})`.
-  - Or use `{{ code_link('qmtl/runtime/transforms/execution_nodes.py#L80', text='SizingNode') }}` for brevity.
-  - Do not link directly to files outside `docs/` via relative paths (e.g., `../../qmtl/...`), as MkDocs treats those as missing documentation files in `--strict` mode.
-- When linking to a docs directory (index), point to the explicit file: `../operations/README.md` or `../reference/README.md`.
-- Record every new or relocated Markdown document in `docs/reference/_inventory.md` so the shared catalog stays current.
+빌드는 양언어 사이트를 만들고 나머지 검사는 상대 경로, 규칙의 출처와 구현 근거, 번역의 구조를 각각 확인합니다. 성능이나 구현 동등성은 [실행 시험](docs/ko/verification/replay.md)에서 별도로 확인합니다. 검토 요청에는 실행한 검사와 확인하지 못한 범위를 밝힙니다.
