@@ -3,7 +3,6 @@
 # NOTE: CODEOWNERS review is enforced only when the repository enables
 # "Require review from Code Owners" (branch protection / rulesets).
 
-/docs/**/world/sample_policy.yml @hyophyop
 /operations/policy_diff/** @hyophyop
 /scripts/policy_diff.py @hyophyop
 /scripts/policy_diff_batch.py @hyophyop

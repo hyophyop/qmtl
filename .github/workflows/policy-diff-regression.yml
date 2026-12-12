@@ -15,7 +15,6 @@ on:
     - cron: "41 2 * * 1" # Mondays 02:41 UTC
   pull_request:
     paths:
-      - "docs/**/world/sample_policy.yml"
       - "operations/policy_diff/**"
       - "scripts/policy_*.py"
       - "qmtl/services/worldservice/policy_engine.py"
@@ -56,7 +55,7 @@ jobs:
           stage="${{ inputs.stage || 'backtest' }}"
           echo "stage=$stage" >> "$GITHUB_OUTPUT"
 
-          policy_path="docs/ko/world/sample_policy.yml"
+          policy_path="operations/policy_diff/sample_policy.yml"
           if [[ ! -f "$policy_path" ]]; then
             echo "Missing $policy_path; nothing to diff."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -97,7 +96,11 @@ jobs:
           base_sha="$(git -C baseline rev-parse HEAD)"
           head_sha="$(git rev-parse HEAD)"
 
-          policy_path="docs/ko/world/sample_policy.yml"
+          policy_path="operations/policy_diff/sample_policy.yml"
+          old_policy_path="baseline/$policy_path"
+          if [[ ! -f "$old_policy_path" ]]; then
+            old_policy_path="baseline/docs/ko/world/sample_policy.yml"
+          fi
           scenarios=(
             "good:operations/policy_diff/good_strategies_runs"
             "borderline:operations/policy_diff/borderline_strategies_runs"
@@ -115,7 +118,7 @@ jobs:
             fi
 
             PYTHONPATH="$PWD/baseline" uv run python baseline/scripts/policy_snapshot.py \
-              --policy "baseline/$policy_path" \
+              --policy "$old_policy_path" \
               --runs-dir "$baseline_runs_dir" \
               --runs-pattern '*.json' \
               --stage "$stage" \

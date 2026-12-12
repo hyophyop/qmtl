@@ -4,19 +4,11 @@ from pathlib import Path
 import jsonschema
 
 
-def _repo_root() -> Path:
-    current = Path(__file__).resolve()
-    for parent in current.parents:
-        if (parent / "pyproject.toml").exists():
-            return parent
-    raise RuntimeError("Could not locate repository root from test path")
-
-
-SCHEMAS_DIR = _repo_root() / "docs" / "en" / "reference" / "schemas"
+SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "schemas"
 
 
 def _load_schema(name: str) -> dict:
-    return json.loads((SCHEMAS_DIR / name).read_text())
+    return json.loads((SCHEMAS_DIR / name).read_text(encoding="utf-8"))
 
 
 def test_examples_conform_to_json_schemas():

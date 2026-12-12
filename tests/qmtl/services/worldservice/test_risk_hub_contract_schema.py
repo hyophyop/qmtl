@@ -7,13 +7,11 @@ from referencing import Registry, Resource
 from qmtl.services.risk_hub_contract import normalize_and_validate_snapshot
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[4]
+SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "schemas"
 
 
-def _load_schema(locale: str, name: str) -> dict:
-    schema_path = _repo_root() / "docs" / locale / "reference" / "schemas" / name
-    return json.loads(schema_path.read_text(encoding="utf-8"))
+def _load_schema(name: str) -> dict:
+    return json.loads((SCHEMAS_DIR / name).read_text(encoding="utf-8"))
 
 
 def _validate_with_store(schema: dict, payload: dict, store: dict) -> None:
@@ -41,30 +39,29 @@ def test_risk_snapshot_schema_and_normalization_contract() -> None:
         stage="paper",
     )
 
-    for locale in ("ko", "en"):
-        snapshot_schema = _load_schema(locale, "portfolio_snapshot.schema.json")
-        _validate_with_store(snapshot_schema, normalized, store={snapshot_schema["$id"]: snapshot_schema})
+    snapshot_schema = _load_schema("portfolio_snapshot.schema.json")
+    _validate_with_store(snapshot_schema, normalized, store={snapshot_schema["$id"]: snapshot_schema})
 
-        event_schema = _load_schema(locale, "event_risk_snapshot_updated.schema.json")
-        event_payload = {
-            "specversion": "1.0",
-            "id": "evt-1",
-            "source": "qmtl.services.worldservice",
-            "type": "risk_snapshot_updated",
-            "time": "2025-01-01T00:00:00Z",
-            "datacontenttype": "application/json",
-            "correlation_id": "risk_snapshot:world-1:abc",
-            "data": {
-                **normalized,
-                "event_version": 1,
-                "idempotency_key": f"risk_snapshot_updated:world-1:{normalized['hash']}:1",
-            },
-        }
-        store = {
-            snapshot_schema["$id"]: snapshot_schema,
-            event_schema["$id"]: event_schema,
-        }
-        _validate_with_store(event_schema, event_payload, store=store)
+    event_schema = _load_schema("event_risk_snapshot_updated.schema.json")
+    event_payload = {
+        "specversion": "1.0",
+        "id": "evt-1",
+        "source": "qmtl.services.worldservice",
+        "type": "risk_snapshot_updated",
+        "time": "2025-01-01T00:00:00Z",
+        "datacontenttype": "application/json",
+        "correlation_id": "risk_snapshot:world-1:abc",
+        "data": {
+            **normalized,
+            "event_version": 1,
+            "idempotency_key": f"risk_snapshot_updated:world-1:{normalized['hash']}:1",
+        },
+    }
+    store = {
+        snapshot_schema["$id"]: snapshot_schema,
+        event_schema["$id"]: event_schema,
+    }
+    _validate_with_store(event_schema, event_payload, store=store)
 
 
 def test_exit_signal_emitted_schema_contract() -> None:
@@ -96,7 +93,6 @@ def test_exit_signal_emitted_schema_contract() -> None:
         },
     }
 
-    for locale in ("ko", "en"):
-        event_schema = _load_schema(locale, "event_exit_signal_emitted.schema.json")
-        store = {event_schema["$id"]: event_schema}
-        _validate_with_store(event_schema, event_payload, store=store)
+    event_schema = _load_schema("event_exit_signal_emitted.schema.json")
+    store = {event_schema["$id"]: event_schema}
+    _validate_with_store(event_schema, event_payload, store=store)

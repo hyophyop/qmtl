@@ -6,8 +6,8 @@ time window and computes an old-vs-new policy diff report (JSON + Markdown).
 Usage:
   WORLDS_DB_DSN=sqlite:///... WORLDS_REDIS_DSN=redis://... \\
     uv run python scripts/policy_diff_store_history.py \\
-      --old docs/ko/world/sample_policy.yml \\
-      --new docs/ko/world/sample_policy.yml \\
+      --old operations/policy_diff/sample_policy.yml \\
+      --new operations/policy_diff/sample_policy.yml \\
       --stage backtest \\
       --months 12 \\
       --world w1 \\

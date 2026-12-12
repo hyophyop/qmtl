@@ -34,7 +34,7 @@ on:
       policy_path:
         description: "Policy file path in repo"
         required: false
-        default: "docs/ko/world/sample_policy.yml"
+        default: "operations/policy_diff/sample_policy.yml"
 
 permissions:
   contents: read
@@ -97,9 +97,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          policy_path="${{ inputs.policy_path || 'docs/ko/world/sample_policy.yml' }}"
+          policy_path="${{ inputs.policy_path || 'operations/policy_diff/sample_policy.yml' }}"
           old_policy_path="baseline/$policy_path"
-          if [[ ! -f "$old_policy_path" ]]; then
+          if [[ ! -f "$old_policy_path" && "$policy_path" == "operations/policy_diff/sample_policy.yml" && -f baseline/docs/ko/world/sample_policy.yml ]]; then
+            old_policy_path="baseline/docs/ko/world/sample_policy.yml"
+          elif [[ ! -f "$old_policy_path" ]]; then
             old_policy_path="$policy_path"
           fi
 
