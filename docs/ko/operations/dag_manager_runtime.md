@@ -2,7 +2,7 @@
 title: "DAG Manager 런타임 및 배포 프로필"
 tags: [operations, dagmanager, runtime]
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -12,6 +12,7 @@ last_modified: 2026-04-03
 ## 관련 문서
 
 - [DAG Manager](../architecture/dag-manager.md)
+- [런타임 조립과 워크플로 보장](../architecture/runtime_composition.md)
 - [백엔드 퀵스타트](backend_quickstart.md)
 - [Config CLI](config-cli.md)
 - [DAG Manager 컴퓨트 컨텍스트 롤아웃](dagmanager_diff_context_rollout.md)
@@ -26,11 +27,25 @@ last_modified: 2026-04-03
 
 ## 런타임 프로필
 
+여기서 `profile`은 설정 타입 `DeploymentProfile(dev | prod)`이며 의존성 검증,
+fail-fast, fallback 허용 수준을 정하는 배포 자세다. strategy profile, ExecutionDomain,
+runtime topology, 사용자 유형이 아니며 DAG Manager의 GSG·Queue 권위를 바꾸지 않는다.
+향후 embedded 조립도 별도의 `profile: local`을 추가하지 않고 같은 port 계약을 사용해야 한다.
+계획된 service bundle의 선택과 capability 경계는
+[런타임 조립과 워크플로 보장](../architecture/runtime_composition.md)에서 관리한다.
+
 ### `profile: dev`
 
 - `dagmanager.neo4j_dsn`이 비어 있으면 인메모리 그래프 저장소를 허용한다.
 - `dagmanager.kafka_dsn`이 비어 있으면 인메모리 큐/토픽 경로를 허용한다.
 - `dagmanager.controlbus_dsn` 또는 `dagmanager.controlbus_queue_topic`이 비어 있으면 queue update 발행을 비활성화한다.
+
+Dev fallback의 보장 경계:
+
+- 인메모리 graph/queue metadata는 프로세스 수명 동안만 유지되며 재시작 시 유실된다.
+- ControlBus 발행이 비활성화되면 `QueueUpdated` fan-out과 replay 보장은 제공되지 않는다.
+- durable GSG나 queue lifecycle 기록이 없으면 원 제출 DAG에서 다시 구성해야 한다.
+- 위 fallback 중 하나라도 사용하는 인스턴스는 durable 완료, live/승격, prod 적격성을 주장할 수 없다.
 
 ### `profile: prod`
 

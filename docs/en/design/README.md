@@ -1,45 +1,67 @@
 ---
-title: "Design Docs"
-tags: [design, docs]
+title: "QMTL Design Direction and Verification Plan"
+tags: [design, runtime, verification]
 author: "QMTL Team"
-last_modified: 2025-12-15
+last_modified: 2026-12-13
+status: proposed
 ---
 
-# Design Docs
+# QMTL Design Direction and Verification Plan
 
-This directory (`docs/en/design/`) contains **design documents written to improve QMTL**.  
-The goal is not just to “save ideas”, but to make them **actionable and reflectable** in architecture and implementation.
+**Proposal under review.** Strategies written in different languages should reproduce decisions from the same inputs. Each venue executor should check current state before sending an order.
+See the [architecture map](../architecture/README.md) for current contracts and [implementation traceability](../architecture/implementation_traceability.md) for evidence.
 
-## `design/` vs `design/icebox/`
+## Who decides and who executes?
 
-- `docs/en/design/`:
-  - Holds **active design docs** intended to be reflected (or already being reflected).
-  - These docs serve as a working baseline for review/implementation (while the final SSOT remains the code and `docs/en/architecture/`).
-- `docs/en/design/icebox/`:
-  - Holds **reference-only docs that are not current work items**.
-  - Spike notes, drafts/sketches, past proposals, and ideas not yet adopted live here.
-  - Content may be outdated or partially applicable; when linking, explicitly label it as “icebox (reference-only)”, and promote adopted parts into architecture/code.
+| Boundary | Responsibility | Information crossing the boundary |
+| --- | --- | --- |
+| QMTL control plane | Register and version strategies, validate graphs, manage world permissions and activation, evaluate and observe | Approved graph, execution context, authorization version and expiry |
+| SDKs and workers | Register operations in languages such as Python and Rust and run them with explicit inputs | Operation ID and version, named ports, schemas, time rules and executable artifact |
+| Pure core | Derive readiness, next state, intent or rejection reason from observable inputs and prior state | Inputs and rules used, state transition and proposed action |
+| Venue executor | Apply events in order, own the ledger and reservations, recheck before sending, submit and reconcile | Separate records for decision evidence, submission outcome, fill notices and reconciliation |
 
-In the published information architecture, individual `icebox/*` drafts are not
-exposed directly. Readers should enter through the [Icebox index](icebox.md),
-while the underlying draft files stay off-nav by default.
+[WorldService](../architecture/worldservice.md) grants execution authority. Within that grant, the executor checks the latest quote, ledger revision, event sequence, authorization and expiry, then reserves exposure before sending.
+If the quote changes or a fill arrives during cancellation after the policy produces an intent, update the ledger first and reject the stale proposal. Keep [decision values and commands](../architecture/decision_algebra.md) distinct through this boundary.
 
-## Lifecycle (post-implementation cleanup)
+For the first integration candidate, Predict Engine V2, keep quote receipt, policy evaluation and submission inside the existing Rust process.
+This avoids a cross-language call on every quote. Haskell is a candidate for verifying pure rules. Language adoption and runtime replacement remain open.
 
-Design docs are **working documents for implementation**. Once implementation is complete:
+## Which computations can be reused?
 
-1) Fold decisions/contracts/invariants into `docs/en/architecture/` (and `docs/en/operations/` if needed) plus code/tests to keep a single SSOT.  
-2) **Archive or delete** the design doc.
-   - If the historical context/decision record is still useful, move it to `docs/en/archive/` and mark `status: archived`.
-   - If everything has been fully absorbed into official docs and it no longer provides value, delete it.
+Keep the [current NodeID and ComputeKey](../architecture/dag-manager.md) while testing three distinct identities.
 
-## Linking guidance
+- **Logical graph ID** identifies operation semantics and named input bindings. Reordering connection records preserves `9 − 4 = 5`. Swapping the left and right ports yields `4 − 9 = −5`.
+- **Executable artifact ID** identifies the selected package or binary and build.
+- **Execution and cache keys** include the artifact, world, domain, dataset cutoff (`as_of`), partition and other reuse conditions. Separate caches for different builds of the same graph.
 
-- When you link `design/icebox/*`, annotate the link text or sentence with **“icebox (reference-only, not an active work item)”**.
-- For normative decisions/invariants/operational contracts, move the final form into `docs/en/architecture/` or code/tests to keep a single SSOT.
-- If a draft does not yet have a `ko`/`en` pair, keep it in `not_in_nav` until the mirrored path exists and is ready for promotion.
+Inspect stored graphs and consumers before deciding how to support existing IDs. Test transport schema compatibility separately from port binding and schema interpretation inside the DAG.
 
-## i18n
+## Start with temporal alignment
 
-Korean (`docs/ko/...`) is the canonical source; English (`docs/en/...`) is a translation.  
-See the [Docs Internationalization guide](../guides/docs_internationalization.md) for rules.
+Attach a small scenario to [causal inputs](../architecture/semantic_types.md) under `SEM-CAUSAL-STREAM`. The research baseline is the Python alignment implementation and tests at QMTL commit `1fd37df7`. Classify existing behavior as preserved, intentionally changed or undecided.
+
+Suppose the quote triggers a decision at 10:00:00 with the same receipt cutoff. A previously received bar that closed at 09:59 is still fresh.
+
+| Receipt order | Expected decision |
+| --- | --- |
+| The 09:59 bar arrives before the 10:00 quote | Select the 09:59 bar. |
+| The 10:00 bar arrives at 10:00:01 | Preserve the prior decision. Consider the new bar only in later decisions. |
+| The older bar also exceeds the age limit | Report stale data as the reason for unavailable input. |
+
+The dataset cutoff `as_of` and observed receipt time serve different purposes. Resolve missing receipt times, ties and the exact age threshold before approving the contract.
+
+Limit the first change to one contract, independent expected results, a small event sequence and a record of the first divergence. Include input order, prior state, expected and actual next states, output and rejection reason.
+
+## What evidence informs the next decision?
+
+1. **Specification and verification cost.** Use specification-driven development (SDD) to trace changes. Compare Python property tests with proof-driven development (PDD) using Haskell and LiquidHaskell on the same inputs and time budget. Compare event order against a Quint model. Test an implementation that selects future bars and a specification that omits freshness separately. Include passing controls.
+2. **SDK semantics.** Compare readiness, reasons and traces from Python and Rust on identical graphs and events against independent expectations. Include port swaps, build changes and world isolation.
+3. **Executor equivalence.** With a limit of 6 and a reservation of 4, requesting cancellation still blocks a replacement of 5. A fill of 1 and its duplicate leave 1 filled and 3 reserved. Only final cancellation confirmation releases the 3 and allows the replacement of 5. Compare ledger and commands after every event. Distinguish [simulation order states](../architecture/execution_state.md) from live reconciliation.
+4. **Latency.** After functional equivalence, use identical events and host to measure p50 and p99 across receipt, application, decision and submission, as well as missed opportunities. Record exchange response and fill latency separately.
+
+These are proposed experiments. Implementation equivalence, latency and tool effectiveness remain unverified.
+
+## Related designs
+
+The [labeling contract](labeling_contract.md) covers future information. The [ACK and gap recovery RFC](ack_resync_rfc.md) covers delivery confirmation.
+See the [documentation policy](../architecture/documentation_system.md) for adopting proposals and the [Icebox](icebox.md) for inactive reference material.

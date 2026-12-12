@@ -4,7 +4,7 @@ tags:
   - architecture
   - design
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-12-13
 spec_version: v1.0
 ---
 
@@ -12,117 +12,68 @@ spec_version: v1.0
 
 # QMTL Normative Architecture
 
-## Related Documents
-- [Architecture Overview](README.md)
-- [QMTL Design Principles](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [QMTL Semantic Types](semantic_types.md)
-- [QMTL Decision Algebra](decision_algebra.md)
-- [QMTL Implementation Traceability](implementation_traceability.md)
-- [Core Loop Contract](../contracts/core_loop.md)
-- [World Lifecycle Contract](../contracts/world_lifecycle.md)
-- [Gateway](gateway.md)
-- [DAG Manager](dag-manager.md)
-- [Lean Brokerage Model](lean_brokerage_model.md)
-- [WorldService](worldservice.md)
-- [World Allocation and Rebalancing Contract](rebalancing_contract.md)
-- [Core Loop Automation](core_loop_world_automation.md)
-- [ControlBus](controlbus.md)
-- [ACK/Gap Resync RFC (Draft)](../design/ack_resync_rfc.md)
-- [Exchange Node Sets](exchange_node_sets.md)
-- Risk Signal Hub: [Risk Signal Hub Architecture](risk_signal_hub.md)
-- Core Loop contract tests: `tests/e2e/core_loop/README.md`
+## Scope
 
-This page covers only QMTL’s **service boundaries, invariants, and domain contracts**.
-
-- Bootstrap, deployment, config validation, and runbooks live in the [operations layer](../operations/README.md).
-- Legacy cleanup and the transition to a submit-only surface live in [Migration: Removing Legacy Modes and Backward Compatibility](../guides/migration_bc_removal.md).
-- The current implementation scope and `partial/implemented` status live in [QMTL Implementation Traceability](implementation_traceability.md).
+This document defines service boundaries, state ownership and invariants. The [architecture map](README.md) links to component contracts.
+[Implementation traceability](implementation_traceability.md) records code and test evidence. [Design direction](../design/README.md) covers proposals under review.
 
 <a id="core-loop-summary"></a>
-## Core Loop decisions (incorporated)
 
-The product-facing Core Loop contract is now split out into dedicated contract pages.
+## Core Loop responsibilities
 
-- The strategy-author golden path lives in [Core Loop Contract](../contracts/core_loop.md).
-- Stage transitions and promotion handoff live in [World Lifecycle Contract](../contracts/world_lifecycle.md).
-- This page explains the **internal architecture that upholds those contracts**.
+Authors submit strategies through `Runner.submit(..., world=...)` under the [Core Loop contract](../contracts/core_loop.md).
+Gateway coordinates submission and DAG Manager owns the graph. WorldService decides stages and execution authority under the [world lifecycle contract](../contracts/world_lifecycle.md).
+The data plane and SDK handle inputs and replay. [Allocation and rebalancing](rebalancing_contract.md) have a dedicated control path.
+
+## 0. Design principles and responsibilities
+
+Authors select the DAG and world. The system handles orchestration and policy enforcement.
+Sharing computation across strategies requires matching nodes and compatible execution contexts.
+Apply the [design principles](design_principles.md) to compose [capabilities](capability_map.md). Use [semantic types](semantic_types.md) and [decision algebra](decision_algebra.md) to determine which values and commands may connect.
+
+### Responsibility hierarchy and composition boundary
+
+```mermaid
+flowchart TB
+    F["Product Facade<br/>Runner / CLI / SubmitResult"] --> U["Application Use Cases<br/>submit / evaluate / compute / promote / apply"]
+    C["Composition & Operations<br/>process placement / adapter selection"] --> P["Ports & Adapters<br/>storage / bus / executor / HTTP-gRPC"]
+    P --> U
+    U --> D["Domain Authorities<br/>DAG identity / world policy / ExecutionDomain"]
+```
+
+Calls and events may flow back in the other direction, but semantic dependencies
+point toward the domain contracts shown above.
+
+| Concern | Semantic/decision owner | Role of composition |
+| --- | --- | --- |
+| ExecutionDomain | World decisions and domain contract owned by WorldService | Propagate the value and enforce isolation/gates without reinterpreting it |
+| World governance | WorldService policy and promotion use cases | Provide approval UI, RPC, event delivery, and operating procedures |
+| Durability | The module that owns each state/use case | Implement the required storage/log/recovery ports and select operational guarantees |
+| Runtime topology | No semantic owner | Place the same contracts in-process or across distributed processes |
+| Personal / institutional | No semantic owner | Example bundles of existing layers, not new Core modes |
+
+Product packaging and process placement are independent. [Runtime composition and workflow guarantees](runtime_composition.md) defines planned bundle selection, lifecycle and guarantees.
+
+The following invariants hold across topologies:
+
+- Preserve NodeID, ComputeKey/EvalKey, and data/code/policy/artifact provenance across boundaries.
+- Do not bypass GSG/WVG or ExecutionDomain authority; fail closed on unknown or stale state.
+- Isolate world/domain-scoped mutable state and caches, and block external commands in `shadow`.
+- State owners MUST define idempotency, completion, and restart/reconciliation outcomes. Adapters declare the guarantees they satisfy, and missing required guarantees MUST make the use case fail closed.
+
+Even in one process, direct calls MUST preserve service contracts. SDKs and test helpers cannot replace WorldService policy or DAG Manager graph authority.
 
 ### Default-Safe Principle
 
-- When configuration is thin or ambiguous, **downgrade to compute-only (backtest)**. Missing `execution_domain`/`as_of` must never yield live/dryrun promotion.
-- WorldService must not default to live. Without `allow_live` and policy validation (required signals, hysteresis, dataset_fingerprint), activation/domain switches stay compute-only.
-- Even if operators request live, activation stays closed until validation/policy gates pass. Minimal-config or sandbox runs must not open real trading; enforce “safe by default → explicit promotion.”
-
----
-
-## 0. Overview: Motivation and Systemization Goals
-
-QMTL is a strategy-centric data processing platform that executes complex DAGs
-(Directed Acyclic Graphs) efficiently while reusing expensive computations.
-Each node is a reusable compute unit with a canonical identity so identical or
-similar strategies avoid duplicating work. Shared preprocessing nodes execute
-once and their outputs fan out to all strategies that depend on them, which
-dramatically reduces CPU, memory, and wall-clock usage in high-frequency or
-multi-strategy environments.
-
-At the architectural level, the core design value of QMTL can be stated in a
-single sentence:
-
-> **“Focus on strategy logic; the system owns orchestration, policy, and safe automation.”**
-
-All components described in this document (Gateway, DAG Manager, WorldService,
-SDK/Runner, etc.) share the following intent:
-- Strategy authors focus on **strategy DAGs and world selection**, while system layers own stage decisions, queue creation/scaling, ExecutionDomain handling, feature-artifact management, and risk/timing gating.
-- Internal layers may be complex, but the external surface should remain centered on a single submission path and read-only result surfaces.
-- New features should default toward automatic system decisions with explicit overrides only where necessary.
-
-### 0-A. Design Review Criteria (Normative)
-
-This document describes the current architecture, but future feature additions and
-design changes should be judged first against the following documents:
-
-- [QMTL Design Principles](design_principles.md): first-class rules for extension
-- [QMTL Capability Map](capability_map.md): capability-centered structure rather than archetype-centered structure
-- [QMTL Semantic Types](semantic_types.md): legality and isolation axes
-- [QMTL Decision Algebra](decision_algebra.md): shared decision family and planner boundaries
-
-The following rules are treated as **normative design criteria** for future work:
-
-- New features should be explained as capability composition, not as archetype-specific exceptions.
-- Restrictions should be expressed in semantic types, not in feature or product names.
-- Combinations such as `ML + MM` should remain ordinary composition paths, not special cases.
-- Profiles are examples for explanation and onboarding, not first-class axes of the Core.
-
-If future documentation or implementation begins to accumulate combination-specific
-branches, revisit the capability boundaries and semantic contracts before extending
-the implementation further.
-
-!!! note "Supported execution modes"
-    The Core Loop and execution model described in this document **always assume a stack that includes WorldService and Gateway**.  
-    **Running the full strategy lifecycle (`submit → evaluate → gate → deploy`) in a “pure local, SDK-only” mode without WS/Gateway is *not* an officially supported mode.**
-    
-    ValidationPipeline, PnL helpers, and similar utilities may be used directly from the SDK for tests and experiments,  
-    but WorldService remains the single source of truth for policy, evaluation, and gating, and the Core Loop narrative is defined in terms of that WS/Gateway-backed path.
-
-### 0.1 Core Loop: Strategy Lifecycle
-
-The product-facing Core Loop narrative now lives in [Core Loop Contract](../contracts/core_loop.md) and [World Lifecycle Contract](../contracts/world_lifecycle.md).
-
-The only summary preserved here is:
-
-- submissions converge on `Runner.submit(..., world=...)`
-- stage and world-policy outcomes are managed across the Gateway/WorldService boundary
-- data on-ramp and replay/backtest are owned by the data plane and SDK orchestration
-- allocation/rebalancing is a separate control-plane contract documented in [World Allocation and Rebalancing Contract](rebalancing_contract.md)
-
-### Legacy and Migration
-
-This page assumes only the current, supported surfaces. Legacy-removal policy and concrete migration checklists are maintained in [Migration: Removing Legacy Modes and Backward Compatibility](../guides/migration_bc_removal.md).
-
----
+- When configuration is thin or ambiguous, **downgrade to compute-only (backtest)**. Missing `execution_domain`/`as_of` MUST never yield live/dryrun promotion.
+- WorldService MUST not default to live. Without `allow_live` and policy validation (required signals, hysteresis, dataset_fingerprint), activation/domain switches stay compute-only.
+- Even if operators request live, activation stays closed until validation/policy gates pass. Minimal-config or sandbox runs MUST not open real trading; enforce “safe by default → explicit promotion.”
 
 ## 1. System Composition: Layer Interactions and Flow
+
+The boxes below are logical ownership boundaries. They do not require separate
+processes in every deployment; direct port calls and HTTP/gRPC or event adapters are
+different compositions of the same application contracts.
 
 ```mermaid
 graph LR
@@ -201,7 +152,7 @@ Reference material
 ### 1.2 Label Nodes/Node Sets Are Training-Only
 
 Label nodes and labeling node sets are **training/evaluation only**. The delayed
-label stream contains future information, so it must remain isolated from any
+label stream contains future information, so it MUST remain isolated from any
 order/decision path to avoid leakage.
 
 - Send label streams only to offline storage, training pipelines, or evaluation
@@ -253,13 +204,17 @@ sequenceDiagram
     GW->>DM: Diff + Topic Plan
     DM-->>GW: queue_map + VersionSentinel
     GW-->>SDK: 202 Ack + queue_map
-    SDK->>SDK: Execute nodes (RiskControl/TimingGate/Execution)
-    SDK-->>GW: OrderPublish (optional, live)
     GW->>WS: Worlds proxy (activation/query)
     WS-->>CB: ActivationUpdated
     DM-->>CB: QueueUpdated
     CB-->>GW: events (activation/queues)
     GW-->>SDK: WS stream relay
+    SDK->>SDK: Check decision, activation, risk and timing
+    alt Authorized live execution
+        SDK-->>GW: OrderPublish (optional)
+    else Missing or stale authorization
+        SDK->>SDK: Keep order gate closed
+    end
 ```
 
 Implementation details live in the component specifications: [Gateway](gateway.md),
@@ -276,11 +231,7 @@ examples are catalogued under [operations/](../operations/README.md) and
   `meta.execution_domain` is treated only as a **hint**; Gateway normalises it
   against the WorldService decision (e.g., `live` hints are ignored and
   downgraded to compute-only when no fresh WS decision exists).
-- **NodeID vs ComputeKey:** NodeID is a global, world-agnostic identifier.
-  Runtime isolation relies on `ComputeKey = blake3(NodeHash + world_id + execution_domain + as_of + partition)`.
-  Cross-context cache hits are policy violations with an SLO of zero. SDKs do
-  not propose or inject ComputeKeys-the services derive and validate them using
-  world decisions and submission metadata.
+- [DAG Manager's ComputeKey](dag-manager.md) isolates execution and caches. Services derive and validate keys from world decisions and submission metadata. SDKs MUST NOT inject keys. The target for cross-context cache hits is zero.
 - **WVG extensions:** `WorldNodeRef = (world_id, node_id, execution_domain)` keeps
   per-domain state and validation isolated. WorldService exposes `EdgeOverride`
   controls (`backtest -> live` edges are disabled by default) via
@@ -301,7 +252,7 @@ examples are catalogued under [operations/](../operations/README.md) and
   (backtest, orders gated OFF).
 - **WorldNodeRef independence:** Distinct execution domains MUST NOT share
   state, queues, or validation artifacts. When reuse is required, leverage the
-  immutable Feature Artifact plane (Sec.1.4).
+  immutable Feature Artifact plane (Sec.1.5).
 - **Promotion guard:** WVG `EdgeOverride` entries disable `backtest -> live`
   paths until a two-phase apply completes and policy explicitly re-enables them.
 
@@ -309,16 +260,15 @@ examples are catalogued under [operations/](../operations/README.md) and
 
 - **Goal:** Isolate immutable feature artifacts from strategy/execution runtime
   state while enabling safe reuse across domains.
-- **Key:** `(factor, interval, params, instrument, t, dataset_fingerprint)`; the
-  fingerprint anchors every artifact to a dataset snapshot so cross-domain
-  validation remains reproducible.
+- **Key:** Artifacts SHALL use `(factor, interval, params, instrument, t, dataset_fingerprint)`.
+  Reject hydration and lookup if the fingerprint does not match the requested snapshot.
 - **Storage:** Any immutable backend (object storage, filesystem, RocksDB) is
   acceptable as long as live services mount it read-only.
 - **Sharing policy:** Only feature artifacts may be shared across domains and
-  they must remain read-only. Runtime caches (ComputeKey scoped) are never
+  they MUST remain read-only. Runtime caches (ComputeKey scoped) are never
   shared.
-- **Retention & backfill:** Version artifacts, document retention policy, and
-  define explicit backfill workflows. Removing artifacts requires assessing
+- **Retention & backfill:** Owners SHOULD version artifacts, document retention policy,
+  and define explicit backfill workflows. Removing artifacts requires assessing
   downstream consumers.
 - **ComputeKey interplay:** When runtime cache hits occur, the ComputeKey scope
   enforces domain isolation; feature artifacts are treated strictly as inputs.
@@ -333,7 +283,7 @@ examples are catalogued under [operations/](../operations/README.md) and
 ### 1.6 Clock & Input Guards
 
 - Backtest/dryrun domains use `VirtualClock` with a mandatory `as_of` timestamp.
-  Live runs use `WallClock`. Mixed usage must fail during build or static
+  Live runs use `WallClock`. Mixed usage MUST fail during build or static
   validation.
 - All backtest input nodes SHALL provide `as_of` (dataset commit). Gateway
   either rejects requests that omit it or downgrades them to a safe mode.
@@ -341,18 +291,11 @@ examples are catalogued under [operations/](../operations/README.md) and
   make the final decision. Conflicts revert to `compute-only` (backtest, orders
   gated OFF).
 
-### 1.7 Global vs. World-Local Graphs (GSG/WVG)
+### 1.7 Global and world-local graphs
 
-- **Global Strategy Graph (GSG):** An append-only, content-addressed DAG owned by
-  DAG Manager. Identical node content MUST map to a single NodeID across the
-  entire estate.
-- **World View Graph (WVG):** A world-scoped overlay maintained by WorldService.
-  It references GSG nodes while attaching world-local state such as validation
-  results, activation status, and policy overrides.
-- GSG and WVG boundaries enforce clear ownership and audit trails. Feature
-  artifacts bridge the graphs without violating isolation.
-
----
+- DAG Manager owns the append-only, content-addressed Global Strategy Graph (GSG). Identical content MUST have one NodeID.
+- WorldService owns the World View Graph (WVG). It references the GSG and manages validation results, activation, policies and `EdgeOverride` per world. Gateway relays and caches this state.
+- Validation and suspension decisions MUST remain world-local unless propagation scope, rules and TTL are explicit.
 
 ## 2. Strategy State Transition Scenarios
 
@@ -364,39 +307,21 @@ examples are catalogued under [operations/](../operations/README.md) and
 
 ---
 
-## 3. Structural Design Decisions & Meta Modeling
+## 3. Graph identity and input processing
 
-1. **Deterministic NodeID (GSG canonical ID)**  
-   NodeID is `blake3:<digest>` of the canonical serialization  
-   `(node_type, interval, period, params_canon, dependencies_sorted, schema_compat_id, code_hash)`.  
-   Non-deterministic fields (timestamps, random seeds, environment) MUST be
-   excluded. Parameter maps are flattened with stable ordering and precision.
-   Hash strings SHALL include the `blake3:` prefix; length may be extended via
-   BLAKE3 XOF if collisions ever need mitigation. SDK and Gateway share the
-   `CanonicalNodeSpec` builder to guarantee ordering and omit world/domain
-   parameters. `schema_compat_id` tracks major schema compatibility so minor
-   schema changes retain the same NodeID.
+The SDK and Gateway normalize specifications with `CanonicalNodeSpec`. Gateway MUST reject a submitted NodeID that differs from its recomputed value.
+[DAG Manager §1.3–1.4](dag-manager.md) defines hash inputs, schema compatibility, TagQuery normalization and execution keys.
+Discovering queues via [TagQuery](../reference/tagquery.md) MUST preserve node identity.
 
-2. **Version Sentinel**  
-   Gateway inserts a meta node immediately after ingest so each DAG submission
-   has an explicit version boundary. Sentinels fan out to all nodes in the
-   submission, enabling canary promotion, rollback, and traffic weighting without
-   requiring strategy code changes. Sentinel nodes themselves are immutable and
-   managed by DAG Manager.
+Version Sentinel distinguishes deployment versions independently of strategy code. Operators adjust traffic through [canary rollout](../operations/canary_rollout.md). [ControlBus](controlbus.md) delivers changes.
 
-3. **Canonical DAG Payload**  
-   DAG JSON payloads are normalised before hashing: keys sorted, numeric
-   precision fixed, and dependency lists sorted by NodeID. Gateway rejects
-   requests whose provided NodeIDs do not match the canonical recomputation.
+### 3.1 Multi-input windows in the Python SDK
 
-4. **TagQuery Canonicalisation**  
-   TagQuery nodes include only canonical query specs (`query_tags` sorted,
-   `match_mode`, `interval`). Runtime queue discoveries are reflected via
-   ControlBus events and MUST NOT alter NodeID.
+- The SDK keeps the latest `period` samples per upstream and `interval`. Each value has an upstream, interval, window position and field. Bucket timestamps using `timestamp - (timestamp % interval)`.
+- Flag gaps in regular inputs and apply the input's resynchronization or missing-data policy. All required windows MUST be full before computation.
+- `Node.feed` updates the cache and readiness. Runner invokes the pure `compute_fn` on a read-only [CacheView](../guides/cacheview_helpers.md). Queue publication and storage happen outside the computation.
 
-5. **Schema Compatibility Contracts**  
-   Major schema changes bump `schema_compat_id`. Minor changes reuse the same
-   compatibility ID and rely on buffer modes or controlled recompute windows.
+Window length alone cannot establish what was observable at decision time. Distinguish the dataset `as_of` from receipt of individual events. The [temporal alignment proposal](../design/README.md) explores consistent readiness across languages.
 
 ### 3.2 Runtime reliability and determinism
 
@@ -406,20 +331,9 @@ Operational reliability proposals, determinism checklists, and observability/run
 
 ## 4. Eval Keys, World Bindings, and Propagation
 
-### 4.1 EvalKey (BLAKE3, namespaced)
+### 4.1 Evaluation context
 
-```
-EvalKey = blake3(NodeID || WorldID || ExecutionDomain || ContractID || DatasetFingerprint || CodeVersion || ResourcePolicy)
-```
-
-Different worlds, datasets, policies, code, or resource allocations force
-independent validation cycles even when the underlying NodeID matches.
-
-Design intent summary:
-- **NodeID** provides global content addressing.
-- **ComputeKey** isolates runtime execution (world, domain, as_of, partition).
-- **EvalKey** anchors policy decisions for reproducible promotion workflows and
-  is scoped per execution domain.
+[WorldService's EvalKey](worldservice.md) scopes validation reuse. Even with an identical NodeID, a change in world, domain, contract, dataset, code or resource policy requires reevaluation.
 
 ### 4.2 World ID Propagation
 
@@ -459,11 +373,13 @@ emit world-scoped labels.
 - **Definition:** `WSB = (world_id, strategy_id)` binding. Created idempotently
   per world during submission.
 - **Submission:** `POST /strategies` accepts `world_ids[]` (preferred) or
-  `world_ids`. The SDK still recommends running a dedicated process per
+  legacy `world_id`. The SDK still recommends running a dedicated process per
   world when operating multi-world strategies.
 - **Behaviour:** Gateway upserts the WSB via WorldService after each diff so the
   WVG contains a `WorldNodeRef(root)` anchor. Activation and decision records
   are always stored world-locally.
+
+Runner consumes WorldService's `DecisionEnvelope` and `ActivationEnvelope` and MUST block orders until both are valid. [Core Loop automation](core_loop_world_automation.md) covers promotion criteria and two-phase apply.
 
 ---
 
@@ -475,28 +391,31 @@ Strategy examples, Seamless data on-ramp notes, TagQuery examples, and cross-mar
 
 ## 5. Component Responsibilities & Technology Stack
 
-| Component    | Responsibility                                         | Primary Stack                               |
-|--------------|--------------------------------------------------------|---------------------------------------------|
-| SDK          | Build DAGs, execute strategy code, local parallelism   | Python 3.11, Ray, Pydantic                  |
-| Gateway      | Submission FSM, DAG diff orchestration, callbacks      | FastAPI, Redis, PostgreSQL, xstate-py       |
-| DAG Manager  | Global DAG storage, incremental queries, topic policy  | Neo4j 5.x, APOC, Kafka Admin Client         |
-| WorldService | World policy/decision/activation SSOT                  | FastAPI, Redis, PostgreSQL                  |
-| Infra        | Message bus, storage, observability                    | Redpanda, Prometheus, Grafana, MinIO        |
+| Component | Primary responsibility | Representative adapters/technology |
+| --- | --- | --- |
+| SDK / Runner | User facade, DAG serialization, and local node execution; no policy or global SSOT | Python 3.11, Ray, Pydantic |
+| Gateway | Public submission boundary, submission workflow/FSM, service-call coordination, and event relay | FastAPI, Redis, PostgreSQL, xstate-py |
+| DAG Manager | GSG and Queue-metadata authority, DAG diff, and queue-lifecycle coordination | Neo4j 5.x, APOC, Kafka Admin Client |
+| WorldService | WVG, world policy/decision/activation, and promotion-lifecycle authority | FastAPI, Redis, PostgreSQL |
+| Infra / Adapters | Messaging, storage, execution, and observability mechanisms implementing owner-module ports | Redpanda, Prometheus, Grafana, MinIO |
 
-## Ownership Model
+### 5.1 State ownership and recovery
 
-- **SDK** executes DAGs locally but does not own global state.
-- **Gateway** manages submission lifecycle but not graph/world/queue state.
-- **DAG Manager** owns ComputeNode and Queue metadata plus topic lifecycle.
-- **WorldService** owns world policy, decisions, and activation events.
-- **Infra (Redpanda/Kafka)** persists data and control-plane streams.
+Durability is not a single grade for the whole stack. Each state-owning module MUST
+define its authoritative store, which transitions and artifacts MUST be durable before
+acknowledgement, idempotency keys, projection/cache rebuild, and the outcomes preserved
+after restart and reconciliation. Adapters and operations composition select media,
+WAL/AOF, replication, and brokers. If an adapter provides weaker guarantees, it MUST
+declare them and block use cases that require the missing guarantees.
 
----
+[Runtime composition and workflow guarantees](runtime_composition.md) defines the evidence each state owner MUST provide for completion. For example, WorldService apply completion alone cannot establish execution gate convergence. See the [ACK and gap recovery RFC](../design/ack_resync_rfc.md) for open questions.
 
 ## 6. Commit-Log Boundary
 
-QMTL adopts an append-only commit-log design so every state transition is
-replayable:
+QMTL records material state transitions that cross service boundaries in an
+append-only commit log. This does not make the log the SSOT for every module state.
+Each state owner defines the relationship among its authoritative store, log, and
+projections, plus its replay or reconciliation recovery procedure.
 
 1. Each ComputeNode emits to a dedicated Kafka topic, allowing historical replay.
 2. DAG Manager records queue creation/updates and publishes `QueueUpdated` and
@@ -507,8 +426,9 @@ replayable:
 4. WorldService emits activation/decision events on the ControlBus, and Gateway
    subscribes and relays those updates to SDK/clients.
 
-The commit-log boundary enforces ownership, simplifies recovery to precise
-points-in-time, and provides a durable audit trail.
+The commit-log boundary reinforces ownership and provides a basis for the recovery
+semantics declared by each module. Selecting a particular broker or store does not,
+by itself, establish a recovery or availability guarantee.
 
 ---
 

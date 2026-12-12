@@ -2,7 +2,7 @@
 title: "Config CLI"
 tags: [cli, config, operations]
 author: "QMTL Team"
-last_modified: 2025-10-12
+last_modified: 2026-08-10
 ---
 
 {{ nav_links() }}
@@ -42,6 +42,31 @@ Warnings denote skipped checks or fallbacks. Any `ERROR` line exits with status
 code `1` so CI/CD jobs can fail fast. When a configuration omits a requested
 section (for example the `dagmanager` block), the CLI prints a descriptive
 message and exits with status code `2` before executing any validations.
+
+## Validate a composition bundle selection
+
+The `composition` section is optional for existing service configuration. Only
+when it is present can its selection be validated separately:
+
+```yaml
+profile: dev
+composition:
+  bundle: local-lite
+  required_capabilities:
+    - submission.idempotency
+  requested_actions:
+    - strategy.submit
+```
+
+```bash
+uv run qmtl config validate --config qmtl.yml --target composition
+```
+
+This validation neither starts services nor switches to a weaker configuration.
+The executable-manifest registry is intentionally empty today, so the command
+returns an error for every bundle name. That is a fail-closed result that avoids
+making local-lite look already available. Do not add `profile: local` or put an
+ExecutionDomain under `composition` to bypass it.
 
 ## Launch sequence
 

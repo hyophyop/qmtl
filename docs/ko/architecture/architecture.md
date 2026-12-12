@@ -4,7 +4,7 @@ tags:
   - architecture
   - design
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-12-13
 spec_version: v1.0
 ---
 
@@ -12,100 +12,56 @@ spec_version: v1.0
 
 # QMTL 규범 아키텍처
 
-## 관련 문서
-- [Architecture Overview](README.md)
-- [QMTL 설계 원칙](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [QMTL Semantic Types](semantic_types.md)
-- [QMTL Decision Algebra](decision_algebra.md)
-- [QMTL 구현 추적성](implementation_traceability.md)
-- [Core Loop 계약](../contracts/core_loop.md)
-- [월드 라이프사이클 계약](../contracts/world_lifecycle.md)
-- [Gateway](gateway.md)
-- [DAG Manager](dag-manager.md)
-- [Lean Brokerage Model](lean_brokerage_model.md)
-- [WorldService](worldservice.md)
-- [월드 할당 및 리밸런싱 계약](rebalancing_contract.md)
-- [Core Loop 자동화](core_loop_world_automation.md)
-- [ControlBus](controlbus.md)
-- [ACK/Gap Resync RFC (초안)](../design/ack_resync_rfc.md)
-- [Exchange Node Sets](exchange_node_sets.md)
-- Risk Signal Hub: [Risk Signal Hub 아키텍처](risk_signal_hub.md)
-- Core Loop 계약 테스트: `tests/e2e/core_loop/README.md`
+## 범위
 
-이 문서는 QMTL의 **서비스 경계, 불변식, 도메인 계약**만 다룬다.
-
-- 부트스트랩, 배포, config validate, 런북은 [운영 문서](../operations/README.md)에서 다룬다.
-- 레거시 제거와 submit-only 표면으로의 전환은 [마이그레이션: 레거시 모드 및 하위 호환성 제거](../guides/migration_bc_removal.md)에서 다룬다.
-- 현재 구현 범위와 `partial/implemented` 상태는 [QMTL 구현 추적성](implementation_traceability.md)에서 관리한다.
+이 문서는 서비스 경계, 상태 소유권과 불변식을 정의한다. [아키텍처 지도](README.md)에서 구성 요소별 계약을 찾을 수 있다.
+[구현 추적성](implementation_traceability.md)은 코드와 테스트가 뒷받침하는 범위를, [설계 방향](../design/README.md)은 검토 중인 변경을 다룬다.
 
 <a id="core-loop-summary"></a>
-## Core Loop 합의 요약 (편입)
 
-Core Loop의 제품 표면 계약은 별도 문서로 분리한다.
+## Core Loop의 책임 분담
 
-- 전략 작성자 관점의 golden path는 [Core Loop 계약](../contracts/core_loop.md)에서 정의한다.
-- 단계 전이와 승격 handoff는 [월드 라이프사이클 계약](../contracts/world_lifecycle.md)에서 정의한다.
-- 이 문서는 그 계약을 떠받치는 **서비스 경계와 내부 아키텍처**를 설명한다.
+전략 작성자는 [Core Loop 계약](../contracts/core_loop.md)에 따라 `Runner.submit(..., world=...)`으로 전략을 제출한다.
+Gateway가 제출을 조정하고 DAG Manager가 그래프를 관리한다. WorldService는 [월드 라이프사이클](../contracts/world_lifecycle.md)에 따라 단계와 실행 권한을 결정한다.
+데이터 입력과 재생은 데이터 계층과 SDK가, [할당과 리밸런싱](rebalancing_contract.md)은 별도 제어 경로가 담당한다.
 
-## 0. 개요: 이론적 동기와 시스템화의 목적
+## 0. 설계 원칙과 책임 경계
 
-QMTL은 전략 기반 데이터 흐름 처리 시스템으로, 복잡한 계산 DAG(Directed Acyclic Graph)를 효율적으로 실행하고, 반복적 계산을 피하면서 재사용 가능한 컴퓨팅 자원을 최대한 활용하는 것을 주요 목표로 한다. 특히 DAG의 구성요소를 연산 단위로 분해하고 이를 전역적으로 식별·재활용할 수 있도록 함으로써, 유사하거나 동일한 전략 간에 불필요한 계산 자원 낭비를 최소화할 수 있다. 예를 들어 A 전략과 B 전략이 공통적으로 사용하는 가격 신호 처리 노드가 있다면, 해당 노드는 한 번만 실행되고 그 결과는 두 전략에서 모두 참조할 수 있게 된다. 이는 고빈도 실행 환경 또는 다중 전략 포트폴리오 환경에서 시간 복잡도와 메모리 사용량을 획기적으로 줄이는 데 기여한다.
+전략 작성자는 DAG와 월드를 선택하고, 시스템은 오케스트레이션과 정책 집행을 맡는다.
+여러 전략에서 같은 계산을 공유하려면 노드가 같고 실행 문맥도 재사용을 허용해야 한다.
+[설계 원칙](design_principles.md)에 따라 [기능](capability_map.md)을 조합하고 [의미 타입](semantic_types.md)과 [Decision Algebra](decision_algebra.md)로 연결 가능한 값과 명령을 구분한다.
 
-본 문서는 이러한 구조적 재사용성을 달성하기 위한 QMTL 아키텍처의 설계 철학, 계층 구조 정의, 컴포넌트 간 통신 계약, 상태 복원 메커니즘, 큐 오케스트레이션에 필요한 결정론적 조건을 규범 관점에서 정리한다.
+### 책임 계층과 조립 경계
 
-QMTL 아키텍처 전반의 **핵심 설계 가치**는 다음 한 문장으로 요약된다.
+```mermaid
+flowchart TB
+    F["Product Facade<br/>Runner / CLI / SubmitResult"] --> U["Application Use Cases<br/>submit / evaluate / compute / promote / apply"]
+    C["Composition & Operations<br/>process placement / adapter selection"] --> P["Ports & Adapters<br/>storage / bus / executor / HTTP-gRPC"]
+    P --> U
+    U --> D["Domain Authorities<br/>DAG identity / world policy / ExecutionDomain"]
+```
 
-> **“전략 로직에 집중하고, 시스템은 오케스트레이션·정책·안전한 자동화를 맡는다.”**
+호출이나 이벤트 흐름은 반대 방향으로 돌아올 수 있지만, 의미 의존성은 위 그림처럼
+도메인 계약을 향한다.
 
-따라서 이 문서에서 정의하는 모든 컴포넌트(Gateway, DAG Manager, WorldService, SDK/Runner 등)는 다음 원칙을 공유한다.
-- 전략 작성자는 **전략 DAG와 월드 선택** 정도에만 신경 쓰고, 나머지(단계 결정·큐 생성·스케일링·ExecutionDomain·Feature Artifact 관리·리스크/타이밍 게이트)는 시스템 내부 레이어가 맡는다.
-- 내부 레이어는 복잡해질 수 있지만, 외부 인터페이스는 가능한 한 단일 제출과 읽기 전용 결과 surface를 중심으로 유지한다.
-- 새로운 기능을 추가할 때도 사용자가 더 많은 옵션을 알게 만드는 대신, 시스템이 자동 결정하고 필요 시에만 override 하게 하는 방향을 기본으로 삼는다.
+| 관심사 | 의미·결정 소유자 | 조립 계층의 역할 |
+| --- | --- | --- |
+| ExecutionDomain | WorldService가 소유하는 월드 결정과 도메인 계약 | 같은 값을 전달하고 격리·게이트를 적용하며 재해석하지 않음 |
+| World governance | WorldService의 정책·승격 유스케이스 | 승인 UI, RPC, 이벤트 전달, 운영 절차를 제공 |
+| Durability | 각 상태/유스케이스 소유 모듈 | 소유자가 요구한 저장·로그·복구 port를 구현하고 운영 보장을 선택 |
+| Runtime topology | 의미 소유권 없음 | 동일 계약을 in-process 또는 분산 프로세스로 배치 |
+| Personal / institutional | 의미 소유권 없음 | 기존 계층을 묶은 조립 예시이며 새 코어 모드가 아님 |
 
-### 0-A. 설계 판단 기준 (규범)
+제품 구성과 배치 방식은 독립적이다. 계획된 번들의 선택, 수명 주기와 보장 범위는 [런타임 조립과 워크플로 보장](runtime_composition.md)에서 정의한다.
 
-이 문서는 현재 아키텍처를 설명하지만,
-향후 기능 추가·변경의 판단 기준은 다음 문서들이 우선한다.
+토폴로지가 달라도 다음 불변식은 유지한다.
 
-- [QMTL 설계 원칙](design_principles.md): 기능 추가 시 따라야 할 1급 규칙
-- [QMTL Capability Map](capability_map.md): archetype이 아닌 capability 중심 구조
-- [QMTL Semantic Types](semantic_types.md): legality와 격리 규칙의 판단 축
-- [QMTL Decision Algebra](decision_algebra.md): 공통 decision family와 planner 경계
+- NodeID, ComputeKey/EvalKey, 데이터·코드·정책·artifact provenance를 경계 간에 보존한다.
+- GSG/WVG와 ExecutionDomain의 권한을 우회하지 않고, 미상·만료 상태에서는 fail-closed 한다.
+- world/domain scoped mutable state와 cache를 격리하고 `shadow`에서는 외부 명령을 차단한다.
+- 상태 소유자는 멱등성, 완료 조건, 재시작·reconciliation 결과를 정의해야 한다. Adapter는 충족하는 보장을 선언하고, 필수 보장이 없으면 해당 유스케이스를 fail-closed 해야 한다.
 
-특히 다음 규칙은 아키텍처 개편과 기능 확장의 **규범적 기준**으로 간주한다.
-
-- 새 기능은 archetype별 특례가 아니라 capability 조합으로 설명되어야 한다.
-- 금지 규칙은 feature 이름이 아니라 semantic type으로 표현되어야 한다.
-- `ML + MM` 같은 조합은 예외가 아니라 기본 합성 경로여야 한다.
-- profile은 문서화와 온보딩을 위한 예시일 뿐, 코어 설계의 1급 축이 아니다.
-
-따라서 향후 문서나 구현에서 조합별 특례가 늘어나기 시작하면,
-구현 세부보다 먼저 capability 경계와 semantic contract를 재검토한다.
-
-!!! note "정식 실행 모드 범위"
-    이 문서에서 말하는 Core Loop와 실행 모델은 **항상 WorldService와 Gateway가 포함된 분산 스택**을 전제로 한다.  
-    **WorldService/Gateway 없이 Runner/SDK만으로 전체 전략 생애 주기(제출→평가→게이팅→배포)를 처리하는 “순수 로컬 모드”는 정식 지원 모드가 아니다.**
-    
-    테스트·실험·단위 테스트 용도로 ValidationPipeline이나 PnL 헬퍼를 SDK에서 직접 호출할 수는 있지만,  
-    정책·평가·게이팅의 단일 진실 소스(SSOT)는 언제나 WorldService이며, Core Loop 설명도 이를 기준으로 한다.
-
-### 0.1 Core Loop: 전략 생애주기
-
-Core Loop의 제품 서술은 [Core Loop 계약](../contracts/core_loop.md)과 [월드 라이프사이클 계약](../contracts/world_lifecycle.md)으로 분리했다.
-
-이 문서에서 유지하는 요약은 다음뿐이다.
-
-- 전략 제출은 `Runner.submit(..., world=...)` 하나로 수렴한다.
-- 단계와 world 정책 판단은 Gateway/WorldService 경계를 통해 관리된다.
-- 데이터 온램프와 replay/backtest는 데이터 플레인과 SDK orchestration이 담당한다.
-- allocation/rebalancing은 별도 제어면 계약으로 분리되며, 자세한 내용은 [월드 할당 및 리밸런싱 계약](rebalancing_contract.md)을 따른다.
-
-### 레거시와 마이그레이션
-
-이 문서는 현재의 정식 표면만을 전제로 한다. 레거시 API 제거 원칙과 실제 체크리스트는 [마이그레이션: 레거시 모드 및 하위 호환성 제거](../guides/migration_bc_removal.md)에서 관리한다.
-
----
+한 프로세스에서 직접 호출하는 배치도 같은 서비스 계약을 지켜야 한다. SDK나 테스트용 헬퍼가 WorldService의 정책이나 DAG Manager의 그래프 권한을 대체할 수 없다.
 
 ### 기본 안전 운용 원칙 (Default-Safe)
 
@@ -113,9 +69,10 @@ Core Loop의 제품 서술은 [Core Loop 계약](../contracts/core_loop.md)과 [
 - WorldService는 기본적으로 live를 가리키지 않는다. `allow_live`와 정책 검증(필수 지표·히스테리시스·dataset_fingerprint)이 통과되지 않으면 활성화나 도메인 스위치는 compute-only 상태를 유지해야 한다.
 - 운영자가 명시적으로 live를 요청하더라도, 검증·정책 기준을 만족하기 전에는 활성화를 열지 않는다. 최소 설정 테스트나 샌드박스 시나리오에서 실매매가 열리지 않도록 “안전 기본값 → 명시적 승격” 흐름을 강제한다.
 
----
-
 ## 1. 시스템 구성: 계층 간 상호작용과 처리 흐름
+
+아래 박스는 논리적 소유권 경계다. 배포 시 모두 별도 프로세스여야 한다는 뜻은 아니며,
+직접 port 호출과 HTTP/gRPC·event adapter는 같은 애플리케이션 계약의 서로 다른 조립이다.
 
 ```mermaid
 graph LR
@@ -226,26 +183,30 @@ sequenceDiagram
     GW->>DM: Diff + Topic Plan
     DM-->>GW: queue_map + VersionSentinel
     GW-->>SDK: 202 Ack + queue_map
-    SDK->>SDK: Execute nodes (RiskControl/TimingGate/Execution)
-    SDK-->>GW: OrderPublish (optional, live)
     GW->>WS: Worlds proxy (activation/query)
     WS-->>CB: ActivationUpdated
     DM-->>CB: QueueUpdated
     CB-->>GW: events (activation/queues)
     GW-->>SDK: WS stream relay
+    SDK->>SDK: Check decision, activation, risk and timing
+    alt Authorized live execution
+        SDK-->>GW: OrderPublish (optional)
+    else Missing or stale authorization
+        SDK->>SDK: Keep order gate closed
+    end
 ```
 
 관련 구현·사양은 아래 문서를 참고한다: [Gateway 사양](gateway.md), [DAG Manager 사양](dag-manager.md), [WorldService](worldservice.md). 운영·사용 관점의 예시는 [operations/](../operations/README.md) 및 [reference/](../reference/README.md) 하위 문서에 정리되어 있다.
 
-### 1.4 Execution Domains & Isolation (new)
+### 1.4 Execution Domains & Isolation
 
 - Domains: `backtest | dryrun | live | shadow`. ExecutionDomain은 WorldService가 소유·결정하는 1급 개념이며, 게이팅과 프로모션은 2‑Phase Apply(Freeze/Drain → Switch → Unfreeze)로 백엔드에서 구동한다. SDK/Runner는 도메인을 “선택”하지 않으며, 오직 월드 결정의 결과를 반영한다. 제출 메타의 `execution_domain` 값은 **힌트**일 뿐이며 Gateway가 WS 결정과 일치하도록 정규화·강등한다(특히 `live` 요청은 WS 결정 부재 시 무시되고 compute‑only로 강등됨).
-- NodeID vs ComputeKey: NodeID는 전역·월드무관 식별자다. 실행/캐시 격리를 위해 DAG Manager와 런타임은 `ComputeKey = blake3(NodeHash ⊕ world_id ⊕ execution_domain ⊕ as_of ⊕ partition)`를 사용한다. 교차 컨텍스트 캐시 적중은 정책 위반이며 SLO=0이다. SDK는 ComputeKey를 “제안”하거나 “주입”하지 않는다 — 런타임/서비스가 WS 결정과 제출 메타를 근거로 도출·검증한다.
+- [DAG Manager의 ComputeKey](dag-manager.md)는 실행과 캐시를 격리한다. 서비스가 월드 결정과 제출 메타데이터로 키를 도출·검증하며 SDK는 키를 주입할 수 없다. 문맥을 넘는 캐시 적중 허용치는 0이다.
 - WVG 확장: `WorldNodeRef = (world_id, node_id, execution_domain)`로 도메인별 상태/검증이 분리된다. WVG 스코프의 `EdgeOverride`로 기본 교차‑도메인 경로(예: backtest→live)를 비활성화하고, 프로모션 후 정책으로만 활성화한다. 구현은 [`EdgeOverrideRepository`]({{ code_url('qmtl/services/worldservice/storage/edge_overrides.py#L13') }})와 WorldService [`/worlds/{world_id}/edges/overrides`]({{ code_url('qmtl/services/worldservice/routers/worlds.py#L109') }}) 라우트가 담당한다.
 - Envelope 매핑: Gateway/SDK는 `DecisionEnvelope.effective_mode`를 ExecutionDomain으로 “표시만” 하여 ControlBus/WebSocket 사본에 `execution_domain` 필드를 덧붙여 중계한다(WS의 정규 스키마에는 포함되지 않는다). SDK/Runner는 이를 입력으로만 취급하며 도메인을 자의적으로 변경하지 않는다. 매핑은 `validate→backtest(주문 게이트 OFF)`, `compute-only→backtest`, `paper/sim→dryrun`, `live→live`이며, `shadow`는 운영자 전용이다.
 - Runner/SDK는 `shadow`를 별도 execution domain으로 유지하되, `shadow`에서 주문 발행 경로는 하드 차단된다. `offline`/`sandbox` 등의 모호 토큰은 backtest로 강등된다.
 - Queue 네임스페이스: 프로덕션 배포에서는 `{world_id}.{execution_domain}.<topic>` 프리픽스로 토픽을 분리해야 한다(SHALL). 교차 도메인 구독·발행은 ACL로 금지하며, 운영 환경에서만 예외를 명시적으로 허용한다. 기본 도메인 표기는 운영적 네임스페이스 목적의 “live”를 따른다. 단, 실행 모드 기본값은 WS 결정 부재·만료 시 “compute‑only(backtest, 주문 게이트 OFF)”이다.
-- WorldNodeRef 독립성: 서로 다른 `execution_domain` 조합은 상태·큐·검증 결과를 공유할 수 없다(SHALL). 공유가 필요한 경우 Feature Artifact Plane(§1.4)처럼 불변 아티팩트만 사용한다.
+- WorldNodeRef 독립성: 서로 다른 `execution_domain` 조합은 상태·큐·검증 결과를 공유할 수 없다(SHALL). 공유가 필요한 경우 Feature Artifact Plane(§1.5)처럼 불변 아티팩트만 사용한다.
 - Promotion guard: WVG의 `EdgeOverride`는 기본적으로 backtest→live 경로를 비활성화하며(SHALL), 2‑Phase Apply 완료 후 정책에 따라 명시적으로만 해제한다.
 
 ### 1.5 Feature Artifact Plane (Dual-Plane)
@@ -267,31 +228,51 @@ sequenceDiagram
 - 모든 백테스트 입력 노드는 `as_of`(dataset commit)를 명시해야 하며(SHALL), Gateway는 누락 시 거부하거나 안전 모드로 강등한다.
 - SDK는 노드/런너 레벨에서 클록 타입을 “주석 수준으로 선언”할 수 있으나, 최종 권한은 백엔드(WS/GW)에 있다. 정책과 결정과 상충할 경우 WS/GW는 요청을 거부하거나 안전 모드(backtest, 주문 게이트 OFF)로 강등한다.
 
-### 전역-로컬 분리와 불변식 (GSG/WVG)
+### 1.7 전역 그래프와 월드별 그래프
 
-본 문서에서는 약어를 다음과 같이 사용한다.
-- Global Strategy Graph (GSG): 내용 주소화된 전역 DAG로, 동일 내용 노드의 전역 유일성(uniqueness)을 보장하는 불변/append‑only 그래프. DAG Manager가 SSOT이다. 상세 용어는 Architecture Glossary를 참조한다(architecture/glossary.md).
-- World View Graph (WVG): 각 월드(World)가 GSG를 참조하여 구성하는 월드‑로컬 오버레이 그래프. 유효성/상태/결정 등 월드 의존 메타데이터를 보관하며 WorldService가 SSOT이다. 상세 용어는 Architecture Glossary를 참조한다(architecture/glossary.md).
+- DAG Manager가 소유한 전역 전략 그래프(GSG)는 내용을 기준으로 노드를 식별하며 변경은 추가로만 기록한다. 동일 내용에는 하나의 NodeID만 허용한다.
+- WorldService가 소유한 월드별 그래프(WVG)는 GSG를 참조하며 검증 결과, 활성 상태, 정책과 `EdgeOverride`를 월드별로 관리한다. Gateway는 이 상태를 중계하고 캐시한다.
+- 검증과 중단 결정은 월드별로 격리한다. 전파 범위, 규칙과 TTL이 명시된 경우에만 다른 월드에 전파할 수 있다.
 
-- SSOT 경계: GSG(전역 DAG)는 DAG Manager(불변/append‑only), WVG(월드 오버레이)는 WorldService(가변)가 소유한다. Gateway는 프록시/캐시이며 SSOT가 아니다.
-- 불변식
-  - 전역 유일성: 동일 내용의 노드는 하나의 NodeID만 존재(MUST).
-  - 월드‑로컬 격리: 유효성·중단 결정은 기본 world‑local로 독립(MUST).
-  - 명시적 전파만 허용: 전파는 scope/규칙/TTL 명시 시에만 허용(MUST).
-  - 재현성: Validation은 컨텍스트 해시(EvalKey)로 캐시(SHOULD).
-- 월드-로컬 에지 오버라이드: 특정 월드에서 비활성화할 에지는 **WVG**의 `EdgeOverride`로 기록(MAY).
-- EvalKey (BLAKE3, namespaced)
-```
-EvalKey = blake3:(NodeID || WorldID || ExecutionDomain || ContractID || DatasetFingerprint || CodeVersion || ResourcePolicy)
-```
-같은 노드여도 월드/도메인/데이터/정책/코드/자원이 다르면 재평가한다.
+## 2. 전략 상태 전이 시나리오와 원인-결과 연쇄
 
-키 경계 요약(Design intent)
-- NodeID: 전역 내용주소(불변·월드 무관). 동일 코드/파라미터/의존이면 하나의 ID만 존재해야 한다.
-- ComputeKey: 실행/캐시 키(세계·도메인·as_of·partition 포함)로 런타임 격리를 보장한다.
-- EvalKey: WS 검증 캐시 키(정책·데이터 지문 포함)로 프로모션 판단의 재현성을 보장한다.
+| 시나리오 유형 | 1차 원인                | 2차 시스템 반응                | 3차 결과 및 해석                                    |
+| ------- | -------------------- | ------------------------ | --------------------------------------------- |
+| **낙관적** | 동일 연산 해시 재사용 가능      | DAG Diff 결과 일부 노드 실행 불필요 | 리소스 최적화, 전략 처리 시간 단축                          |
+| **중립적** | 동시 큐 생성 요청           | Kafka의 Idempotent API 동작 | 중복 큐 생성 회피, 트랜잭션 정합성 유지                       |
+| **비관적** | Gateway의 Redis 상태 유실 | 복구 불가능한 상태 손실 위험         | AOF 및 PostgreSQL Write-Ahead Logging 활용 복구 수행 |
 
-### World ID 전달 흐름
+---
+
+## 3. 그래프 식별과 입력 처리
+
+SDK와 Gateway는 `CanonicalNodeSpec`으로 노드 사양을 정규화한다. Gateway는 제출된 NodeID와 재계산한 값이 다르면 거부한다.
+해시 입력, 스키마 호환성, TagQuery 정규화와 실행 키 산식은 [DAG Manager §1.3–1.4](dag-manager.md)에서 정의한다.
+[TagQuery](../reference/tagquery.md)로 새 큐를 발견해도 노드의 정체성은 유지한다.
+
+Version Sentinel은 전략 코드와 독립적으로 배포 버전을 구분한다. 운영자는 [카나리아 배포](../operations/canary_rollout.md)에 따라 트래픽을 조정하며 변경은 [ControlBus](controlbus.md)로 전달한다.
+
+### 3.1 Python SDK의 다중 입력 윈도우
+
+- SDK는 업스트림과 `interval`별로 최근 `period`개 값을 관리한다. 논리적으로 각 값은 업스트림, 간격, 윈도우 위치와 필드로 식별한다. 시간 버킷은 `timestamp - (timestamp % interval)`로 맞춘다.
+- 정기 입력의 간격이 어긋나면 누락을 표시하고 해당 입력의 재동기화 또는 결측 처리 정책을 적용한다. 각 필수 윈도우가 채워져야 계산을 시작할 수 있다.
+- `Node.feed`는 캐시와 준비 상태를 갱신하고 Runner가 계산을 호출한다. 순수한 `compute_fn`은 읽기 전용 [CacheView](../guides/cacheview_helpers.md)를 받아 결과를 반환한다. 큐 발행과 저장은 계산 밖에서 수행한다.
+
+윈도우 길이는 해당 시점에 관측할 수 있었던 정보를 보장하지 않는다. 데이터셋의 `as_of`와 개별 이벤트 수신 시각을 구별한다. 여러 언어에서 같은 준비 상태를 판정하는 방법은 [시간 정렬 검증 제안](../design/README.md)에서 다룬다.
+
+### 3.2 운영 신뢰성과 결정성
+
+운영 신뢰성 제안, determinism 체크리스트, 관측·런북 연결은 [아키텍처 런타임 신뢰성](../reference/architecture_runtime_reliability.md)으로 분리한다. 본 문서는 런타임 튜닝 항목보다 서비스 경계와 불변식에 집중한다.
+
+---
+
+## 4. 평가 키와 월드 바인딩
+
+### 4.1 평가 문맥
+
+[WorldService의 EvalKey](worldservice.md)는 검증 결과를 재사용할 수 있는 범위를 정한다. 동일한 NodeID라도 월드, 도메인, 계약, 데이터, 코드 또는 자원 정책이 달라지면 재평가한다.
+
+### 4.2 World ID 전달 흐름
 
 `world_id`는 전략 실행 시 `Runner`로부터 `TagQueryManager`와 `ActivationManager`로 전달되어 큐 조회와 활성 이벤트 구독에 사용됩니다. 이 값은 다시 각 노드의 `world_id` 속성과 메트릭 레이블에 주입되어 월드별 데이터가 명확히 구분됩니다.
 
@@ -320,225 +301,55 @@ Runner.submit(FlowExample, world="arch_world")
 
 위 호출에서 `TagQueryManager`는 `GET /queues/by_tag` 요청에 `world_id`를 포함하고, `ActivationManager`는 `/worlds/{world_id}/activation`을 주기적으로 조회하여 주문 게이트와 메트릭에 반영합니다.
 
-#### WorldStrategyBinding (WSB)
+### 4.3 WorldStrategyBinding (WSB)
 
 - **정의:** `WSB = (world_id, strategy_id)` 바인딩 레코드. 제출 시 각 월드에 대해 멱등적으로 생성된다.
 - **제출 방식:** Gateway의 `/strategies`는 이제 `world_ids[]`(복수) **또는** `world_id`(단수, 하위호환)를 받는다. SDK는 여전히 단일 `world_id` 실행을 권장하며, 다중 월드 운용 시에는 월드마다 프로세스를 분리한다.
 - **동작:** Gateway는 DAG Diff 이후 WorldService에 **WSB upsert**를 호출하여 해당 월드의 WVG에 `WorldNodeRef(root)`를 생성/갱신한다. Activation 및 Decision은 **항상 WVG(월드-로컬)** 에 기록된다.
 
----
 
----
+Runner는 WorldService가 발급한 `DecisionEnvelope`와 `ActivationEnvelope`를 따르며, 유효한 결정과 활성이 모두 확인될 때까지 주문을 차단한다. 승격 조건과 2단계 적용 절차는 [Core Loop 자동화](core_loop_world_automation.md)에서 관리한다.
 
-## 2. 전략 상태 전이 시나리오와 원인-결과 연쇄
-
-| 시나리오 유형 | 1차 원인                | 2차 시스템 반응                | 3차 결과 및 해석                                    |
-| ------- | -------------------- | ------------------------ | --------------------------------------------- |
-| **낙관적** | 동일 연산 해시 재사용 가능      | DAG Diff 결과 일부 노드 실행 불필요 | 리소스 최적화, 전략 처리 시간 단축                          |
-| **중립적** | 동시 큐 생성 요청           | Kafka의 Idempotent API 동작 | 중복 큐 생성 회피, 트랜잭션 정합성 유지                       |
-| **비관적** | Gateway의 Redis 상태 유실 | 복구 불가능한 상태 손실 위험         | AOF 및 PostgreSQL Write-Ahead Logging 활용 복구 수행 |
-
----
-
-## 3. 구조적 기술 설계 및 메타 모델링 개선 제안
-
-1. **결정적 노드 식별자(NodeID)** — *GSG Canonical ID*
-
-   - **정의:** NodeID = `blake3:<digest>` of the **canonical serialization** of  
-     `(node_type, interval, period, params(split & canonical), dependencies(sorted by node_id), schema_compat_id, code_hash)`.
-   - **규칙:** 비결정적 필드(타임스탬프/난수 시드/환경변수 등)는 **입력에서 제외**. 모든 분리 가능한 파라미터는 `params`에서 **개별 필드**로 분리하고 키 정렬·정밀도 고정(JSON canonical form).
-   - **네임스페이스:** 해시 문자열은 반드시 `blake3:` **접두사**를 갖는다. 충돌 방지·강화를 위해 필요 시 **BLAKE3 XOF**로 길이 확장하고, 도메인 분리를 유지한다.
-   - **구현:** SDK와 Gateway는 `CanonicalNodeSpec` 빌더를 사용해 노드 페이로드를 구성한다. 빌더는 필드 순서를 고정하고 `schema_compat_id` 기본값과 월드/도메인 파라미터 배제를 보장하며, `.from_payload()` / `.to_payload()` 브리지로 기존 DAG JSON과 상호 변환된다.
-   - **스키마 호환성:** NodeID 입력에는 `schema_compat_id`(Schema Registry의 major‑compat 식별자)를 사용한다. Minor/Patch 수준 변경에서는 동일 `schema_compat_id`를 유지하므로 Back‑compat 스키마 변경 시에도 `node_id`는 보존된다.
-   - 목적: NodeID 안정성을 유지하면서 스키마의 점진적(호환) 변화를 허용한다. 메이저 호환 단위 변경시에만 `schema_compat_id`를 갱신한다.
-2. **버전 감시 노드(Version Sentinel)** : Gateway가 DAG를 수신한 직후 **자동으로 1개의 메타 노드**를 삽입해 "버전 경계"를 표시한다. SDK·전략 작성자는 이를 직접 선언하거나 관리할 필요가 없으며, 오로지 **운영·배포 레이어**에서 롤백·카나리아 트래픽 분배, 큐 정합성 검증을 용이하게 하기 위한 인프라 내부 기능이다. Node‑hash만으로도 큐 재사용 판단은 가능하므로, 소규모·저빈도 배포 환경에서는 Sentinel 삽입을 비활성화(옵션)할 수 있다.
-   - 목적: 전략 코드 변경 없이 배포·롤백·트래픽 분할을 제어하기 위한 운영용 버전 경계 제공.
-   - 운영 지침: 기본 활성화, `insert_sentinel=false`는 저빈도·저위험 환경에서만 사용. 가중치 변경은 ControlBus 이벤트로 동기화한다.
-   자세한 카나리아 트래픽 조절 방법은 [Canary Rollout Guide](../operations/canary_rollout.md)에서 설명한다.
-3. **CloudEvents 기반 이벤트 스펙 도입** : 표준 이벤트 정의를 통해 시스템 확장성과 언어 독립성을 확보
-   - 목적: Activation/Policy/Queue 업데이트를 버전 가능한 표준으로 통일해 상호 운용성과 진화 안전성을 높인다. 기존 페이로드는 호환 래퍼로 이전한다.
-4. **상태 머신 기반 실행 제어(xState)** : 전략 상태 흐름을 Finite-State-Machine으로 모델링하여 이론 검증 가능성과 시각화 용이성 확보
-5. **Ray 기반 병렬 처리** : 병렬 실행 시 Python multiprocessing을 Ray로 대체하여 메모리 격리성과 클러스터 확장성을 보장
-6. **관측성(Observability) 강화** : Prometheus, Grafana, Kafka Exporter, Neo4j APOC 프로파일러 기반의 지표 수집 및 병목 분석
-
----
-
-### 3.1 다중 업스트림을 갖는 노드의 시간 기반 데이터 처리 모델
-
-#### 이론적 배경
-
-노드가 수신하는 다수의 업스트림 큐는 각기 다른 시간 해상도(interval)를 갖는다. 이로 인해 노드는 일정 기간(period) 동안의 데이터 윈도우를 유지하며 연산을 수행해야 한다.
-
-#### 구조 정의 (4‑D Tensor Model)
-
-| 축 (axis)                | 의미                                 | 예시                                       |
-| ----------------------- | ---------------------------------- | ---------------------------------------- |
-| **u – upstream\_id**    | 태그 또는 큐 ID (인터벌 포함)                | `btc_price_binance`, `eth_price_binance` |
-| **i – interval**        | 데이터 수신 간격 (초·분·시) **– 노드 필수**      | `60s`, `5m`, `1h`                        |
-| **p – period slot**     | 롤링 윈도우 인덱스 $0 … P<sub>i</sub>−1$   | `0‑29` (30 bars)                         |
-| **f – feature index**   | `"t"`(버킷 타임스탬프) 또는 `"v"`(값)        | `"t"`, `"v"`                            |
-
-* **데이터 구조**: 4‑D xarray 또는 PyArrow Tensor `C[u,i,p,f]` 로 구현.
-* **메모리 가드레일**: period × interval 초과 영역은 슬라이스 단위로 즉시 evict하며,
-  Tensor 슬라이스는 Apache Arrow chunk로 매핑해 zero‑copy 전달한다. GC 작업은 Ray
-  Actor로 분리 스케줄링한다.
-* **Arrow 캐시 백엔드 옵션**: `cache.arrow_cache_enabled: true`로 PyArrow 기반
-  캐시가 활성화됩니다. `cache.cache_evict_interval` 값으로 만료 슬라이스를 검사하는
-  주기를 조정하며, Ray가 설치되어 있으면 eviction 로직이 Ray Actor로 실행됩니다.
-  CLI의 `--no-ray` 옵션으로 비활성화할 수 있습니다.
-* **다중 인터벌·다중 업스트림 지원**: `u` 축 (업스트림)과 `i` 축 (인터벌)을 분리함으로써 1m·5m·1h 등 다양한 간격과 여러 태그 큐를 동시에 저장·검색 가능.
-* **캐시 채우기 규칙**: 노드는 `∀(u,i) : |C[u,i]| ≥ Pᵢ` 조건을 만족할 때에만 프로세싱 함수가 호출된다.
-* **타임스탬프 정렬 예시**: interval = 1 m, period = 10, 시스템 UTC = 10:10:30 ⇒ `f="t"` 슬롯에는 10:01 … 10:10(10개 캔들)이 저장된다.
-* **결측 처리**: 캔들 누락 시 `missing_flag` ↦ 재동기화 요청 또는 `on_missing` 정책(`skip`/`fail`) 적용.
-* **타임스탬프 버킷팅**: NodeCache는 타임스탬프 입력 전에 `timestamp - (timestamp % interval)` 값을 적용해 저장하며 gap 검출도 버킷 값에 기반한다.
-
-#### 설계 요구사항 요약
-
-1. **필수 `interval` 필드** — 모든 `Node` 메타 정의에 `interval`을 **필수 (primary key)** 로 포함한다. 예) `interval: 1m`, `5m`, `1h`. 정수(초)나 문자열 형식(`"1h"`, `"30m"`, `"45s"`) 모두 허용된다.
-2. **업스트림 데이터 캐시** — 3‑D 맵 대신 4‑D Tensor `C[u,i,p,f]` 구조를 사용한다. 축 정의는 위 표를 참조하며, 큐 인서트는 벡터 단위·만료는 FIFO pop으로 수행된다.
-3. **프로세싱 함수(Compute-Fn) 규약** — 노드의 계산 함수는 순수 함수로, `data_cache` 외부 상태를 읽거나 쓰지 않는다. 모든 `compute_fn`은 `NodeCache.view()`이 반환하는 **read-only CacheView** 한 개만을 인자로 받으며, I/O(큐 publish, DB write) 역시 금지.
-
-   ```python
-   import polars as pl
-
-   def fn(view) -> pl.DataFrame:
-           ...
-   ```
-4. **Period 충족 조건** — 노드 트리거 공식: `∀ u ∈ upstreams : len(view[u][interval]) ≥ period`.
-5. **시간축 정의** — 타임스탬프 인덱스 `t = floor(epoch / interval)` 로 정규화한다. 예) interval = 1 m, period = 10, 시스템 시각 10:10:30 → 요구 인덱스 10:01 … 10:10.
-6. **데이터 유효성 체크** — 삽입 시 Δt ≠ interval 이면 `missing_flag` 설정 후 재동기화 요청(`on_missing`).
-7. **설정 DSL 스케치** — YAML 예시:
-
-   ```yaml
-   nodes:
-     - id: rsi_1m
-       interval: 1m
-       period: 14
-       compute: ta.rsi
-     - id: corr_1h
-       interval: 1h
-       period: 10
-       upstream_query:
-         tags: ["ta-indicator"]
-       compute: stats.corr
-   ```
-
-8. **실행 흐름 분리** — ``Node.feed`` 는 데이터를 캐시에 저장만 하고,
-   필요한 데이터가 모이면 ``True`` 를 반환해 Runner 에게 계산을 위임한다.
-   이로써 ``Node`` 는 ``Runner`` 에 의존하지 않으므로 테스트가 한층 용이하다.
-
-#### 런타임 처리 절차
-
-```mermaid
-flowchart LR
-    subgraph UpstreamData
-        U1["Upstream Queue u₁<br/>(interval 1 m)"]
-        U2["Upstream Queue u₂<br/>(interval 5 m)"]
-    end
-    U1 -->|append| C["4‑D Cache C[u,i,p,f]"]
-    U2 -->|append| C
-    C -->|period Pᵢ satisfied?| FN[/"Processing&nbsp;Function<br/>fn(view)"/]
-    FN --> OUT["Node Output<br/>(→ downstream or queue)"]
-    classDef dim fill:#f8f8f8,stroke:#333,stroke-width:1px;
-    class C dim;
-```
-
-1. Gateway는 DAG 제출 시 각 노드에 대해 interval/period 세팅을 판단
-2. SDK는 지정된 upstream별로 CircularBuffer를 생성
-3. 큐로부터 FIFO 방식으로 데이터를 수신하며, period 범위 내에서 평균(mean), 표준편차(std), 이동 최소값(min), 상관계수 계산(corr), 사용자 정의 지표 연산 등 다양한 시계열 통계 처리를 수행
-
-#### 전략 설정 예시 (YAML)
-
-```yaml
-upstream_settings:
-  - interval: 60
-    period: 30
-  - interval: 300
-    period: 12
-```
-
-#### 설계 영감
-
-TimeScaleDB의 Continuous Aggregates 원리를 연산 캐시 계층에 적용하여, 정해진 시간 해상도에서 미리 정의된 집계 쿼리를 지속적으로 갱신하는 방식과 유사하게, QMTL에서도 interval 및 period에 따라 각 노드가 사용하는 데이터를 미리 캐시하고 업데이트하여 연산 효율성을 높이는 구조를 구현하였다. 특히 TimeScaleDB가 materialized view에 기반해 결과를 지속적으로 갱신하는 것처럼, QMTL은 각 전략 노드가 필요로 하는 데이터 범위를 미리 지정된 기간 동안 유지·갱신함으로써 연산 지연을 줄이고 처리 속도를 극대화한다. 이때 '지정된 기간'은 각 노드의 업스트림별로 설정된 `period × interval` 계산에 기반하여 결정되며, 사용자는 전략 구성 시 노드 단위로 별도의 period 값을 지정하거나, 시스템이 interval별로 제공하는 기본값 테이블에 따라 자동 보간된다. 또한 QMTL은 런타임 중 전략의 상태나 데이터 도달률에 따라 해당 기간의 설정을 제한 범위 내에서 동적으로 조정할 수 있는 기능도 제공하여, 네트워크나 데이터 품질 변화에 적응할 수 있는 유연성을 확보한다. 다만 QMTL은 데이터베이스 기반이 아닌 실시간 메시지 큐 기반으로 동작하며, View 대신 메모리 기반 캐시 구조와 사용자 정의 연산 엔진을 통해 처리된다는 점에서 구현 계층이 다르다. 이러한 차이에도 불구하고, 시간 기반 데이터 집계 성능을 소프트웨어 레벨에서 유사하게 재현하고자 하는 점에서 설계 철학은 구조적으로 유사하다고 볼 수 있다.
-
-#### Tag‑based Multi‑Upstream 큐 자동 매핑
-
-* **Tags 필드**: 각 노드는 하나 이상의 `tags` 배열을 가질 수 있으며, 이는 데이터 성격(예: `price`, `orderbook`, `flow`)이나 자산(`BTC`, `ETH`) 등을 표현한다.
-* **전략 작성 시 사용 방식**:
-
-  ```python
-  price_stream = StreamInput(
-            tags=["BTC", "price"],  # 다중 태그로 큐 자동 매핑
-            interval="60s",         # 1분 간격 데이터
-            period=30                 # 최소 30개 필요
-        )
-  ```
-* **큐 해석 규칙**
-
-  1. Gateway는 `(tags, interval)` 조합으로 DAG Manager에 질의하여 **전역 DAG에 존재하는 모든 토픽** 중 조건을 만족하는 큐 ID 집합을 가져온다.
-  2. SDK는 반환된 큐 리스트를 업스트림으로 등록하며, 필요 시 각 큐별로 독립된 CircularBuffer를 초기화한다.
-  3. 노드 실행 시 여러 큐를 **concatenate / align** 처리하여 하나의 시계열 데이터프레임으로 전달하거나, 사용자 정의 집계 함수를 통해 병합한다.
-* **장점**: 전략 코드는 자산(sym) 추가 시 태그만 확장하면 되므로 **동형 전략의 대량 배치**에 용이하며, 큐 이름 변경·증가에 대한 민감도가 낮다.
-
-### 3.2 운영 신뢰성과 결정성
-
-운영 신뢰성 제안, determinism 체크리스트, 관측·런북 연결은 [아키텍처 런타임 신뢰성](../reference/architecture_runtime_reliability.md)으로 분리한다. 본 문서는 런타임 튜닝 항목보다 서비스 경계와 불변식에 집중한다.
-
----
-
-## 4. 실행 모델 및 구성요소 역할
-
-### 4.1 월드 주도 실행 (World‑Driven)
-
-QMTL 실행은 월드(WorldService)의 결정에 의해 제어된다. Runner는 단일 진입점으로 실행되며, 호출자는 `world_id`만 제공한다. Runner/SDK는 자체적으로 실행 모드를 선택하지 않고, WS가 산출하는 결정(DecisionEnvelope)과 활성(ActivationEnvelope)을 따르며, 결정이 신선하지 않거나 활성 정보가 부재한 경우에는 compute‑only(주문 게이트 OFF)를 기본으로 한다.
-
-Warmup 규칙은 동일하다. 각 노드는 종속 업스트림 큐로부터 `period × interval` 데이터가 충족될 때까지 pre‑warmup 상태이며, 해당 조건 충족 이후에만 결과가 생성된다.
-
-핵심 동작 원칙:
-- 제출 시 `(world_id, strategy_id)` 바인딩(WSB)이 WorldService에 생성/보장된다.
-- 호출자는 `Runner.submit(strategy_cls, world=...)` 단일 진입점만 사용한다.
-- WS의 `effective_mode`는 내부 정책 결과이며, Runner는 이를 입력으로만 취급한다.
-- 활성 정보가 미상·만료 상태이거나 결정 TTL이 만료되면, Runner는 안전기본(compute‑only, 주문 게이트 OFF)로 유지한다.
-- 검증→프로모션(실전 활성화)은 WS의 히스테리시스·게이트 정책과 2‑Phase Apply에 의해 수행된다.
-
----
-
-### 4.2 구현 예시와 데이터 on-ramp
+### 4.4 구현 예시와 데이터 on-ramp
 
 전략 예시, Seamless on-ramp, TagQuery 예시, 교차 시장 예시는 [QMTL 아키텍처 예시](architecture_examples.md)로 분리한다. 월드 기반 데이터 wiring 계약은 [월드 데이터 preset 계약](../world/world_data_preset.md)에서 관리한다.
 
 ## 5. 구성요소 역할 및 기술 스택
 
-| 컴포넌트        | 기능                                   | 주 기술 스택                               |
-| ----------- | ------------------------------------ | ------------------------------------- |
-| SDK         | DAG 생성, 전략 코드 실행, 로컬 연산 병렬 처리        | Python 3.11, Ray, Pydantic            |
-| Gateway     | 상태 FSM, 전략 전이 로직, DAG diff 수행, 콜백 전송 | FastAPI, Redis, PostgreSQL, xstate-py |
-| DAG Manager | Neo4j 기반 전역 DAG 저장 및 증분 쿼리, 큐 생성 판단  | Neo4j 5.x, APOC, Kafka Admin Client   |
-| WorldService | 월드 정책/결정/활성 SSOT                         | FastAPI, Redis, PostgreSQL            |
-| Infra       | 메시지 중개 및 운영 관측 지표 수집                 | Redpanda, Prometheus, Grafana, MinIO  |
+| 컴포넌트 | 1차 책임 | 대표 adapter/기술 |
+| --- | --- | --- |
+| SDK / Runner | 사용자 facade, DAG 직렬화, 로컬 노드 실행; 정책·전역 SSOT는 소유하지 않음 | Python 3.11, Ray, Pydantic |
+| Gateway | 외부 제출 경계, 제출 workflow/FSM, 서비스 호출 조정, 이벤트 중계 | FastAPI, Redis, PostgreSQL, xstate-py |
+| DAG Manager | GSG·Queue metadata 권위, DAG diff, 큐 lifecycle 조정 | Neo4j 5.x, APOC, Kafka Admin Client |
+| WorldService | WVG, 월드 정책·결정·활성, 승격 lifecycle 권위 | FastAPI, Redis, PostgreSQL |
+| Infra / Adapters | 소유 모듈의 port를 구현하는 메시지·저장·실행·관측 메커니즘 | Redpanda, Prometheus, Grafana, MinIO |
 
 ---
 
-## Ownership Model
+### 5.1 상태 소유권과 복구
 
-- **SDK** — 로컬에서 DAG를 실행하고 결과를 캐시하지만 전역 상태는 소유하지 않는다.
-- **Gateway** — 제출 요청의 수명주기와 Redis 기반 FSM을 관리하나, 그래프·월드·큐의 SSOT는 아니다.
-- **DAG Manager** — 전역 ComputeNode와 Queue 메타데이터의 단일 소스이며 토픽 생성·GC를 전담한다.
-- **WorldService** — 월드/정책/결정/활성 상태의 소유자이며, 해당 변경을 ControlBus에 발행한다.
-- **Infra(Redpanda/Kafka)** — 데이터·컨트롤 평면 스트림의 영속성을 제공하는 커밋 로그 저장소.
+Durability는 stack 전체의 단일 등급이 아니다. 각 상태 소유 모듈은 권위 저장소,
+승인 전에 durable해야 하는 전이·산출물, 멱등성 키, projection/cache 재구축,
+재시작·reconciliation 후 보존할 결과를 자신의 계약으로 정의해야 한다. 저장 매체,
+WAL/AOF, 복제, broker 사용 여부는 adapter와 운영 조립이 선택한다. Adapter가 더 약한
+보장만 제공한다면 이를 명시하고, 필수 보장을 요구하는 유스케이스를 차단해야 한다.
 
----
+[런타임 조립과 워크플로 보장](runtime_composition.md)은 상태 소유자가 완료 단계별로 제시해야 하는 근거를 정의한다. 예를 들어 WorldService의 apply 완료만으로 실행 게이트 수렴을 판단할 수 없다. 미결정 사항은 [ACK와 순서 공백 복구 RFC](../design/ack_resync_rfc.md)에서 다룬다.
 
 ## 6. Commit-Log 경계
 
-QMTL은 **append-only commit log** 설계를 채택하여 모든 상태 변화를 재생 가능한 이벤트로 남긴다.
+QMTL은 서비스 경계를 넘는 중요 상태 전이를 **append-only commit log**에 남긴다.
+이 로그가 모든 모듈 상태의 SSOT라는 뜻은 아니다. 각 상태 소유자는 권위 저장소와
+log/projection의 관계, replay 또는 reconciliation 복구 절차를 자신의 계약으로 정의한다.
 
 1. 각 ComputeNode의 출력은 고유 Kafka 토픽(큐)에 append되어, 과거 데이터를 필요 시 재생(replay)할 수 있다.
 2. DAG Manager는 큐 생성/갱신과 `QueueUpdated`, `sentinel_weight`와 같은 컨트롤 이벤트를 ControlBus 토픽에 발행한다.
 3. Gateway는 전략 제출 이벤트를 `gateway.commitlog_topic`(기본값: `gateway.ingest`)에 기록한 뒤 Diff 결과를 처리하며, 처리 성공 후 Kafka consumer group 오프셋을 커밋해 최소 한 번(at-least-once) 처리 보장을 제공한다.
 4. WorldService의 활성/결정 이벤트는 ControlBus를 통해 발행되며, Gateway는 이를 구독해 SDK/클라이언트로 중계한다.
 
-이와 같은 로그 기반 설계는 서비스별 **소유권 경계**를 명확히 하며, 장애 발생 시 정확한 시점으로 상태를 복원할 수 있는 토대를 제공한다.
+이와 같은 로그 기반 설계는 서비스별 **소유권 경계**를 명확히 하며, 모듈이 선언한
+복구 의미를 구현하는 토대를 제공한다. 특정 broker나 저장소를 선택하는 것만으로
+복구·가용성 보장이 성립하지는 않는다.
 
 ---
 

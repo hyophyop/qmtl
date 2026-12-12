@@ -4,42 +4,34 @@ tags:
   - architecture
   - overview
 author: "QMTL 팀"
-last_modified: 2026-04-03
+last_modified: 2026-12-13
 ---
 
 {{ nav_links() }}
 
 # 아키텍처
 
-!!! abstract "요약"
-    QMTL 아키텍처 구성 요소를 한눈에 볼 수 있는 허브입니다. 아래 링크를 통해 각 모듈의 세부 설계를 살펴보세요.
+## 무엇을 확인하려는가
 
-핵심 QMTL 구성 요소에 대한 설계 문서를 모아둔 곳입니다.
+| 질문 | 기준 문서 |
+| --- | --- |
+| 사용자가 전략을 제출하고 결과를 받는 방법은? | [Core Loop 계약](../contracts/core_loop.md) · [월드 라이프사이클](../contracts/world_lifecycle.md) |
+| 어느 서비스가 상태를 소유하고 실행을 허용하는가? | [규범 아키텍처](architecture.md) · [용어집](glossary.md) |
+| 구현과 테스트 근거는 어디에 있는가? | [Concept ID별 구현 추적성](implementation_traceability.md) |
+| 다음 설계에서 무엇을 검증할 것인가? | [언어 중립 프레임워크와 시장별 실행기 제안](../design/README.md) |
+| 배포와 장애 대응은 어떻게 하는가? | [운영 문서](../operations/README.md) · [백엔드 빠른 시작](../operations/backend_quickstart.md#fast-start-validate-and-launch) |
+| 어느 문서를 수정해야 하는가? | [문서 관리 기준](documentation_system.md) |
 
-관련 용어는 [아키텍처 용어집](../architecture/glossary.md)에서 DecisionEnvelope, ActivationEnvelope, ControlBus,
-EventStreamDescriptor와 같은 표준 명칭을 확인할 수 있습니다.
+## 설계 판단과 조립
 
-## 문서 지도
+[설계 원칙](design_principles.md)을 적용할 때는 [기능 지도](capability_map.md)에서 필요한 기능을 찾고, [의미 타입](semantic_types.md)으로 허용되는 입력을 확인한다. [Decision Algebra](decision_algebra.md)는 판단 결과가 언제 주문 의도나 실행 명령으로 바뀌는지 설명한다.
 
-인접 계층:
+[런타임 조립과 워크플로 보장](runtime_composition.md)은 계획된 번들과 완료·복구 조건을 다룬다. 실제 지원 범위는 구현 추적표에서 확인한다. 구체적인 전략과 데이터 연결은 [아키텍처 예시](architecture_examples.md)에 있다.
 
-- [제품 계약](../contracts/README.md): 전략 작성자와 상위 클라이언트가 알아야 하는 최소 표면 계약.
-- [운영 문서](../operations/README.md): 승인, 배포, 관측, 롤백 등 운영 절차.
-
-### Overview
-- [아키텍처 개요](architecture.md): 시스템 상위 설계와 Core Loop 정렬.
-- [아키텍처 예시](architecture_examples.md): 규범 문서에서 분리한 전략/데이터 on-ramp 예시.
-- [아키텍처 용어집](glossary.md): DecisionEnvelope, ExecutionDomain 등 표준 용어.
-
-### Design foundations
-- [QMTL 문서 체계와 계층 분리](documentation_system.md): 규범, 제품 계약, 운영, 구현 상태를 분리하기 위한 문서 정보 구조.
-- [QMTL 설계 원칙](design_principles.md): 기능 추가와 변경 시 따라야 할 1급 규칙.
-- [QMTL Capability Map](capability_map.md): archetype이 아닌 capability 중심 구조.
-- [QMTL Semantic Types](semantic_types.md): legality와 격리 규칙을 위한 의미론적 타입.
-- [QMTL Decision Algebra](decision_algebra.md): 공통 decision family와 planner 경계.
-- [QMTL 구현 추적성](implementation_traceability.md): 규범 문서와 현재 코드/테스트 근거의 매핑.
+## 구성 요소별 계약
 
 ### Control plane
+- [Core Loop 자동화](core_loop_world_automation.md) — 캠페인과 승격 거버넌스.
 - [Gateway](gateway.md): 외부 단일 진입점, 프록시/캐시/스트림 중계.
 - [DAG Manager](dag-manager.md): 그래프/노드/큐 SSOT, Diff 및 큐 오케스트레이션.
 - [WorldService](worldservice.md): 월드 정책, 결정, 활성화, WVG SSOT.
@@ -60,7 +52,7 @@ EventStreamDescriptor와 같은 표준 명칭을 확인할 수 있습니다.
 ### Risk
 - [Risk Signal Hub](risk_signal_hub.md): 포트폴리오/리스크 스냅샷 SSOT.
 
-### Templates
+## 참고 자료
 
 ### Engineering notes
 - [SDK 레이어 가이드](../maintenance/engineering/sdk_layers.md): SDK 의존성 계층화 가이드.
@@ -69,30 +61,5 @@ EventStreamDescriptor와 같은 표준 명칭을 확인할 수 있습니다.
 
 ### Reference appendices
 - [아키텍처 런타임 신뢰성](../reference/architecture_runtime_reliability.md): determinism 체크리스트와 운영 신뢰성 보조 문서.
-
-## 아키텍처 계층 한눈에 보기
-
-QMTL 제어 플레인은 소수의 계층화된 서비스로 이루어져 있습니다. 각 계층은 하위 계층의 역할을 좁히고, 클라이언트와
-운영자에게 명확한 계약을 제공합니다.
-
-1. **Gateway** – SDK 및 자동화의 진입점. 클라이언트 요청을 정규화하고, 인증을 적용하며, 도메인 서비스로 라우팅합니다.
-2. **DAG Manager** – 오케스트레이션 DAG의 기준 시스템. 버전 계획 저장소, 의존성 해석, 실행 큐잉, 토픽 네임스페이스 정책을
-   책임집니다.
-3. **WorldService** – 도메인 정책 실행. 월드 상태, 활성화 윈도우, 전략-월드 바인딩을 관리합니다.
-4. **ControlBus** – Gateway, DAG Manager, 운영자 사이의 제어 신호를 전달하는 내부 이벤트 파이프라인입니다. SDK 소비자에게는
-   일반적으로 비공개입니다.
-5. **통합 계층** – 브로커리지, 거래소, 관측성 싱크에 대한 어댑터. 핵심 서비스를 수정하지 않고 기능을 확장합니다.
-
-각 구성 요소의 심층 다이어그램은 위 링크된 문서에서 확인하세요.
-
-## 운영 빠른 시작
-
-서비스 기동과 설정 검증 절차는 운영 문서에 정리되어 있습니다. 실습이 필요하다면 아래 링크를 통해 단계별 안내를 따라가세요.
-
-- [백엔드 빠른 시작](../operations/backend_quickstart.md#fast-start-validate-and-launch)
-- [Operations Config CLI](../operations/config-cli.md)
-- [Gateway 런타임 및 배포 프로필](../operations/gateway_runtime.md)
-- [DAG Manager 런타임 및 배포 프로필](../operations/dag_manager_runtime.md)
-- [ControlBus 운영 프로필 및 장애 대응](../operations/controlbus_operations.md)
 
 {{ nav_links() }}

@@ -2,7 +2,7 @@
 title: "Gateway Runtime and Deployment Profiles"
 tags: [operations, gateway, runtime]
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -12,6 +12,7 @@ last_modified: 2026-04-03
 ## Related Documents
 
 - [Gateway](../architecture/gateway.md)
+- [Runtime Composition and Workflow Guarantees](../architecture/runtime_composition.md)
 - [Backend Quickstart](backend_quickstart.md)
 - [Config CLI](config-cli.md)
 - [ControlBus/Queue Standards](controlbus_queue_standards.md)
@@ -26,12 +27,27 @@ This document captures Gateway runtime requirements, preflight checks, and incid
 
 ## Runtime Profiles
 
+Here, `profile` means the configuration type `DeploymentProfile(dev | prod)`: a
+deployment posture controlling dependency qualification, fail-fast behavior, and
+permitted fallbacks. It is not a strategy profile, ExecutionDomain, runtime topology,
+or user class, and it does not change Gateway semantics or authority. A future embedded
+composition must use the same ports rather than adding a separate `profile: local`.
+Selection and capability boundaries for planned service bundles are defined in
+[Runtime Composition and Workflow Guarantees](../architecture/runtime_composition.md).
+
 ### `profile: dev`
 
 - Allow an in-memory Redis shim when `gateway.redis_dsn` is empty.
 - Disable the ControlBus consumer when `gateway.controlbus_brokers` or `gateway.controlbus_topics` are empty.
 - Disable the Commit-Log writer/consumer when `gateway.commitlog_bootstrap` or `gateway.commitlog_topic` are empty.
 - If the WorldService proxy is disabled or unreachable, the submit path must remain on the safe fallback path.
+
+Dev fallback guarantee boundary:
+
+- In-memory Redis/FSM/cache state lasts only for the process lifetime and is lost on restart.
+- With ControlBus or Commit-Log disabled, event delivery and replay guarantees are absent.
+- Authoritative WorldService/DAG Manager state may be fetched again, but a submission workflow without a durable submission record must be resubmitted.
+- An instance using any of these fallbacks cannot claim durable completion, live/promotion eligibility, or production qualification.
 
 ### `profile: prod`
 

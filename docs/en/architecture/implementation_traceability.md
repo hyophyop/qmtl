@@ -4,7 +4,7 @@ tags:
   - architecture
   - traceability
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-08-10
 ---
 
 {{ nav_links() }}
@@ -24,6 +24,20 @@ back those rules.
 - `planned`: present in the normative docs, but not yet implemented
 - `partial`: has implementation and/or evidence, but is not yet complete as a first-class concept
 - `implemented`: has representative code and test evidence
+
+## Runtime composition status
+
+The bundle-manifest/config-validation boundary and workflow-stage/recovery conformance
+fixture in [Runtime Composition and Workflow Guarantees](runtime_composition.md) are
+`partial`. `qmtl/foundation/runtime_bundle.py` and
+`qmtl config validate --target composition` validate an explicit selection fail-closed,
+but the executable-manifest registry is intentionally empty.
+`tests/e2e/core_loop/test_workflow_conformance_contract.py` fixes the completion, retry,
+and recovery meaning but does not prove an actual service adapter conforms. Service bundles,
+the instance-scoped facade, lifecycle ownership, and actual adapter/recovery implementation
+remain planned. Current in-process or loopback test fixtures and dev fallbacks are not, by
+themselves, evidence of an implemented or operationally qualified local-lite,
+single-host-full, embedded, or restart-safe bundle.
 
 ## Tooling Mapping
 
@@ -51,6 +65,9 @@ traceability:
     source_doc: design_principles.md
     status: normative-only
   - concept_id: PRIN-PROFILES-ARE-EXAMPLES
+    source_doc: design_principles.md
+    status: normative-only
+  - concept_id: PRIN-RESPONSIBILITY-BEFORE-COMPOSITION
     source_doc: design_principles.md
     status: normative-only
 

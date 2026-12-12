@@ -4,7 +4,7 @@ tags:
   - architecture
   - design
 author: "QMTL Team"
-last_modified: 2026-03-06
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -136,7 +136,42 @@ Profiles such as `ML-driven MM`, `directional trend`, or `label research` are us
 for documentation and onboarding, but they are not first-class concepts that define
 core type boundaries or service contracts.
 
+Here, profile means **strategy profile**. Configuration `DeploymentProfile(dev | prod)`
+is a dependency-qualification posture, while `personal`/`institutional` are example
+composition bundles. Do not combine the three into one enum or mode hierarchy.
+
 The number of profiles may grow; the number of core rules should not.
+
+### 8. Responsibility Before Composition
+
+Concept ID: `PRIN-RESPONSIBILITY-BEFORE-COMPOSITION`
+
+QMTL defines semantics and responsibility before runtime topology or deployment
+profiles.
+
+- The domain layer owns value semantics, invariants, and authoritative state transitions.
+- The application layer owns use cases such as submit, evaluate, compute, and promote,
+  including their completion and failure conditions.
+- The ports/adapters layer implements those contracts through storage, transport, and
+  external-execution mechanisms.
+- The composition/operations layer owns adapter selection and process placement.
+
+Dependencies must point inward toward semantic contracts. Outer layers may strengthen
+availability, throughput, and operational guarantees, but they must not redefine
+authority, completion, or failure semantics.
+
+In particular, durability is not a global enum or a single stack grade. Each state
+owner defines its SSOT, durable record, projection/cache, and restart/reconciliation
+requirements. Adapters must declare which guarantees they satisfy and must not silently
+substitute for a stronger requirement. Explicitly weaker dev/test adapters are allowed,
+but use cases that require missing guarantees must fail closed or remain disabled.
+Names such as `personal` and `institutional` are example bundles of these contracts,
+not new execution modes or policy authorities.
+
+A planned runtime delivery bundle is a composition artifact applying this principle.
+It may declare selection, capability, and resource lifecycle, but it must not redefine
+the workflow owner's completion or failure semantics. The concrete contract lives in
+[Runtime Composition and Workflow Guarantees](runtime_composition.md).
 
 ## Design Review Checklist
 
@@ -147,6 +182,8 @@ When adding or changing a feature, review it in the following order:
 3. Can it compose with existing capabilities without adding a special case?
 4. If there is a restriction, can it be described semantically rather than by feature name?
 5. Does this feature extend the system by adding a contract, or by bending the Core?
+6. Is responsibility located with the layer that owns the semantics, or is deployment
+   composition redefining those semantics?
 
 If questions 3 and 4 repeatedly fail, adjust the capability boundaries or semantic
 contracts before changing the implementation.

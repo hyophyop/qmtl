@@ -2,7 +2,7 @@
 title: "DAG Manager Runtime and Deployment Profiles"
 tags: [operations, dagmanager, runtime]
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -12,6 +12,7 @@ last_modified: 2026-04-03
 ## Related Documents
 
 - [DAG Manager](../architecture/dag-manager.md)
+- [Runtime Composition and Workflow Guarantees](../architecture/runtime_composition.md)
 - [Backend Quickstart](backend_quickstart.md)
 - [Config CLI](config-cli.md)
 - [DAG Manager Compute Context Rollout](dagmanager_diff_context_rollout.md)
@@ -26,11 +27,26 @@ This document captures DAG Manager runtime requirements, Neo4j/Kafka/ControlBus 
 
 ## Runtime Profiles
 
+Here, `profile` means the configuration type `DeploymentProfile(dev | prod)`: a
+deployment posture controlling dependency qualification, fail-fast behavior, and
+permitted fallbacks. It is not a strategy profile, ExecutionDomain, runtime topology,
+or user class, and it does not change DAG Manager GSG/Queue authority. A future embedded
+composition must use the same ports rather than adding a separate `profile: local`.
+Selection and capability boundaries for planned service bundles are defined in
+[Runtime Composition and Workflow Guarantees](../architecture/runtime_composition.md).
+
 ### `profile: dev`
 
 - Allow an in-memory graph repository when `dagmanager.neo4j_dsn` is empty.
 - Allow in-memory queue/topic behavior when `dagmanager.kafka_dsn` is empty.
 - Disable queue-update publishing when `dagmanager.controlbus_dsn` or `dagmanager.controlbus_queue_topic` are empty.
+
+Dev fallback guarantee boundary:
+
+- In-memory graph/queue metadata lasts only for the process lifetime and is lost on restart.
+- With ControlBus publishing disabled, `QueueUpdated` fan-out and replay guarantees are absent.
+- Without a durable GSG or queue-lifecycle record, state must be rebuilt from the original submitted DAGs.
+- An instance using any of these fallbacks cannot claim durable completion, live/promotion eligibility, or production qualification.
 
 ### `profile: prod`
 

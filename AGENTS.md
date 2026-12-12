@@ -1,6 +1,6 @@
 ---
 scope: qmtl subtree
-last-reviewed: 2025-08-24
+last-reviewed: 2026-07-24
 canonical-guidelines: ../CONTRIBUTING.md
 ---
 
@@ -13,7 +13,8 @@ For general contribution and testing policies, see the repository root [AGENTS.m
 ## Environment
 
 - Manage the Python environment using **uv**. Install dependencies with
-  `uv pip install -e .[dev]` and build distributable wheels via `uv pip wheel .`.
+  `uv pip install -e .[dev]` and build distributable wheels via `uv pip wheel .`
+  (fallback: `uv build --wheel`).
 - When a task needs GitHub access (issues, PRs, metadata), use the `gh` CLI commands instead of manual web actions.
 - Before assuming external tools or services are unavailable, run a quick capability check for whichever CLI or API you plan to use (e.g., `gh auth status`, `aws sts get-caller-identity`, `docker info`). If the probe succeeds, leverage the tool immediately; if it fails, guide the user through re-auth or configuration and retry. Repeat this verification for each new session since tokens can expire or reset.
 
@@ -37,8 +38,15 @@ For general contribution and testing policies, see the repository root [AGENTS.m
 - Store documentation in the `docs/` directory with descriptive filenames.
 - Each Markdown file should start with a single `#` heading and use relative links to other docs.
 - Update `mkdocs.yml` navigation when adding or moving files.
-- Validate docs with `uv run mkdocs build` before committing. Ensure `mkdocs-macros-plugin`
+- Validate docs with `uv run mkdocs build --strict` before committing. Ensure `mkdocs-macros-plugin`
   and `mkdocs-breadcrumbs-plugin` are installed via `uv pip install -e .[dev]`.
+- When docs change architecture or runtime contracts, run `uv run python scripts/check_design_drift.py`
+  so docs ↔ code drift fails locally before CI.
+- For docs changes, run `uv run python scripts/check_docs_links.py` to catch broken links in the
+  canonical Korean doc set; the checker intentionally skips archived docs, non-default locales,
+  and pages listed in `not_in_nav`.
+- When changing mirrored Korean/English docs on shared surfaces, run
+  `uv run python scripts/check_i18n_core_parity.py` to catch core-loop parity drift before merge.
 - Diagrams: Use Mermaid fenced code blocks (```mermaid) for all diagrams. Avoid PlantUML/DOT or binary diagram files; prefer text-based Mermaid for reviewability and versioning.
 - When adding or modifying documentation utility scripts (e.g., `scripts/check_docs_links.py`),
   ensure that any new Python dependencies are reflected in both the developer installation
@@ -58,11 +66,17 @@ For general contribution and testing policies, see the repository root [AGENTS.m
 
 - **PR gate (mandatory):** Do not open a PR until the full local CI gate passes (same commands and flags as CI; no “close enough” substitutions).
   - Run: `bash scripts/run_ci_local.sh`
+  - Useful variants: `bash scripts/run_ci_local.sh --install` for a fresh dev environment, `bash scripts/run_ci_local.sh --no-fetch` to reuse the current fetch state, `bash scripts/run_ci_local.sh --base <ref>` to compare radon diff against a non-default base.
   - Required outcome: exit code 0 with all steps green. If anything fails, fix locally first (or open a **draft** PR with explicit failing step + logs).
   - CI parity rules: use Python 3.11 (CI), run with `uv`, and do not change flags (e.g., don’t add `-n auto`, don’t drop `-W error`, don’t skip preflight).
+  - The parity script starts with repository hygiene checks: `uv run --no-project --with ruff ruff check .`, `uv run --no-project --with deptry deptry qmtl`, `uv run --with mypy -m mypy`, and `uv run mkdocs build --strict`.
+  - The parity gate includes config/import-boundary checks before pytest: `uv run python scripts/lint_dsn_keys.py`, `uv run --with grimp python scripts/check_import_cycles.py --baseline scripts/import_cycles_baseline.json`, and `uv run --with grimp python scripts/check_sdk_layers.py`.
+  - The parity script also runs `bash scripts/package_smoke.sh`, `tests/e2e/world_smoke`, and `tests/e2e/core_loop`; treat those as part of the mandatory gate, not optional follow-up checks.
+  - Local parity artifacts land under `.artifacts/quality-gates/coverage/`, `.artifacts/quality-gates/security/`, `.artifacts/quality-gates/deadcode/`, and `.artifacts/uv-cache/`; inspect those paths before assuming a gate failure is nondeterministic.
 
 - **Fast iteration (optional):** You may run narrower/parallelized commands while developing, but they do not replace the PR gate run.
   - Example: `uv run -m pytest -n auto -q tests/unit -q` (or the specific test module you touched).
+  - Optional mutation drill: `bash scripts/run_mutation_pilot.sh` (or `bash scripts/run_mutation_pilot.sh --selector 'qmtl.runtime.pipeline*'`; add `--output-dir <dir>` to relocate report-only artifacts) when you need a deeper survivability check for a focused area.
   - If you need extra tooling (e.g., `pytest-xdist`), add it to the project’s dev dependencies (so CI and teammates match), rather than installing ad-hoc.
 
 ### Test Design Strategy
@@ -80,13 +94,18 @@ To prevent a single hanging test from blocking the entire suite, we run a fast
 "preflight" that auto‑fails long runners before the full test job:
 
 - Quick hang scan (no install step needed in CI/local):
-  - `PYTHONFAULTHANDLER=1 uv run --with pytest-timeout -m pytest -q --timeout=60 --timeout-method=thread --maxfail=1`
+  - `PYTHONFAULTHANDLER=1 uv run --with pytest-timeout -m pytest -q --timeout=60 --timeout-method=thread --maxfail=1 -k 'not slow'`
   - Rationale: `pytest-timeout` turns hangs into failures with a traceback; `faulthandler` ensures a stack dump is emitted.
 - Optional: collection sanity check to catch import‑time blocks early:
   - `uv run -m pytest --collect-only -q`
 - After preflight passes, run the CI-equivalent suite command:
   - `PYTHONPATH=qmtl/proto uv run pytest -p no:unraisableexception -W error -q tests`
   - (Optional for iteration only) `PYTHONPATH=qmtl/proto uv run pytest -p no:unraisableexception -W error -n auto -q tests`
+- Additional parity reproductions for common CI failures:
+  - Packaging smoke: `bash scripts/package_smoke.sh`
+  - WorldService smoke: `USE_INPROC_WS_STACK=1 WS_MODE=service uv run -m pytest -q tests/e2e/world_smoke -q`
+  - Core Loop contract suite: `CORE_LOOP_STACK_MODE=inproc uv run -m pytest -q tests/e2e/core_loop -q`
+- Quality-gate workflow note: `bandit` and `vulture` are report-only in `scripts/run_ci_local.sh`; review their artifacts under `.artifacts/quality-gates/`, but do not treat them as PR blockers unless the workflow is explicitly tightened.
 
 Guidance for authors:
 - If a test is expected to exceed 60s, add a per‑test timeout override: `@pytest.mark.timeout(180)`.

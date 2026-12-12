@@ -10,25 +10,20 @@ nav:
       - Overview: contracts/README.md
       - Core Loop Contract: contracts/core_loop.md
       - World Lifecycle Contract: contracts/world_lifecycle.md
-  - Maintenance:
-      - Linearity & Alpha Metrics Complexity Plan: maintenance/metrics/linearity_and_alpha_metrics_complexity.md
-      - Engineering Notes:
-          - SDK Layering: maintenance/engineering/sdk_layers.md
-          - Seamless Data Provider Modularization: maintenance/engineering/seamless_data_provider_modularity.md
-          - RPC Adapters Command/Facade Plan: maintenance/engineering/rpc_adapters.md
   - Architecture:
       - Overview: architecture/README.md
+      - Normative Architecture: architecture/architecture.md
+      - Implementation Traceability: architecture/implementation_traceability.md
+      - Runtime Composition & Workflow Guarantees: architecture/runtime_composition.md
       - Glossary: architecture/glossary.md
       - Design Foundations:
-          - Documentation System: architecture/documentation_system.md
           - Design Principles: architecture/design_principles.md
           - Capability Map: architecture/capability_map.md
           - Semantic Types: architecture/semantic_types.md
           - Decision Algebra: architecture/decision_algebra.md
-          - Implementation Traceability: architecture/implementation_traceability.md
-      - Architecture & World ID Flow: architecture/architecture.md
       - Architecture Examples: architecture/architecture_examples.md
       - Control Plane:
+          - Core Loop Automation: architecture/core_loop_world_automation.md
           - Gateway: architecture/gateway.md
           - DAG Manager: architecture/dag-manager.md
           - WorldService: architecture/worldservice.md
@@ -45,7 +40,19 @@ nav:
           - Lean Brokerage Model: architecture/lean_brokerage_model.md
       - Risk:
           - Risk Signal Hub: architecture/risk_signal_hub.md
-      - Core Loop Automation: architecture/core_loop_world_automation.md
+  - Design:
+      - Design Direction and Verification: design/README.md
+      - Labeling Contract: design/labeling_contract.md
+      - Control-Plane RFCs:
+          - ACK/Gap Resync RFC: design/ack_resync_rfc.md
+      - Icebox: design/icebox.md
+  - Maintenance:
+      - Documentation System: architecture/documentation_system.md
+      - Linearity & Alpha Metrics Complexity Plan: maintenance/metrics/linearity_and_alpha_metrics_complexity.md
+      - Engineering Notes:
+          - SDK Layering: maintenance/engineering/sdk_layers.md
+          - Seamless Data Provider Modularization: maintenance/engineering/seamless_data_provider_modularity.md
+          - RPC Adapters Command/Facade Plan: maintenance/engineering/rpc_adapters.md
   - Guides:
       - Overview: guides/README.md
       - SDK Tutorial & World ID: guides/sdk_tutorial.md
@@ -129,12 +136,6 @@ nav:
       - Release 0.1 Definition of Done: operations/release_0_1_definition_of_done.md
       - Release: operations/release.md
       - CI: operations/ci.md
-  - Design:
-      - Design Guide: design/README.md
-      - Labeling Contract: design/labeling_contract.md
-      - Control-Plane RFCs:
-          - ACK/Gap Resync RFC: design/ack_resync_rfc.md
-      - Icebox: design/icebox.md
   - Reference:
       - Overview: reference/README.md
       - FAQ: reference/faq.md
@@ -287,7 +288,11 @@ plugins:
             "Release 0.1 Definition of Done": "Release 0.1 완료 기준(DoD)"
             "Rebalancing Schema Coordination": "리밸런싱 스키마 조율"
             Design: 설계
-            "Design Guide": "설계 문서 안내"
+            "Design Direction and Verification": "설계 방향과 검증 계획"
+            "Normative Architecture": "규범 아키텍처"
+            "Runtime Composition & Workflow Guarantees": "런타임 조립과 워크플로 보장"
+            "Design Foundations": "설계 원칙과 의미 체계"
+            Maintenance: 유지보수
             "Control-Plane RFCs": "제어 플레인 RFC"
             QMTL UI: QMTL UI
             "World Validation Architecture": "World 검증 계층 설계"

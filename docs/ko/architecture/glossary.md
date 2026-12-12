@@ -2,7 +2,7 @@
 title: "아키텍처 용어집"
 tags: [architecture, glossary]
 author: "QMTL Team"
-last_modified: 2026-03-06
+last_modified: 2026-12-13
 ---
 
 {{ nav_links() }}
@@ -39,7 +39,12 @@ last_modified: 2026-03-06
 ## Capability / Semantic / Decision 용어
 
 - capability: QMTL 코어가 다루는 독립 기능 단위. 관측, 특징 추출, 라벨링, 추론, 의사결정, 실행 계획, 실행 상태, 위험/정책 등이 이에 속합니다. 전략 archetype은 capability 조합으로만 설명해야 합니다.
-- profile: capability 조합의 문서화된 예시. `directional`, `ML-driven MM` 같은 profile은 온보딩과 설명에는 유용하지만 코어 설계의 1급 축이 아닙니다.
+- strategy profile: capability 조합의 문서화된 예시. `directional`, `ML-driven MM` 같은 profile은 온보딩과 설명에는 유용하지만 코어 설계의 1급 축이 아닙니다. 배포 설정의 `profile`과 구분하기 위해 설계 문맥에서는 수식어를 붙입니다.
+- DeploymentProfile: `dev | prod` 배포 자세(posture). 의존성 검증, fail-fast, fallback 허용 수준을 정하지만 ExecutionDomain, 월드 정책, 런타임 토폴로지를 정하지 않습니다.
+- runtime topology: 논리적 서비스와 adapter를 프로세스·호스트에 배치하는 방식. 예: embedded, distributed. 토폴로지는 SSOT나 도메인 의미를 바꾸지 않습니다.
+- embedded topology: WorldService, Gateway, DAG Manager의 논리 계약을 같은 프로세스의 직접 port 호출로 조립하는 설계상 허용된 향후 토폴로지. Runner/SDK가 해당 권위를 우회하는 SDK-only 모드와 다르며, 현재 공식 bundle의 구현·운영 적격성을 뜻하지 않습니다.
+- composition bundle: topology, adapter, 운영 기본값을 검증된 조합으로 묶은 예시. `personal`과 `institutional`은 가능한 bundle 이름이며 코어 enum이나 정책 profile이 아닙니다.
+- runtime delivery bundle: 하나의 사용자 workflow를 같은 의미로 제공하기 위해 service placement, adapter, lifecycle, capability를 조립한 계획된 bundle. `local-lite`, `single-host-full`, `distributed`의 범위와 비주장은 [런타임 조립과 워크플로 보장](runtime_composition.md)을 따르며, DeploymentProfile이나 ExecutionDomain 값이 아닙니다.
 - CausalStream: 현재 시점까지의 정보만 포함한 스트림. live decision path와 inference 입력의 기본 타입입니다.
 - DelayedStream: 미래 정보 또는 사후 해석을 포함한 스트림. 학습/평가에는 사용할 수 있지만 live decision path에는 직접 연결할 수 없습니다.
 - ImmutableArtifact: 재현 가능한 읽기 전용 산출물. feature artifact, label artifact, dataset snapshot, trained model reference 등이 이에 속합니다.
@@ -56,7 +61,7 @@ last_modified: 2026-03-06
 ## 실행 도메인과 격리(Execution Domain & Isolation)
 
 - ExecutionDomain: 월드의 실행 컨텍스트. `backtest | dryrun | live | shadow` 중 하나이며, 게이팅/큐 라우팅/검증 범위를 좌우합니다.
-- 도메인 스코프 ComputeKey: DAG Manager/런타임에서 사용하는 내부 중복 제거/캐시 키: `ComputeKey = blake3(NodeHash ⊕ world_id ⊕ execution_domain ⊕ as_of ⊕ partition)`. NodeID는 월드 무관성을 유지하며, ComputeKey가 도메인/월드 격리를 보장합니다.
+- [ComputeKey](dag-manager.md)는 DAG Manager와 런타임이 계산 중복을 제거하고 캐시를 실행 문맥별로 격리하는 데 쓰는 키다. NodeID는 월드와 독립적이다.
 - EdgeOverride (WVG scope): World‑local reachability control per edge; used to disable cross‑domain paths (e.g., backtest graph → live queues) until policy‑driven enablement. Implemented by [`EdgeOverrideRepository`]({{ code_url('qmtl/services/worldservice/storage/edge_overrides.py#L13') }}) and surfaced via the WorldService [`/worlds/{world_id}/edges/overrides`]({{ code_url('qmtl/services/worldservice/routers/worlds.py#L109') }}) API.
 - 2‑Phase Apply: WorldService operation ensuring safe domain switches: `Freeze/Drain → Switch(domain) → Unfreeze`. Orders are gated OFF while `freeze=true`.
 - Feature Artifact: Immutable output of the Feature Plane identified by `(factor, interval, params, instrument, t, dataset_fingerprint)`. Shared read-only across ExecutionDomains.

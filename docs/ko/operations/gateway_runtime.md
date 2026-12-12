@@ -2,7 +2,7 @@
 title: "Gateway 런타임 및 배포 프로필"
 tags: [operations, gateway, runtime]
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -12,6 +12,7 @@ last_modified: 2026-04-03
 ## 관련 문서
 
 - [Gateway](../architecture/gateway.md)
+- [런타임 조립과 워크플로 보장](../architecture/runtime_composition.md)
 - [백엔드 퀵스타트](backend_quickstart.md)
 - [Config CLI](config-cli.md)
 - [ControlBus/큐 운영 표준](controlbus_queue_standards.md)
@@ -26,12 +27,26 @@ last_modified: 2026-04-03
 
 ## 런타임 프로필
 
+여기서 `profile`은 설정 타입 `DeploymentProfile(dev | prod)`이며 의존성 검증,
+fail-fast, fallback 허용 수준을 정하는 배포 자세다. strategy profile, ExecutionDomain,
+runtime topology, 사용자 유형이 아니며 Gateway의 의미·권한 계약을 바꾸지 않는다.
+향후 embedded 조립도 별도의 `profile: local`을 추가하지 않고 같은 port 계약을 사용해야 한다.
+계획된 service bundle의 선택과 capability 경계는
+[런타임 조립과 워크플로 보장](../architecture/runtime_composition.md)에서 관리한다.
+
 ### `profile: dev`
 
 - `gateway.redis_dsn`이 비어 있으면 인메모리 Redis shim을 허용한다.
 - `gateway.controlbus_brokers` 또는 `gateway.controlbus_topics`가 비어 있으면 ControlBus consumer를 비활성화한다.
 - `gateway.commitlog_bootstrap` 또는 `gateway.commitlog_topic`이 비어 있으면 Commit-Log writer/consumer를 비활성화한다.
 - WorldService 프록시가 비활성화되거나 도달 불가하면 submit 경로는 safe fallback에 머문다.
+
+Dev fallback의 보장 경계:
+
+- 인메모리 Redis/FSM/cache는 프로세스 수명 동안만 유지되며 재시작 시 유실된다.
+- ControlBus나 Commit-Log가 비활성화되면 해당 이벤트 전달·replay 보장은 제공되지 않는다.
+- WorldService/DAG Manager의 권위 상태는 다시 조회할 수 있지만, durable submission 기록이 없으면 제출 workflow 자체는 재제출해야 한다.
+- 위 fallback 중 하나라도 사용하는 인스턴스는 durable 완료, live/승격, prod 적격성을 주장할 수 없다.
 
 ### `profile: prod`
 

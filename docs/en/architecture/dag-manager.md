@@ -2,7 +2,7 @@
 title: "QMTL DAG Manager - Graph SSOT and Topic Orchestration"
 tags: []
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-12-13
 spec_version: v1.1
 ---
 
@@ -54,7 +54,7 @@ Additional references
 - The partitioning key derives from `partition_key(node_id, interval, bucket_ts, compute_key?)`. When `compute_key` is present it appends `#ck=<compute_key>`, and missing `interval`/`bucket_ts` are normalized to `0`. Gateway uses the merged Kafka message key  
   `"{partition_key(node_id, interval, bucket_ts, compute_key?)}:{input_window_hash}"`  
   so log compaction keeps a canonical record per execution key while retaining uniqueness per input window.
-- Consumers deduplicate with `(node_id, bucket_ts, input_window_hash, compute_key?)`.
+- Consumers MUST deduplicate with `(node_id, bucket_ts, input_window_hash, compute_key?)`.
 
 ---
 
@@ -124,9 +124,9 @@ Operator-facing initialize/export/rollback commands are maintained in [Neo4j Mig
 - **Schema compatibility:** Minor/patch-level schema changes keep `schema_compat_id` and therefore preserve `node_id`. Byte-level schema changes may be tracked in the optional `schema_hash` to drive buffering/recompute policies.
 
 ### 1.3-A NodeID/TagQuery Determinism Invariants and Observability Hooks
-- **Same spec → same NodeID:** `(node_type, interval, period, params_canon, dependencies_sorted, schema_compat_id, code_hash)` must yield a single NodeID regardless of upload order or world/domain.
+- **Same spec → same NodeID:** `(node_type, interval, period, params_canon, dependencies_sorted, schema_compat_id, code_hash)` MUST yield a single NodeID regardless of upload order or world/domain.
 - **World/domain exclusion:** `world_id`, `execution_domain`, `as_of`, and `partition` never enter the NodeID input. Execution/cache isolation belongs to `ComputeKey` (Sec.1.4) and `EvalKey`; do not conflate NodeID reuse with domain isolation.
-- **TagQuery rules:** NodeID inputs include only normalized `query_tags` (sorted, deduped), `match_mode`, and `interval`. The runtime-resolved upstream queue set travels via ControlBus → TagQueryManager and must never be hashed into NodeID.
+- **TagQuery rules:** NodeID inputs include only normalized `query_tags` (sorted, deduped), `match_mode`, and `interval`. The runtime-resolved upstream queue set travels via ControlBus → TagQueryManager and MUST NOT be hashed into NodeID.
 - **Schema/code boundary:** Only changes to `schema_compat_id` or `code_hash` produce a new NodeID. Minor/patch schema changes keep the same NodeID and are handled via buffering/validation paths.
 - **Input normalization:** Dependencies are sorted by NodeID, and parameters use fixed-precision, deterministic JSON serialization. Drop non-deterministic fields and display-only metadata before hashing.
 
@@ -137,36 +137,22 @@ Operator-facing initialize/export/rollback commands are maintained in [Neo4j Mig
 
 Follow-up implementation work for DAG Manager-side NodeID recompute drift/latency histograms and TagQuery spec-hash/resolved-cardinality metrics is tracked in issues `#1784` and `#1786`. The normative contract here remains valid even before those observability hooks land.
 
-### 1.4 VersionSentinel Layout
+### 1.4 Execution context and ComputeKey
 
-```
-(:VersionSentinel { 
-  version: "v1.2.3", 
-  commit_hash: "0xabc", 
-  traffic_weight: 0.2 
-})-[:HAS]->(:ComputeNode {...})
-```
+Reuse of a node identified by NodeID depends on the execution context.
+The [shared key function]({{ code_url('qmtl/foundation/common/compute_key.py') }}) serializes the node hash and [normalized context]({{ code_url('qmtl/foundation/common/compute_context.py') }}) in this order.
 
-Sentinels partition the graph so rollback can swap traffic by updating sentinel weights.
-
-### 1.5 ComputeKey (Domain-Scoped Execution Key)
-
-```
-ComputeKey = blake3(NodeHash + world_id + execution_domain + as_of + partition)
+```python
+payload = "\x1f".join((node_hash, world_id, execution_domain, as_of, partition)).encode("utf-8")
+compute_key = "blake3:" + blake3(payload).hexdigest()
 ```
 
-- `NodeHash` is the canonical hash backing NodeID (see Sec.1.3).
-- `world_id` scopes an execution to a world; `execution_domain in {backtest, dryrun, live, shadow}` separates compute surfaces.
-- `as_of` pins backtests to a data snapshot/commit to ensure deterministic replay.
-- `partition` optionally scopes tenants or portfolio partitions.
+- `world_id` and `execution_domain` isolate worlds and domains. `as_of` pins a dataset snapshot and optional `partition` separates tenants or portfolios. `dataset_fingerprint` is not a separate input to this key.
+- Gateway MUST supply `as_of` for backtests and dry runs. When missing, `ComputeContext.evaluate_safe_mode()` downgrades to compute-only and blocks reuse without generating a live sentinel.
+- NodeCache and computation deduplication MUST use ComputeKey. Cross-context reuse is forbidden. DAG Manager and the SDK MUST report `cross_context_cache_hit_total`, raise an alert when it exceeds zero and suspend promotion until resolved.
+- ComputeKey leaves NodeID and queue names unchanged. Production topic prefixes and ACLs follow the [execution domain isolation rules](architecture.md).
 
-Usage and enforcement:
-
-- NodeCache and any deduplication MUST key by `ComputeKey`. `node_id` alone is insufficient.
-- Cross-context cache hits (same `node_id`, different `world_id/execution_domain/as_of/partition`) are policy violations. Emit and alert on `cross_context_cache_hit_total`.
-- Queue names and NodeID stay stable; `ComputeKey` does not change topic naming. Operators MAY prefix broker-level topics (e.g. `{world_id}.{execution_domain}.<topic>`) to isolate traffic.
-- Instrumentation: both DAG Manager and SDK must emit `cross_context_cache_hit_total` and block promotions when the count is non-zero.
-- `as_of` MUST be present for backtests/dry-runs. Missing values cause `ComputeContext.evaluate_safe_mode()` to downgrade the request and forbid reuse without a live sentinel.
+[Key isolation tests]({{ code_url('tests/qmtl/foundation/common/test_compute_key_isolation.py') }}) check repeatability within a context and separation across contexts.
 
 ---
 

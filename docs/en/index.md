@@ -3,7 +3,7 @@ title: "QMTL Documentation"
 tags:
   - overview
 author: "QMTL Team"
-last_modified: 2025-12-02
+last_modified: 2026-12-13
 ---
 
 # QMTL Documentation
@@ -56,7 +56,10 @@ Welcome to the QMTL documentation hub.
 | Section | Description |
 |---------|-------------|
 | [Getting Started](getting-started/index.md) | Core concepts (Strategy, World, Stage), 10-min quickstart, dev workflow |
-| [Architecture](architecture/README.md) | System design, component specifications |
+| [Product contracts](contracts/README.md) | Submission and world lifecycle |
+| [Architecture](architecture/README.md) | Principles and component contracts |
+| [Implementation traceability](architecture/implementation_traceability.md) | Status, code and test evidence by concept |
+| [Design direction](design/README.md) | Proposals under review and verification order |
 | [Guides](guides/README.md) | Step-by-step tutorials |
 | [Reference](reference/README.md) | APIs, schemas, configuration details |
 | [Operations](operations/README.md) | Deployment, monitoring, troubleshooting |

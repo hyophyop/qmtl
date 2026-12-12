@@ -266,13 +266,12 @@ qmtl config --help
 
 | 문서 | 설명 |
 |------|------|
-| [Architecture](docs/en/architecture/architecture.md) | 시스템 설계 상세 |
-| [Core Loop](docs/en/architecture/core_loop_world_automation.md) | Core Loop 자동화 |
-| [SDK Tutorial](docs/en/guides/sdk_tutorial.md) | SDK 사용 가이드 |
-| [Backend Quickstart](docs/en/operations/backend_quickstart.md) | 서비스 구동 가이드 |
-| [Gateway](docs/en/architecture/gateway.md) | Gateway 명세 |
-| [WorldService](docs/en/architecture/worldservice.md) | WorldService 명세 |
-| [DAG Manager](docs/en/architecture/dag-manager.md) | DAG Manager 명세 |
+| [아키텍처 지도](docs/ko/architecture/README.md) | 설계 원칙, 서비스 경계와 구성 요소별 계약 |
+| [설계 방향과 검증 계획](docs/ko/design/README.md) | 언어 중립 프레임워크와 시장별 실행기 제안 |
+| [구현 추적성](docs/ko/architecture/implementation_traceability.md) | Concept ID별 구현 상태와 테스트 근거 |
+| [Core Loop 계약](docs/ko/contracts/core_loop.md) | 전략 제출과 결과 |
+| [SDK 튜토리얼](docs/ko/guides/sdk_tutorial.md) | SDK 사용 가이드 |
+| [백엔드 빠른 시작](docs/ko/operations/backend_quickstart.md) | 서비스 구동 가이드 |
 
 ### i18n
 

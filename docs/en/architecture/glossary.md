@@ -2,7 +2,7 @@
 title: "Architecture Glossary"
 tags: [architecture, glossary]
 author: "QMTL Team"
-last_modified: 2026-03-06
+last_modified: 2026-12-13
 ---
 
 {{ nav_links() }}
@@ -39,7 +39,12 @@ last_modified: 2026-03-06
 ## Capability / Semantic / Decision Terms
 
 - capability: An independent functional unit in the QMTL Core. Observation, feature extraction, labeling, inference, decision, execution planning, execution state, and risk/policy belong here. Strategy archetypes should be explained only as compositions of capabilities.
-- profile: A documented example of capability composition. Profiles such as `directional` or `ML-driven MM` are useful for explanation and onboarding, but are not first-class axes of the Core design.
+- strategy profile: A documented example of capability composition. Profiles such as `directional` or `ML-driven MM` are useful for explanation and onboarding, but are not first-class axes of the Core design. Use the qualifier in design contexts to distinguish this term from configuration `profile`.
+- DeploymentProfile: The `dev | prod` deployment posture. It controls dependency qualification, fail-fast behavior, and permitted fallbacks; it does not select ExecutionDomain, world policy, or runtime topology.
+- runtime topology: Placement of logical services and adapters across processes and hosts, such as embedded or distributed. Topology does not change SSOT ownership or domain semantics.
+- embedded topology: A future topology permitted by the design that composes the logical WorldService, Gateway, and DAG Manager contracts through direct in-process port calls. It is distinct from an SDK-only mode that bypasses those authorities and does not imply a currently implemented or operationally qualified bundle.
+- composition bundle: A verified combination of topology, adapters, and operational defaults. `personal` and `institutional` are possible bundle names, not Core enums or policy profiles.
+- runtime delivery bundle: A planned bundle that composes service placement, adapters, lifecycle, and capabilities to offer one user workflow with the same meaning. The scope and non-claims of `local-lite`, `single-host-full`, and `distributed` are defined in [Runtime Composition and Workflow Guarantees](runtime_composition.md); they are not DeploymentProfile or ExecutionDomain values.
 - CausalStream: A stream containing only information available up to the current point in time. This is the default input type for live decision paths and inference.
 - DelayedStream: A stream containing future information or ex-post interpretation. It may be used for training and evaluation, but it must not directly feed live decision paths.
 - ImmutableArtifact: A reproducible, read-only output such as a feature artifact, label artifact, dataset snapshot, or trained model reference.
@@ -56,7 +61,7 @@ last_modified: 2026-03-06
 ## Execution Domain & Isolation
 
 - ExecutionDomain: Compute/run context of a world. One of `backtest | dryrun | live | shadow`. Drives gating, queue routing, and validation scope.
-- Domain-Scoped ComputeKey: Internal dedup/cache key used by DAG Manager and runtimes: `ComputeKey = blake3(NodeHash + world_id + execution_domain + as_of + partition)`. NodeID remains world-agnostic; ComputeKey enforces cross-domain/world isolation.
+- [ComputeKey](dag-manager.md) scopes computation deduplication and caches to an execution context in DAG Manager and the runtime. NodeID remains independent of the world.
 - EdgeOverride (WVG scope): World-local reachability control per edge; used to disable cross-domain paths (e.g., backtest graph -> live queues) until policy-driven enablement. Implemented by [`EdgeOverrideRepository`]({{ code_url('qmtl/services/worldservice/storage/edge_overrides.py#L13') }}) and surfaced via the WorldService [`/worlds/{world_id}/edges/overrides`]({{ code_url('qmtl/services/worldservice/routers/worlds.py#L109') }}) API.
 - 2-Phase Apply: WorldService operation ensuring safe domain switches: `Freeze/Drain -> Switch(domain) -> Unfreeze`. Orders are gated OFF while `freeze=true`.
 - Feature Artifact: Immutable output of the Feature Plane identified by `(factor, interval, params, instrument, t, dataset_fingerprint)`. Shared read-only across ExecutionDomains.

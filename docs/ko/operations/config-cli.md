@@ -2,7 +2,7 @@
 title: "Config CLI"
 tags: [cli, config, operations]
 author: "QMTL Team"
-last_modified: 2025-10-12
+last_modified: 2026-08-10
 ---
 
 {{ nav_links() }}
@@ -35,6 +35,30 @@ dagmanager:
 ```
 
 경고는 건너뛴 검사나 폴백을 의미합니다. `ERROR` 가 하나라도 있으면 종료 코드 1로 종료되어 CI/CD에서 빠르게 실패를 감지할 수 있습니다. 요청한 섹션(예: `dagmanager`)이 구성에서 누락되면 CLI는 설명 메시지를 출력하고 어떤 검증도 실행하지 않은 채 종료 코드 2로 종료합니다.
+
+## 조립 bundle 선택 검증
+
+`composition` section은 기존 서비스 설정에 선택 사항이다. 이 section을 명시한 경우에만
+다음처럼 selection 자체를 별도로 검증할 수 있다.
+
+```yaml
+profile: dev
+composition:
+  bundle: local-lite
+  required_capabilities:
+    - submission.idempotency
+  requested_actions:
+    - strategy.submit
+```
+
+```bash
+uv run qmtl config validate --config qmtl.yml --target composition
+```
+
+이 검사는 서비스를 시작하거나 약한 설정으로 전환하지 않는다. 현재 executable manifest
+registry는 의도적으로 비어 있으므로, 위 명령은 어떤 bundle 이름에도 오류를 반환한다. 이는
+local-lite가 이미 제공된 것처럼 보이게 하지 않기 위한 fail-closed 결과다. `profile: local`을
+추가하거나 `composition` 아래에 ExecutionDomain을 넣어 이를 우회해서는 안 된다.
 
 ## 실행 순서
 

@@ -2,7 +2,7 @@
 title: "QMTL DAG Manager — 그래프 SSOT와 토픽 오케스트레이션"
 tags: []
 author: "QMTL Team"
-last_modified: 2026-04-03
+last_modified: 2026-12-13
 spec_version: v1.1
 ---
 
@@ -148,25 +148,22 @@ CREATE INDEX compute_buffering_since IF NOT EXISTS FOR (c:ComputeNode) ON (c.buf
 
 NodeID 재계산 드리프트/지연(히스토그램) 및 TagQuery 스펙 해시/해결 큐 카디널리티 메트릭의 추가 구현은 이슈 `#1784`, `#1786`에서 추적한다. 현재 규범 계약은 이 관측 훅의 존재 여부와 무관하게 유효하다.
 
-### 1.4 도메인 범위 ComputeKey (신규)
+### 1.4 실행 문맥과 ComputeKey
 
-- 배경: NodeID는 설계상 전역이며 월드에 무관합니다. 캐시 및 런타임 중복 제거에서 월드/도메인 간 재사용이 실수로 발생하지 않도록, 실행/캐싱에는 별도의 ComputeKey를 사용합니다.
-- 정의:
+NodeID로 식별한 노드를 다시 계산해야 하는지는 실행 문맥에 달려 있다.
+[공통 키 함수]({{ code_url('qmtl/foundation/common/compute_key.py') }})는 노드 해시와 [정규화한 문맥]({{ code_url('qmtl/foundation/common/compute_context.py') }})을 다음 순서로 직렬화한다.
 
-  `ComputeKey = blake3(NodeHash ⊕ world_id ⊕ execution_domain ⊕ as_of ⊕ partition)`
+```python
+payload = "\x1f".join((node_hash, world_id, execution_domain, as_of, partition)).encode("utf-8")
+compute_key = "blake3:" + blake3(payload).hexdigest()
+```
 
-  - `NodeHash`는 NodeID(§1.3)가 사용하는 정준 해시입니다.
-  - `world_id`는 실행 범위를 특정 월드로 한정합니다. `execution_domain ∈ {backtest,dryrun,live,shadow}`는 백테스트/라이브 분리를 보장합니다.
-  - `as_of`는 백테스트를 특정 데이터셋 스냅샷/커밋에 묶으며, 결정적 재현을 위해 필요합니다.
-  - `partition`은 멀티 테넌시 또는 전략/포트폴리오 파티션을 위해 선택적으로 사용됩니다.
-- 사용:
-  - NodeCache 및 모든 계산 중복 제거는 반드시 `node_id`만이 아니라 `ComputeKey`를 키로 사용해야 합니다.
-  - 교차 컨텍스트 캐시 히트(동일 `node_id`이지만 `(world_id|execution_domain|as_of|partition)`가 다른 경우)는 위반으로 간주해야 하며, 메트릭 `cross_context_cache_hit_total`로 보고하고 정책에 의해 차단해야 합니다(SLO: 0).
-  - 큐 토픽과 NodeID는 변경되지 않습니다. ComputeKey는 토픽 명명에 영향을 주지 않습니다. 운영자는 운영적 격리를 위해 브로커 수준에서 네임스페이스 프리픽스 `{world_id}.{execution_domain}.<topic>`를 추가로 도입할 수 있습니다(WorldService 문서 참조).
-  - 계측: DAG Manager와 SDK는 `cross_context_cache_hit_total`을 반드시 내보내야 하며, 값이 0 초과일 경우(치명) 경보를 발송합니다. 해소될 때까지 프로모션 워크플로우는 중단해야 합니다.
-  - 완전성: `as_of`는 백테스트/드라이런에서 반드시 비어 있지 않아야 합니다. 이 값은 Gateway가 제공합니다. 값이 없으면 공유 헬퍼 `ComputeContext.evaluate_safe_mode()`(경로: `qmtl/foundation/common/compute_context.py`)가 요청을 compute-only/백테스트 도메인으로 강등하고, 세이프 모드 플래그를 전환하며, 'live' 센티널을 절대 생성하지 않은 채 재사용을 차단합니다.
+- `world_id`와 `execution_domain`은 월드와 실행 도메인을 격리한다. `as_of`는 데이터 스냅샷을 고정하고 선택적인 `partition`은 테넌트나 포트폴리오를 구분한다. `dataset_fingerprint`는 이 키의 독립 입력이 아니다.
+- Gateway는 백테스트와 드라이런에 `as_of`를 제공해야 한다. 누락 시 `ComputeContext.evaluate_safe_mode()`는 compute-only로 강등하고 재사용을 차단한다. 이때 live 센티널을 만들지 않는다.
+- NodeCache와 계산 중복 제거에는 반드시 ComputeKey를 사용한다. 다른 문맥의 캐시를 재사용하면 안 된다. DAG Manager와 SDK는 `cross_context_cache_hit_total`을 보고하고 값이 0을 넘으면 경보를 발령해 해소될 때까지 승격을 중단한다.
+- ComputeKey는 NodeID와 큐 이름을 바꾸지 않는다. 프로덕션 토픽 접두사와 ACL은 [실행 도메인 격리 규칙](architecture.md)에 따른다.
 
-참고: 이 설계는 NodeID의 안정성을 유지하면서, 월드와 도메인 전반에 걸친 강력한 실행 격리를 제공합니다.
+[키 격리 테스트]({{ code_url('tests/qmtl/foundation/common/test_compute_key_isolation.py') }})는 동일한 문맥에서의 재현성과 문맥별 키 분리를 확인한다.
 
 ---
 

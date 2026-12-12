@@ -4,7 +4,7 @@ tags:
   - architecture
   - traceability
 author: "QMTL 팀"
-last_modified: 2026-04-03
+last_modified: 2026-08-10
 ---
 
 {{ nav_links() }}
@@ -23,6 +23,18 @@ last_modified: 2026-04-03
 - `planned`: 규범 문서에는 있으나 아직 구현을 시작하지 않은 항목
 - `partial`: 일부 구현과 검증 근거가 있으나 1급 개념으로 완결되지 않은 항목
 - `implemented`: 대표 코드와 테스트 근거가 존재하는 항목
+
+## Runtime composition 상태
+
+[런타임 조립과 워크플로 보장](runtime_composition.md)의 bundle manifest/config validation
+경계와 workflow stage/recovery conformance fixture는 `partial` 상태다.
+`qmtl/foundation/runtime_bundle.py`와 `qmtl config validate --target composition`은
+명시적 선택을 fail-closed로 검증하지만, executable manifest registry는 의도적으로 비어 있다.
+`tests/e2e/core_loop/test_workflow_conformance_contract.py`은 completion/retry/recovery
+의미를 고정하지만 실제 서비스 adapter의 conformance를 증명하지는 않는다. service bundle,
+instance-scoped façade, lifecycle ownership과 실제 adapter/recovery 구현은 여전히 계획 상태다.
+현재 in-process 또는 loopback 기반 test fixture와 dev fallback은 그 자체로 local-lite,
+single-host-full, embedded, restart-safe bundle의 구현·운영 적격성 증거가 아니다.
 
 ## 도구용 매핑
 
@@ -49,6 +61,9 @@ traceability:
     source_doc: design_principles.md
     status: normative-only
   - concept_id: PRIN-PROFILES-ARE-EXAMPLES
+    source_doc: design_principles.md
+    status: normative-only
+  - concept_id: PRIN-RESPONSIBILITY-BEFORE-COMPOSITION
     source_doc: design_principles.md
     status: normative-only
 

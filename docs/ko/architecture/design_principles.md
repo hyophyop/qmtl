@@ -4,7 +4,7 @@ tags:
   - architecture
   - design
 author: "QMTL 팀"
-last_modified: 2026-03-06
+last_modified: 2026-08-07
 ---
 
 {{ nav_links() }}
@@ -134,7 +134,37 @@ Concept ID: `PRIN-PROFILES-ARE-EXAMPLES`
 문서화와 온보딩을 위한 예시일 뿐,
 코어 타입 체계나 서비스 경계를 규정하는 1급 개념이 아니다.
 
+이 문맥의 profile은 **strategy profile**이다. 설정의 `DeploymentProfile(dev | prod)`은
+의존성 검증 자세이고, `personal`/`institutional`은 composition bundle 예시다.
+셋을 하나의 enum이나 모드 계층으로 합치지 않는다.
+
 Profile이 늘어나도 코어 규칙은 늘어나지 않아야 한다.
+
+### 8. Responsibility Before Composition
+
+Concept ID: `PRIN-RESPONSIBILITY-BEFORE-COMPOSITION`
+
+QMTL의 의미와 책임은 런타임 토폴로지나 배포 profile보다 먼저 정의한다.
+
+- 도메인 계층은 값의 의미, 불변식, 권한 있는 상태 전이를 소유한다.
+- 애플리케이션 계층은 제출·평가·계산·승격 같은 유스케이스와 그 완료·실패 조건을 소유한다.
+- port/adapter 계층은 저장, 전송, 외부 실행 메커니즘으로 위 계약을 구현한다.
+- composition/operations 계층은 adapter 선택과 프로세스 배치를 소유한다.
+
+의존성은 안쪽의 의미 계약을 향해야 한다. 바깥 계층은 가용성·처리량·운영 보장을
+강화할 수 있지만 권한, 완료 조건, 실패 의미를 다시 정의할 수 없다.
+
+특히 durability를 전역 enum이나 단일 stack 등급으로 모델링하지 않는다. 각 상태 소유자는
+자신의 SSOT, 영속 기록, projection/cache, 재시작·reconciliation 요구사항을 정의한다.
+Adapter는 충족하는 보장을 명시해야 하며, 요구사항보다 약한 adapter를 조용히 대체할 수 없다.
+명시적으로 약한 dev/test adapter는 사용할 수 있지만, 그 보장이 필요한 유스케이스는
+fail-closed 하거나 비활성화해야 한다. `personal`이나 `institutional` 같은 이름은 이 계약들을
+조립한 예시 bundle일 뿐, 새 실행 모드나 정책 권위자가 아니다.
+
+계획된 runtime delivery bundle은 이 원칙을 적용한 composition artifact다. bundle이
+선택·capability·resource lifecycle을 선언할 수는 있어도 workflow 소유자의 완료·실패
+의미를 다시 정의할 수 없으며, 구체적 계약은
+[런타임 조립과 워크플로 보장](runtime_composition.md)에서 관리한다.
 
 ## 설계 판단 체크리스트
 
@@ -145,6 +175,7 @@ Profile이 늘어나도 코어 규칙은 늘어나지 않아야 한다.
 3. 기존 capability와 조합될 때 새 특례 없이 설명되는가?
 4. 금지 규칙이 있다면 feature 이름이 아니라 의미론으로 기술되는가?
 5. 새 기능은 기존 코어를 바꾸는가, 아니면 새 contract를 추가하는가?
+6. 책임이 의미를 소유하는 계층에 놓였는가, 아니면 배포 조립이 의미를 다시 정의하는가?
 
 위 질문 중 3번과 4번에 반복적으로 실패하면,
 구현보다 capability 경계와 semantic contract를 먼저 수정한다.
