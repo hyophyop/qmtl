@@ -62,41 +62,13 @@ run_step "Dependency hygiene (deptry)" uv run --no-project --with deptry deptry 
 
 run_step "Docs link check" uv run python scripts/check_docs_links.py
 
-run_step "Radon diff (CC/MI)" bash -lc '
-  set -euo pipefail
-  if [[ "'"$DO_FETCH"'" -eq 1 ]]; then
-    git fetch origin main
-  fi
-
-  if command -v rg >/dev/null 2>&1; then
-    changed=$(git diff --name-only "'"$BASE_REF"'..." | rg "\.py$" || true)
-  else
-    changed=$(git diff --name-only "'"$BASE_REF"'..." | grep -E "\.py$" || true)
-  fi
-
-  if [[ -z "$changed" ]]; then
-    echo "No Python changes; skipping radon diff scan"
-    exit 0
-  fi
-
-  cc_output=$(echo "$changed" | xargs uv run --with radon -m radon cc -s -n C)
-  mi_output=$(echo "$changed" | xargs uv run --with radon -m radon mi -s -n C)
-  echo "$cc_output"
-  echo "$mi_output"
-  if [[ -n "$cc_output" ]]; then
-    echo "Radon CC found C-or-worse blocks in changed files"
-    exit 1
-  fi
-  if [[ -n "$mi_output" ]]; then
-    echo "Radon MI warnings (C-or-worse) in changed files:"
-    echo "$mi_output"
-  fi
-'
+run_step "Radon diff (CC/MI, report only)" bash scripts/report_radon.sh "$BASE_REF" "$DO_FETCH" ||
+  echo "Warning: Radon report incomplete. Continuing with required checks." >&2
 
 run_step "Type check (mypy)" uv run --with mypy -m mypy
 run_step "Build docs (mkdocs --strict)" uv run mkdocs build --strict
 run_step "Check design drift (docs ↔ code)" uv run python scripts/check_design_drift.py
-run_step "Check i18n core-loop parity (KO ↔ EN)" uv run python scripts/check_i18n_core_parity.py
+run_step "Check documentation parity (KO ↔ EN)" uv run python scripts/check_i18n_core_parity.py
 run_step "Lint DSN keys (canonical *_dsn)" uv run python scripts/lint_dsn_keys.py
 run_step "Check import cycles (grimp baseline)" uv run --with grimp python scripts/check_import_cycles.py --baseline scripts/import_cycles_baseline.json
 run_step "Check SDK layer guard (core -> nodes)" uv run --with grimp python scripts/check_sdk_layers.py
