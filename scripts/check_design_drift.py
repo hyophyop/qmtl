@@ -25,19 +25,16 @@ import os
 import re
 from pathlib import Path
 
+import yaml
+
+if __name__ == "__main__" and not __package__:
+    import check_docs_links as links
+else:
+    from scripts import check_docs_links as links
+
+
 ROOT = Path(__file__).resolve().parents[1]
 TRACEABILITY_DOC_STEM = "implementation_traceability"
-TRACEABILITY_SOURCE_DOCS = (
-    ("architecture", "design_principles"),
-    ("architecture", "capability_map"),
-    ("architecture", "semantic_types"),
-    ("architecture", "decision_algebra"),
-    ("contracts", "core_loop"),
-    ("contracts", "world_lifecycle"),
-    ("architecture", "core_loop_world_automation"),
-    ("architecture", "rebalancing_contract"),
-)
-TRACEABILITY_SOURCE_STEMS = tuple(stem for _, stem in TRACEABILITY_SOURCE_DOCS)
 VALID_TRACEABILITY_STATUSES = {
     "normative-only",
     "planned",
@@ -46,86 +43,21 @@ VALID_TRACEABILITY_STATUSES = {
 }
 
 
-def _find_i18n_config(plugins: object) -> dict[str, object] | None:
-    if not isinstance(plugins, list):
-        return None
-    for entry in plugins:
-        if not (isinstance(entry, dict) and "i18n" in entry):
-            continue
-        i18n_cfg = entry.get("i18n")
-        if isinstance(i18n_cfg, dict):
-            return i18n_cfg
-        return None
-    return None
-
-
-def _parse_i18n_languages(
-    languages: object, *, fallback_default: str
-) -> tuple[set[str], str]:
-    locales: set[str] = set()
-    default_locale = fallback_default
-    if not isinstance(languages, list):
-        return locales, default_locale
-
-    for lang in languages:
-        if not isinstance(lang, dict):
-            continue
-        loc = lang.get("locale")
-        if not loc:
-            continue
-        locale = str(loc)
-        locales.add(locale)
-        if lang.get("default") is True:
-            default_locale = locale
-    return locales, default_locale
-
-
-def _load_i18n_locales(root: Path) -> tuple[set[str], str, str | None]:
-    """Return (configured_locales, default_locale, parse_error)."""
-    mkdocs_path = root / "mkdocs.yml"
-    fallback: tuple[set[str], str, str | None] = (set(), "ko", None)
-    try:
-        import yaml  # type: ignore
-
-        data = yaml.safe_load(mkdocs_path.read_text(encoding="utf-8")) or {}
-    except Exception as exc:
-        return set(), "ko", f"Failed to parse mkdocs.yml i18n configuration: {exc}"
-
-    if not isinstance(data, dict):
-        return fallback
-    i18n_cfg = _find_i18n_config(data.get("plugins", []) or [])
-    if i18n_cfg is None:
-        return fallback
-    locales, default_locale = _parse_i18n_languages(
-        i18n_cfg.get("languages", []) or [], fallback_default="ko"
-    )
-    return locales, default_locale, None
-
-
 def _required_arch_locales(root: Path) -> tuple[tuple[str, ...], bool, str | None]:
-    """Return required locales, i18n flag, and optional parse error."""
-    locales, default_locale, parse_error = _load_i18n_locales(root)
+    """Use the same locale pair as the link and translation checks."""
+    try:
+        locales, default = links.load_i18n_locales(root)
+    except (OSError, yaml.YAMLError) as exc:
+        return (), False, f"Failed to parse mkdocs.yml i18n configuration: {exc}"
     if locales:
-        required: list[str] = [default_locale]
-        if "en" not in required:
-            required.append("en")
-        # Preserve insertion order and remove duplicates.
-        return tuple(dict.fromkeys(required)), True, parse_error
-    return ("legacy",), False, parse_error
+        return links.mirror_locales(default), True, None
+    return ("default",), False, None
 
 
 def _architecture_dir(root: Path, locale: str, *, i18n_enabled: bool) -> Path:
     if i18n_enabled:
         return root / "docs" / locale / "architecture"
     return root / "docs" / "architecture"
-
-
-def _docs_section_dir(
-    root: Path, locale: str, section: str, *, i18n_enabled: bool
-) -> Path:
-    if i18n_enabled:
-        return root / "docs" / locale / section
-    return root / "docs" / section
 
 
 def _read_front_matter(path: Path) -> dict[str, str]:
@@ -164,15 +96,12 @@ def _collect_normative_concepts(
 
     for locale, docs_by_stem in locale_docs.items():
         concepts: dict[str, str] = {}
-        for stem in TRACEABILITY_SOURCE_STEMS:
-            path = docs_by_stem.get(stem)
-            if path is None:
-                continue
-            active = True
+        for stem, path in docs_by_stem.items():
             ids = _extract_concept_ids(path)
             if not ids:
                 errors.append(f"[{locale}] Normative doc {path} is missing Concept ID markers")
                 continue
+            active = True
             seen_in_doc: set[str] = set()
             for concept_id in ids:
                 if concept_id in seen_in_doc:
@@ -214,22 +143,6 @@ def _collect_normative_concepts(
     return active, concepts_by_locale, errors
 
 
-def _collect_traceability_source_docs(
-    root: Path, required_locales: tuple[str, ...], *, i18n_enabled: bool
-) -> dict[str, dict[str, Path]]:
-    docs_by_locale: dict[str, dict[str, Path]] = {}
-    for locale in required_locales:
-        docs_by_stem: dict[str, Path] = {}
-        for section, stem in TRACEABILITY_SOURCE_DOCS:
-            path = _docs_section_dir(root, locale, section, i18n_enabled=i18n_enabled) / (
-                f"{stem}.md"
-            )
-            if path.exists():
-                docs_by_stem[stem] = path
-        docs_by_locale[locale] = docs_by_stem
-    return docs_by_locale
-
-
 def _extract_traceability_entries(path: Path) -> list[dict[str, object]]:
     text = path.read_text(encoding="utf-8", errors="ignore")
     matches = re.findall(r"```ya?ml\n(.*?)```", text, flags=re.DOTALL)
@@ -237,8 +150,6 @@ def _extract_traceability_entries(path: Path) -> list[dict[str, object]]:
         if "traceability:" not in block:
             continue
         try:
-            import yaml  # type: ignore
-
             payload = yaml.safe_load(block) or {}
         except Exception as exc:
             raise RuntimeError(f"Failed to parse traceability YAML in {path}: {exc}") from exc
@@ -381,6 +292,11 @@ def _validate_traceability(
         reference_ids = set(reference_entries)
         for locale, entries in traceability_docs.items():
             ids = set(entries)
+            for concept_id in sorted(reference_ids & ids):
+                if entries[concept_id] != reference_entries[concept_id]:
+                    errors.append(
+                        f"[{locale}] Traceability entry {concept_id!r} differs from {reference_locale}"
+                    )
             missing = sorted(reference_ids - ids)
             extra = sorted(ids - reference_ids)
             if missing:
@@ -512,7 +428,6 @@ def _build_result(
         ]
         if warnings:
             msg.extend(["", "Additional warnings:", *warnings])
-        msg.extend(["", "Update qmtl/foundation/spec.py or docs front-matter to resolve."])
         return 2, "\n".join(msg)
     if warnings:
         msg = [
@@ -554,14 +469,22 @@ def check_design_drift(root: Path = ROOT) -> tuple[int, str]:
         )
     )
 
-    traceability_source_docs = _collect_traceability_source_docs(
-        root, required_locales, i18n_enabled=i18n_enabled
-    )
-    traceability_active, concepts_by_locale, concept_errors = _collect_normative_concepts(
-        traceability_source_docs
-    )
-    errors.extend(concept_errors)
-    if traceability_active:
+    sources: dict[str, dict[str, Path]] = {}
+    for locale, architecture in locale_docs.items():
+        sources[locale] = {
+            stem: path for stem, path in architecture.items()
+            if stem != TRACEABILITY_DOC_STEM
+        }
+        contracts = _architecture_dir(root, locale, i18n_enabled=i18n_enabled).parent / "contracts"
+        for path in sorted(contracts.glob("*.md")):
+            if path.stem in sources[locale]:
+                errors.append(f"[{locale}] Ambiguous source_doc filename: {path.name}")
+            else:
+                sources[locale][path.stem] = path
+
+    has_concepts, concepts_by_locale, concept_errors = _collect_normative_concepts(sources)
+    if has_concepts or any(TRACEABILITY_DOC_STEM in docs for docs in locale_docs.values()):
+        errors.extend(concept_errors)
         traceability_docs, traceability_errors = _collect_traceability_docs(
             root, required_locales, i18n_enabled=i18n_enabled
         )

@@ -1,7 +1,5 @@
 """Abstract interfaces for brokerage model components."""
 
-# Source: docs/ko/architecture/lean_brokerage_model.md
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

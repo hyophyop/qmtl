@@ -1,7 +1,5 @@
 """Backtest fill engine powered by BrokerageModel (unified with ExecutionModel).
 
-# Source: docs/ko/architecture/lean_brokerage_model.md
-
 This engine provides an adapter that can simulate executions using the
 pluggable QMTL ``BrokerageModel`` while producing the same shape as the
 existing SDK ``ExecutionModel`` (i.e., returning ``ExecutionFill``).

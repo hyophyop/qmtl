@@ -1,7 +1,5 @@
 """Aggregate brokerage model combining component models."""
 
-# Source: docs/ko/architecture/lean_brokerage_model.md
-
 from __future__ import annotations
 
 from datetime import date, datetime, timezone

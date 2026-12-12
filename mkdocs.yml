@@ -1,313 +1,10 @@
-site_name: QMTL Documentation
-nav:
-  - Home: index.md
-  - Getting Started:
-      - Overview: getting-started/index.md
-      - Core Concepts: getting-started/concepts.md
-      - Quickstart: getting-started/quickstart.md
-      - User Workflow: getting-started/workflow.md
-  - Product Contracts:
-      - Overview: contracts/README.md
-      - Core Loop Contract: contracts/core_loop.md
-      - World Lifecycle Contract: contracts/world_lifecycle.md
-  - Architecture:
-      - Overview: architecture/README.md
-      - Normative Architecture: architecture/architecture.md
-      - Implementation Traceability: architecture/implementation_traceability.md
-      - Runtime Composition & Workflow Guarantees: architecture/runtime_composition.md
-      - Glossary: architecture/glossary.md
-      - Design Foundations:
-          - Design Principles: architecture/design_principles.md
-          - Capability Map: architecture/capability_map.md
-          - Semantic Types: architecture/semantic_types.md
-          - Decision Algebra: architecture/decision_algebra.md
-      - Architecture Examples: architecture/architecture_examples.md
-      - Control Plane:
-          - Core Loop Automation: architecture/core_loop_world_automation.md
-          - Gateway: architecture/gateway.md
-          - DAG Manager: architecture/dag-manager.md
-          - WorldService: architecture/worldservice.md
-          - World Allocation & Rebalancing Contract: architecture/rebalancing_contract.md
-          - ControlBus: architecture/controlbus.md
-          - World Event Stream Runtime: architecture/world_eventstream_runtime.md
-      - Data Plane:
-          - Seamless Data Provider v2: architecture/seamless_data_provider_v2.md
-          - CCXT × Seamless Integrated (High + Codex): architecture/ccxt-seamless-integrated.md
-      - Execution & Brokerage:
-          - Exchange Node Sets: architecture/exchange_node_sets.md
-          - Execution Nodes: architecture/execution_nodes.md
-          - Execution State: architecture/execution_state.md
-          - Lean Brokerage Model: architecture/lean_brokerage_model.md
-      - Risk:
-          - Risk Signal Hub: architecture/risk_signal_hub.md
-  - Design:
-      - Design Direction and Verification: design/README.md
-      - Labeling Contract: design/labeling_contract.md
-      - Control-Plane RFCs:
-          - ACK/Gap Resync RFC: design/ack_resync_rfc.md
-      - Icebox: design/icebox.md
-  - Maintenance:
-      - Documentation System: architecture/documentation_system.md
-      - Linearity & Alpha Metrics Complexity Plan: maintenance/metrics/linearity_and_alpha_metrics_complexity.md
-      - Engineering Notes:
-          - SDK Layering: maintenance/engineering/sdk_layers.md
-          - Seamless Data Provider Modularization: maintenance/engineering/seamless_data_provider_modularity.md
-          - RPC Adapters Command/Facade Plan: maintenance/engineering/rpc_adapters.md
-  - Guides:
-      - Overview: guides/README.md
-      - SDK Tutorial & World ID: guides/sdk_tutorial.md
-      - History Data Quickstart: guides/history_data_quickstart.md
-      - CacheView Helpers: guides/cacheview_helpers.md
-      - Temporal Alignment: guides/temporal_alignment.md
-      - Ergonomic compute_fn patterns: guides/ergonomic_compute_fn_patterns.md
-      - Strategy Workflow: guides/strategy_workflow.md
-      - Strategy Submission & Gating: guides/strategy_submission_gating.md
-      - SDK Deprecation (ValidationPipeline): guides/sdk_deprecation.md
-      - Shadow Execution E2E: guides/shadow_end_to_end.md
-      - Multi-Asset Factor Patterns: guides/multi_asset_factor_patterns.md
-      - Microstructure Signals: guides/microstructure_signals.md
-      - Short-Term Microstructure Filters: guides/short_term_microstructure.md
-      - Docs Internationalization: guides/docs_internationalization.md
-      - Seamless Data Provider Setup: guides/seamless_data_provider_setup.md
-      - Seamless Migration to v2: guides/seamless_migration_v2.md
-      - CCXT Seamless Data Provider: guides/ccxt_seamless_usage.md
-      - Strategy Callbacks: guides/strategy_callbacks.md
-      - Build NodeSet (SDK): guides/build_nodeset_sdk.md
-      - CCXT Spot Recipe: guides/ccxt_spot_recipe.md
-      - CCXT Futures Recipe: guides/ccxt_futures_recipe.md
-      - Triple-Barrier Labeling NodeSet: guides/labeling_triple_barrier_nodeset.md
-      - Node Set Adapters: guides/nodeset_adapters.md
-      - Advanced:
-          - Node Set Portfolio Scope: guides/nodeset_portfolio_scope.md
-          - Node Set Test Kit: guides/nodeset_testkit.md
-          - Router/MicroBatch/Test Kit: guides/router_microbatch_testkit.md
-      - Migration (BC Removal): guides/migration_bc_removal.md
-      - Migration (NodeID BLAKE3): guides/migration_nodeid_blake3.md
-      - Python Environment: guides/python_environment.md
-      - Testing & Pytest: guides/testing.md
-      - Prometheus Metric Helper: guides/prometheus_metrics_helper.md
-      - HTTPX Usage: guides/httpx_usage.md
-      - HTTP Health Checks: guides/http_health_checks.md
-  - IO & Integrations:
-      - Overview: io/README.md
-      - CCXT × QuestDB: io/ccxt-questdb.md
-  - Operations:
-      - Overview: operations/README.md
-      - Backend Quickstart: operations/backend_quickstart.md
-      - Deployment Path: operations/deployment_path.md
-      - Config CLI: operations/config-cli.md
-      - Service Runtime:
-          - Gateway Runtime: operations/gateway_runtime.md
-          - DAG Manager Runtime: operations/dag_manager_runtime.md
-          - ControlBus Operations: operations/controlbus_operations.md
-      - Supplemental Runbooks:
-          - Fill Replay Runbook: operations/fills_replay.md
-          - WS-Only Resilience & Recovery: operations/ws_resilience.md
-          - Neo4j Schema Initialization: operations/neo4j_migration.md
-      - Docker & Compose: operations/docker.md
-      - Backfill: operations/backfill.md
-      - Canary Rollout: operations/canary_rollout.md
-      - DAG Manager Compute Context: operations/dagmanager_diff_context_rollout.md
-      - E2E Testing: operations/e2e_testing.md
-      - Neo4j Migrations: operations/neo4j_migrations.md
-      - Monitoring: operations/monitoring.md
-      - Quality Gates: operations/quality_gates.md
-      - Core Loop Observability: operations/observability_core_loop.md
-      - World Validation Observability: operations/world_validation_observability.md
-      - Independent Validation: operations/independent_validation.md
-      - World Validation Governance: operations/world_validation_governance.md
-      - Validation Report: operations/validation_report.md
-      - Core Loop Golden Signals: operations/core_loop_golden_signals.md
-      - Seamless SLA Dashboards: operations/seamless_sla_dashboards.md
-      - Seamless Stack Templates: operations/seamless_stack.md
-      - WS Load & Endurance: operations/ws_load_testing.md
-      - Evaluation Store: operations/evaluation_store.md
-      - ControlBus/Queue Standards: operations/controlbus_queue_standards.md
-      - World Isolation Runtime Scope: operations/world_isolation_runtime_scope.md
-      - World Activation Runbook: operations/activation.md
-      - Determinism Runbook: operations/determinism.md
-      - Rebalancing Execution: operations/rebalancing_execution.md
-      - Rebalancing Schema Coordination: operations/rebalancing_schema_coordination.md
-      - Schema Registry Governance: operations/schema_registry_governance.md
-      - Risk Management: operations/risk_management.md
-      - Risk Signal Hub Runbook: operations/risk_signal_hub_runbook.md
-      - Timing Controls: operations/timing_controls.md
-      - Exchange Calendars: operations/exchange_calendars.md
-      - DAG Snapshot: operations/dag_snapshot.md
-      - Release 0.1 Definition of Done: operations/release_0_1_definition_of_done.md
-      - Release: operations/release.md
-      - CI: operations/ci.md
-  - Reference:
-      - Overview: reference/README.md
-      - FAQ: reference/faq.md
-      - Configuration: reference/configuration.md
-      - TagQuery: reference/tagquery.md
-      - Schema Registry: reference/schema_registry.md
-      - Schemas: reference/schemas.md
-      - Templates: reference/templates.md
-      - Enhanced Validation: reference/enhanced_validation.md
-      - Intent API: reference/intent.md
-      - Node Schema Validation: reference/node_schema_validation.md
-      - Node Identity Validation: reference/node_validation.md
-      - Backtest Validation: reference/backtest_validation.md
-      - Report CLI: reference/report_cli.md
-      - Lean-like Features: reference/lean_like_features.md
-      - Commit Log: reference/commit_log.md
-      - Architecture Runtime Reliability: reference/architecture_runtime_reliability.md
-      - Brokerage Assumptions: reference/brokerage_assumptions.md
-      - Bracket Order Helper: reference/bracket_order.md
-      - APIs:
-          - Overview: reference/apis.md
-          - World API: reference/api_world.md
-          - Brokerage API: reference/api/brokerage.md
-          - Live & Brokerage Connectors: reference/api/connectors.md
-          - Portfolio & Position API: reference/api/portfolio.md
-          - Order & Fill Events: reference/api/order_events.md
-          - Fills Webhook: reference/api/fills_webhook.md
-      - Inventory: reference/_inventory.md
-      - Changelog: reference/CHANGELOG.md
-  - World:
-      - Spec: world/world.md
-      - Runtime Integration: world/world_runtime_integration.md
-      - Data Preset Contract: world/world_data_preset.md
-      - Order Gate: world/world_order_gate.md
-      - World Registry: world/world_registry.md
-      - Rollout & Ops: world/world_rollout_and_ops.md
-      - Policy Engine: world/policy_engine.md
-      - Centralized Rebalancing: world/rebalancing.md
-      - Modes: world/rebalancing_modes.md
-  - Tags: tags.md
-  - Templates:
-      - Index: templates/index.md
-      - Document Skeleton: templates/template.md
-      - Backend Stack Config: templates/backend_stack.md
-      - Local Stack Config: templates/local_stack.md
-not_in_nav: |
-  */architecture/rpc_adapters.md
-  */architecture/sdk_layers.md
-  */architecture/seamless_data_provider_modularity.md
-  */archive/auto_returns_unified_design.md
-  */archive/core_loop_world_roadmap.md
-  */archive/rewrite_architecture_docs.md
-  */archive/risk_signal_hub.md
-  */design/exit_engine_overview.md
-  */design/icebox/*.md
-  */design/model_risk_management_framework.md
-  */design/nautilus_catalog_integration.md
-  */design/world_validation_architecture.md
-  */design/world_validation_v1_implementation_plan.md
-  */guides/nautilus_catalog_integration.md
-  */maintenance/radon_c_remediation_plan.md
-  */maintenance/metrics/2025-11-14.md
-plugins:
-  - i18n:
-      docs_structure: folder
-      languages:
-        - locale: en
-          name: English
-          build: true
-        - locale: ko
-          name: 한국어
-          default: true
-          build: true
-          nav_translations:
-            Home: 홈
-            "Getting Started": "시작하기"
-            "Product Contracts": "제품 계약"
-            "Core Concepts": "핵심 개념"
-            "Quickstart": "빠른 시작"
-            "User Workflow": "사용자 워크플로"
-            Maintenance Schedule: 유지보수 일정
-            Architecture: 아키텍처
-            "Control Plane": "제어 플레인"
-            "Data Plane": "데이터 플레인"
-            "Execution & Brokerage": "실행 & 브로커리지"
-            "Engineering Notes": "엔지니어링 노트"
-            Guides: 가이드
-            Docs Internationalization: 문서 국제화
-            "Layered Template System": "레이어드 템플릿 시스템"
-            Glossary: 용어집
-            "Seamless Data Provider v2": "심리스 데이터 프로바이더 v2"
-            "Seamless Data Provider Modularization": "심리스 데이터 프로바이더 모듈화"
-            "SDK Layering": "SDK 레이어"
-            "CCXT × Seamless Integrated (High + Codex)": "CCXT × Seamless 통합 (High + Codex)"
-            "Exchange Node Sets": "거래소 노드 세트"
-            "Execution Nodes": "실행 노드"
-            "Execution State": "실행 상태"
-            "Documentation System": "문서 체계"
-            "Implementation Traceability": "구현 추적성"
-            "Core Loop Contract": "Core Loop 계약"
-            "World Lifecycle Contract": "월드 라이프사이클 계약"
-            "World Allocation & Rebalancing Contract": "월드 할당 및 리밸런싱 계약"
-            "Service Runtime": "서비스 런타임"
-            "Supplemental Runbooks": "보조 런북"
-            "Gateway Runtime": "Gateway 런타임"
-            "DAG Manager Runtime": "DAG Manager 런타임"
-            "ControlBus Operations": "ControlBus 운영"
-            "Fill Replay Runbook": "Fill Replay 런북"
-            "WS-Only Resilience & Recovery": "WS 전용 복원력 및 복구"
-            "Neo4j Schema Initialization": "Neo4j 스키마 초기화"
-            "Risk Signal Hub": "리스크 시그널 허브"
-            Risk: 리스크
-            "RPC Adapters Command/Facade Plan": "RPC 어댑터 Command/Facade 설계안"
-            "WorldService/Alpha Radon Plan": "WorldService/Alpha Radon 계획"
-            "Workflow Orchestration Radon Plan": "워크플로 오케스트레이션 Radon 계획"
-            "Radon Metrics Snapshot (2025-11-14)": "라돈 지표 스냅샷 (2025-11-14)"
-            "Linearity & Alpha Metrics Complexity Plan": "선형성·알파 메트릭 복잡도 계획"
-            "WorldService Evaluation Runs & Metrics API": "WorldService 평가 런 & 메트릭 API"
-            "Layered Templates Quick Start": "레이어 기반 템플릿 퀵스타트"
-            "Seamless Data Provider Setup": "심리스 데이터 프로바이더 구성"
-            "Testing & Pytest": "테스트 & Pytest"
-            "Python Environment": "Python 환경"
-            "Quality Gates": "품질 게이트"
-            "CCXT Seamless Data Provider": "CCXT 심리스 데이터 프로바이더"
-            "History Data Quickstart": "히스토리 데이터 퀵스타트"
-            "Microstructure Signals": "마이크로스트럭처 신호"
-            "Short-Term Microstructure Filters": "단기 마이크로스트럭처 필터"
-            "CacheView Helpers": "CacheView 헬퍼"
-            "Ergonomic compute_fn patterns": "compute_fn 편의 패턴"
-            "Strategy Submission & Gating": "전략 제출·게이팅 흐름"
-            "Shadow Execution E2E": "섀도우 실행 E2E"
-            "Multi-Asset Factor Patterns": "멀티자산 팩터 패턴"
-            "IO & Integrations": "IO & 통합"
-            Operations: 운영
-            "Core Loop Golden Signals": "Core Loop 골든 시그널"
-            "World Validation Observability": "World Validation 운영 가시성"
-            "Independent Validation": "독립 검증"
-            "World Validation Governance": "World Validation 거버넌스"
-            "Validation Report": "Validation Report"
-            "Core Loop Automation": "Core Loop 자동화"
-            "ACK/Gap Resync RFC": "ACK/Gap Resync RFC"
-            "Architecture Examples": "아키텍처 예시"
-            "World Event Stream Runtime": "월드 이벤트 스트림 런타임"
-            "Architecture Runtime Reliability": "아키텍처 런타임 신뢰성"
-            "Runtime Integration": "런타임 통합"
-            "Data Preset Contract": "데이터 preset 계약"
-            "Order Gate": "주문 게이트"
-            "World Registry": "월드 레지스트리"
-            "Rollout & Ops": "롤아웃 및 운영"
-            "Release 0.1 Definition of Done": "Release 0.1 완료 기준(DoD)"
-            "Rebalancing Schema Coordination": "리밸런싱 스키마 조율"
-            Design: 설계
-            "Design Direction and Verification": "설계 방향과 검증 계획"
-            "Normative Architecture": "규범 아키텍처"
-            "Runtime Composition & Workflow Guarantees": "런타임 조립과 워크플로 보장"
-            "Design Foundations": "설계 원칙과 의미 체계"
-            Maintenance: 유지보수
-            "Control-Plane RFCs": "제어 플레인 RFC"
-            QMTL UI: QMTL UI
-            "World Validation Architecture": "World 검증 계층 설계"
-            "Model Risk Management Framework": "모델 리스크 관리 프레임워크"
-            "World Validation v1 Implementation Plan": "World 검증 v1 구현 계획"
-            Seamless Full-Stack Bundle: 심리스 풀스택 번들
-            Reference: 레퍼런스
-            World: 월드
-            "Backward Compatibility Cleanup Notes": "하위호환 제거 메모"
-            Tags: 태그
-            Templates: 템플릿
-  - search
-  - macros
-  - tags
+site_name: QMTL
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    anchors: warn
+
 theme:
   name: material
   language: ko
@@ -315,3 +12,58 @@ theme:
     - navigation.top
     - navigation.expand
     - navigation.path
+
+nav:
+  - index.md
+  - Product and principles:
+      - contracts/first_run.md
+      - contracts/core_loop.md
+      - architecture/design_principles.md
+      - architecture/architecture.md
+  - Data and computation:
+      - architecture/semantic_types.md
+      - architecture/time.md
+      - architecture/computation.md
+  - Decisions and capital:
+      - architecture/decision_algebra.md
+      - architecture/execution.md
+      - architecture/portfolio.md
+  - Execution plans:
+      - architecture/sdk.md
+      - architecture/placement.md
+  - Decisions and evidence:
+      - design/README.md
+      - architecture/implementation_traceability.md
+      - verification/assurance.md
+      - verification/replay.md
+
+hooks:
+  - main.py
+
+plugins:
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: false
+      languages:
+        - locale: ko
+          name: 한국어
+          default: true
+          build: true
+          nav_translations:
+            Product and principles: 제품과 원칙
+            Data and computation: 데이터와 계산
+            Decisions and capital: 판단과 자본
+            Execution plans: 실행 계획
+            Decisions and evidence: 설계 결정과 검증
+        - locale: en
+          name: English
+          build: true
+  - search
+
+markdown_extensions:
+  - tables
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+  - md_in_html

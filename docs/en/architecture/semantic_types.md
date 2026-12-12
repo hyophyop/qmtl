@@ -1,178 +1,73 @@
 ---
-title: "QMTL Semantic Types"
-tags:
-  - architecture
-  - design
-author: "QMTL Team"
-last_modified: 2026-03-06
+spec_version: v2.0-draft
 ---
 
-{{ nav_links() }}
+# Value semantics and legal connections
 
-# QMTL Semantic Types
+The integer 5 could represent a five-tick spread, five units remaining on an order or a future return of 5%. Before connecting strategy ports, establish **what a value represents, when it is knowable, who may read or change it and which actions it may inform**.
 
-## Related Documents
+## When can a value be used?
 
-- [QMTL Design Principles](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [Decision Algebra](decision_algebra.md)
-- [Architecture Glossary](glossary.md)
-
-## Purpose
-
-Constraints in QMTL must not come from feature names or strategy archetypes.
-They must come from the semantics of values and states, and the system should use
-those semantics to determine what can or cannot connect.
-
-This document defines the semantic types used as that design criterion.
-
-## Core Axes
-
-A QMTL semantic type must make the following axes explicit:
-
-- causality: `causal` or `delayed`
-- mutability: `immutable` or `mutable`
-- scope: `global`, `world-scoped`, or `domain-scoped`
-- replay legality: `replay-safe`, `live-safe`, or `replay-only`
-- actuation: `passive`, `decision`, or `command`
-
-Any new value family should be explainable on these axes before it is implemented.
-
-## Base Semantic Types
-
-### CausalStream
+### Observations at decision time
 
 Concept ID: `SEM-CAUSAL-STREAM`
 
-A stream containing only information available up to the current point in time.
-This is the default input type for feature extraction, inference, and live decision paths.
+Under the [time contract](time.md), bind each fixed quote, inventory view and external feature to its source position and revision. An independent external feature must already be observed. A spread derived from a frozen quote can finish later. Establish the same input scope and pure operation regardless of placement. Never substitute zero or an empty order set for a required missing input.
 
-Examples:
-
-- quotes
-- trades
-- order book snapshots
-- current portfolio observations
-- causal features
-
-### DelayedStream
+### Values resolved later
 
 Concept ID: `SEM-DELAYED-STREAM`
 
-A stream containing future information or ex-post interpretation.
-It may be used for training and evaluation, but it must not directly feed a live
-decision path.
+Whether an order filled after a decision or the return five seconds later can serve as a training or evaluation label for that decision. Aggregation, conversion and storage preserve this dependency. Reject connections that feed the label back into a feature at the original decision.
 
-Examples:
+A later fill notice can become a new observation for decisions after its receipt and application. Record the purpose and reference time to distinguish it from a label assigned to a past decision using the same fill.
 
-- triple-barrier label outputs
-- realized future returns
-- ex-post attribution labels
+## Who owns a value?
 
-### ImmutableArtifact
+### Immutable artifacts
 
 Concept ID: `SEM-IMMUTABLE-ARTIFACT`
 
-A reproducible, read-only output stored for later reuse.
-Feature artifacts, label artifacts, dataset snapshots, and trained model references
-belong to this family.
+Bind dataset snapshots, features and trained models to a content fingerprint and production lineage. Corrections create a new version. Read-only access alone is insufficient for use at a given decision. For example, check when the last training input became available, when the model was ready and which version the evaluation allowed. [Computation reuse](computation.md) defines the conditions for reading results from another context.
 
-Core properties:
-
-- content-addressable or fingerprint-bound
-- may be read across domains
-- must not contain mutable execution state
-
-### MutableExecutionState
+### Mutable execution state
 
 Concept ID: `SEM-MUTABLE-EXECUTION-STATE`
 
-State that changes during execution.
-Portfolio, open orders, open quotes, inventory, and route acknowledgements belong here.
+The respective [state owners](execution.md) update account limits and remaining order quantities. Strategies receive versioned snapshots within their read scope. A and B can consume a common feature without gaining permission to update each other’s reservations. C can change only isolated state during historical replay.
 
-Core properties:
+## Which actions are allowed?
 
-- world/domain scoped
-- not shareable across domains
-- tightly coupled to live operational correctness
-
-### DecisionValue
+### Decision values
 
 Concept ID: `SEM-DECISION-VALUE`
 
-A value expressing execution intent.
-Scores, directional outputs, position targets, order intents, and quote intents are all
-members of this family.
+A strategy derives [scores, targets and intents](decision_algebra.md) from eligible observations and explicit policy inputs. Bind the result to the strategy version and decision position. The planner can propose changes from this value. That step grants no authority to update the ledger or transmit externally.
 
-A DecisionValue must be derived from `CausalStream` and/or `ImmutableArtifact`.
-It must not be directly derived from `DelayedStream`.
-
-### CommandValue
+### Commands eligible for transmission
 
 Concept ID: `SEM-COMMAND-VALUE`
 
-A value that requests real action from an external system.
-Order submission, cancel/replace, and rebalance application belong here.
+Only the executor can construct a sendable command after checking action-specific authority and state. External responses and fills pass through the observation boundary again. Reject any connection that treats commanded quantity as filled quantity.
 
-CommandValue may only be produced after planning and policy gates.
+## Implementation boundary and verification examples
 
-## Connection Legality Rules
+The [Python and Rust SDKs](sdk.md) declare port types, units, timing rules, ownership scope and effects. The Haskell core validates declarations before constructing internal types. These signatures illustrate the provisional design.
 
-The following rules hold regardless of archetype.
+```haskell
+observe :: Cut c -> History a -> Either Unavailable (Observed c a)
+spread  :: Observed c Quote -> Derived c Spread
+decide  :: Policy c -> Derived c Spread -> InventoryView c -> Decision c
+```
 
-| From | To | Allowed | Reason |
-| --- | --- | --- | --- |
-| CausalStream | Inference | yes | causal input |
-| DelayedStream | Inference(live path) | no | future-information leakage |
-| DelayedStream | Dataset Build | yes | research/evaluation only |
-| ImmutableArtifact | Inference | yes | reproducible read-only input |
-| MutableExecutionState | Cross-domain reuse | no | violates domain isolation |
-| DecisionValue | Planner | yes | shared execution-planning boundary |
-| CommandValue | Direct feature input | no | execution side effects must not flow back as features directly |
+`c` is a type marker for one cut. Keep constructors private and combine observations, derived values and inventory views carrying that same marker. Results crossing a process boundary must regain the marker through input fingerprint, port and build validation. LiquidHaskell candidates include proving that successful observations lie within the cut and derivations use only that scope. Check completion and deadlines against execution records.
 
-## World/Domain Rules
+Give the marker `c` a fresh scope for each input cut. For example, use `withCut :: VerifiedInputs -> (forall c. Cut c -> r) -> r` and declare the marker role `nominal` on each exposed type. Check source eligibility and [order and ledger consistency](execution.md) before assigning the same marker. [Compilation counterexamples](../verification/assurance.md) separate responsibilities of the boundary from those of its consumers.
 
-### Only ImmutableArtifact May Be Shared
-
-Cross-domain reuse is limited to immutable artifacts.
-Execution caches and execution state remain world/domain scoped.
-
-### Mutable State Is Bound to SSOT Boundaries
-
-MutableExecutionState is tied to world/domain and service ownership boundaries.
-Even when two objects look similar, they should not be treated as the same object
-across SSOT boundaries.
-
-### Replay Legality Must Be Declared at the Type Level
-
-Whether a value is replay-only or live-safe should not be decided ad hoc at call time.
-It should be part of the value's semantic contract.
-
-## Procedure for Adding a New Type
-
-Before adding a new semantic type or value family, document the following:
-
-1. Is it causal or delayed?
-2. Is it immutable or mutable?
-3. What is its world/domain scope?
-4. Is it live-safe or replay-only?
-5. Is it an artifact, state, decision, or command?
-
-If those questions cannot be answered clearly, the semantic contract should be
-completed before implementation proceeds.
-
-## Design Standard
-
-A good design satisfies the following:
-
-- restrictions can be explained by semantic type rather than strategy name
-- new features are absorbed into a legality matrix rather than new exception trees
-- combinations like `ML + MM` work without special handling as long as semantic types match
-
-Bad design signals include:
-
-- `if strategy_type == "mm"` decides legality
-- `if live and ml and labels` style combination exceptions
-- payload shape determines legality more than semantics do
-
-{{ nav_links() }}
+| Checkpoint | Case | Outcome |
+| --- | --- | --- |
+| Submission | Convert a future label to a number and connect it to live inference | Reject with the label source and first offending port |
+| Submission | Declare a sendable command as a strategy output | Reject unauthorized construction |
+| Input freeze | An external feature is first applied after the Q41 cut | Unavailable for this decision |
+| Computation | Derive the spread from the same observation after the Q41 cut | Allow an on-time decision. Reject substitution of a Q42 result. |
+| Dispatch | Revocation applied after the decision | Retain the decision value and refuse construction of a sendable command. |

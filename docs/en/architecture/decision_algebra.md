@@ -1,184 +1,81 @@
 ---
-title: "QMTL Decision Algebra"
-tags:
-  - architecture
-  - design
-author: "QMTL Team"
-last_modified: 2026-03-06
+spec_version: v2.0-draft
 ---
 
-{{ nav_links() }}
+# From decisions to proposed order changes
 
-# QMTL Decision Algebra
+Strategies A and B in world W read the same spread. Here A extends the [SDK example](sdk.md) with the shared feature and targets eight units. B expands the single buy slot to two prices with a desired open quantity of two per slot. They produce different values downstream of the shared feature. **The strategy expresses a desired outcome and the planner calculates the changes required from current state.** The [executor](execution.md) decides whether to send.
 
-## Related Documents
+## Five values a strategy can express
 
-- [QMTL Design Principles](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [Semantic Types](semantic_types.md)
-- [Architecture Overview](architecture.md)
+Bind each value derived from [eligible inputs](semantic_types.md) to the strategy, market, decision ID, applied observation versions and policy version. Choose values by purpose. A strategy need not pass through all five.
 
-## Purpose
-
-QMTL does not assign an entirely separate decision model to each strategy archetype.
-Instead, it aims to express execution intent in a shared algebra, while planners
-interpret specific subtypes and turn them into executable plans.
-
-This document defines that common decision family.
-
-## Core Principles
-
-- inference and rule engines should emit the shared decision algebra
-- planners consume decision subtypes and produce plans
-- new strategy styles extend the system through new decision subtypes or planners, not new archetype enums
-- legality is determined by semantic type and planner contract, not by decision name alone
-
-## Decision Family
-
-```mermaid
-classDiagram
-    class DecisionValue
-    class ScoreDecision
-    class DirectionDecision
-    class PositionTargetDecision
-    class OrderIntentDecision
-    class QuoteIntentDecision
-
-    DecisionValue <|-- ScoreDecision
-    DecisionValue <|-- DirectionDecision
-    DecisionValue <|-- PositionTargetDecision
-    DecisionValue <|-- OrderIntentDecision
-    DecisionValue <|-- QuoteIntentDecision
-```
-
-## Decision Subtypes
-
-### ScoreDecision
+### Score
 
 Concept ID: `DEC-SCORE`
 
-Represents a score or confidence signal before final execution shaping.
-It may feed thresholding, ranking, allocation, or quote skew logic.
+Specify the predicted outcome, units, scale and horizon. A fill probability of 0.6 within the next second is an estimate under those conditions. A probability must be finite and within the inclusive range from zero to one. Converting a score to direction or quantity requires thresholds and a conversion policy.
 
-Examples:
-
-- alpha score
-- fill probability estimate
-- adverse-selection risk score
-
-### DirectionDecision
+### Direction
 
 Concept ID: `DEC-DIRECTION`
 
-Represents a directional judgment.
-Long/short/flat or buy/sell/hold style outputs belong here.
+Distinguish increasing, reducing, holding and flattening. Holding creates no instruction to reduce inventory. Flattening maps to a target quantity of zero. Without a sizing rule for an increase or reduction, return a reason and issue no proposal.
 
-### PositionTargetDecision
+### Position target
 
 Concept ID: `DEC-POSITION-TARGET`
 
-Represents a desired target position or target weight.
-This is a typical planner input for directional strategies.
+Express desired final inventory or a target weight. When converting a weight to quantity, pin the [world allocation](portfolio.md), valuation price, conversion units and rounding policy. The target quantity may be signed.
 
-### OrderIntentDecision
+### Individual order intent
 
 Concept ID: `DEC-ORDER-INTENT`
 
-Represents an execution intent at order granularity.
-It may include order-level semantics such as price, quantity, tif, reduce_only, and venue hints.
+Specify side, positive quantity, order type and validity conditions. A limit order needs a valid price in ticks. Reject unsupported order types explicitly. The planner may consume an order intent directly but cannot use it to justify reissuing an order without accounting for the remaining quantity.
 
-### QuoteIntentDecision
+### Quote set intent
 
 Concept ID: `DEC-QUOTE-INTENT`
 
-Represents an execution intent over a two-sided or multi-quote set.
-Market making should usually center around this subtype.
+Specify the desired price, **quantity to remain open** and conditions for each slot the strategy manages. Distinguish replacing a complete set from updating individual slots. Omitted managed slots in a full replacement are withdrawal candidates. Unmentioned slots in a partial update stay unchanged. Reject two assignments to the same slot.
 
-Examples:
+## Planner inputs and results
 
-- bid/ask quote pair
-- inventory-adjusted skewed quotes
-- cancel/replace candidate set
-
-## Planner Relationships
-
-The key architectural move is to separate decisions from planners.
-
-```mermaid
-flowchart LR
-    SD["ScoreDecision"] --> DP["Decision Policy"]
-    DD["DirectionDecision"] --> PP["Position Planner"]
-    PT["PositionTargetDecision"] --> PP
-    OI["OrderIntentDecision"] --> OP["Order Planner / Adapter"]
-    QI["QuoteIntentDecision"] --> QP["Quote Planner"]
-    QP --> CP["CancelReplacePlan"]
-    PP --> OP
-```
-
-### Position Planner
+### Position planner
 
 Concept ID: `PLAN-POSITION-PLANNER`
 
-Transforms `DirectionDecision` or `PositionTargetDecision` into
-`OrderIntentDecision` or another order-shaped execution plan.
+If A targets eight units, holds three attributed units and has two open buy units contributing to that target, the additional buy candidate is `8 − 3 − 2 = 3` units. When one open unit fills, recompute with four held and one remaining. The candidate is still three.
 
-### Quote Planner
+This example assumes valid outstanding quantities in one direction. For conflicting open orders or an uncertain submission outcome, check existing obligations before proposing changes. Request reconciliation if state remains uncertain.
+
+Check [fill application evidence](execution.md) across holdings and remaining size. Updating only remaining size gives `(3, 1)` and a spurious candidate of 4. Updating only holdings gives `(4, 2)` and a spurious candidate of 2. In either case request reconciliation without committing a change.
+
+### Quote planner
 
 Concept ID: `PLAN-QUOTE-PLANNER`
 
-Consumes `QuoteIntentDecision` together with `MutableExecutionState` and produces
-a `CancelReplacePlan` containing keep/cancel/modify/new actions.
+Compare B’s intent with the order snapshot by slot.
 
-The distinction between directional and market-making execution should therefore
-appear as a planner-contract difference, not as an archetype branch in the Core.
+| Current state | Desired state | Proposal |
+| --- | --- | --- |
+| Two remaining at four ticks | Same price, remainder and conditions | Keep the order and its priority |
+| One remaining at four ticks after a partial fill | Two remaining at four ticks | Distinguish the shortfall of one from the open unit and propose replenishment or replacement |
+| Cancellation pending at four ticks | Two remaining at five ticks | Retain unresolved exposure and recheck replacement conditions |
+| Empty | Explicit withdrawal | No change |
 
-## Relationship to Execution State
+Attach the observed state version and preconditions to each slot proposal. Reevaluate from the new state if fills or authority changes invalidate the assumptions. Venue capabilities and policy determine whether replenishment or replacement is allowed.
 
-Decision expresses intent; execution state describes the mutable current world.
-These must remain separate.
+## Boundaries expressed in types
 
-- decision answers “what should happen”
-- execution state answers “what is currently open, filled, and held”
+Validate units and allowed ranges before constructing internal values from quantities and prices supplied via the [Python and Rust SDKs](sdk.md). The provisional Haskell design represents planners as pure functions.
 
-Examples:
+```haskell
+data Plan = Keep | Reconcile Reason | Change (NonEmpty Proposal)
 
-- inventory is state
-- inventory target is decision
-- open quote book is state
-- next quote set is decision or plan
+planPosition :: Snapshot -> PositionTarget -> Either Rejection Plan
+planQuotes   :: Snapshot -> QuoteIntent    -> Either Rejection Plan
+```
 
-## ML + MM Example
-
-`ML + MM` should be treated as an ordinary composition:
-
-1. Observation: order book, trades, fills
-2. Feature Extraction: microstructure features
-3. Inference: fair value, fill probability, adverse-selection score
-4. Decision: `QuoteIntentDecision`
-5. Planner: `QuotePlanner`
-6. Adapter: venue cancel/replace API
-7. State: open quotes, fills, inventory
-
-This requires no `if mm and ml` style exception because ML is an inference capability
-and MM is a quote-planning capability.
-
-## Extension Rules
-
-When a new strategy style appears, evaluate it in the following order:
-
-1. Can it be expressed with an existing decision subtype?
-2. If yes, is a new planner or policy sufficient?
-3. If not, is a genuinely new decision family required?
-4. If so, add a new subtype together with its semantic type and planner contract.
-
-Avoid adding a new top-level strategy kind whenever possible.
-
-## Non-goals
-
-The decision algebra does not try to make every strategy think the same way internally.
-Its goal is to let different inference methods converge on shared execution boundaries.
-
-It should therefore hide implementation detail while preserving the minimum common
-execution meaning required by planners and policies.
-
-{{ nav_links() }}
+Reject invalid input and request reconciliation for uncertain state. Return only `Keep` for unchanged orders. LiquidHaskell verification targets include positive quantities for new proposals and conservation of the total across partial fills. Planners return proposals. Separate boundaries handle reservations and transmission.

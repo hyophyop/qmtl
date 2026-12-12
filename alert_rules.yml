@@ -1,5 +1,5 @@
 # Basic Alertmanager and Prometheus rules for QMTL metrics
-# For a complete list of suggested alerts see docs/operations/monitoring.md
+# For a complete list of suggested alerts see https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/monitoring.md
 alertmanager:
   route:
     receiver: 'slack'
@@ -76,7 +76,7 @@ prometheus:
             severity: critical
           annotations:
             summary: Cross-context cache hit detected (SLO=0)
-            runbook: docs/operations/monitoring.html#runbook-cross-context-cache-hits-slo-0
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/monitoring.md#L139
         - alert: WorldApplyFailureDetected
           expr: sum by (world_id) (increase(world_apply_failure_total[5m])) > 0
           for: 5m
@@ -117,7 +117,7 @@ prometheus:
             service: seamless
           annotations:
             summary: Seamless SLA 99th percentile exceeded 240s for 5 minutes
-            runbook: docs/operations/seamless_sla_dashboards.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/seamless_sla_dashboards.md
         - alert: SeamlessBackfillStuckLease
           expr: min_over_time(backfill_completion_ratio[10m]) < 0.5
           for: 10m
@@ -126,7 +126,7 @@ prometheus:
             service: seamless
           annotations:
             summary: Seamless backfill lease stuck below 50% completion
-            runbook: docs/operations/seamless_sla_dashboards.html#runbooks
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/seamless_sla_dashboards.md#L136
         - alert: SeamlessConformanceFlagSpike
           expr: sum(increase(seamless_conformance_flag_total[15m])) > 50
           for: 15m
@@ -135,7 +135,7 @@ prometheus:
             service: seamless
           annotations:
             summary: Surge in Seamless conformance flags over the last 15 minutes
-            runbook: docs/operations/seamless_sla_dashboards.html#validation-tooling
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/seamless_sla_dashboards.md#L85
         - alert: RiskHubSnapshotStale
           expr: max_over_time(risk_hub_snapshot_lag_seconds[5m]) > 600
           for: 10m
@@ -143,7 +143,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Risk hub snapshots are older than 10 minutes
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotLagCritical
           expr: max_over_time(risk_hub_snapshot_lag_seconds[5m]) > 1800
           for: 10m
@@ -151,7 +151,7 @@ prometheus:
             severity: critical
           annotations:
             summary: Risk hub snapshots are older than 30 minutes
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotMissing
           expr: sum(increase(risk_hub_snapshot_missing_total[5m])) > 0
           for: 5m
@@ -159,7 +159,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Failed or missing risk snapshots observed
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotDedupeSpike
           expr: sum(rate(risk_hub_snapshot_dedupe_total[5m])) > 0
           for: 5m
@@ -167,7 +167,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Risk hub snapshots dropped due to dedupe keys
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotExpiredSpike
           expr: sum(rate(risk_hub_snapshot_expired_total[5m])) > 0
           for: 5m
@@ -175,7 +175,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Risk hub snapshots dropped due to expired TTL
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotRetrySpike
           expr: sum(rate(risk_hub_snapshot_retry_total[5m])) > 0
           for: 5m
@@ -183,7 +183,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Risk hub snapshot processing retries observed
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: RiskHubSnapshotDLQ
           expr: sum(increase(risk_hub_snapshot_dlq_total[5m])) > 0
           for: 5m
@@ -191,7 +191,7 @@ prometheus:
             severity: critical
           annotations:
             summary: Risk hub snapshots routed to DLQ
-            runbook: docs/operations/risk_signal_hub_runbook.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/risk_signal_hub_runbook.md
         - alert: LiveMonitoringNoRuns
           expr: (sum(increase(live_monitoring_run_total[6h])) or vector(0)) < 1
           for: 10m
@@ -199,7 +199,7 @@ prometheus:
             severity: warning
           annotations:
             summary: No live monitoring runs observed for 6 hours
-            runbook: docs/operations/world_validation_observability.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/world_validation_observability.md
         - alert: LiveMonitoringFailures
           expr: sum(increase(live_monitoring_run_total{status="failure"}[10m])) > 0
           for: 0m
@@ -207,7 +207,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Live monitoring worker failures detected
-            runbook: docs/operations/world_validation_observability.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/world_validation_observability.md
         - alert: ExtendedValidationFailures
           expr: sum(increase(extended_validation_run_total{status=~"failure|enqueue_failed"}[10m])) > 0
           for: 0m
@@ -215,7 +215,7 @@ prometheus:
             severity: warning
           annotations:
             summary: Extended validation failures detected
-            runbook: docs/operations/world_validation_observability.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/world_validation_observability.md
         - alert: ExtendedValidationLatencyHigh
           expr: histogram_quantile(0.95, sum by (le, world_id, stage) (rate(extended_validation_run_latency_seconds_bucket[10m]))) > 60
           for: 10m
@@ -223,4 +223,4 @@ prometheus:
             severity: warning
           annotations:
             summary: Extended validation p95 latency is high
-            runbook: docs/operations/world_validation_observability.html
+            runbook: https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/en/operations/world_validation_observability.md

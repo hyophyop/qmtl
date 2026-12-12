@@ -1,6 +1,3 @@
-# Project Documentation
+# Strategy notes
 
-Add project documentation in this directory. Start with
-[`worldservice_gating.md`](worldservice_gating.md) for a walkthrough of the
-new two-phase apply flow and gating policy schema.
-
+Describe the inputs and observation order your strategy needs, its decisions and the limits of its evaluation. Record run identifiers and evidence for reproducibility.

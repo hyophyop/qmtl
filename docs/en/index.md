@@ -1,71 +1,44 @@
----
-title: "QMTL Documentation"
-tags:
-  - overview
-author: "QMTL Team"
-last_modified: 2026-12-13
----
+# QMTL design
 
-# QMTL Documentation
+A strategy author defines **what to observe and what outcome to seek** once. QMTL chooses where to compute, evaluates and runs strategies within their grants, and accounts for capital used and results earned together.
 
-Welcome to the QMTL documentation hub.
+This draft guides a new implementation. **The provisional baseline is a Haskell core with LiquidHaskell checks of critical invariants and initial public SDKs in Python and Rust.** See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
 
-!!! tip "New to QMTL?"
-    Check out **[Getting Started](getting-started/index.md)** to learn core concepts and write your first strategy in 10 minutes.
+## Start with two DAG submissions
 
-## Quick Links
+The [first-run design](contracts/first_run.md) publishes quotes, records them in QuestDB and uses TagQuery to compute across history and new quotes. [Both modes](architecture/architecture.md) use the same service path. Explicit subscription and automatic elimination of duplicate work are separate capabilities. The strategy example below adds decisions and account responsibilities.
 
-<div class="grid cards" markdown>
+## When one quote reaches two strategies
 
--   :material-rocket-launch: **Getting Started**
+A world is the policy scope for evaluating strategies and allocating permissions and capital together. In world W, A manages a position and B maintains quotes. C replays an earlier data cutoff. Even if A and B calculate the spread once, each strategy remains accountable for its orders and capital. This is why a computation plan also needs a **submission and review lifecycle** and **world-wide ledger reconciliation**.
 
-    ---
+These identifiers illustrate a design review. A here extends the [minimal closed-bar strategy](architecture/sdk.md) with quotes and a shared history feature. A and B have completed evaluation and applied allocation `L3` and activation `V7`. Follow a new B buy across two runs with the same quote.
 
-    Core concepts, quickstart guide, and workflow for new users
+| Owner and evidence | Normal path | A delayed bar coincides with revocation |
+| --- | --- | --- |
+| Observation boundary fixes quote `Q41` at 10:01:02 | The 10:01 bar has been applied. | The 10:01 bar arrives at 10:01:05. This example permits a prior bar up to 62 seconds old, so it uses 10:00. |
+| Planner validates subgraph `G` and build `K` | Ask 9 and bid 4 yield 5 ticks for both. C has a different cutoff. | Quote-only G stays the same. Recompute features that depend on a different bar version. |
+| Strategy decisions under placement `P2` | Compute spreads locally and share only a qualified common history feature. A emits a target and B emits quote intent `D41`. | Assume B reaches the same intent without the delayed bar. A policy requiring the exact 10:01 bar would be unready here. |
+| Account reservation `R8` and final send check | B has a valid grant and reservation. Send command `O8`. | The executor applies B’s revocation `V8` just after reservation. Block the send and release with evidence of non-dispatch. A retains its grant. |
+| Fill `F8` and ledger `J9` | Apply only the notified fill once and attribute costs to B. | O8 creates no new fill. Late fills on earlier orders keep their original attribution. |
 
-    [:octicons-arrow-right-24: Get Started](getting-started/index.md)
+Join the records by run ID. The first divergence is an input version. In this example, applying revocation determines the send outcome. Keep estimated missed opportunities outside the accounts.
 
--   :material-view-dashboard: **Architecture**
+## Counterexamples to check in this scenario
 
-    ---
+- For pure computations finishing after the [Q41 cut](architecture/time.md), check lineage and deadlines. Late independent features, Q42 prices and fills are separate observations. [Stateful B1](architecture/sdk.md) also triggers decisions on fills and timers.
+- The table shows **pre-dispatch** revocation. [Joint order revocation](architecture/execution.md) separately considers revoking B after sending 12 and filling 6. Use separate orders as the control and track [preservation of confirmed attribution](architecture/portfolio.md) and reservation release.
+- [Pruning placements](architecture/placement.md) can miss a better combination. [Overall p99](verification/replay.md) can hide send latency. Distinguish [bounded checks](verification/assurance.md) from evidence gathered under actual load.
 
-    System structure, Gateway, WorldService, DAG Manager
+## Where each question is settled
 
-    [:octicons-arrow-right-24: Architecture](architecture/README.md)
+| Order | Question | Authoritative documents |
+| --- | --- | --- |
+| 1. Product | What can I inspect after submission? | [First two DAGs](contracts/first_run.md) · [Strategy lifecycle and world approval](contracts/core_loop.md) |
+| 2. Principles | Which responsibilities and boundaries persist? | [Design principles](architecture/design_principles.md) · [Capabilities and owners](architecture/architecture.md) |
+| 3. Data | Was a value knowable and reusable then? | [Semantic types](architecture/semantic_types.md) · [Observation time](architecture/time.md) · [Identity and reuse](architecture/computation.md) |
+| 4. Actions | Who decides and changes limits and orders? | [Decisions and proposals](architecture/decision_algebra.md) · [Authority and reservations](architecture/execution.md) · [Allocation and contribution](architecture/portfolio.md) |
+| 5. Implementation | Where does a strategy written once run? | [SDK and artifacts](architecture/sdk.md) · [Choosing local or shared computation](architecture/placement.md) |
+| 6. Evidence | What drives adoption and support claims? | [Decisions and open questions](design/README.md) · [Specifications and proofs](verification/assurance.md) · [Replay and load trials](verification/replay.md) |
 
--   :material-book-open-variant: **Guides**
-
-    ---
-
-    SDK tutorials, strategy writing, data integration
-
-    [:octicons-arrow-right-24: Guides](guides/README.md)
-
--   :material-cog: **Operations**
-
-    ---
-
-    Deployment, monitoring, E2E testing
-
-    [:octicons-arrow-right-24: Operations](operations/README.md)
-
-</div>
-
-## Documentation Structure
-
-| Section | Description |
-|---------|-------------|
-| [Getting Started](getting-started/index.md) | Core concepts (Strategy, World, Stage), 10-min quickstart, dev workflow |
-| [Product contracts](contracts/README.md) | Submission and world lifecycle |
-| [Architecture](architecture/README.md) | Principles and component contracts |
-| [Implementation traceability](architecture/implementation_traceability.md) | Status, code and test evidence by concept |
-| [Design direction](design/README.md) | Proposals under review and verification order |
-| [Guides](guides/README.md) | Step-by-step tutorials |
-| [Reference](reference/README.md) | APIs, schemas, configuration details |
-| [Operations](operations/README.md) | Deployment, monitoring, troubleshooting |
-
----
-
-Use the language toggle at the top to switch between English and Korean documentation.
-
-{{ nav_links() }}
+The first performance trial models Predict quotes arriving roughly every 50ms. Judge required-event preservation, sustained throughput and recovery, and latency from receipt through recorder acceptance and local socket write completion separately. Each consumer specifies its deadline and allowed miss rate independently.

@@ -1,93 +1,46 @@
----
-title: "QMTL Design Direction and Verification Plan"
-tags: [design, runtime, verification]
-author: "QMTL Team"
-last_modified: 2026-12-13
-status: proposed
----
+# Decisions and open questions
 
-# QMTL Design Direction and Verification Plan
+Contracts on the [design map](../index.md) draft the behavior expected from a new implementation. `v2.0-draft` identifies a design revision. Release, approval and measurement records are separate.
 
-**Proposal under review.** Strategies written in different languages should reproduce decisions from the same inputs. Each venue executor should check current state before sending an order.
-See the [architecture map](../architecture/README.md) for current contracts and [implementation traceability](../architecture/implementation_traceability.md) for evidence.
+## Current basis for decisions
 
-## What should carry forward?
-
-Review the next contracts on `next`. Reproduce Python behavior at the fixed `legacy-python-baseline` tag on `legacy/python`. Treat existing test expectations as evidence of prior behavior. Derive new expectations independently from inputs and invariants.
-
-| Area | Candidate invariant | Open decision |
+| Kind | Current position | Evidence for a change |
 | --- | --- | --- |
-| [Causal inputs](../architecture/semantic_types.md) | Information received after a decision cannot change that historical decision. | How to handle missing receipt times and distinguish recomputed outputs |
-| [Order intents and commands](../architecture/decision_algebra.md) | Separate intent generation from authority to send. | Which executor owns final checks and reservations |
-| [Graphs and execution context](../architecture/dag-manager.md) | Isolate mutable state across worlds and domains. | Logical graph identity and compatibility with existing NodeIDs |
+| Final retirement | The previous full Rust port was [discontinued](https://github.com/hyophyop/qmtl/issues/2018). | Rust SDK support and compiler comparisons do not reopen the port. |
+| Provisional language decision | Use Haskell for the core, LiquidHaskell for verification and Python and Rust as initial public SDKs. Give weight to ordinary external effects being visible in the type of a pure transition. | Compare [language enforcement](../verification/assurance.md), user operation coverage, proof benefits on the same function, build and invocation costs and actual load. |
+| Runtime composition | [Two modes](../architecture/architecture.md) share service implementations and submission paths. Separate local startup from connections to deployed services to reduce duplicate implementation. | Check [common behavior](https://github.com/hyophyop/qmtl/issues/2110) and environment-specific recovery evidence separately. |
+| Initial product goal | Discover and reuse published quotes through [collection and analysis DAGs in two submissions](../contracts/first_run.md). Use the same rules for subscriptions to published features. | Check initial setup effort and [independent expectations](../verification/replay.md) in both SDKs and modes. |
+| Contracts to preserve | Define a strategy once, preserve causal observations, isolate world evaluations and grants, and retain account limits and attribution. | Identify affected consumers, concrete before-and-after expectations and approval scope. |
+| New proposals | Preserve explicit subscriptions and choose automatic sharing of pure operations after checking lineage, consumer requirements and cost. The executor applies world decisions and rechecks before dispatch. | Use the paired trials below to locate first divergences and measure costs. Record adoption, revision or rejection. |
+| Support evidence | This draft grants no approval or verified operating range for the new implementation. | Link results from actual builds, raw records, applicable loads and expiry conditions to [implementation coverage](../architecture/implementation_traceability.md). |
 
-Start by comparing the temporal alignment observations below with the desired behavior. Language, deployment topology and API compatibility remain open.
+Only the [computation contract](../architecture/computation.md) defines computation identity. The [product contract](../contracts/core_loop.md) defines common submission, promotion and suspension rules. The [first run](../contracts/first_run.md) defines success for the initial data workflow. Maintain operational procedures separately once a build and operating authority are specified.
 
-## Who decides and who executes?
+## Scope narrowed by counterexamples
 
-| Boundary | Responsibility | Information crossing the boundary |
-| --- | --- | --- |
-| QMTL control plane | Register and version strategies, validate graphs, manage world permissions and activation, evaluate and observe | Approved graph, execution context, authorization version and expiry |
-| SDKs and workers | Register operations in languages such as Python and Rust and run them with explicit inputs | Operation ID and version, named ports, schemas, time rules and executable artifact |
-| Pure core | Derive readiness, next state, intent or rejection reason from observable inputs and prior state | Inputs and rules used, state transition and proposed action |
-| Venue executor | Apply events in order, own the ledger and reservations, recheck before sending, submit and reconcile | Separate records for decision evidence, submission outcome, fill notices and reconciliation |
-
-[WorldService](../architecture/worldservice.md) grants execution authority. Within that grant, the executor checks the latest quote, ledger revision, event sequence, authorization and expiry, then reserves exposure before sending.
-If the quote changes or a fill arrives during cancellation after the policy produces an intent, update the ledger first and reject the stale proposal. Keep [decision values and commands](../architecture/decision_algebra.md) distinct through this boundary.
-
-For the first integration candidate, Predict Engine V2, keep quote receipt, policy evaluation and submission inside the existing Rust process.
-This avoids a cross-language call on every quote. Haskell is a candidate for verifying pure rules. Language adoption and runtime replacement remain open.
-
-## Which computations can be reused?
-
-Keep the [current NodeID and ComputeKey](../architecture/dag-manager.md) while testing three distinct identities.
-
-- **Logical graph ID** identifies operation semantics and named input bindings. Reordering connection records preserves `9 − 4 = 5`. Swapping the left and right ports yields `4 − 9 = −5`.
-- **Executable artifact ID** identifies the selected package or binary and build.
-- **Execution and cache keys** include the artifact, world, domain, dataset cutoff (`as_of`), partition and other reuse conditions. Separate caches for different builds of the same graph.
-
-Inspect stored graphs and consumers before deciding how to support existing IDs. Test transport schema compatibility separately from port binding and schema interpretation inside the DAG.
-
-## Start with temporal alignment
-
-Attach a small scenario to [causal inputs](../architecture/semantic_types.md) under `SEM-CAUSAL-STREAM`. Commit `1fd37df7` introduced [Python temporal alignment](../guides/temporal_alignment.md).
-
-### Observations at the Python baseline
-
-Using the late-input case in `tests/qmtl/runtime/sdk/test_temporal_alignment.py`, we fixed one completed bar at event time 1000 and the trigger at 1100, varying only `received_ts`. These results come from `CacheView.align_temporal` with the default policy for each domain.
-
-| Receipt time | live | backtest |
-| --- | --- | --- |
-| 1100 | Ready | Ready |
-| 1105 | Marked late, unavailable | Marked late, ready |
-| Field absent | Ready without a late flag | Ready without a late flag |
-
-An absent field leaves actual receipt order unknown. The first design question is whether to withhold the decision or accept other evidence of receipt order. Compare retrospective recomputation separately from decisions available at the time.
-
-### Scenario for the proposed contract
-
-Suppose the quote triggers a decision at 10:00:00 with the same receipt cutoff. A previously received bar that closed at 09:59 is still fresh.
-
-| Receipt order | Expected decision |
+| Status | Decision and rationale |
 | --- | --- |
-| The 09:59 bar arrives before the 10:00 quote | Select the 09:59 bar. |
-| The 10:00 bar arrives at 10:00:01 | Preserve the prior decision. Consider the new bar only in later decisions. |
-| The older bar also exceeds the age limit | Report stale data as the reason for unavailable input. |
+| Incorporated into the draft | Pure computation may finish after source inputs freeze. Check independent external availability, decision deadline and final dispatch authority separately. |
+| Rejected | Cumulative proportional floors with fixed-order remainders can reduce prior attribution on an additional fill. Overall decision p99 alone cannot establish required-send latency or omissions. |
+| Bounded check | A unit sequence fixed before dispatch respected monotonicity, caps and split invariance on small request vectors. Actual ledger and refinement checks remain outstanding. |
+| Control and holds | Test separate orders first. Hold joint orders pending evidence on partial revocation and priority, and internal netting pending evidence on paired transfers and recovery. |
+| Proposals for trials | Compare full and incremental computation, central and delegated reservations, exhaustive and pruned search, and savings estimators on the same submission and load. |
 
-The dataset cutoff `as_of` and observed receipt time serve different purposes. Resolve missing receipt times, ties and the exact age threshold before approving the contract.
+## Order for resolving open questions
 
-Limit the first change to one contract, independent expected results, a small event sequence and a record of the first divergence. Include input order, prior state, expected and actual next states, output and rejection reason.
+| Review area | Decision | Evidence needed |
+| --- | --- | --- |
+| [End-to-end example #2121](https://github.com/hyophyop/qmtl/issues/2121) · [Documentation map #2122](https://github.com/hyophyop/qmtl/issues/2122) | Can we explain a normal run and a run with overlapping faults? | Records from input to attribution, consistent source, translation and evidence links |
+| [Composition #2106](https://github.com/hyophyop/qmtl/issues/2106) · [First use #2114](https://github.com/hyophyop/qmtl/issues/2114) | Can users start and recover the same path without managing services themselves? | Owned resources, initial readiness and restart records, tag changes, history handoff and holds on connection failure |
+| [Sharing #2123](https://github.com/hyophyop/qmtl/issues/2123) | How should the [placement proposal](../architecture/placement.md) set rates, windows and margin? | Search costs and selection loss from pruning, realized savings for minimum and lower quantile under spikes and consumer departure |
+| [Time #2124](https://github.com/hyophyop/qmtl/issues/2124) · [Verification #2125](https://github.com/hyophyop/qmtl/issues/2125) | Which [closed bar](../architecture/time.md) should be allowed by default and which properties need proofs? | Delayed arrivals and boundary counterexamples, [specification and proof comparisons](../verification/assurance.md) on identical functions and mutations |
+| [SDK #2126](https://github.com/hyophyop/qmtl/issues/2126) | Which [initial operations](../architecture/sdk.md) and user functions should run? | Independent A, B, B1 and M expectations in both SDKs, restarts, timers, market delays and dispatch records for identical definitions |
+| [Authority #2127](https://github.com/hyophyop/qmtl/issues/2127) | How quickly must [executors](../architecture/execution.md) apply revocations and how should reservations be delegated? | Fills during B revocation, cost of reduction, full cancellation and separate orders, limit contention and recovery reconciliation |
+| [Performance #2128](https://github.com/hyophyop/qmtl/issues/2128) · [User outcomes #2129](https://github.com/hyophyop/qmtl/issues/2129) | Which deadlines can we support at a given strategy count, market count and rate? | [Three verdicts](../verification/replay.md), unissued, incomplete and blocked commands by type, GC and distributions for recorder and socket endpoints |
+| [Contribution #2130](https://github.com/hyophyop/qmtl/issues/2130) | Which netting, attribution and reallocation policies should we adopt? | [Reconciliation and exclusion replays](../architecture/portfolio.md) and ranking sensitivity to costs, latency and fills |
 
-## What evidence informs the next decision?
+## Tracing one proposed change
 
-1. **Specification and verification cost.** Use specification-driven development (SDD) to trace changes. Compare Python property tests with proof-driven development (PDD) using Haskell and LiquidHaskell on the same inputs and time budget. Compare event order against a Quint model. Test an implementation that selects future bars and a specification that omits freshness separately. Include passing controls.
-2. **SDK semantics.** Compare readiness, reasons and traces from Python and Rust on identical graphs and events against independent expectations. Include port swaps, build changes and world isolation.
-3. **Executor equivalence.** With a limit of 6 and a reservation of 4, requesting cancellation still blocks a replacement of 5. A fill of 1 and its duplicate leave 1 filled and 3 reserved. Only final cancellation confirmation releases the 3 and allows the replacement of 5. Compare ledger and commands after every event. Distinguish [simulation order states](../architecture/execution_state.md) from live reconciliation.
-4. **Latency.** After functional equivalence, use identical events and host to measure p50 and p99 across receipt, application, decision and submission, as well as missed opportunities. Record exchange response and fill latency separately.
+Consider whether `TIME-OBSERVATION` should allow a bar exactly 62 seconds old. Write independent expectations for 61.999, 62 and 62.001 seconds. Changing an inclusive boundary to an exclusive one changes only the middle case from ready to unavailable. A required missing input also blocks new orders from that decision.
 
-These are proposed experiments. Implementation equivalence, latency and tool effectiveness remain unverified.
-
-## Related designs
-
-The [labeling contract](labeling_contract.md) covers future information. The [ACK and gap recovery RFC](ack_resync_rfc.md) covers delivery confirmation.
-See the [documentation policy](../architecture/documentation_system.md) for adopting proposals and the [Icebox](icebox.md) for inactive reference material.
+Test the two alternatives separately before approval. On approval record the decision owner, scope and contract version and update Korean and English together. Bind input selection, SDK expectations, reuse keys, checked function and replay results to that version. The 62-second policy remains illustrative.

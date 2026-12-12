@@ -1,322 +1,84 @@
 ---
-title: "QMTL 구현 추적성"
-tags:
-  - architecture
-  - traceability
-author: "QMTL 팀"
-last_modified: 2026-08-10
+spec_version: v2.0-draft
 ---
 
-{{ nav_links() }}
+# 설계와 구현 근거
 
-# QMTL 구현 추적성
+아래 표는 착수할 때 확인할 **독립 기대값**을 모았다. 구현 증거가 생기면 해당 규칙의 ID에 실제 코드, 검증 사례, 빌드와 실행 기록을 연결한다. 이 판본에서 구현 완료로 표시한 규칙은 없다.
 
-## 목적
+## 먼저 확인할 사례
 
-이 문서는 규범 문서의 `Concept ID`와 현재 구현의 연결을 명시적으로 유지한다.
-설계 문서는 모호성을 줄이기 위해 capability와 semantic contract를 우선 설명하고,
-이 문서는 그 규칙이 현재 어떤 코드와 테스트로 뒷받침되는지 추적한다.
+| 규칙의 출처 | 첫 검증과 반례 |
+| --- | --- |
+| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 두 SDK와 두 모드에서 접수·준비·계산·재시도·종료를 대조한다. 실제 제출과 승격 차단은 미검증이다. |
+| [입력 발견](computation.md) · [이력 연결](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — 매칭 방식의 혼입, 입력 교체, 12번 공백과 이력 중복을 [독립 사례](../verification/replay.md)로 대조한다. |
+| [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [컴파일 사례](../verification/assurance.md)에서 시계·외부 상태·철회 분기·권한 중복·시점 혼합을 비교한다. 실제 빌드와 증명은 별도다. |
+| [원칙](design_principles.md) · [기능과 소유자](architecture.md) | 계산을 합쳐도 예약과 전송 주체가 바뀌지 않는다. |
+| [의미 타입](semantic_types.md) · [시간](time.md) | `SEM-CAUSAL-STREAM` · `TIME-OBSERVATION` — Q41 고정 뒤 완성한 스프레드와 독립 외부 피처를 구분한다. 기한 경계·초과, Q42 혼입, 철회 사례를 대조한다. |
+| [SDK](sdk.md) · [판단](decision_algebra.md) | `SDK-STRATEGY-IR` · `DEC-QUOTE-INTENT` — A·B·B1·M의 입력 연결, 체결 트리거, 동시각 타이머와 복구 후 상태를 양 SDK에서 확인한다. 체결이 절반만 반영된 판단과 대응 주문이 없는 변경 전략에 원래 체결을 주입한 모의 실행은 실패다. |
+| [재사용](computation.md) · [배치](placement.md) | `GRAPH-REUSE` · `PLAN-COMPUTE-PLACEMENT` — 전수 탐색 대비 적격 후보 누락과 선택 손실을 확인하고 비용 급등·생산자 교체 시 지연과 실제 순절감을 대조한다. |
+| [제품](../contracts/core_loop.md) · [실행](execution.md) | `EXEC-RESERVATION` · `CTRL-LIVE-PROMOTION-GOVERNANCE` — B 철회 뒤 분리·감축·전체 취소의 미확정 의무를 대조한다. 두 월드의 [복구 시험](../verification/replay.md)에서는 잔량 취소 확정 전후의 가용량과 현재 권한을 확인한다. |
+| [성과](portfolio.md) | `CTRL-REBALANCING-SCHEMA-HANDSHAKE` · `PORTFOLIO-CONTRIBUTION` — (2, 1, 2) 반례와 고정 순서의 수량 보존을 검산했다. 실원장 귀속과 제외 재생은 미검증이다. |
+| [실행 시험](../verification/replay.md) | `CAP-EXECUTION-ADAPTERS` · `CONTRACT-CORE-LOOP-GOLDEN-PATH` — B1의 전체·증분 실행, GC와 전송 경계별 비용을 잰다. 전체 p99가 가린 500건과 미발행 변형을 검출한다. |
 
-## 상태 규약
+[명세 검증](../verification/assurance.md)은 함수와 전제에 대한 근거를, [실행 시험](../verification/replay.md)은 특정 계획과 부하의 근거를 제공한다. [결정 기록](../design/README.md)에는 검증하지 않은 범위도 남긴다.
 
-- `normative-only`: 설계 원칙이지만 코드 매핑을 강제하지 않는 항목
-- `planned`: 규범 문서에는 있으나 아직 구현을 시작하지 않은 항목
-- `partial`: 일부 구현과 검증 근거가 있으나 1급 개념으로 완결되지 않은 항목
-- `implemented`: 대표 코드와 테스트 근거가 존재하는 항목
+## 규칙별 상태
 
-## Runtime composition 상태
+`normative-only`는 설계 검토 원칙, `planned`는 구현 예정, `partial`은 일부 코드가 연결된 상태, `implemented`는 구현과 시험이 연결된 상태다. 상태는 계약의 승인 여부와 독립적이다. 자동 검사는 식별자, 출처, 상태와 경로의 일치만 확인한다.
 
-[런타임 조립과 워크플로 보장](runtime_composition.md)의 bundle manifest/config validation
-경계와 workflow stage/recovery conformance fixture는 `partial` 상태다.
-`qmtl/foundation/runtime_bundle.py`와 `qmtl config validate --target composition`은
-명시적 선택을 fail-closed로 검증하지만, executable manifest registry는 의도적으로 비어 있다.
-`tests/e2e/core_loop/test_workflow_conformance_contract.py`은 completion/retry/recovery
-의미를 고정하지만 실제 서비스 adapter의 conformance를 증명하지는 않는다. service bundle,
-instance-scoped façade, lifecycle ownership과 실제 adapter/recovery 구현은 여전히 계획 상태다.
-현재 in-process 또는 loopback 기반 test fixture와 dev fallback은 그 자체로 local-lite,
-single-host-full, embedded, restart-safe bundle의 구현·운영 적격성 증거가 아니다.
-
-## 도구용 매핑
-
-아래 YAML 블록은 `scripts/check_design_drift.py`가 읽는 정식 추적 데이터다.
+<details markdown="1">
+<summary>규칙 ID와 정본 파일 목록 펼치기</summary>
 
 ```yaml
 traceability:
-  - concept_id: PRIN-CAPABILITY-FIRST
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-COMPOSITION-OVER-EXCEPTIONS
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-SEMANTIC-CONSTRAINTS
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-CORE-NEUTRALITY
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-EXPLICIT-BOUNDARIES
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-EXTENSION-ADDS-CONTRACTS
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-PROFILES-ARE-EXAMPLES
-    source_doc: design_principles.md
-    status: normative-only
-  - concept_id: PRIN-RESPONSIBILITY-BEFORE-COMPOSITION
-    source_doc: design_principles.md
-    status: normative-only
-
-  - concept_id: CAP-OBSERVATION
-    source_doc: capability_map.md
-    status: implemented
-    code:
-      - qmtl/runtime/sdk/node.py
-      - qmtl/runtime/io/ccxt_live_feed.py
-      - qmtl/runtime/io/nautilus_catalog_source.py
-    tests:
-      - tests/qmtl/runtime/io/test_ccxt_live_feed.py
-      - tests/qmtl/runtime/io/test_nautilus_catalog_source.py
-  - concept_id: CAP-FEATURE-EXTRACTION
-    source_doc: capability_map.md
-    status: implemented
-    code:
-      - qmtl/runtime/transforms/order_book_imbalance.py
-      - qmtl/runtime/indicators/microprice_priority.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_order_book_imbalance.py
-      - tests/qmtl/runtime/indicators/test_microprice_priority.py
-  - concept_id: CAP-LABELING
-    source_doc: capability_map.md
-    status: implemented
-    code:
-      - qmtl/runtime/nodesets/labeling.py
-      - qmtl/runtime/labeling/triple_barrier.py
-    tests:
-      - tests/qmtl/runtime/labeling/test_triple_barrier.py
-      - tests/qmtl/runtime/nodesets/test_label_guardrails.py
-  - concept_id: CAP-INFERENCE
-    source_doc: capability_map.md
-    status: partial
-    code:
-      - qmtl/runtime/transforms/trade_signal.py
-      - qmtl/runtime/transforms/llrti_hazard.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_trade_signal.py
-      - tests/qmtl/runtime/transforms/test_llrti.py
-  - concept_id: CAP-DECISION
-    source_doc: capability_map.md
-    status: partial
-    code:
-      - qmtl/runtime/transforms/position_intent.py
-      - qmtl/runtime/pipeline/order_types.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_position_intent.py
-      - tests/qmtl/runtime/sdk/test_intent.py
-  - concept_id: CAP-EXECUTION-PLANNING
-    source_doc: capability_map.md
-    status: partial
-    code:
-      - qmtl/runtime/nodesets/recipes.py
-      - qmtl/runtime/pipeline/execution_nodes/sizing.py
-    tests:
-      - tests/qmtl/runtime/nodesets/test_recipes.py
-      - tests/qmtl/runtime/sdk/test_sizing_weight_integration.py
-  - concept_id: CAP-EXECUTION-STATE
-    source_doc: capability_map.md
-    status: partial
-    code:
-      - qmtl/runtime/sdk/portfolio.py
-      - qmtl/runtime/sdk/execution_modeling/engine.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_portfolio.py
-      - tests/qmtl/runtime/sdk/execution_modeling/test_integration.py
-  - concept_id: CAP-EXECUTION-ADAPTERS
-    source_doc: capability_map.md
-    status: implemented
-    code:
-      - qmtl/runtime/sdk/brokerage_client.py
-      - qmtl/services/gateway/routes/fills.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_brokerage_client_fake.py
-      - tests/qmtl/services/gateway/test_fills_webhook.py
-  - concept_id: CAP-RISK-POLICY
-    source_doc: capability_map.md
-    status: implemented
-    code:
-      - qmtl/runtime/sdk/risk/controls.py
-      - qmtl/runtime/pipeline/execution_nodes/risk.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_risk_controls.py
-      - tests/qmtl/runtime/sdk/risk_management/test_risk_integration.py
-
-  - concept_id: SEM-CAUSAL-STREAM
-    source_doc: semantic_types.md
-    status: partial
-    code:
-      - qmtl/runtime/sdk/node.py
-      - qmtl/runtime/sdk/cache_view.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_multi_input_node.py
-      - tests/qmtl/runtime/sdk/test_cache_view_helpers.py
-  - concept_id: SEM-DELAYED-STREAM
-    source_doc: semantic_types.md
-    status: implemented
-    code:
-      - qmtl/runtime/nodesets/labeling.py
-      - qmtl/runtime/nodesets/base.py
-    tests:
-      - tests/qmtl/runtime/nodesets/test_label_guardrails.py
-      - tests/qmtl/runtime/labeling/test_meta_labeling.py
-  - concept_id: SEM-IMMUTABLE-ARTIFACT
-    source_doc: semantic_types.md
-    status: implemented
-    code:
-      - qmtl/runtime/sdk/feature_store/base.py
-      - qmtl/runtime/sdk/feature_store/plane.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_feature_artifact_plane.py
-      - tests/qmtl/runtime/sdk/test_cache_view_helpers.py
-  - concept_id: SEM-MUTABLE-EXECUTION-STATE
-    source_doc: semantic_types.md
-    status: partial
-    code:
-      - qmtl/runtime/sdk/portfolio.py
-      - qmtl/runtime/sdk/execution_modeling/models.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_portfolio.py
-      - tests/qmtl/runtime/sdk/execution_modeling/test_helpers.py
-  - concept_id: SEM-DECISION-VALUE
-    source_doc: semantic_types.md
-    status: partial
-    code:
-      - qmtl/runtime/transforms/position_intent.py
-      - qmtl/runtime/pipeline/order_types.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_position_intent.py
-      - tests/qmtl/runtime/sdk/test_intent.py
-  - concept_id: SEM-COMMAND-VALUE
-    source_doc: semantic_types.md
-    status: partial
-    code:
-      - qmtl/runtime/pipeline/execution_nodes/publishing.py
-      - qmtl/runtime/sdk/trade_execution_service.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_trade_order_publisher.py
-      - tests/qmtl/runtime/sdk/test_trade_execution_service.py
-
-  - concept_id: DEC-SCORE
-    source_doc: decision_algebra.md
-    status: partial
-    code:
-      - qmtl/runtime/transforms/trade_signal.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_trade_signal.py
-  - concept_id: DEC-DIRECTION
-    source_doc: decision_algebra.md
-    status: partial
-    code:
-      - qmtl/runtime/transforms/trade_signal.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_trade_signal.py
-  - concept_id: DEC-POSITION-TARGET
-    source_doc: decision_algebra.md
-    status: implemented
-    code:
-      - qmtl/runtime/transforms/position_intent.py
-    tests:
-      - tests/qmtl/runtime/transforms/test_position_intent.py
-  - concept_id: DEC-ORDER-INTENT
-    source_doc: decision_algebra.md
-    status: implemented
-    code:
-      - qmtl/runtime/pipeline/order_types.py
-      - qmtl/runtime/sdk/pretrade.py
-    tests:
-      - tests/qmtl/runtime/sdk/test_intent.py
-      - tests/qmtl/runtime/sdk/test_order_gate_integration.py
-  - concept_id: DEC-QUOTE-INTENT
-    source_doc: decision_algebra.md
-    status: planned
-  - concept_id: PLAN-POSITION-PLANNER
-    source_doc: decision_algebra.md
-    status: partial
-    code:
-      - qmtl/runtime/nodesets/recipes.py
-      - qmtl/runtime/pipeline/execution_nodes/sizing.py
-    tests:
-      - tests/qmtl/runtime/nodesets/test_recipes.py
-      - tests/qmtl/runtime/sdk/test_sizing_weight_integration.py
-  - concept_id: PLAN-QUOTE-PLANNER
-    source_doc: decision_algebra.md
-    status: planned
-  - concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH
-    source_doc: core_loop.md
-    status: partial
-    code:
-      - qmtl/runtime/sdk/runner.py
-      - qmtl/runtime/sdk/submit.py
-      - qmtl/interfaces/cli/submit.py
-    tests:
-      - tests/e2e/core_loop/test_runner_submit_contract.py
-      - tests/qmtl/interfaces/cli/test_submit_output.py
-      - tests/qmtl/runtime/sdk/test_worldservice_eval_contract.py
-  - concept_id: CONTRACT-WORLD-LIFECYCLE
-    source_doc: world_lifecycle.md
-    status: partial
-    code:
-      - qmtl/services/worldservice/routers/campaigns.py
-      - qmtl/services/worldservice/routers/promotions.py
-      - qmtl/automation/campaign_executor.py
-    tests:
-      - tests/qmtl/services/worldservice/test_worldservice_api.py
-      - tests/qmtl/automation/test_campaign_executor.py
-      - tests/qmtl/interfaces/cli/test_world_cli.py
-  - concept_id: CTRL-CAMPAIGN-TICK
-    source_doc: core_loop_world_automation.md
-    status: implemented
-    code:
-      - qmtl/services/worldservice/routers/campaigns.py
-      - qmtl/automation/campaign_executor.py
-      - qmtl/interfaces/cli/world.py
-    tests:
-      - tests/qmtl/services/worldservice/test_worldservice_api.py
-      - tests/qmtl/automation/test_campaign_executor.py
-      - tests/qmtl/interfaces/cli/test_world_cli.py
-  - concept_id: CTRL-LIVE-PROMOTION-GOVERNANCE
-    source_doc: core_loop_world_automation.md
-    status: partial
-    code:
-      - qmtl/services/worldservice/routers/promotions.py
-      - qmtl/interfaces/cli/world.py
-      - qmtl/services/worldservice/services.py
-    tests:
-      - tests/qmtl/services/worldservice/test_worldservice_api.py
-      - tests/qmtl/interfaces/cli/test_world_cli.py
-  - concept_id: CTRL-WORLD-ALLOCATION-TWO-STEP
-    source_doc: rebalancing_contract.md
-    status: implemented
-    code:
-      - qmtl/services/worldservice/routers/allocations.py
-      - qmtl/services/worldservice/routers/rebalancing.py
-      - qmtl/interfaces/cli/world.py
-      - qmtl/runtime/sdk/submit.py
-    tests:
-      - tests/qmtl/services/worldservice/test_worldservice_api.py
-      - tests/qmtl/interfaces/cli/test_world_cli.py
-      - tests/e2e/test_rebalancing_duplicate_intent.py
-  - concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE
-    source_doc: rebalancing_contract.md
-    status: implemented
-    code:
-      - qmtl/services/worldservice/routers/rebalancing.py
-      - qmtl/services/worldservice/api.py
-      - qmtl/services/gateway/routes/rebalancing.py
-      - qmtl/services/gateway/controlbus_consumer.py
-    tests:
-      - tests/qmtl/services/worldservice/test_worldservice_api.py
-      - tests/qmtl/services/gateway/test_rebalancing_execute_contract.py
-      - tests/qmtl/services/gateway/test_controlbus_consumer.py
+  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: planned}
+  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: planned}
+  - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: planned}
+  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: planned}
+  - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-FEATURE-EXTRACTION, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-LABELING, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-INFERENCE, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-DECISION, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-EXECUTION-PLANNING, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-EXECUTION-STATE, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-EXECUTION-ADAPTERS, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-RISK-POLICY, source_doc: architecture.md, status: planned}
+  - {concept_id: GRAPH-REUSE, source_doc: computation.md, status: planned}
+  - {concept_id: DEC-SCORE, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: DEC-DIRECTION, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: DEC-POSITION-TARGET, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: DEC-ORDER-INTENT, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: DEC-QUOTE-INTENT, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: PLAN-POSITION-PLANNER, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: PLAN-QUOTE-PLANNER, source_doc: decision_algebra.md, status: planned}
+  - {concept_id: PRIN-CAPABILITY-FIRST, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-COMPOSITION-OVER-EXCEPTIONS, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-SEMANTIC-CONSTRAINTS, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-CORE-NEUTRALITY, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-EXPLICIT-BOUNDARIES, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-EXTENSION-ADDS-CONTRACTS, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-PROFILES-ARE-EXAMPLES, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: PRIN-RESPONSIBILITY-BEFORE-COMPOSITION, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: EXEC-RESERVATION, source_doc: execution.md, status: planned}
+  - {concept_id: PLAN-COMPUTE-PLACEMENT, source_doc: placement.md, status: planned}
+  - {concept_id: CTRL-WORLD-ALLOCATION-TWO-STEP, source_doc: portfolio.md, status: planned}
+  - {concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE, source_doc: portfolio.md, status: planned}
+  - {concept_id: PORTFOLIO-CONTRIBUTION, source_doc: portfolio.md, status: planned}
+  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: planned}
+  - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-DELAYED-STREAM, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-IMMUTABLE-ARTIFACT, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-MUTABLE-EXECUTION-STATE, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
+  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: planned}
+  - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
+  - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
+  - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}
+  - {concept_id: CTRL-LIVE-PROMOTION-GOVERNANCE, source_doc: core_loop.md, status: planned}
 ```
 
-{{ nav_links() }}
+</details>

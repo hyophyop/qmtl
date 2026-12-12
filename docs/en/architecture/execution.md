@@ -1,0 +1,96 @@
+---
+spec_version: v2.0-draft
+---
+# Execution authority and reservations on a shared account
+
+Concept ID: `EXEC-RESERVATION`
+
+The world defines a strategy's scope. Within that scope the venue executor decides **whether it can send this command now**. Strategies A and B in world W can subscribe to the same feature while keeping separate permissions, order state and reservations. Strategy C replaying the past has no authority to send on a real account.
+
+## Owners of decisions and state
+
+| Owner | Inputs and responsibility | Output |
+| --- | --- | --- |
+| World | [Strategy lifecycle](../contracts/core_loop.md), approved [allocation](portfolio.md), policy | Permissions scoped to strategy version, account, market and action, with limits, policy version and expiry |
+| Strategy and planner | [Decision rules](decision_algebra.md) and read-only state | Proposed changes derived from a target or quote intent, with reasons |
+| Account ledger | Cash, inventory, outstanding orders and unsettled obligations across all worlds and markets | One reservation authority per account, order attribution and ledger revision |
+| Venue executor | Applied quote, fill and policy order, remaining quantities, reservation evidence | Keep, reject, request reconciliation or authorize a command for transmission |
+| Venue adapter | Authorized command and supported market features | Return send records, responses, fill and cancellation notices as separate input events |
+
+The executor declares venue-specific capabilities. For example, a Predict executor trial would distinguish exclusion of own quotes, nonce management, merging complementary positions and settlement conditions. A strategy requiring these features needs an executor verified for them. Requesting a merge alone cannot release inventory or establish settled cash.
+
+The account ledger prevents worlds from claiming the same resource twice. Each executor owns its order state and requests ledger transitions. Each fill affects the ledger once. Ledger ownership and send authority remain with their respective owners when [computation placement](placement.md) changes.
+
+### Consistent decision state
+
+The strategy instance checks fill and correction IDs affecting the same order and attributed inventory, contiguous positions and pending events with both owners. In one process both views can be published in one transition. With separate owners, hold the affected [plan](decision_algebra.md) and new exposure until both receipts can be joined. Comparing revision numbers across owners is insufficient. On restart after one update, recover both views from the same event and trigger B1 once for that fill. Unrelated accounts need not wait.
+
+## From proposal to transmission
+
+1. Apply events in [input order](time.md). A pure function of prior state and event returns the next state, action and reasoning. Time and authority are explicit inputs.
+2. For a position target the planner computes the difference after holdings and outstanding quantities. For quote refreshes it keeps orders with unchanged price, remaining size and conditions. An intervening partial fill requires a fresh plan.
+3. Check action prerequisites. New exposure, including the new leg of a replacement, requires a current quote, continuous inputs, ledger revision, owner generation, policy, deadline and reservation. Record reasons for unsupported capabilities and missing inputs.
+4. When a new reservation is required, the account ledger commits the limit check and reservation for conflicting resources in one transition. Requests carry a command ID, content fingerprint and expected ledger revision. Retries with identical ID and content return the original result. Reject conflicting content.
+5. Immediately before sending, the executor rechecks the applicable policy, owner generation and deadlines. For new exposure, also recheck the **post-reservation revision**, reservation validity and latest quote. Require `now < expiry`. The adapter sends only a command that has consumed its single-use authorization. Reverse this reservation immediately only with evidence that nothing was sent.
+6. If transmission is uncertain, retain the reservation and query order and fill records by the same command ID. Acknowledgement and execution are separate. A fill transfers its part of the reservation to actual usage or unsettled obligations. Never issue a fresh order to resolve uncertainty.
+
+**Proposed revocation rule.** Order the executor's application of revocation against consumption of send authority. If revocation comes first, block the send even after reservation. If authorization was consumed first, reconcile the possibly transmitted order. Measure the gap between world issuance and local application. A policy requiring an immediate stop at issuance is eligible only on paths guaranteeing that boundary.
+
+**Canceling an existing order.** When a quote expires in [B1](sdk.md) or an operator requests a stop, quote expiry alone must not block an allowed cancellation with valid separate risk-reduction authority, target ID, owner generation and order channel. Do not implicitly approve policy-restricted cancellations such as removal of a hedge. A simultaneous timer and stop must not duplicate a pending cancellation for the same slot. Apply intervening fills and retain the remaining reservation until cancellation is confirmed. Unclear authority, target or channel requires permitted inquiries and operator escalation.
+
+**Recovery boundary.** Before an external send is possible, ensure the command ID, content digest, order and reservation linkage and authorization consumption state are recoverable. If a crash just before sending is indistinguishable from a lost response just after external acceptance, reconcile both as uncertain. Unavailable ID lookup does not justify resending or releasing a reservation.
+
+## Limits and cancellation races
+
+Check cash, available inventory and risk limits in their respective units. For each resource, available capacity equals the limit less committed usage and maximum remaining obligations. Include fees and unsettled amounts once. If a reduced limit makes capacity negative, report the excess and block new use.
+
+The synthetic case below has unit cost 1, additional fees of 0 and a limit of 6. Check a replacement of 5 separately from the original order. Rows specify expectations immediately after each event.
+
+| Event | Used by fills | Reserved | Available | Expected action |
+| --- | ---: | ---: | ---: | --- |
+| Submit original order for 4 | 0 | 4 | 2 | Track order |
+| Request cancellation and propose replacement of 5 | 0 | 4 | 2 | Reject replacement |
+| Receive fill F for 1 | 1 | 3 | 2 | Adjust remaining quantity |
+| Receive F again | 1 | 3 | 2 | Record duplicate, no extra charge |
+| Lose cancellation response | 1 | 3 | 2 | Request reconciliation |
+| Confirm final cancellation and cumulative fill of 1 | 1 | 0 | 5 | Release remaining 3 |
+| Fresh proposal for 5 meets all other conditions | 1 | 5 | 0 | Reserve and authorize send |
+
+If two markets request the final 5 concurrently, only one ledger transition succeeds. Reevaluate the other request at the new revision. Independent resources require no global ordering. An alternative with delegated per-market budgets must charge the entire delegation against the parent limit first and prohibit redistribution until confirmed return.
+
+## Revoking only B in a joint order
+
+**Separate orders per strategy are the initial control.** With account limit 12, unit price 1 and zero costs, A requests 8 buys and B requests 4. Start after 6 fills, with 4 attributed to A and 2 to B. The world revokes only B's authority for new exposure. The venue executor uses separate risk-reduction authority to amend or cancel. The account ledger commits usage and reservations. Neither the strategy nor the shared producer may dispatch externally.
+
+Pairs denote `(A, B)`. Assume 2 additional fills at the same price after the reduction request and before confirmation. Inject 1 per order in the separate control. In the joint order use positions 7 and 8 of the [sequence fixed before dispatch](portfolio.md). In all cases block new and replacement commands for B from the instant revocation applies.
+
+| Path and event | Command or transition owner | Cumulative attribution | Remaining reservations | Available |
+| --- | --- | --- | --- | ---: |
+| Common · initial 6 fills | Ledger books fills | (4, 2) | (4, 2) | 0 |
+| Common · apply B revocation | Executor blocks B and retains obligations | (4, 2) | (4, 2) | 0 |
+| Separate · cancel B | Executor requests cancellation of B alone | (4, 2) | (4, 2) | 0 |
+| Separate · 2 more fills | Ledger applies 1 to each order | (5, 3) | (3, 1) | 0 |
+| Separate · confirm B cancellation | Ledger releases B's remaining 1 and retains A | (5, 3) | (3, 0) | 1 |
+| Joint reduction · request 6 remaining down to 4 | Executor specifies expected leaves and revision | (4, 2) | (4, 2) | 0 |
+| Joint reduction · 2 more fills apply first | Ledger books fills, executor confirms stale amendment rejected | (5, 3) | (3, 1) | 0 |
+| Joint reduction · request 4 down to 3 and confirm | Executor reconciles, ledger releases only B's remaining 1 | (5, 3) | (3, 0) | 1 |
+| Joint full cancel · request | Executor requests cancellation of the entire order | (4, 2) | (4, 2) | 0 |
+| Joint full cancel · 2 more fills | Ledger applies original sequence | (5, 3) | (3, 1) | 0 |
+| Joint full cancel · confirm cumulative 8 and cancellation | Ledger releases 3 for A and 1 for B | (5, 3) | (0, 0) | 4 |
+| Joint full cancel · repropose A's remaining 3 | Order planner recomputes from latest target and state | (5, 3) | (0, 0) | 4 |
+| Joint full cancel · new A order | Ledger reserves again, executor rechecks and sends | (5, 3) | (3, 0) | 1 |
+
+Each branch starts from the two common rows. If reduction succeeds first with no additional fills, attribution is `(4, 2)`, reservations `(4, 0)` and available capacity 2. A lost response does not establish rejection. Reconcile the amendment boundary, cumulative fills and leaves before retry or release.
+
+Separate orders preserve A's standing order. Consider joint reduction only with evidence for conditional resizing and the attribution boundary. Record whether the venue preserves priority. Full cancellation loses A's priority and the new proposal may fail. Compare cancellation, amendment and resubmission counts, costs and A's quoting gap to separate orders. Hold joint orders if priority loss is unacceptable or no path preserves revocation, reduction authority, reservations and attribution. Consider internal netting separately only when both transfer legs can be reconciled.
+
+## Suspension and recovery
+
+| Condition | Permitted actions and recovery |
+| --- | --- |
+| Authority expires or is revoked | Block new exposure and replacement. Cancellation needs separate risk-reduction permission. Queries and reconciliation require read permission. Escalate to an operator if it is also missing. |
+| Sequence gap or excess delay | Block new exposure. Permit explicit coalescing only for full snapshots. Preserve incremental quotes, fills, cancellations and authorization transitions. Restore missing inputs and recheck order and freshness. |
+| Restart or ownership transfer | Invalidate the previous generation's send authority. If the send boundary cannot exclude the prior owner, hold the new owner's sends too. Reconcile late fills from prior generations against the original order. |
+| Conflicting responses or interval rollover | Carry uncertain obligations into the next interval. For conflicting content under the same fill ID, suspend automatic application and retrieve evidence. |
+
+Resume only after confirming valid authority, continuous inputs, ledger and order reconciliation, and acceptable latency. For each transition record the input ID, application sequence, before and after revisions, reservation changes, command ID and rejection reason. [Execution replay](../verification/replay.md) locates the first divergence in these records. Trials end transmission at a recording adapter or an isolated local socket.

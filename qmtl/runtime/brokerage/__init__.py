@@ -1,7 +1,5 @@
 """Brokerage model components for QMTL."""
 
-# Source: docs/ko/architecture/lean_brokerage_model.md
-
 from .bracket import BracketOrder
 from .brokerage_model import BrokerageModel
 from .buying_power import CashBuyingPowerModel, CashWithSettlementBuyingPowerModel

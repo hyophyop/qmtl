@@ -1,174 +1,73 @@
 ---
-title: "QMTL Semantic Types"
-tags:
-  - architecture
-  - design
-author: "QMTL 팀"
-last_modified: 2026-03-06
+spec_version: v2.0-draft
 ---
 
-{{ nav_links() }}
+# 값의 의미와 허용되는 연결
 
-# QMTL Semantic Types
+같은 정수 5가 스프레드 5틱, 주문 잔량 5개, 미래 수익률 5%를 나타낼 수 있다. 전략 그래프에서 포트를 잇기 전에 **무엇을 나타내는지, 언제 알 수 있는지, 누가 읽고 바꿀 수 있는지, 어떤 행동으로 이어질 수 있는지**를 구분한다.
 
-## 관련 문서
+## 언제 사용할 수 있는가
 
-- [QMTL 설계 원칙](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [Decision Algebra](decision_algebra.md)
-- [아키텍처 용어집](glossary.md)
-
-## 목적
-
-QMTL의 제약은 feature 이름이나 strategy archetype에서 나오지 않아야 한다.
-대신 각 값과 상태가 가지는 의미론을 명시하고,
-그 의미론을 기준으로 연결 가능성과 금지 규칙을 판정해야 한다.
-
-이 문서는 그 판단 기준이 되는 semantic type을 정의한다.
-
-## 핵심 축
-
-QMTL의 semantic type은 최소한 다음 축을 드러내야 한다.
-
-- causality: `causal` 또는 `delayed`
-- mutability: `immutable` 또는 `mutable`
-- scope: `global`, `world-scoped`, `domain-scoped`
-- replay legality: `replay-safe`, `live-safe`, `replay-only`
-- actuation: `passive`, `decision`, `command`
-
-새로운 값 타입은 구현 전에 이 축 위에서 먼저 설명할 수 있어야 한다.
-
-## 기본 semantic type
-
-### CausalStream
+### 판단 시점의 관측
 
 Concept ID: `SEM-CAUSAL-STREAM`
 
-현재 시점까지의 정보만 포함하는 스트림이다.
-Feature extraction, inference, decision path에서 기본 입력으로 사용한다.
+[시간 계약](time.md)에 따라 고정한 호가, 재고, 외부 피처에는 원천별 적용 위치와 버전을 붙인다. 독립적인 외부 피처는 이미 관측했어야 한다. 반면 고정한 호가로 계산하는 스프레드는 그 뒤에 완성해도 된다. 계산 위치와 무관하게 같은 입력 범위와 순수 연산을 입증한다. 누락된 필수 입력을 0이나 빈 주문 목록으로 대체하지 않는다.
 
-예:
-
-- quotes
-- trades
-- order book snapshots
-- current portfolio observations
-- causal features
-
-### DelayedStream
+### 사후에 확정되는 값
 
 Concept ID: `SEM-DELAYED-STREAM`
 
-미래 정보나 후행 해석이 포함된 스트림이다.
-학습과 평가에는 사용할 수 있지만 live decision path에는 직접 연결할 수 없다.
+판단 뒤의 체결 여부나 5초 후 수익률을 그 판단에 대한 학습·평가 라벨로 사용할 수 있다. 이 의존성은 집계, 형 변환과 저장을 거쳐도 유지된다. 판단 당시의 피처로 역류하는 연결은 거부한다.
 
-예:
+나중에 도착한 체결 통지는 실제 수신·적용 이후의 판단에서 새 관측이 될 수 있다. 같은 체결을 과거 판단에 붙인 라벨과 구분하기 위해 관측 목적과 대상 시점을 함께 기록한다.
 
-- triple-barrier label output
-- realized future return
-- ex-post attribution labels
+## 누가 소유하는가
 
-### ImmutableArtifact
+### 불변 산출물
 
 Concept ID: `SEM-IMMUTABLE-ARTIFACT`
 
-재현 가능한 방식으로 저장된 읽기 전용 산출물이다.
-Feature artifact, label artifact, dataset snapshot, trained model reference가 여기에 속한다.
+데이터 스냅샷, 피처, 학습된 모형은 내용 지문과 생성 계보에 묶는다. 정정하면 새 버전을 만든다. 읽기 전용이라는 사실만으로 특정 판단에 사용할 수는 없다. 예를 들어 모형을 평가할 때 학습 데이터의 마지막 사용 가능 시점, 모형 완성 시점과 해당 평가에서 허용한 버전을 확인한다. 다른 문맥의 결과를 읽는 조건은 [계산 재사용](computation.md)에서 정한다.
 
-핵심 속성:
-
-- content-addressable 또는 fingerprint-bound
-- cross-domain read 가능
-- mutable execution state를 포함하지 않음
-
-### MutableExecutionState
+### 가변 실행 상태
 
 Concept ID: `SEM-MUTABLE-EXECUTION-STATE`
 
-실행 과정에서 변하는 상태다.
-Portfolio, open orders, open quotes, inventory, route acknowledgements 등이 여기에 속한다.
+계정 한도와 주문 잔량은 각각 [상태 소유자](execution.md)가 전이시킨다. 전략에는 읽기 권한이 있는 범위의 스냅샷과 버전을 제공한다. 공통 피처를 받는 A와 B는 서로의 예약을 갱신할 수 없고, 과거를 재생하는 C는 격리된 상태만 바꿀 수 있다.
 
-핵심 속성:
+## 어떤 행동을 허용하는가
 
-- world/domain scoped
-- cross-domain 공유 금지
-- live/operational correctness와 강하게 결합
-
-### DecisionValue
+### 판단 값
 
 Concept ID: `SEM-DECISION-VALUE`
 
-실행 의도를 나타내는 값이다.
-점수, 방향성, position target, order intent, quote intent 등이 포함된다.
+전략은 적법한 관측과 명시적인 정책 입력으로 [점수·목표·의도](decision_algebra.md)를 만든다. 결과에 전략 버전과 판단 위치를 연결한다. 계획기는 이 값을 받아 변경안을 만들 수 있다. 그 과정에서 원장을 갱신하거나 외부로 전송할 권한은 생기지 않는다.
 
-DecisionValue는 `CausalStream` 또는 `ImmutableArtifact` 기반 inference 결과여야 하며,
-`DelayedStream`에서 직접 유도되어서는 안 된다.
-
-### CommandValue
+### 전송 가능한 명령
 
 Concept ID: `SEM-COMMAND-VALUE`
 
-외부 시스템에 실제 행위를 요청하는 값이다.
-Order submission, cancel/replace, rebalance apply 등이 여기에 속한다.
+실행기가 행동별 권한과 상태를 확인한 뒤에만 전송 가능한 명령을 만든다. 외부 응답과 체결은 다시 관측 경계를 통과한다. 발행한 명령의 수량을 체결 수량으로 읽는 연결은 거부한다.
 
-CommandValue는 planner와 policy를 거친 뒤에만 생성할 수 있다.
+## 구현 경계와 검증 예시
 
-## 연결 가능성 규칙
+[Python·Rust SDK](sdk.md)는 포트의 값 타입, 단위, 시간 규칙, 소유 범위와 효과를 선언한다. Haskell 코어는 선언을 검증한 뒤 내부 타입을 구성한다. 다음은 잠정 설계를 설명하는 함수 시그니처다.
 
-아래 규칙은 archetype과 무관하게 항상 유지된다.
+```haskell
+observe :: Cut c -> History a -> Either Unavailable (Observed c a)
+spread  :: Observed c Quote -> Derived c Spread
+decide  :: Policy c -> Derived c Spread -> InventoryView c -> Decision c
+```
 
-| From | To | 허용 여부 | 이유 |
-| --- | --- | --- | --- |
-| CausalStream | Inference | 허용 | causal input |
-| DelayedStream | Inference(live path) | 금지 | 미래 정보 누수 |
-| DelayedStream | Dataset Build | 허용 | 연구/평가 전용 |
-| ImmutableArtifact | Inference | 허용 | 재현 가능한 read-only input |
-| MutableExecutionState | Cross-domain reuse | 금지 | domain isolation 위반 |
-| DecisionValue | Planner | 허용 | 공통 execution planning 경계 |
-| CommandValue | Direct feature input | 금지 | 실행 부작용을 feature로 역류시키지 않음 |
+`c`는 한 번의 입력 고정을 가리키는 타입 표지다. 생성자를 모듈 내부에 두고 같은 표지의 관측·파생값·재고 뷰만 조합한다. 다른 프로세스에서 받은 결과에는 이 보장이 없으므로 입력 지문·포트·빌드를 경계에서 검증해 표지를 부여한다. LiquidHaskell 검증 후보는 성공한 관측이 고정 범위 안에 있고 파생값이 그 범위만 참조한다는 성질이다. 계산 완료와 판단 기한은 실행 기록으로 확인한다.
 
-## World/Domain 규칙
+`c`가 새 입력 고정마다 다른 범위를 갖게 한다. 예컨대 `withCut :: VerifiedInputs -> (forall c. Cut c -> r) -> r`로 범위를 한정하고 노출하는 각 타입에서 표지의 역할을 `nominal`로 지정한다. 같은 표지를 붙이기 전에 원천의 적법성과 [주문·원장 일치](execution.md)를 확인한다. [컴파일 반례](../verification/assurance.md)는 이 경계를 사용하는 코드와 경계를 만드는 코드의 책임을 구분한다.
 
-### ImmutableArtifact만 공유 가능
-
-Cross-domain 재사용은 immutable artifact에 한정한다.
-실행 캐시와 execution state는 world/domain scoped로 유지한다.
-
-### Mutable state는 SSOT 경계에 종속
-
-MutableExecutionState는 world/domain 및 service boundary에 종속된다.
-따라서 동일한 값처럼 보여도 SSOT 경계를 넘는 순간 같은 객체로 취급하지 않는다.
-
-### Replay legality는 타입 수준에서 고정
-
-값이 replay-only인지 live-safe인지는 호출 시점에 ad hoc하게 판단하지 않고,
-semantic type의 일부로 미리 선언해야 한다.
-
-## 새 타입 추가 절차
-
-새 semantic type이나 value family를 추가할 때는 아래를 문서에 먼저 적는다.
-
-1. 이 값은 causal인가 delayed인가?
-2. immutable인가 mutable인가?
-3. world/domain scope는 무엇인가?
-4. live-safe인가 replay-only인가?
-5. decision, state, artifact, command 중 어디에 속하는가?
-
-이 다섯 질문에 답하지 못하면,
-구현보다 먼저 semantic contract 정의를 보완해야 한다.
-
-## 설계 기준
-
-좋은 설계는 다음을 만족한다.
-
-- 금지 규칙을 strategy name이 아니라 semantic type으로 설명할 수 있다.
-- 새 feature를 추가해도 legality matrix의 일부로 흡수된다.
-- `ML + MM` 같은 조합도 semantic type만 맞으면 특례 없이 연결된다.
-
-나쁜 설계의 신호는 다음과 같다.
-
-- `if strategy_type == "mm"`가 legality를 결정한다.
-- `if live and ml and labels` 같은 조합 특례가 필요하다.
-- 값의 의미론보다 payload shape가 규칙을 결정한다.
-
-{{ nav_links() }}
+| 검증 시점 | 검사 사례 | 결과 |
+| --- | --- | --- |
+| 제출 | 미래 라벨을 숫자로 변환해 실시간 추론에 연결 | 라벨의 원천과 최초 위반 포트를 지목해 거부 |
+| 제출 | 전략 출력에 전송 가능한 명령 타입을 선언 | 생성 권한 위반으로 거부 |
+| 입력 고정 | 외부 피처가 Q41 입력 고정 뒤 처음 적용됨 | 해당 판단은 미준비 |
+| 계산 | Q41 고정 뒤 같은 관측으로 스프레드를 구함 | 기한 내 판단을 허용한다. Q42 결과를 대신 넣으면 거부한다. |
+| 전송 | 판단 뒤 권한 철회가 적용됨 | 결정 값은 남기고 전송 가능한 명령의 생성을 거부한다. |

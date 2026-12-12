@@ -2,19 +2,18 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
+from urllib.parse import unquote
 
 import yaml
 
-LINK_RE = re.compile(r"!??\[[^\]]*\]\(([^)]+)\)")
-EN_CORE_ARCH_DOCS = {
-    "architecture.md",
-    "gateway.md",
-    "worldservice.md",
-    "controlbus.md",
-    "dag-manager.md",
-}
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+_INLINE_CODE_RE = re.compile(r"(`+).+?\1")
+_LINK_RE = re.compile(
+    r"(?:!?\[[^\]]*\]\(|^\s*\[[^\]]+\]:)\s*(?:<([^>]+)>|([^\s)]+))"
+)
+_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
 def _find_i18n_config(plugins: object) -> dict[str, object] | None:
@@ -51,16 +50,16 @@ def _parse_i18n_languages(
     return locales, default_locale
 
 
-def _load_i18n_locales(repo_root: Path) -> tuple[set[str], str]:
+def load_i18n_locales(repo_root: Path) -> tuple[set[str], str]:
     """Load locales from mkdocs.yml i18n config.
 
-    Returns a tuple of (locales, default_locale). Falls back to ({}, 'en') on error.
+    Use the Korean source by default when no locale is configured.
     """
     mkdocs_path = repo_root / "mkdocs.yml"
-    fallback: tuple[set[str], str] = (set(), "en")
+    fallback: tuple[set[str], str] = (set(), "ko")
     try:
         data = yaml.safe_load(mkdocs_path.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         return fallback
     if not isinstance(data, dict):
         return fallback
@@ -69,79 +68,54 @@ def _load_i18n_locales(repo_root: Path) -> tuple[set[str], str]:
     if i18n_cfg is None:
         return fallback
     return _parse_i18n_languages(
-        i18n_cfg.get("languages", []) or [], fallback_default="en"
+        i18n_cfg.get("languages", []) or [], fallback_default="ko"
     )
+
+
+def mirror_locales(default_locale: str) -> tuple[str, str]:
+    """Compare the source with English, or Korean when English is primary."""
+    return default_locale, "en" if default_locale != "en" else "ko"
 
 
 def _iter_markdown_files(repo_root: Path, docs_dir: Path) -> Iterable[Path]:
-    """Yield Markdown files to validate.
+    """Check both full locale trees and shared Markdown at the docs root."""
+    locales, default_locale = load_i18n_locales(repo_root)
+    other_locales = locales.difference(mirror_locales(default_locale))
+    for path in sorted(docs_dir.rglob("*.md")):
+        if path.relative_to(docs_dir).parts[0] not in other_locales and path.is_file():
+            yield path
 
-    Include canonical docs plus focused EN parity scope:
-    - default locale tree (full)
-    - EN architecture core-loop docs
-    - non-locale docs at repository docs root
-    Skip other locale trees and archived content.
-    """
-    locales, default_locale = _load_i18n_locales(repo_root)
-    for p in docs_dir.rglob("*.md"):
-        rel = p.relative_to(docs_dir)
-        parts = rel.parts
-        if parts and parts[0] in locales:
-            locale = parts[0]
-            if locale == default_locale:
-                pass
-            elif locale == "en":
-                if not (
-                    len(parts) >= 3
-                    and parts[1] == "architecture"
-                    and parts[2] in EN_CORE_ARCH_DOCS
-                ):
-                    continue
+
+def content_lines(text: str) -> Iterable[str]:
+    """Yield prose lines, ignoring inline code and fenced examples."""
+    fence = ""
+    for line in text.splitlines():
+        match = _FENCE_RE.match(line)
+        if not fence:
+            if match:
+                fence = match.group(1)
             else:
-                continue
-        if "archive" in parts:
-            continue
-        yield p
+                yield _INLINE_CODE_RE.sub("", line)
+        elif match and match.group(1).startswith(fence) and not line[match.end():].strip():
+            fence = ""
 
 
-def _is_external(url: str) -> bool:
-    return url.startswith(("http://", "https://", "mailto:", "tel:"))
-
-
-def _strip_anchor(url: str) -> str:
-    return url.split("#", 1)[0]
-
-
-def _looks_like_macro(url: str) -> bool:
-    # Skip mkdocs-macros like {{ code_url('...') }} or jinja-like
-    return "{{" in url or "}}" in url
+def relative_targets(lines: Iterable[str]) -> Iterable[str]:
+    """Extract relative file paths from inline links and reference definitions."""
+    for line in lines:
+        for match in _LINK_RE.finditer(line):
+            url = match.group(1) or match.group(2)
+            target = unquote(url.split("#", 1)[0].split("?", 1)[0])
+            if target and not target.startswith(("/", "{{")) and not _SCHEME_RE.match(target):
+                yield target
 
 
 def _validate_link_target(repo_root: Path, docs_dir: Path, md_file: Path, url: str) -> list[str]:
-    errors: list[str] = []
-    if _is_external(url):
-        return errors
-    if _looks_like_macro(url):
-        return errors
-
-    target = _strip_anchor(url)
-    if not target:
-        return errors
-
-    # Ignore bare anchors and non-file references
-    if target.startswith(("#", "/")):
-        return errors
-
-    # Resolve candidates: relative to file, or relative to docs root
-    candidates = [md_file.parent / target, docs_dir / target]
-    for c in candidates:
-        if c.exists():
-            return errors
-
-    errors.append(
+    if (md_file.parent / url).exists() or (docs_dir / url).exists():
+        return []
+    return [
         f"Broken link: {md_file.relative_to(repo_root)} -> '{url}' (not found relative to file or docs root)"
-    )
-    return errors
+    ]
 
 
 def _validate_tests_paths(md_file: Path, text: str) -> list[str]:
@@ -159,11 +133,10 @@ def _validate_tests_paths(md_file: Path, text: str) -> list[str]:
 def check_docs_links(repo_root: Path, docs_dir: Path) -> list[str]:
     errors: list[str] = []
     for md in _iter_markdown_files(repo_root, docs_dir):
-        text = md.read_text(encoding="utf-8", errors="ignore")
+        text = md.read_text(encoding="utf-8")
 
         # Markdown link targets
-        for m in LINK_RE.finditer(text):
-            url = m.group(1).strip()
+        for url in relative_targets(content_lines(text)):
             errors.extend(_validate_link_target(repo_root, docs_dir, md, url))
 
         # Tests path policy

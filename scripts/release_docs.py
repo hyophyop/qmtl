@@ -5,64 +5,33 @@ from __future__ import annotations
 
 import argparse
 import shutil
-from datetime import date
 from pathlib import Path
 from typing import Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS_DIR = ROOT / "docs"
 CHANGELOG_ROOT = ROOT / "CHANGELOG.md"
-CHANGELOG_DOCS = {
-    "en": DOCS_DIR / "en" / "reference" / "CHANGELOG.md",
-    "ko": DOCS_DIR / "ko" / "reference" / "CHANGELOG.md",
-}
-ARCHIVE_DIR = DOCS_DIR / "archive"
+# Export snapshots outside the source tree so MkDocs never republishes them.
+EXPORT_DIR = ROOT / "build" / "release-docs"
+CHANGELOG_DOCS = EXPORT_DIR / "CHANGELOG.md"
+ARCHIVE_DIR = EXPORT_DIR / "archive"
 ARCHIVE_README = ARCHIVE_DIR / "README.md"
-
-FRONT_MATTER_BY_LOCALE = {
-    "en": """---
-title: "Changelog"
-tags: []
-author: "QMTL Team"
-last_modified: {today}
----
-
-<!-- Generated from ../CHANGELOG.md; do not edit manually -->
-
-{{ nav_links() }}
-""",
-    "ko": """---
-title: "변경 이력"
-tags: []
-author: "QMTL Team"
-last_modified: {today}
----
-
-<!-- Generated from ../CHANGELOG.md; do not edit manually -->
-
-{{ nav_links() }}
-""",
-}
-
-NAV_FOOTER = "\n{{ nav_links() }}\n"
 
 
 def sync_changelog(
     changelog_root: Path = CHANGELOG_ROOT,
     changelog_docs: Mapping[str, Path] | Path = CHANGELOG_DOCS,
 ) -> None:
-    """Copy root changelog into docs with front matter."""
-    text = changelog_root.read_text()
-    today = date.today().isoformat()
-    if isinstance(changelog_docs, Path):
-        front_matter = FRONT_MATTER_BY_LOCALE["en"].format(today=today)
-        doc_text = front_matter + "\n" + text + NAV_FOOTER
-        changelog_docs.write_text(doc_text)
-        return
-    for locale, changelog_doc in changelog_docs.items():
-        front_matter = FRONT_MATTER_BY_LOCALE[locale].format(today=today)
-        doc_text = front_matter + "\n" + text + NAV_FOOTER
-        changelog_doc.write_text(doc_text)
+    """Export the root changelog once unless explicit destinations are supplied."""
+    text = changelog_root.read_text(encoding="utf-8")
+    destinations = (
+        [changelog_docs] if isinstance(changelog_docs, Path) else changelog_docs.values()
+    )
+    for path in destinations:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f"<!-- Generated from {changelog_root.name} -->\n\n{text}", encoding="utf-8"
+        )
 
 
 def _archive_sources(docs_dir: Path) -> list[Path]:
@@ -150,7 +119,7 @@ def main() -> None:
 
     sub.add_parser(
         "sync-changelog",
-        help="Update docs/{ko,en}/reference/CHANGELOG.md",
+        help="Export the changelog to build/release-docs",
     )
     arch = sub.add_parser("archive-docs", help="Archive current docs")
     arch.add_argument("--version", required=True, help="Version to archive")

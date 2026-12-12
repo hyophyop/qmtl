@@ -1,71 +1,44 @@
----
-title: "QMTL 문서"
-tags:
-  - overview
-author: "QMTL 팀"
-last_modified: 2026-12-13
----
+# QMTL 차세대 설계
 
-# QMTL 문서
+전략 작성자는 **무엇을 관측하고 어떤 결과를 원하는지** 한 번 정의한다. QMTL은 연산을 어디서 수행할지 정하고, 전략을 평가해 허용한 범위에서 실행하며, 여러 전략이 함께 사용한 자본과 그 결과를 설명한다.
 
-QMTL 문서 허브에 오신 것을 환영합니다.
+이 문서는 새 구현을 위한 설계 초안이다. **Haskell로 코어를 구현하고 LiquidHaskell로 핵심 불변식을 검사한다. 첫 공개 SDK 언어는 Python과 Rust로 잠정 고정한다.** 구현 완료와 지연 보장은 각각 [구현 추적표](architecture/implementation_traceability.md)와 [실행 시험](verification/replay.md)에서 근거를 확인한다.
 
-!!! tip "처음이신가요?"
-    **[시작하기](getting-started/index.md)** 섹션에서 QMTL의 핵심 개념과 첫 전략 작성법을 10분 만에 배울 수 있습니다.
+## 처음에는 두 DAG를 제출한다
 
-## 빠른 링크
+[첫 실행 설계](contracts/first_run.md)에서 호가를 발행해 QuestDB에 저장한 뒤 TagQuery로 찾아 이력과 새 호가를 이어 계산한다. [두 실행 모드](architecture/architecture.md)는 같은 서비스 경로를 쓴다. 명시한 구독을 제공하는 일과 중복 연산을 자동으로 줄이는 일은 구분한다. 이 데이터 예제 다음에 전략의 판단과 계정 책임을 살펴본다.
 
-<div class="grid cards" markdown>
+## 한 호가가 두 전략에 도달하면
 
--   :material-rocket-launch: **시작하기**
+월드는 전략을 함께 평가하고 권한과 자본을 배분하는 정책 단위다. 월드 W의 A는 보유량을 조절하고 B는 호가를 유지한다. C는 더 이른 시점까지의 입력으로 과거를 재생한다. A와 B의 스프레드를 한 번만 구할 수 있어도 주문과 자본 사용의 책임은 각자에게 남는다. 그래서 계산 계획에 더해 **제출부터 재평가까지의 절차**와 **월드 전체의 원장 대사**가 필요하다.
 
-    ---
+아래 식별자는 설계 검토용이다. 이 사례의 A는 [최소 완료 봉 전략](architecture/sdk.md)에 호가와 공통 이력 피처를 추가한 변형이다. A와 B는 평가를 마치고 배분 `L3`과 활성화 `V7`을 적용했다. 같은 호가를 받는 두 경로에서 B의 신규 매수를 추적한다.
 
-    처음 사용자를 위한 핵심 개념, 빠른 시작 가이드, 워크플로
+| 책임과 근거 | 정상 경로 | 완료 봉 지연과 권한 철회가 겹치는 경로 |
+| --- | --- | --- |
+| 관측자가 고정한 호가 `Q41`, 10:01:02 | 10:01 봉이 이미 적용됐다. | 10:01 봉은 10:01:05에 도착한다. 직전 봉을 62초까지 허용한 이 사례에서는 10:00 봉을 쓴다. |
+| 계획기가 검증한 부분 그래프 `G`, 빌드 `K` | 매도 9, 매수 4에서 두 전략 모두 5틱을 구한다. C는 기준 시점이 다르다. | 호가만 읽는 G는 같다. 봉에 의존하는 피처의 입력 버전이 달라 해당 결과는 다시 계산한다. |
+| 전략별 판단과 실행 배치 `P2` | 스프레드는 각자 계산하고, 근거가 있는 공통 이력 피처만 공유한다. A는 목표를, B는 호가 의도 `D41`을 낸다. | 지연된 봉을 사용하지 않고 B가 같은 의도를 냈다고 가정한다. 정확한 10:01 봉을 요구했다면 이 단계에서 미준비다. |
+| 계정 예약 `R8`과 전송 직전 검사 | B의 권한과 예약이 유효해 명령 `O8`을 전송한다. | 예약 직후 실행기가 B의 철회 `V8`을 적용한다. 전송을 막고 미전송 근거로 예약을 해제한다. A의 권한은 그대로다. |
+| 체결 `F8`과 원장 `J9` | 통지된 체결만 한 번 반영하고 비용을 B에 귀속한다. | O8에서 새 체결이 생기지 않는다. 기존 다른 주문의 늦은 체결은 원래 귀속을 유지한다. |
 
-    [:octicons-arrow-right-24: 시작하기](getting-started/index.md)
+각 실행의 ID로 위 기록을 묶는다. 두 경로의 첫 차이는 입력 버전이며, 이 예에서 전송 여부를 가른 사건은 철회 적용이다. 기회를 놓친 결과의 추정치는 장부에 넣지 않는다.
 
--   :material-view-dashboard: **아키텍처**
+## 이 사례에서 확인할 반례
 
-    ---
+- [Q41 입력 고정](architecture/time.md) 뒤에 완성한 순수 계산은 계보와 기한을 확인한다. 뒤늦게 받은 독립 피처, Q42의 가격과 체결은 별도 관측이다. [상태 보유 전략 B1](architecture/sdk.md)은 체결과 타이머도 판단을 일으킨다.
+- 위 표는 **전송 전** 철회다. [공동 주문의 철회](architecture/execution.md)는 이미 12개를 주문해 6개가 체결된 뒤 B만 철회하는 별도 사례다. 분리 주문을 대조군으로 두고 [확정 귀속의 보존](architecture/portfolio.md)과 예약 해제를 추적한다.
+- [배치 후보 축소](architecture/placement.md)가 더 나은 조합을 놓치거나 [전체 p99](verification/replay.md)가 전송 지연을 가릴 수 있다. [유한 검산](verification/assurance.md)과 실제 부하 시험의 증거를 분리한다.
 
-    시스템 구조, Gateway, WorldService, DAG Manager
+## 질문별 정본
 
-    [:octicons-arrow-right-24: 아키텍처](architecture/README.md)
+| 순서 | 질문 | 규칙을 정하는 문서 |
+| --- | --- | --- |
+| 1. 제품 | 제출 후 무엇을 확인할 수 있는가? | [첫 두 DAG](contracts/first_run.md) · [전략 생애주기와 월드 승인](contracts/core_loop.md) |
+| 2. 원칙 | 어떤 책임과 경계를 보존하는가? | [설계 원칙](architecture/design_principles.md) · [기능과 소유자](architecture/architecture.md) |
+| 3. 데이터 | 당시 알 수 있었고 재사용 가능한 값인가? | [의미 타입](architecture/semantic_types.md) · [관측 시점](architecture/time.md) · [동일성과 재사용](architecture/computation.md) |
+| 4. 행동 | 누가 판단하고 한도와 주문을 바꾸는가? | [판단과 변경안](architecture/decision_algebra.md) · [실행 권한과 예약](architecture/execution.md) · [배분과 성과](architecture/portfolio.md) |
+| 5. 구현 | 한 번 작성한 전략을 어디에서 실행하는가? | [SDK와 실행 아티팩트](architecture/sdk.md) · [로컬 계산과 공유 선택](architecture/placement.md) |
+| 6. 검증 | 어떤 근거로 채택하고 지원 범위를 정하는가? | [설계 결정과 미결 사항](design/README.md) · [명세와 증명](verification/assurance.md) · [재생과 부하 시험](verification/replay.md) |
 
--   :material-book-open-variant: **가이드**
-
-    ---
-
-    SDK 튜토리얼, 전략 작성, 데이터 연동
-
-    [:octicons-arrow-right-24: 가이드](guides/README.md)
-
--   :material-cog: **운영**
-
-    ---
-
-    배포, 모니터링, E2E 테스트
-
-    [:octicons-arrow-right-24: 운영](operations/README.md)
-
-</div>
-
-## 문서 구조
-
-| 섹션 | 설명 |
-|------|------|
-| [시작하기](getting-started/index.md) | 핵심 개념 (Strategy, World, 단계), 10분 퀵스타트, 개발 워크플로 |
-| [제품 계약](contracts/README.md) | 전략 제출과 월드 단계 전이 |
-| [아키텍처](architecture/README.md) | 설계 원칙과 구성 요소별 계약 |
-| [구현 추적성](architecture/implementation_traceability.md) | 개념별 구현 상태와 코드·테스트 근거 |
-| [설계 방향](design/README.md) | 검토 중인 제안과 검증 순서 |
-| [가이드](guides/README.md) | 단계별 튜토리얼 |
-| [레퍼런스](reference/README.md) | API, 스키마, 설정 상세 |
-| [운영](operations/README.md) | 배포, 모니터링, 문제 해결 |
-
----
-
-상단의 언어 토글을 이용하면 언제든지 영문/국문 문서를 전환할 수 있습니다.
-
-{{ nav_links() }}
+첫 성능 검증은 Predict 호가를 약 50ms 간격으로 받는 조건을 다룬다. 필수 이벤트 보존, 지속 처리와 과부하 회복, 수신부터 기록 인수와 로컬 소켓 쓰기 완료까지의 지연을 각각 판정한다. 기한과 허용 초과율은 소비자별로 별도 지정한다.

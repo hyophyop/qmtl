@@ -1,9 +1,7 @@
 """Execution-layer node wrappers.
 
 This module provides reusable nodes for the execution layer of a strategy
-pipeline. The nodes mirror the design described in
-`docs/ko/architecture/exchange_node_sets.md` and are intended to be composed
-behind a signal node.
+pipeline. Compose the nodes after a signal node.
 
 Currently includes:
 - :class:`PreTradeGateNode`
@@ -26,8 +24,7 @@ class PreTradeGateNode(Node):
     """Gate order intents using activation and brokerage checks.
 
     The node passes through valid orders or returns a structured rejection
-    reason when blocked. See ``docs/ko/architecture/exchange_node_sets.md`` for
-    design details.
+    reason when blocked.
     """
 
     def __init__(
@@ -72,8 +69,7 @@ class SizingNode(Node):
     ``target_percent``. If ``quantity`` is provided, the order is passed
     through unchanged. Otherwise, the appropriate helper from
     :mod:`qmtl.runtime.sdk.portfolio` is used to compute the quantity based on the
-    provided portfolio snapshot. See ``docs/ko/architecture/exchange_node_sets.md``
-    for design details.
+    provided portfolio snapshot.
     """
 
     def __init__(

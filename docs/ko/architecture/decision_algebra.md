@@ -1,185 +1,81 @@
 ---
-title: "QMTL Decision Algebra"
-tags:
-  - architecture
-  - design
-author: "QMTL 팀"
-last_modified: 2026-03-06
+spec_version: v2.0-draft
 ---
 
-{{ nav_links() }}
+# 판단에서 주문 변경안까지
 
-# QMTL Decision Algebra
+월드 W에서 전략 A와 B가 같은 스프레드를 읽는다. 여기서는 [SDK 예제](sdk.md)의 A에 공통 피처를 더해 보유 목표 8개를 정하고, B의 단일 매수 슬롯을 두 가격과 슬롯별 잔량 2개로 확장한다. 공통 피처 뒤에서 두 전략은 다른 값을 낸다. **전략은 원하는 결과를 표현하고 계획기는 현재 상태에서 필요한 변경을 계산한다.** [실행기](execution.md)가 전송 여부를 결정한다.
 
-## 관련 문서
+## 전략이 표현하는 다섯 가지 값
 
-- [QMTL 설계 원칙](design_principles.md)
-- [QMTL Capability Map](capability_map.md)
-- [Semantic Types](semantic_types.md)
-- [아키텍처 개요](architecture.md)
+[판단에 허용된 입력](semantic_types.md)으로 만든 각 값에는 전략·시장, 판단 ID, 적용한 관측과 정책의 버전을 연결한다. 아래 값은 목적에 따라 선택할 수 있다. 모든 전략이 다섯 단계를 거칠 필요는 없다.
 
-## 목적
-
-QMTL은 전략 archetype마다 완전히 다른 의사결정 모델을 두지 않는다.
-대신 실행 의도를 공통 algebra로 표현하고,
-planner가 그 subtype을 해석해 실행 계획으로 변환하는 구조를 지향한다.
-
-이 문서는 그 공통 decision family를 정의한다.
-
-## 핵심 원칙
-
-- inference와 rule engine은 공통 decision algebra를 출력해야 한다.
-- planner는 decision subtype을 입력으로 받아 plan을 생성한다.
-- 새로운 전략 방식은 새 archetype enum이 아니라 새 decision subtype 또는 새 planner로 확장한다.
-- legality는 decision name이 아니라 semantic type과 planner contract로 판정한다.
-
-## Decision family
-
-```mermaid
-classDiagram
-    class DecisionValue
-    class ScoreDecision
-    class DirectionDecision
-    class PositionTargetDecision
-    class OrderIntentDecision
-    class QuoteIntentDecision
-
-    DecisionValue <|-- ScoreDecision
-    DecisionValue <|-- DirectionDecision
-    DecisionValue <|-- PositionTargetDecision
-    DecisionValue <|-- OrderIntentDecision
-    DecisionValue <|-- QuoteIntentDecision
-```
-
-## 각 decision subtype
-
-### ScoreDecision
+### 점수
 
 Concept ID: `DEC-SCORE`
 
-실행 전 단계의 점수 또는 신뢰도다.
-추후 thresholding, ranking, allocation, quote skew 계산의 입력으로 사용될 수 있다.
+예측 대상, 단위, 척도와 예측 구간을 명시한다. ‘다음 1초 안의 체결 확률 0.6’은 해당 조건의 추정치다. 확률은 유한한 0 이상 1 이하의 값으로 제한한다. 점수를 방향이나 수량으로 바꾸려면 임계값과 변환 정책이 필요하다.
 
-예:
-
-- alpha score
-- fill probability estimate
-- adverse selection risk score
-
-### DirectionDecision
+### 방향
 
 Concept ID: `DEC-DIRECTION`
 
-방향성 판단을 표현한다.
-Long/short/flat 또는 buy/sell/hold와 같은 고수준 판단이 여기에 속한다.
+증가·감소·유지·보유량 해소를 구분한다. 유지하면 현재 보유량을 줄이라는 주문이 생기지 않는다. 해소는 목표 수량 0으로 변환한다. 증가·감소에 적용할 크기 규칙이 없으면 변경안을 만들지 않고 이유를 반환한다.
 
-### PositionTargetDecision
+### 포지션 목표
 
 Concept ID: `DEC-POSITION-TARGET`
 
-원하는 목표 포지션 또는 목표 비중을 표현한다.
-Directional 전략의 일반적인 planner 입력이다.
+원하는 최종 보유 수량 또는 목표 비중을 나타낸다. 비중을 수량으로 바꿀 때는 [월드의 배분](portfolio.md), 평가 가격, 환산 단위와 반올림 정책을 함께 고정한다. 목표 수량은 부호를 가질 수 있다.
 
-### OrderIntentDecision
+### 개별 주문 의도
 
 Concept ID: `DEC-ORDER-INTENT`
 
-주문 단위의 실행 의도를 표현한다.
-Price, quantity, tif, reduce_only, venue hint 등의 주문 의미를 포함할 수 있다.
+매매 방향, 양의 수량, 주문 유형과 유효 조건을 지정한다. 지정가에는 유효한 가격 틱이 필요하다. 지원하지 않는 주문 유형은 명시적으로 거부한다. 주문 의도는 계획기에 직접 전달할 수 있으며, 잔량을 무시한 재발행 근거로 쓸 수 없다.
 
-### QuoteIntentDecision
+### 호가 집합 의도
 
 Concept ID: `DEC-QUOTE-INTENT`
 
-양방향 또는 다중 quote 집합을 표현하는 실행 의도다.
-MM은 일반적으로 이 subtype을 중심으로 planner를 구성한다.
+전략이 관리하는 슬롯별로 원하는 가격, **남아 있어야 할 수량**과 조건을 지정한다. 전체 집합을 교체하는 의도와 일부 슬롯만 변경하는 의도를 구분한다. 전자에서 빠진 관리 슬롯은 철회 대상이다. 후자에서 언급하지 않은 슬롯은 유지한다. 동일 슬롯에 두 값을 지정하면 거부한다.
 
-예:
+## 계획기의 입력과 결과
 
-- bid/ask quote pair
-- inventory-adjusted skewed quotes
-- cancel/replace candidate set
-
-## Planner 관계
-
-Decision algebra의 핵심은 decision과 planner를 분리하는 것이다.
-
-```mermaid
-flowchart LR
-    SD["ScoreDecision"] --> DP["Decision Policy"]
-    DD["DirectionDecision"] --> PP["Position Planner"]
-    PT["PositionTargetDecision"] --> PP
-    OI["OrderIntentDecision"] --> OP["Order Planner / Adapter"]
-    QI["QuoteIntentDecision"] --> QP["Quote Planner"]
-    QP --> CP["CancelReplacePlan"]
-    PP --> OP
-```
-
-### Position Planner
+### 포지션 계획기
 
 Concept ID: `PLAN-POSITION-PLANNER`
 
-`DirectionDecision` 또는 `PositionTargetDecision`을
-`OrderIntentDecision` 또는 order-level plan으로 변환한다.
+전략 A의 목표가 8개, 귀속된 보유량이 3개, 같은 목표에 기여하는 미결 매수 잔량이 2개라면 추가 매수 후보는 `8 − 3 − 2 = 3`개다. 그중 1개가 체결되면 보유량 4개와 잔량 1개로 갱신한 뒤 다시 계산한다. 후보 수량은 여전히 3개다.
 
-### Quote Planner
+이 산식은 같은 방향의 유효한 잔량만 있는 예시다. 서로 충돌하는 미결 주문이나 제출 결과가 불명확한 주문이 있으면 변경 전의 의무를 확인한다. 상태가 확정되지 않으면 대사를 요청한다.
+
+보유량과 잔량의 [체결 반영 근거](execution.md)가 일치해야 한다. 잔량만 갱신된 `(3, 1)`은 4개, 보유량만 갱신된 `(4, 2)`는 2개라는 잘못된 후보를 낳는다. 두 경우 모두 변경안을 확정하지 않고 대사를 요청한다.
+
+### 호가 계획기
 
 Concept ID: `PLAN-QUOTE-PLANNER`
 
-`QuoteIntentDecision`과 `MutableExecutionState`를 입력으로 받아
-유지·취소·수정·신규 발행이 포함된 `CancelReplacePlan`을 생성한다.
+전략 B의 의도와 주문 스냅샷을 슬롯별로 대조한다.
 
-이 차이는 archetype 분기가 아니라 planner contract 차이로 표현한다.
+| 현재 상태 | 원하는 상태 | 변경안 |
+| --- | --- | --- |
+| 4틱에 잔량 2 | 가격·잔량·조건 일치 | 기존 주문과 우선순위 유지 |
+| 일부 체결 후 4틱에 잔량 1 | 4틱에 잔량 2 | 부족분 1과 기존 잔량을 구분해 보충 또는 교체를 제안 |
+| 4틱 주문 취소 중 | 5틱에 잔량 2 | 미확정 잔량을 보존하고 교체 조건을 재검사 |
+| 비어 있음 | 명시적 철회 | 변경 없음 |
 
-## 실행 상태와의 관계
+슬롯 변경안에는 근거로 삼은 상태 버전과 선행 조건을 붙인다. 체결이나 권한 변경으로 전제가 바뀌면 새 상태에서 다시 판단한다. 보충과 교체 중 어느 방식을 허용할지는 시장 기능과 정책에 따른다.
 
-Decision은 실행 의도이고, execution state는 현재 세계의 mutable state다.
-둘은 명시적으로 구분한다.
+## 타입으로 보존할 경계
 
-- decision은 “무엇을 하려는가”
-- execution state는 “현재 무엇이 열려 있고 체결되었는가”
+[Python·Rust SDK](sdk.md)가 입력한 수량과 가격은 단위와 허용 범위를 검사한 뒤 내부 값으로 만든다. 잠정 구현 언어인 Haskell에서 계획기는 다음과 같은 순수 함수로 설계한다.
 
-예:
+```haskell
+data Plan = Keep | Reconcile Reason | Change (NonEmpty Proposal)
 
-- inventory는 state다.
-- inventory target은 decision이다.
-- open quote book은 state다.
-- next quote set은 decision 또는 plan이다.
+planPosition :: Snapshot -> PositionTarget -> Either Rejection Plan
+planQuotes   :: Snapshot -> QuoteIntent    -> Either Rejection Plan
+```
 
-## ML + MM 조합 예시
-
-`ML + MM`은 별도 특수 케이스가 아니라 아래 조합으로 설명된다.
-
-1. Observation: order book, trades, fills
-2. Feature Extraction: microstructure features
-3. Inference: fair value, fill probability, adverse selection score
-4. Decision: `QuoteIntentDecision`
-5. Planner: `QuotePlanner`
-6. Adapter: venue cancel/replace API
-7. State: open quotes, fills, inventory
-
-여기에는 `if mm and ml` 같은 조합별 특례가 필요하지 않다.
-ML은 inference capability이고, MM은 quote planning capability이기 때문이다.
-
-## 확장 규칙
-
-새 전략 방식이 들어올 때는 아래 순서로 판단한다.
-
-1. 기존 decision subtype으로 표현 가능한가?
-2. 가능하다면 새 planner나 policy만 추가하면 되는가?
-3. 불가능하다면 진짜로 새로운 decision family가 필요한가?
-4. 필요하다면 새 subtype을 추가하되,
-   semantic type과 planner contract를 함께 문서화한다.
-
-새 전략 방식이 들어올 때마다 새 top-level strategy kind를 추가하는 것은
-가능한 한 피한다.
-
-## 비목표
-
-Decision algebra는 모든 전략의 내부 사고 과정을 동일하게 만들기 위한 것이 아니다.
-목표는 서로 다른 추론 방식이 공통 실행 경계로 수렴할 수 있도록 하는 것이다.
-
-따라서 algebra는 구현 세부를 숨기되,
-planner와 policy가 이해할 수 있는 최소 공통 실행 의미를 보존해야 한다.
-
-{{ nav_links() }}
+잘못된 입력은 거부하고 상태 불확실성은 대사 요청으로 구분한다. 변경이 없으면 `Keep`만 반환한다. LiquidHaskell 검증 대상에는 신규 제안 수량의 양수 조건과 부분 체결 전후 합계 보존을 포함한다. 계획기는 변경안만 반환하고, 예약과 전송은 별도 경계에서 처리한다.

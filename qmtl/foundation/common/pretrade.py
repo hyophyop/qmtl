@@ -1,7 +1,4 @@
-"""Standardized pre-trade rejection reasons and helpers.
-
-# Source: docs/ko/architecture/gateway.md
-"""
+"""Standardized pre-trade rejection reasons and helpers."""
 
 from __future__ import annotations
 

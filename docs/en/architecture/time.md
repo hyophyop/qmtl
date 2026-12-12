@@ -1,0 +1,109 @@
+---
+spec_version: v2.0-draft
+---
+
+# Observation time and temporal alignment
+
+Concept ID: `TIME-OBSERVATION`
+
+**Freeze the source and state versions for a decision first.** With the same initial state, contract and applied history through the same cut, later inputs cannot alter the selected observations or their pure results. Runtime delays can affect deadlines. New prices and authority can affect dispatch. Preserve completion times and the application trace to reproduce those verdicts. Apply the same rule to [shared computation](computation.md) and independent execution.
+
+## Records that define a decision
+
+| Record | Meaning | Use in selection |
+| --- | --- | --- |
+| Event time | When the event happened at its source | Determine the value's reference time and age. Distinguish bar close from confirmation. |
+| Receipt time and position | When and in what order the observation boundary received an input | Reconstruct arrivals through the decision. Preserve late receipt even for earlier event times. |
+| Application time and position | When and in what order the state owner validated an input and applied the transition | Exclude queued inputs. |
+| Source availability | First position satisfying all receipt, confirmation and application conditions for the port | Independent external features require their own arrival and application evidence. |
+| Input freeze `cut` | Event pinning the source position vector and state and policy revisions for a trigger | Keep the selected inputs. Never reread the latest value during computation. |
+| Computation completion | When a result derived from the cut reaches a consumer in usable form | Distinguish computation from delivery. Require matching sources, build and cut. |
+| Decision completion and deadline | Finalization after required computation and decision work, and the last allowed time `D` | This draft permits `completion ≤ D`. Prespecify the origin and budget. |
+| Final send check | Executor reevaluation against latest applied state | Check gaps, quotes, authority, reservations and expiry according to [action prerequisites](execution.md). Record the dispatch outcome. |
+| Dataset cutoff | Selection of a dataset and revision history for replay | Each decision has its own readable range within the selected dataset. |
+
+Record the trigger ID, receipt and application positions per input, selected versions and time policy version for each decision.
+Preserve units, precision and clock source. Comparing distinct clocks requires a common basis and evidence of conversion.
+For simultaneous arrivals, respect per-source sequence and actual application order. Never compare sequence numbers across independent sources.
+Even at the same timestamp, a value applied beyond the fixed range can first enter a later decision.
+
+## Computing the spread after fixing Q41 inputs
+
+On one monotonic clock, apply Q41 with ask 9 and bid 4 at `0μs` and freeze inputs at `1μs`. Q42 arrives at `2μs`. The spread from Q41 finishes at `3μs` with value 5 ticks and the decision completes at `8μs`. Requiring completion before the cut loses the valid spread. Rereading quotes during computation can mix in Q42.
+
+Inject the following events on both independent and shared paths. Assume a baseline budget of 10μs from Q41 application. Include post-publication delivery and validation on the shared path.
+
+| Control | Expected result |
+| --- | --- |
+| Matching Q41 lineage, decision at 8μs | Accept 5 ticks. Preserve Q42 as a separate required decision. Exclude fills applied after the cut from Q41 inventory. |
+| `D = 8μs` or `D = 7μs` | The former meets the deadline. The latter yields `deadline_exceeded`. Late results cannot authorize new exposure. |
+| Publication at 3μs, delivery at 11μs | Record a miss at 10μs. Retain the late result only for comparison. |
+| Shared result from Q42 or a different build | Reject even if the value is 5. Use a permitted alternative only if it can finish within budget over the identical cut. |
+| Independent external feature first observed at 3μs | The required input was absent at 1μs, yielding `unavailable`. Compare to a control with the feature already applied by 1μs. |
+| Revocation applied before send or an applied Q42 invalidates the price premise | Preserve Q41’s decision. The [executor](execution.md) refuses dispatch. Pending required events also need continuity and freshness checks before proceeding. |
+
+Separate trials varying only completion delay on identical inputs. Count unavailability, rejected lineage, deadline misses and dispatch denials separately.
+
+## Quote events and bars
+
+Identify an event by source, stream, session and sequence. Sources without contiguous numbers must declare equivalent evidence for duplicate and gap detection.
+Preserve distinct events even with identical timestamps. Quote intervals alone cannot establish a gap.
+
+| Input contract | Application rule | Overload or gap |
+| --- | --- | --- |
+| Every event | Apply each valid new event once and record a decision. No order is a valid outcome. | Record pending positions. Block new exposure in the [executor](execution.md) if the delay limit is exceeded. |
+| Latest full snapshot | Coalesce only independent snapshots explicitly permitted by the strategy. Record the skipped range and retained ID. | Check order first and distinguish coalescing from actual loss. |
+| Quote deltas, fills, cancellations and authority | Preserve order and individual effects. Arbitrary merging is forbidden. | Hold deltas beyond a gap. Restore from a verified snapshot and subsequent sequence or replay the missing events. |
+| Bar aggregation | Assign raw inputs to specified intervals and check closure and confirmation. | Distinguish intervals with no events from missing input. Create a new version for corrections. |
+
+### Controls at the receipt boundary
+
+Starting at `t₀ = 1700000000000 ms`, inject sequence `i = 0…19` at `t₀ + i × Δ`. Assume all other inputs for per-event decisions are ready.
+The table gives expected [replay test](../verification/replay.md) outcomes. **50ms is the arrival interval.** Set strategy deadlines and queue budgets separately.
+
+| Input | Expected application and decision |
+| --- | --- |
+| Δ = 50ms, 20 events in one second | 20 applications, 20 decisions, zero false gaps |
+| Δ = 1000ms, 20 events across 20 seconds | 20 applications, 20 decisions, zero false gaps |
+| Explicitly aggregate the 50ms input into a one-second bar | 20 raw events, one bar after confirmation of `[t₀, t₀ + 1s)` |
+| Missing 7, then 8 arrives | Detect the gap at 7 and withhold decisions requiring continuity |
+| Separate cases for duplicate 7 and reversed 8 and 7 | Zero duplicate applications. Detect the gap on reversal and recover in order 7, 8. |
+
+## Handoff from stored history to a live subscription
+
+Concept ID: `TIME-HISTORY-HANDOFF`
+
+Pin the [subscription resolution](computation.md) and starting position per source, stream and session. **H** is the last contiguous readable position from that start with verified order and content. Track receipt, publication, write acceptance, query visibility and consumer application separately. Neither the maximum timestamp nor the last write response establishes H.
+
+1. First secure a live buffer or a replayable log position. If coverage between the subscription start and H cannot be established, recover the missing range first.
+2. Apply history through H under the same version and warm up the window. An overlap is a duplicate only when identity and content digest agree. Quarantine conflicting content for the same ID. An explicit correction is a new event linked to the original.
+3. Apply contiguous inputs from the successor of H. Use an H vector and the strategy’s actual application order across sources. Restart must restore committed positions, duplicate evidence, state and resolution version together. Hold affected calculations and new exposure if buffer overflow, a session change or expired retention leaves continuity uncertain.
+
+In the [QuestDB fixture](../contracts/first_run.md), [WAL application](https://questdb.com/docs/cookbook/operations/check-transaction-applied/) is evidence of visibility. Check source sequence gaps separately. Preserve conflict and correction evidence because [key deduplication](https://questdb.com/docs/concepts/deduplication/) can overwrite earlier content.
+
+## Selecting a completed bar
+
+Consider versions whose receipt, application and availability are established within the decision's observation range. Exclude unconfirmed bars and bars closing after the reference time. Match the requested instrument and interval.
+Return the input positions considered along with the selected value or reason for unavailability. Insufficient evidence of receipt or confirmation cannot establish a valid input.
+
+### Proposed defaults and boundary cases
+
+This example compares policies. Select the **latest available completed bar** and accept it when its age from bar close to input freeze is at most 62 seconds.
+Here the preceding bar remains eligible while the newer bar is delayed. All times use one clock. Confirmation and application occur on receipt unless specified otherwise.
+
+- Bar A closes at 10:00:00 and arrives at 10:00:01.
+- Bar B closes at 10:01:00 and arrives at 10:01:05.
+
+| Input freeze for quote decision | Expected result | Reason |
+| --- | --- | --- |
+| 10:01:01.999 | A, ready | Age 61.999 seconds |
+| 10:01:02.000 | A, ready | Age 62 seconds. B has yet to arrive. |
+| 10:01:02.001 | Unavailable, stale | A is older than 62 seconds |
+| 10:01:05.000, after B arrives but before application | Unavailable, stale | A remains the latest applied bar |
+| 10:01:05.000, after B is applied and confirmed | B, ready | B is available and 5 seconds old |
+| 10:01:06, separate case with B unconfirmed | Unavailable, no valid completed bar | B is unconfirmed and A is stale |
+
+In a variation, omit B's receipt time and supply no alternative receipt evidence. Exclude B and record the missing evidence.
+A policy requiring an **exact close** at 10:01:00 returns unavailable at the 10:01:02 decision.
+The default policy, age limit and conditions for substituting receipt order for a missing timestamp remain open. Neither policy may overwrite historical decisions with future inputs.
+Record retrospective recomputation under a separate run ID and dataset version.

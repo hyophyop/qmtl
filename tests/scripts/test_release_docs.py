@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scripts.release_docs import archive_docs, sync_changelog
+from scripts.release_docs import ARCHIVE_DIR, CHANGELOG_DOCS, DOCS_DIR, archive_docs, sync_changelog
 
 
 def test_sync_changelog(tmp_path: Path) -> None:
@@ -44,3 +44,7 @@ def test_archive_docs(tmp_path: Path) -> None:
     assert "| [v0.1.0](./0.1.0/) | supported |" in readme
     assert (docs / "ko" / "index.md").read_text() == "ko home"
     assert (docs / "en" / "index.md").read_text() == "en home"
+
+def test_exports_do_not_reenter_the_published_design() -> None:
+    for output in (ARCHIVE_DIR, CHANGELOG_DOCS):
+        assert not output.is_relative_to(DOCS_DIR)

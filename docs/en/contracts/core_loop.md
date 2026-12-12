@@ -1,131 +1,70 @@
----
-title: "Core Loop Contract"
-tags:
-  - contracts
-  - core-loop
-  - product
-author: "QMTL Team"
-last_modified: 2026-04-03
----
-
-{{ nav_links() }}
-
-# Core Loop Contract
-
-## Related documents
-
-- [Product Contracts Overview](README.md)
-- [World Lifecycle Contract](world_lifecycle.md)
-- [Architecture Overview](../architecture/architecture.md)
-- [Gateway](../architecture/gateway.md)
-- [WorldService](../architecture/worldservice.md)
-
-## Summary
+# From strategy submission to world performance
 
 Concept ID: `CONTRACT-CORE-LOOP-GOLDEN-PATH`
 
-From the strategy author’s perspective, the QMTL Core Loop is:
+An author defines a strategy once using the [Python or Rust SDK](../architecture/sdk.md) and submits it to a world. In world W, A and B can use the same feature while retaining independent evaluation and approval. C replays a different cutoff and receives only observations available at that point.
 
-> write strategy -> `Runner.submit(..., world=...)` -> inspect result -> refine strategy
+The result contains a request ID, DAG or strategy version, world, acceptance status and a read-only progress reference. Retrying identical content under the same ID returns the prior result. Reject conflicting content for the same ID. **Submission alone grants no live authority.**
 
-This contract guarantees the following expectations.
+Submit the [first data-only DAGs](first_run.md) through the same interface. Each DAG uses its own request ID. Retries must not add a duplicate publisher or subscriber. The world permits only approved data actions. Progress distinguishes service readiness, acceptance, read and publication grants, history readiness and the first valid result, with reasons and next steps for waits and rejections. Strategy promotion and order stages below apply only to trading requests.
 
-- There is one submission entrypoint: `Runner.submit(..., world=...)`.
-- Data on-ramp, replay/backtest, evaluation requests, and WorldService result surfacing are handled by the system.
-- WorldService provides the authoritative decision surface.
-- Live promotion, allocation application, approvals, and audit remain explicit operational steps.
+## Evidence at each stage
 
-## Contract scope
+Concept ID: `CONTRACT-WORLD-LIFECYCLE`
 
-This page defines the **product-facing contract** only.
+| Stage | System decision | What authors and operators see |
+| --- | --- | --- |
+| Definition check | Validate the graph, input and time rules, required operations and feasible execution paths. | Authors see unsupported operations, rejection locations and available alternatives. |
+| Data preparation | Discover inputs, backfill missing history and warm up before assessing readiness. | Authors see covered intervals and outstanding inputs. |
+| Replay and evaluation | Pin strategy and data versions and evaluate performance, risk and behavior. | Authors see outcomes and failure evidence. Operators see reproduction conditions. |
+| Promotion candidacy and simulation | World policy records evaluation success and candidate selection separately. Simulation checks orders and state transitions. | Operators see selection reasons, the [execution plan](../architecture/placement.md) and qualified loads. |
+| Approval and activation | Issue authority within the scope approved under policy and track its application. | Operators see approver, targets, expiry and reasons for pending application. |
+| Execution and reevaluation | With valid inputs and authority, the [executor](../architecture/execution.md) makes a final check for each command. | Authors use rejections, fills and [world contribution](../architecture/portfolio.md) to plan their next experiment. |
 
-- Includes:
-  - the single submission entrypoint
-  - the meaning of the result returned to the user
-  - the handoff boundary between read-only observation and operations
-- Excludes:
-  - low-level service call sequences
-  - approval and rollback procedures
-  - detailed implementation-status reporting
+Compare input selection, decisions and rejection reasons in replay and simulated real time given identical initial state, receipt and application history, dataset cutoff, graph, build and policy versions. Observe external fills or provide them as test inputs. Bind these conditions and the result ID to each evaluation.
 
-## Golden path
+## Reevaluation and suspension
 
-### 1. Strategy code expresses strategy logic only
+Concept ID: `CTRL-CAMPAIGN-TICK`
 
-- Strategy authors define signal logic and required data.
-- Data supply, backfill, replay, and world-policy evaluation are owned by system layers.
+When inputs become ready, evaluation ends or policy changes, the world uses the prior stage and new evidence to advance, hold or suspend. Record the previous state revision, triggering event and rationale. Repeated delivery of one event cannot advance the lifecycle twice. World policy specifies which transitions are automatic and which require human approval.
 
-### 2. Submission converges to one entrypoint
+- **Failed evaluation** holds promotion and identifies failed conditions and what to reevaluate.
+- **Data gap, expired or revoked authority, or lost execution qualification** blocks new exposure while outstanding orders remain under observation. Track a stop request separately from resolution of remaining obligations.
+- **Resumption** requires fresh checks of input continuity, policy and authority, ledger reconciliation and execution plan eligibility. Restart does not extend authority. A changed version or placement outside the approved scope requires review.
 
-- The submission surface converges on `Runner.submit(..., world=...)`.
-- Client-side `mode` is not part of the product contract.
-- `world` supplies the domain context, while stage selection (backtest/paper/live) is managed by world policy and WorldService.
+## Approval and execution readiness
 
-### 3. Results separate “precheck + authoritative world result”
+Concept ID: `CTRL-LIVE-PROMOTION-GOVERNANCE`
 
-- Local precheck is advisory.
-- Authoritative status, weights, activation, and world-level outcome come from WorldService.
-- If the system cannot establish a safe world decision, it downgrades into safe mode.
+Report progress of an activation request using the following evidence.
 
-### 4. Users stay focused on the improve loop
+| Status | Required evidence |
+| --- | --- |
+| `accepted` | A request ID was issued and the request accepted. |
+| `committed` | The world finalized and recorded the decision and authorization revision. |
+| `propagated` | Required executors confirmed application of that revision. |
+| `reconciled` | Inputs, ledger and executor state have been reconciled with the decision. |
 
-- After submission, users inspect world performance, contribution, and reasons.
-- Operational application steps are handed off to explicit operator workflows.
+Revocation can also reach reconciliation. Report current permission, input readiness and support for requested latency independently. Confirm transmission from send records and fills from separate notices.
 
-## Input contract
+## Controls for organizations running multiple strategies
 
-### Required inputs
+**Proposed institutional checks.** When policy separates author and approver, reject self-approval. Bind actor, role, data, model, graph, build, placement, policy, account and load scope to the decision. Reassess evidence on change or expiry. Rolling back a version must not automatically restore old dispatch rights.
 
-- strategy
-- `world`
+Distinguish a strategy or world stop from an account-wide stop. Show enforcement times per target, unresponsive executors, outstanding orders, cancellations, remaining obligations, assigned operators and evidence for resumption. Acceptance of a stop request does not establish resolution. Operations requiring [parent limits and external reconciliation](../architecture/portfolio.md) need an environment with corresponding evidence.
 
-### Optional expert inputs
+## Read-only result examples
 
-- `preset`
-- `data_preset`
-- `returns`
-- `auto_returns`
+These examples are hypothetical. Suppose B1 requires low latency and receives quotes every 50ms. The 50ms describes arrival spacing. Specify a deadline and acceptable miss rate separately.
 
-These are expert overrides, not required knowledge for the default path.
+| Stage and outcome | Evidence visible to the author | Operator's next action |
+| --- | --- | --- |
+| Simulation possible, live held | A plan tested for 1 market was requested for 2 markets, yielding `unqualified`. | Test the requested load or consider another plan within the approved scope. |
+| Latency requirement unmet | Event preservation and capacity passed but deadline miss rate exceeded budget. | Resolve the bottleneck and retest the same strategy and load. Never silently select a slower path. |
+| Ready after retest and approval | Evidence for the requested load, activation revision and reconciliation record. The first decision produced no order. | Observe execution and confirm the next evaluation time. |
+| Recovery after a data gap | Last applied position, restored interval and evidence for each resumption condition. | Verify valid authority and reconciliation before resuming under policy. |
 
-## Result contract
+For the same strategy version record when authoring starts, submission, data readiness, executability, first valid decision and elapsed times between stages. Report cold preparation separately from reuse of a warm executor. Link steady-state per-quote latency to [replay verification](../verification/replay.md), including load range, equivalence, capacity, latency verdicts and raw records. Mark unmeasured conditions explicitly.
 
-The submission result must surface at least:
-
-- local precheck output
-- WorldService evaluation output
-- decision/activation world state
-- read-only supporting context such as allocation snapshots
-- safe mode / downgraded indicators
-
-Core rules:
-
-- Precheck is advisory; WorldService remains authoritative.
-- Allocation information is observational; it does not mean capital was automatically applied.
-- A single submit call does not guarantee live entry.
-
-## Automation boundary
-
-The Core Loop contract does not promise that every operational action is automatic.
-
-Handled automatically:
-
-- strategy submission
-- default data on-ramp
-- replay/backtest
-- policy-evaluation request
-- result surfacing
-
-Left as explicit operations:
-
-- live promotion approval
-- allocation/rebalancing application
-- rollback, audit, emergency circuit-breaking
-
-## Next documents
-
-- For stage transitions and promotion governance, see [World Lifecycle Contract](world_lifecycle.md).
-- For SSOT boundaries and internal service responsibilities, see [Architecture Overview](../architecture/architecture.md) and [WorldService](../architecture/worldservice.md).
-- For operations, see [World Activation Runbook](../operations/activation.md) and [Rebalancing Execution Adapter](../operations/rebalancing_execution.md).
-
-{{ nav_links() }}
+For each SDK language and build show the author the triggers used, private-state recovery, supported market combinations and reasons for unsupported cases. Alongside overall latency show required sends, unissued and unfinished commands and justified blocks by new, cancel and replace, plus recorder and socket measurement coverage. Limit the result to conditions actually checked.

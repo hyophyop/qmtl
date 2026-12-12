@@ -1,7 +1,5 @@
 """Buying power model implementations."""
 
-# Source: docs/ko/architecture/lean_brokerage_model.md
-
 from __future__ import annotations
 
 from .interfaces import BuyingPowerModel
