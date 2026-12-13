@@ -1,0 +1,5 @@
+-- Allow compiler discovery before the first Haskell package is added.
+optional-packages: *.cabal
+
+-- Keep the compiler compatible with LiquidHaskell and HLS.
+with-compiler: ghc-9.14.1

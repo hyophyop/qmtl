@@ -12,6 +12,14 @@
 
 [계약 검증 자료](contracts/README.md)에서 영향을 받는 사례를 고릅니다. 입력 사건과 독립 기대값을 별도 필드에 기록합니다. 관측한 출력으로 기대값을 자동 갱신하지 않습니다. 새 연산을 제안하면 정상 사례와 그 제안이 실패할 수 있는 경계 사례를 함께 적습니다.
 
+## Haskell 개발 환경
+
+LiquidHaskell과 Haskell Language Server의 호환성을 위해 [Cabal 프로젝트](cabal.project)에서 GHC 9.14.1을 선택합니다. GHCup을 사용한다면 `ghcup install ghc 9.14.1 --no-set`으로 전역 기본값을 유지하면서 설치할 수 있습니다.
+
+저장소 루트에서 `cabal path --compiler-info`로 프로젝트의 컴파일러를 확인합니다. 셸에서 직접 실행한 `ghc`는 전역 설정을 따릅니다.
+
+아직 Haskell 패키지가 없는 단계에서는 Cabal의 패키지 환경이 비어 있습니다. GHC에 포함된 라이브러리만 쓰는 단일 파일은 `cabal exec -- ghc -package-env - -fno-code Example.hs`로 검사합니다.
+
 ## 로컬 확인
 
 Python 3.11과 `uv`가 있는 새 체크아웃에서 아래 명령을 실행합니다. 첫 실행 시 [잠금 파일](uv.lock)에 기록된 검증 도구를 설치합니다.
