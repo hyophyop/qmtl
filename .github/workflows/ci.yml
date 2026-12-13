@@ -1,201 +1,22 @@
-name: CI
+name: Design and contracts
 
 on:
   push:
-    branches: [ main, master ]
+    branches: ['**']
   pull_request:
-    branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
-  docs:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-      - name: Prepare Python and venv
-        run: |
-          uv python install 3.11
-          uv venv
-
-      - name: Install dependencies (docs)
-        run: uv pip install -e .[dev]
-
-      - name: Build documentation (ko/en)
-        run: uv run mkdocs build --strict
-
-      - name: Check design revisions and implementation evidence
-        run: uv run python scripts/check_design_drift.py
-
-      - name: Check Korean and English documentation parity
-        run: uv run python scripts/check_i18n_core_parity.py
-
-      # docs-link-check.yml checks relative paths on every branch.
-
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
         with:
-          fetch-depth: 0
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-      - name: Prepare Python and venv
-        run: |
-          uv python install 3.11
-          uv venv
-
-      - name: Install dependencies (dev)
-        run: uv pip install -e .[dev]
-
-      - name: Prepare quality-gate artifact directories
-        run: mkdir -p .artifacts/quality-gates/{coverage,security,deadcode}
-
-      - name: Ruff lint (repo-safe subset)
-        run: uv run --no-project --with ruff ruff check .
-
-      - name: Dependency hygiene (deptry)
-        run: uv run --no-project --with deptry deptry qmtl
-
-      - name: Radon diff (CC/MI, report only)
-        continue-on-error: true
-        run: bash scripts/report_radon.sh
-
-      - name: Type check (mypy)
-        run: uv run --with mypy -m mypy
-
-      - name: Lint DSN keys (canonical *_dsn)
-        run: uv run python scripts/lint_dsn_keys.py
-
-      - name: Check import cycles (grimp baseline)
-        run: uv run --with grimp python scripts/check_import_cycles.py --baseline scripts/import_cycles_baseline.json
-
-      - name: Check SDK layer guard (core -> nodes)
-        run: uv run --with grimp python scripts/check_sdk_layers.py
-
-      - name: Packaging smoke (wheel/sdist + CLI)
-        run: bash scripts/package_smoke.sh
-
-      - name: Seamless runtime health verification
-        if: ${{ vars.RUN_SEAMLESS_HEALTH_CHECK == '1' }}
-        env:
-          QMTL_SEAMLESS_COORDINATOR_URL: ${{ secrets.QMTL_SEAMLESS_COORDINATOR_URL }}
-          QMTL_PROMETHEUS_URL: ${{ secrets.QMTL_PROMETHEUS_URL }}
-        run: |
-          uv run python scripts/seamless_health_check.py \
-            --prometheus-metric backfill_completion_ratio \
-            --prometheus-metric seamless_sla_deadline_seconds
-
-      - name: Preflight – import/collection
-        run: uv run -m pytest --collect-only -q
-
-      - name: Preflight – hang detection
-        run: |
-          PYTHONFAULTHANDLER=1 \
-          uv run --with pytest-timeout -m pytest -q \
-            --timeout=60 --timeout-method=thread --maxfail=1 -k 'not slow'
-
-      - name: Run tests with branch coverage (warnings are errors)
-        env:
-          COVERAGE_FILE: ${{ github.workspace }}/.artifacts/quality-gates/coverage/.coverage
-          PYTHONPATH: qmtl/proto
-        run: |
-          uv run --with pytest-cov -m pytest \
-            -p no:unraisableexception -W error -q tests \
-            --cov=qmtl --cov-branch --cov-report=
-
-      - name: WorldService in-process smoke
-        env:
-          USE_INPROC_WS_STACK: "1"
-          WS_MODE: service
-          COVERAGE_FILE: ${{ github.workspace }}/.artifacts/quality-gates/coverage/.coverage
-        run: |
-          uv run --with pytest-cov -m pytest -q tests/e2e/world_smoke -q \
-            --cov=qmtl --cov-branch --cov-append --cov-report=
-
-      - name: Core Loop contract suite
-        env:
-          CORE_LOOP_STACK_MODE: inproc
-          COVERAGE_FILE: ${{ github.workspace }}/.artifacts/quality-gates/coverage/.coverage
-        run: |
-          uv run --with pytest-cov -m pytest -q tests/e2e/core_loop -q \
-            --cov=qmtl --cov-branch --cov-append --cov-report=
-
-      - name: Branch coverage baseline summary
-        env:
-          COVERAGE_FILE: ${{ github.workspace }}/.artifacts/quality-gates/coverage/.coverage
-        run: |
-          uv run --with coverage python -m coverage json \
-            -o .artifacts/quality-gates/coverage/coverage.json
-          uv run --with coverage python -m coverage xml \
-            -o .artifacts/quality-gates/coverage/coverage.xml
-          uv run --with coverage python -m coverage report \
-            > .artifacts/quality-gates/coverage/coverage.txt
-          uv run python scripts/summarize_coverage_baseline.py \
-            --input .artifacts/quality-gates/coverage/coverage.json \
-            --json-output .artifacts/quality-gates/coverage/summary.json \
-            --markdown-output .artifacts/quality-gates/coverage/summary.md
-          cat .artifacts/quality-gates/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Bandit report (report only)
-        run: |
-          uv run --no-project --with bandit bandit --ini .bandit \
-            -r qmtl scripts main.py conftest.py \
-            --severity-level medium --confidence-level medium \
-            --format json -o .artifacts/quality-gates/security/bandit.json \
-            --exit-zero
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          from collections import Counter
-          from pathlib import Path
-
-          payload = json.loads(Path(".artifacts/quality-gates/security/bandit.json").read_text(encoding="utf-8"))
-          counts = Counter(item["issue_severity"] for item in payload.get("results", []))
-          print()
-          print("## Bandit report-only signal")
-          print()
-          print(f"- Findings: {len(payload.get('results', []))}")
-          print(f"- By severity: {dict(sorted(counts.items()))}")
-          PY
-
-      - name: Vulture report (report only)
-        run: |
-          status=0
-          uv run --no-project --with vulture vulture --config pyproject.toml \
-            > .artifacts/quality-gates/deadcode/vulture.txt || status=$?
-          echo "$status" > .artifacts/quality-gates/deadcode/vulture.exitcode
-          uv run python scripts/summarize_vulture_report.py \
-            --input .artifacts/quality-gates/deadcode/vulture.txt \
-            --json-output .artifacts/quality-gates/deadcode/summary.json \
-            --markdown-output .artifacts/quality-gates/deadcode/summary.md
-          cat .artifacts/quality-gates/deadcode/summary.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload quality-gate artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: quality-gates-${{ github.run_id }}
-          path: .artifacts/quality-gates
+          version: '0.12.3'
+      - run: bash scripts/run_ci_local.sh

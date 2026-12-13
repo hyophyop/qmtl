@@ -38,7 +38,7 @@ nav:
       - verification/replay.md
 
 hooks:
-  - main.py
+  - scripts/docs_redirects.py
 
 plugins:
   - i18n:

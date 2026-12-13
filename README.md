@@ -10,3 +10,9 @@
 - [두 실행 모드](docs/ko/architecture/architecture.md)는 같은 서비스를 사용합니다. 전략의 평가와 실행 권한은 [제품 계약](docs/ko/contracts/core_loop.md)에서 확인합니다.
 - 로컬 계산과 공유의 선택은 [실행 배치](docs/ko/architecture/placement.md)에서 소비자별 기한과 전체 비용을 함께 비교합니다.
 - [설계 결정과 미결 사항](docs/ko/design/README.md)에서 확정한 계약과 검증할 가설을 구별하고 [기여 방법](CONTRIBUTING.md)에 따라 문서와 검증 사례를 함께 수정합니다.
+
+## 구현 시작점
+
+`next-implementation-baseline`에는 승인된 설계와 [언어 중립 검증 사례](contracts/README.md)가 있습니다. Python은 문서와 사례를 검사할 때 사용합니다. 코어, SDK, 서비스의 실행과 성능은 아직 검증하지 않았습니다.
+
+Python 3.11과 `uv`를 설치한 뒤 `bash scripts/run_ci_local.sh`로 기준선을 검사합니다. 이전 구현은 `legacy/python`과 `legacy-python-baseline`에서, 승인 당시 설계는 `next-design-v1`에서 확인할 수 있습니다.

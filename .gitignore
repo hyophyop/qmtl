@@ -1,117 +1,38 @@
-# Byte-compiled / optimized / DLL files
+# Documentation and verification
+/site/
+/build/
+.venv*/
+.python-version
 __pycache__/
 *.py[cod]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Virtual environments
-.venv/
-venv/
-ENV/
-env/
-# common alt venv names
-.venv*/
-.env*/
-
-# PyInstaller
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
+.pytest_cache/
+.cache/
+.uv-cache/
+.uvcache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
 .coverage
 .coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-.hypothesis/
-.pytest_cache/
-last_pytest_output.txt
+*.egg-info/
+/dist/
 
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# pyenv
-.python-version
-
-# mypy
-.mypy_cache/
-.dmypy.json
-
-# VS Code
-.vscode/
-
-# IDE/assistant tooling
-.codex/
-.idea/
-.serena/
-
-# macOS
+# Local editors, settings and output
 .DS_Store
-
-# Docker
-**/docker-compose.yml
-!docker-compose.yml
-
-# Local config
-*.local
-*.env
-
-# Logs
-*.log
-
-# Ignore wheel files
-*.whl
-
-# Ignore compiled proto files
-*.pb2.py
-*.pb2_grpc.py
-uv.lock
-
-# Snapshots
-.qmtl_snapshots/
-.qmtl_tagmap.json
-memrepo.gpickle
-
-# Test artifacts
-.artifacts/
-
-# MkDocs build artifacts
-site/
-
-# Codex orchestrator artifacts
+.idea/
+.vscode/
+.serena/
+.codex/
 .codex_runs/
 .codex_worktrees/
-
-# Local SR experiment outputs
-outputs/
-
-# reduce-orchestrator artifacts
 .rlm/
+.env*/
+*.env
+*.local
+*.log
+/.artifacts
+/outputs/
+/.qmtl_snapshots/
+/.qmtl_tagmap.json
+/memrepo.gpickle
+*.db

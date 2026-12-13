@@ -1,7 +1,7 @@
 """
 Audit docs for mixed-language content between Korean (ko) and English (en).
 
-Writes a markdown report to docs/i18n_audit_report.md highlighting files that
+Writes a markdown report to build/i18n_audit_report.md highlighting files that
 likely contain the wrong-language paragraphs and showing sample lines.
 
 Heuristics:
@@ -127,7 +127,9 @@ def main() -> None:
     findings = []
     findings.extend(scan_locale(base, "en"))
     findings.extend(scan_locale(base, "ko"))
-    write_report(base, findings)
+    output = os.path.join(os.path.dirname(base), "build")
+    os.makedirs(output, exist_ok=True)
+    write_report(output, findings)
 
 
 if __name__ == "__main__":

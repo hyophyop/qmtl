@@ -1,1 +1,0 @@
-"""Signal layer components."""

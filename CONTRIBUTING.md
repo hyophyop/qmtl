@@ -8,15 +8,18 @@
 2. 같은 경로의 영어 번역과 [탐색 목록](mkdocs.yml)을 맞춥니다. 제목 구조와 링크 대상을 유지합니다. 운영 자료와 테스트 데이터는 문서 트리 밖에서 관리합니다.
 3. 규칙을 옮길 때는 기존 Concept ID를 유지하고 [구현 추적표](docs/ko/architecture/implementation_traceability.md)의 출처를 바꿉니다. 설계 판본을 변경할 때는 [버전 목록](contracts/architecture.toml)을 함께 갱신합니다. 구현과 시험의 증거가 생기면 실제 경로를 연결합니다.
 
+## 계약 사례
+
+[계약 검증 자료](contracts/README.md)에서 영향을 받는 사례를 고릅니다. 입력 사건과 독립 기대값을 별도 필드에 기록합니다. 관측한 출력으로 기대값을 자동 갱신하지 않습니다. 새 연산을 제안하면 정상 사례와 그 제안이 실패할 수 있는 경계 사례를 함께 적습니다.
+
 ## 로컬 확인
 
-문서 도구는 Python 3.11 환경에서 실행합니다. 새 환경에서는 `uv venv --python 3.11`과 `uv pip install -e '.[dev]'`로 준비합니다.
+Python 3.11과 `uv`가 있는 새 체크아웃에서 아래 명령을 실행합니다. 첫 실행 시 [잠금 파일](uv.lock)에 기록된 검증 도구를 설치합니다.
 
 ```sh
-uv run mkdocs build --strict
-uv run python scripts/check_docs_links.py
-uv run python scripts/check_design_drift.py
-uv run python scripts/check_i18n_core_parity.py
+bash scripts/run_ci_local.sh
 ```
 
-빌드는 양언어 사이트를 만들고 나머지 검사는 상대 경로, 규칙의 출처와 구현 근거, 번역의 구조를 각각 확인합니다. 성능이나 구현 동등성은 [실행 시험](docs/ko/verification/replay.md)에서 별도로 확인합니다. 검토 요청에는 실행한 검사와 확인하지 못한 범위를 밝힙니다.
+[CI](.github/workflows/ci.yml)도 같은 명령으로 문서 링크, 판본과 추적표, 번역 구조, 검증 도구와 계약 사례, 한영 사이트의 엄격한 빌드를 확인합니다. 개별 검사는 [실행 스크립트](scripts/run_ci_local.sh)에서 확인합니다. 의존성을 변경할 때는 `uv lock`으로 잠금 파일을 갱신합니다.
+
+검토 요청에는 확인한 결과와 미검증 범위를 밝힙니다. 구현이 생기면 같은 입력에서 실제 동작과 기대값을 대조하고 최초로 달라진 사건을 기록합니다. 성능과 실행 동등성은 [실행 시험](docs/ko/verification/replay.md)에서 별도로 판정합니다.
