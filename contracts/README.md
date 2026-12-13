@@ -23,4 +23,10 @@
 - 기관 승인과 철회는 다른 전제가 충족된 독립 사례다. `pass`는 해당 검사 통과만 뜻한다. 철회 시각은 오차가 없는 합성 시계다. 적용과 검사가 동시이면 이 표본에서는 적용이 먼저다. `max_gap`이 0인 사례는 즉시 차단을 보장한다.
 - 공유 계정은 추가 비용이 없다. 모든 주문 사건은 W1의 O에 속한다. `contender_fits`는 W2의 요청을 수용할 잔액만 검사한다. `after_final`의 각 시도와 각 경합은 최종 대사 직후부터 독립적으로 시작한다. 시장마다 같은 수량을 요청하고, 경합 순서는 원장에 도달한 순서다.
 
-`uv run --locked python -m pytest -q tests/test_contract_fixtures.py`로 표본의 산술과 경계 조건을 검산한다. 향후 각 구현은 같은 입력을 받아 실제 결과를 기대값과 대조한다. 양 SDK에서의 서비스 기동, QuestDB 저장과 재시작, [실측과 증명](../docs/ko/verification/replay.md)은 별도 증거가 필요하다.
+다음 명령은 Python 바이트코드와 pytest 캐시를 남기지 않고 표본의 산술과 경계 조건을 검산한다.
+
+```sh
+uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_fixtures.py
+```
+
+향후 각 구현은 같은 입력을 받아 실제 결과를 기대값과 대조한다. 양 SDK에서의 서비스 기동, QuestDB 저장과 재시작, [실측과 증명](../docs/ko/verification/replay.md)은 별도 증거가 필요하다.

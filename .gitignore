@@ -10,6 +10,7 @@ __pycache__/
 .uv-cache/
 .uvcache/
 .hypothesis/
+.grimp_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
