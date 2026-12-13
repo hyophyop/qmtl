@@ -1,24 +1,8 @@
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
-
-def load_module():
-    base = Path(__file__).resolve()
-    candidates = []
-    for parent in base.parents:
-        candidates.append(parent / "scripts" / "check_design_drift.py")
-        candidates.append(parent / "qmtl" / "scripts" / "check_design_drift.py")
-    script = next((c for c in candidates if c.exists()), None)
-    if script is None:
-        raise FileNotFoundError("check_design_drift.py not found")
-
-    spec = importlib.util.spec_from_file_location("check_design_drift", script)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+from scripts import check_design_drift as module
 
 
 def _write(path: Path, text: str) -> None:
@@ -41,11 +25,8 @@ plugins:
     )
 
 
-def _seed_spec(root: Path, mapping_literal: str) -> None:
-    _write(
-        root / "qmtl" / "foundation" / "spec.py",
-        f"ARCH_SPEC_VERSIONS = {mapping_literal}\n",
-    )
+def _seed_spec(root: Path) -> None:
+    _write(root / "contracts/architecture.toml", 'sample = "v1.2"\n')
 
 
 def _seed_arch_doc(root: Path, locale: str, stem: str, *, spec_version: str | None) -> None:
@@ -67,6 +48,13 @@ def _seed_concept_doc(
     section: str = "architecture",
 ) -> None:
     body = [f"# {stem}", ""]
+    if section == "architecture":
+        body[:0] = ["---", "spec_version: v1.0", "---", ""]
+        if locale == "ko":
+            manifest = root / "contracts/architecture.toml"
+            manifest.parent.mkdir(exist_ok=True)
+            with manifest.open("a", encoding="utf-8") as stream:
+                stream.write(f'{stem} = "v1.0"\n')
     for concept_id in concept_ids:
         body.extend([f"## {concept_id}", "", f"Concept ID: `{concept_id}`", ""])
     _write(
@@ -89,9 +77,8 @@ def _seed_traceability_doc(
 
 
 def test_detects_missing_en_arch_doc_for_spec_key(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+    _seed_spec(tmp_path)
     _seed_arch_doc(tmp_path, "ko", "sample", spec_version="v1.2")
     (tmp_path / "docs" / "en" / "architecture").mkdir(parents=True, exist_ok=True)
 
@@ -102,9 +89,8 @@ def test_detects_missing_en_arch_doc_for_spec_key(tmp_path: Path) -> None:
 
 
 def test_detects_version_mismatch_in_en_locale(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+    _seed_spec(tmp_path)
     _seed_arch_doc(tmp_path, "ko", "sample", spec_version="v1.2")
     _seed_arch_doc(tmp_path, "en", "sample", spec_version="v1.1")
 
@@ -115,9 +101,8 @@ def test_detects_version_mismatch_in_en_locale(tmp_path: Path) -> None:
 
 
 def test_warns_for_doc_declaring_unmapped_spec_version(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+    _seed_spec(tmp_path)
     _seed_arch_doc(tmp_path, "ko", "sample", spec_version="v1.2")
     _seed_arch_doc(tmp_path, "en", "sample", spec_version="v1.2")
     _seed_arch_doc(tmp_path, "ko", "extra", spec_version="v0.1")
@@ -126,22 +111,20 @@ def test_warns_for_doc_declaring_unmapped_spec_version(tmp_path: Path) -> None:
     code, msg = module.check_design_drift(tmp_path)
 
     assert code == 1
-    assert "declares spec_version=v0.1 but no code mapping exists" in msg
+    assert "declares spec_version=v0.1 but no matching revision in contracts/architecture.toml" in msg
 
 
-def test_legacy_mode_skips_when_arch_docs_directory_missing(tmp_path: Path) -> None:
-    module = load_module()
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+def test_missing_architecture_directory_is_error(tmp_path: Path) -> None:
+    _seed_spec(tmp_path)
 
     code, msg = module.check_design_drift(tmp_path)
 
-    assert code == 0
-    assert "No architecture docs; skipping design drift check" in msg
+    assert code == 2
+    assert "Missing architecture docs directory" in msg
 
 
 def test_parse_failure_with_localized_architecture_dirs_is_error(tmp_path: Path) -> None:
-    module = load_module()
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+    _seed_spec(tmp_path)
     _write(tmp_path / "mkdocs.yml", "plugins: [\n")
     _seed_arch_doc(tmp_path, "ko", "sample", spec_version="v1.2")
     _seed_arch_doc(tmp_path, "en", "sample", spec_version="v1.2")
@@ -153,9 +136,8 @@ def test_parse_failure_with_localized_architecture_dirs_is_error(tmp_path: Path)
 
 
 def test_nested_architecture_docs_are_reported(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{'sample': 'v1.2'}")
+    _seed_spec(tmp_path)
     _seed_arch_doc(tmp_path, "ko", "sample", spec_version="v1.2")
     _seed_arch_doc(tmp_path, "en", "sample", spec_version="v1.2")
     _write(
@@ -174,9 +156,7 @@ def test_nested_architecture_docs_are_reported(tmp_path: Path) -> None:
 
 
 def test_traceability_passes_when_concepts_and_paths_are_mapped(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     _seed_concept_doc(tmp_path, "ko", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "en", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "ko", "architecture", ["CAP-ONE"])
@@ -185,7 +165,7 @@ def test_traceability_passes_when_concepts_and_paths_are_mapped(tmp_path: Path) 
     _seed_concept_doc(tmp_path, "en", "semantic_types", ["SEM-ONE"])
     _seed_concept_doc(tmp_path, "ko", "decision_algebra", ["DEC-ONE"])
     _seed_concept_doc(tmp_path, "en", "decision_algebra", ["DEC-ONE"])
-    _write(tmp_path / "qmtl" / "runtime" / "feature.py", "pass\n")
+    _write(tmp_path / "example" / "Feature.hs", "module Feature where\n")
     _write(tmp_path / "tests" / "test_feature.py", "def test_ok():\n    assert True\n")
     yaml_body = """
 traceability:
@@ -196,7 +176,7 @@ traceability:
     source_doc: architecture.md
     status: implemented
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
     tests:
       - tests/test_feature.py
   - concept_id: SEM-ONE
@@ -206,7 +186,7 @@ traceability:
     source_doc: decision_algebra.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
 """
     _seed_traceability_doc(tmp_path, "ko", yaml_body)
     _seed_traceability_doc(tmp_path, "en", yaml_body)
@@ -218,9 +198,7 @@ traceability:
 
 
 def test_traceability_missing_doc_is_error_when_concepts_exist(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     seeded_ids = {
         "design_principles": ["DESIGN-PRINCIPLES-ONE"],
         "architecture": ["CAPABILITY-MAP-ONE"],
@@ -238,9 +216,7 @@ def test_traceability_missing_doc_is_error_when_concepts_exist(tmp_path: Path) -
 
 
 def test_traceability_missing_concept_mapping_is_error(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     _seed_concept_doc(tmp_path, "ko", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "en", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "ko", "architecture", ["CAP-ONE"])
@@ -265,9 +241,7 @@ traceability:
 
 
 def test_traceability_missing_code_path_is_error(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     _seed_concept_doc(tmp_path, "ko", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "en", "design_principles", ["PRIN-ONE"])
     _seed_concept_doc(tmp_path, "ko", "architecture", ["CAP-ONE"])
@@ -285,7 +259,7 @@ traceability:
     source_doc: architecture.md
     status: implemented
     code:
-      - qmtl/runtime/missing.py
+      - example/Missing.hs
     tests:
       - tests/test_feature.py
   - concept_id: SEM-ONE
@@ -306,9 +280,7 @@ traceability:
 
 
 def test_traceability_collects_contract_and_control_plane_concepts(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
 
     architecture_ids = {
         "design_principles": ["PRIN-ONE"],
@@ -335,7 +307,7 @@ def test_traceability_collects_contract_and_control_plane_concepts(tmp_path: Pat
                 section="contracts",
             )
 
-    _write(tmp_path / "qmtl" / "runtime" / "feature.py", "pass\n")
+    _write(tmp_path / "example" / "Feature.hs", "module Feature where\n")
     _write(tmp_path / "tests" / "test_feature.py", "def test_ok():\n    assert True\n")
     yaml_body = """
 traceability:
@@ -346,7 +318,7 @@ traceability:
     source_doc: architecture.md
     status: implemented
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
     tests:
       - tests/test_feature.py
   - concept_id: SEM-ONE
@@ -356,27 +328,27 @@ traceability:
     source_doc: decision_algebra.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
   - concept_id: CONTRACT-ONE
     source_doc: core_loop.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
   - concept_id: CONTRACT-TWO
     source_doc: other_contract.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
   - concept_id: CTRL-ONE
     source_doc: execution.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
   - concept_id: CTRL-TWO
     source_doc: portfolio.md
     status: partial
     code:
-      - qmtl/runtime/feature.py
+      - example/Feature.hs
 """
     _seed_traceability_doc(tmp_path, "ko", yaml_body)
     _seed_traceability_doc(tmp_path, "en", yaml_body)
@@ -387,9 +359,7 @@ traceability:
     assert "Design drift check passed" in msg
 
 def test_traceability_covers_new_pages_and_detects_translation_claims(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     for locale, status in (("ko", "planned"), ("en", "normative-only")):
         _seed_concept_doc(tmp_path, locale, "placement", ["PLAN-COMPUTE-PLACEMENT"])
         _seed_traceability_doc(
@@ -406,9 +376,7 @@ def test_traceability_covers_new_pages_and_detects_translation_claims(tmp_path: 
 
 
 def test_traceability_rejects_ambiguous_source_filenames(tmp_path: Path) -> None:
-    module = load_module()
     _seed_mkdocs_i18n(tmp_path)
-    _seed_spec(tmp_path, "{}")
     for locale in ("ko", "en"):
         _seed_concept_doc(tmp_path, locale, "time", ["TIME-ONE"])
         _seed_concept_doc(tmp_path, locale, "time", ["TIME-TWO"], section="contracts")

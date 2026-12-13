@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
-"""Design drift check: compare architecture docs spec versions with code.
+"""Compare architecture revisions against contracts/architecture.toml.
 
-The documentation tree is locale-scoped (mkdocs i18n). This checker reads the
-default locale from ``mkdocs.yml`` and validates both:
-
-- ``docs/<default_locale>/architecture/*.md``
-- ``docs/en/architecture/*.md``
-
-Each doc with front-matter ``spec_version`` must map to
-``qmtl/foundation/spec.py::ARCH_SPEC_VERSIONS`` and each key in
-``ARCH_SPEC_VERSIONS`` must have a matching doc file in required locale trees.
+Check both locale trees and their concept ownership and implementation evidence.
 
 Exit codes:
 - 0: Passed
@@ -29,8 +21,10 @@ import yaml
 
 if __name__ == "__main__" and not __package__:
     import check_docs_links as links
+    from design_versions import load_versions
 else:
     from scripts import check_docs_links as links
+    from scripts.design_versions import load_versions
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,21 +37,8 @@ VALID_TRACEABILITY_STATUSES = {
 }
 
 
-def _required_arch_locales(root: Path) -> tuple[tuple[str, ...], bool, str | None]:
-    """Use the same locale pair as the link and translation checks."""
-    try:
-        locales, default = links.load_i18n_locales(root)
-    except (OSError, yaml.YAMLError) as exc:
-        return (), False, f"Failed to parse mkdocs.yml i18n configuration: {exc}"
-    if locales:
-        return links.mirror_locales(default), True, None
-    return ("default",), False, None
-
-
-def _architecture_dir(root: Path, locale: str, *, i18n_enabled: bool) -> Path:
-    if i18n_enabled:
-        return root / "docs" / locale / "architecture"
-    return root / "docs" / "architecture"
+def _architecture_dir(root: Path, locale: str) -> Path:
+    return root / "docs" / locale / "architecture"
 
 
 def _read_front_matter(path: Path) -> dict[str, str]:
@@ -187,13 +168,11 @@ def _extract_traceability_entries(path: Path) -> list[dict[str, object]]:
 def _collect_traceability_docs(
     root: Path,
     required_locales: tuple[str, ...],
-    *,
-    i18n_enabled: bool,
 ) -> tuple[dict[str, dict[str, dict[str, object]]], list[str]]:
     docs: dict[str, dict[str, dict[str, object]]] = {}
     errors: list[str] = []
     for locale in required_locales:
-        path = _architecture_dir(root, locale, i18n_enabled=i18n_enabled) / (
+        path = _architecture_dir(root, locale) / (
             f"{TRACEABILITY_DOC_STEM}.md"
         )
         if not path.exists():
@@ -310,28 +289,13 @@ def _validate_traceability(
     return errors, warnings
 
 
-def _load_arch_spec_versions(root: Path) -> dict[str, str]:
-    """Load ARCH_SPEC_VERSIONS directly from qmtl/foundation/spec.py."""
-    spec_file = root / "qmtl" / "foundation" / "spec.py"
-    ns: dict[str, object] = {}
-    code = spec_file.read_text(encoding="utf-8")
-    exec(compile(code, str(spec_file), "exec"), ns, ns)
-    arch_spec_versions = ns.get("ARCH_SPEC_VERSIONS", {})
-    if not isinstance(arch_spec_versions, dict):
-        raise RuntimeError("ARCH_SPEC_VERSIONS not found or invalid in spec.py")
-    out: dict[str, str] = {}
-    for key, value in arch_spec_versions.items():
-        out[str(key)] = str(value)
-    return out
-
-
 def _collect_locale_docs(
-    root: Path, required_locales: tuple[str, ...], *, i18n_enabled: bool
-) -> tuple[dict[str, dict[str, Path]], list[str], str | None]:
+    root: Path, required_locales: tuple[str, ...]
+) -> tuple[dict[str, dict[str, Path]], list[str]]:
     locale_docs: dict[str, dict[str, Path]] = {}
     errors: list[str] = []
     for locale in required_locales:
-        arch_dir = _architecture_dir(root, locale, i18n_enabled=i18n_enabled)
+        arch_dir = _architecture_dir(root, locale)
         if arch_dir.exists():
             docs = sorted(arch_dir.rglob("*.md"))
             nested = [doc for doc in docs if doc.parent != arch_dir]
@@ -344,38 +308,24 @@ def _collect_locale_docs(
                 md.stem: md for md in docs if md.parent == arch_dir
             }
             continue
-        if not i18n_enabled:
-            return {}, errors, "No architecture docs; skipping design drift check"
         errors.append(f"[{locale}] Missing architecture docs directory: {arch_dir}")
-    return locale_docs, errors, None
-
-
-def _has_localized_architecture_dirs(root: Path) -> bool:
-    docs_root = root / "docs"
-    if not docs_root.exists():
-        return False
-    for locale_dir in docs_root.iterdir():
-        if not locale_dir.is_dir():
-            continue
-        if (locale_dir / "architecture").exists():
-            return True
-    return False
+    return locale_docs, errors
 
 
 def _doc_version_issues(
-    locale: str, md: Path, *, code_ver: str | None, doc_ver: str | None
+    locale: str, md: Path, *, expected_ver: str | None, doc_ver: str | None
 ) -> tuple[str | None, str | None]:
-    if code_ver is None and doc_ver is not None:
+    if expected_ver is None and doc_ver is not None:
         return (
-            f"[{locale}] Doc {md} declares spec_version={doc_ver} but no code mapping exists (qmtl/foundation/spec.py)",
+            f"[{locale}] Doc {md} declares spec_version={doc_ver} but no matching revision in contracts/architecture.toml",
             None,
         )
-    if code_ver is not None and doc_ver is None:
+    if expected_ver is not None and doc_ver is None:
         return None, (
-            f"[{locale}] Doc {md} missing spec_version; expected {code_ver} in front-matter"
+            f"[{locale}] Doc {md} missing spec_version; expected {expected_ver} in front-matter"
         )
-    if code_ver is not None and doc_ver is not None and code_ver != doc_ver:
-        return None, f"[{locale}] Version mismatch for {md}: docs={doc_ver} vs code={code_ver}"
+    if expected_ver is not None and doc_ver is not None and expected_ver != doc_ver:
+        return None, f"[{locale}] Version mismatch for {md}: docs={doc_ver} vs manifest={expected_ver}"
     return None, None
 
 
@@ -388,7 +338,7 @@ def _collect_doc_version_issues(
         for stem, md in docs_by_stem.items():
             doc_ver = _read_front_matter(md).get("spec_version")
             warning, error = _doc_version_issues(
-                locale, md, code_ver=arch_spec_versions.get(stem), doc_ver=doc_ver
+                locale, md, expected_ver=arch_spec_versions.get(stem), doc_ver=doc_ver
             )
             if warning:
                 warnings.append(warning)
@@ -401,19 +351,17 @@ def _missing_spec_doc_errors(
     root: Path,
     locale_docs: dict[str, dict[str, Path]],
     arch_spec_versions: dict[str, str],
-    *,
-    i18n_enabled: bool,
 ) -> list[str]:
     errors: list[str] = []
-    for stem, code_ver in sorted(arch_spec_versions.items()):
+    for stem, expected_ver in sorted(arch_spec_versions.items()):
         for locale, docs_by_stem in locale_docs.items():
             if stem in docs_by_stem:
                 continue
             expected_doc = (
-                _architecture_dir(root, locale, i18n_enabled=i18n_enabled) / f"{stem}.md"
+                _architecture_dir(root, locale) / f"{stem}.md"
             )
             errors.append(
-                f"[{locale}] Missing architecture doc for spec key '{stem}': expected {expected_doc} (spec_version={code_ver})"
+                f"[{locale}] Missing architecture doc for spec key '{stem}': expected {expected_doc} (spec_version={expected_ver})"
             )
     return errors
 
@@ -440,34 +388,20 @@ def _build_result(
 
 
 def check_design_drift(root: Path = ROOT) -> tuple[int, str]:
-    # Avoid importing the qmtl.foundation package to prevent import-time cycles.
-    # Load the spec file directly.
     try:
-        arch_spec_versions = _load_arch_spec_versions(root)
-    except Exception as exc:  # pragma: no cover - defensive
-        return 2, f"Failed to load foundation spec: {exc}"
+        arch_spec_versions = load_versions(root)
+    except ValueError as exc:
+        return 2, str(exc)
+    try:
+        _, default = links.load_i18n_locales(root)
+    except (OSError, yaml.YAMLError) as exc:
+        return 2, f"Failed to parse mkdocs.yml i18n configuration: {exc}"
 
-    required_locales, i18n_enabled, parse_error = _required_arch_locales(root)
-    if parse_error and _has_localized_architecture_dirs(root):
-        return (
-            2,
-            "Design drift check failed:\n"
-            f"{parse_error}\n"
-            "Fix mkdocs.yml parsing to avoid skipping locale-scoped architecture checks.",
-        )
-    locale_docs, errors, skip_message = _collect_locale_docs(
-        root, required_locales, i18n_enabled=i18n_enabled
-    )
-    if skip_message is not None:
-        return 0, skip_message
-
+    required_locales = links.mirror_locales(default)
+    locale_docs, errors = _collect_locale_docs(root, required_locales)
     doc_errors, warnings = _collect_doc_version_issues(locale_docs, arch_spec_versions)
     errors.extend(doc_errors)
-    errors.extend(
-        _missing_spec_doc_errors(
-            root, locale_docs, arch_spec_versions, i18n_enabled=i18n_enabled
-        )
-    )
+    errors.extend(_missing_spec_doc_errors(root, locale_docs, arch_spec_versions))
 
     sources: dict[str, dict[str, Path]] = {}
     for locale, architecture in locale_docs.items():
@@ -475,7 +409,7 @@ def check_design_drift(root: Path = ROOT) -> tuple[int, str]:
             stem: path for stem, path in architecture.items()
             if stem != TRACEABILITY_DOC_STEM
         }
-        contracts = _architecture_dir(root, locale, i18n_enabled=i18n_enabled).parent / "contracts"
+        contracts = _architecture_dir(root, locale).parent / "contracts"
         for path in sorted(contracts.glob("*.md")):
             if path.stem in sources[locale]:
                 errors.append(f"[{locale}] Ambiguous source_doc filename: {path.name}")
@@ -486,7 +420,7 @@ def check_design_drift(root: Path = ROOT) -> tuple[int, str]:
     if has_concepts or any(TRACEABILITY_DOC_STEM in docs for docs in locale_docs.values()):
         errors.extend(concept_errors)
         traceability_docs, traceability_errors = _collect_traceability_docs(
-            root, required_locales, i18n_enabled=i18n_enabled
+            root, required_locales
         )
         errors.extend(traceability_errors)
         traceability_doc_errors, traceability_warnings = _validate_traceability(

@@ -1,27 +1,11 @@
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
-
-def load_check() -> callable:
-    base = Path(__file__).resolve()
-    candidates = []
-    for p in base.parents:
-        candidates.append(p / "scripts" / "check_docs_links.py")
-        candidates.append(p / "qmtl" / "scripts" / "check_docs_links.py")
-    script = next((c for c in candidates if c.exists()), None)
-    if script is None:
-        raise FileNotFoundError("check_docs_links.py not found")
-    spec = importlib.util.spec_from_file_location("check_docs_links", script)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module.check_docs_links
+from scripts.check_docs_links import check_docs_links as check
 
 
 def test_detects_broken_relative_link(tmp_path: Path) -> None:
-    check = load_check()
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "index.md").write_text("See [ref](reference/unknown.md)")
@@ -30,7 +14,6 @@ def test_detects_broken_relative_link(tmp_path: Path) -> None:
 
 
 def test_accepts_valid_relative_link(tmp_path: Path) -> None:
-    check = load_check()
     docs = tmp_path / "docs"
     (docs / "reference").mkdir(parents=True)
     (docs / "reference" / "known.md").write_text("ok")
@@ -39,26 +22,7 @@ def test_accepts_valid_relative_link(tmp_path: Path) -> None:
     assert errors == []
 
 
-def test_flags_deprecated_tests_paths(tmp_path: Path) -> None:
-    check = load_check()
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "index.md").write_text("See `tests/runtime/sdk/test_x.py`. Also tests/sdk/y.md")
-    errors = check(tmp_path, docs)
-    assert any("Deprecated tests path" in e for e in errors)
-
-
-def test_allows_new_tests_qmtl_paths(tmp_path: Path) -> None:
-    check = load_check()
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "index.md").write_text("See `tests/qmtl/runtime/sdk/test_ok.py`.")
-    errors = check(tmp_path, docs)
-    assert errors == []
-
-
 def test_checks_default_and_en_locales_but_skips_other_locales(tmp_path: Path) -> None:
-    check = load_check()
     (tmp_path / "mkdocs.yml").write_text(
         """
 plugins:
@@ -93,7 +57,6 @@ plugins:
 
 
 def test_checks_nested_pages_in_both_locales(tmp_path: Path) -> None:
-    check = load_check()
     docs = tmp_path / "docs"
     (tmp_path / "mkdocs.yml").write_text(
         "plugins:\n  - i18n:\n      languages:\n"
@@ -115,7 +78,6 @@ def test_checks_nested_pages_in_both_locales(tmp_path: Path) -> None:
 
 
 def test_ignores_code_and_checks_relative_reference_definitions(tmp_path: Path) -> None:
-    check = load_check()
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "index.md").write_text(
@@ -127,3 +89,14 @@ def test_ignores_code_and_checks_relative_reference_definitions(tmp_path: Path) 
     errors = check(tmp_path, docs)
     assert len(errors) == 1
     assert "absent.md" in errors[0]
+
+
+def test_checks_links_from_repository_and_contract_guides(tmp_path: Path) -> None:
+    (tmp_path / "contracts").mkdir()
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/index.md").write_text("# Root")
+    (tmp_path / "README.md").write_text("[missing](index.md)")
+    (tmp_path / "contracts/README.md").write_text("[case](fixtures/unknown.json)")
+    errors = check(tmp_path, tmp_path / "docs")
+    assert len(errors) == 2
+    assert "fixtures/unknown.json" in "\n".join(errors)

@@ -9,8 +9,10 @@ from typing import NamedTuple
 
 if __name__ == "__main__" and not __package__:
     import check_docs_links as links
+    from design_versions import load_versions
 else:
     from scripts import check_docs_links as links
+    from scripts.design_versions import load_versions
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,25 +38,10 @@ _NORMATIVE_KO_RE = re.compile(
 )
 
 
-def _load_spec_doc_filenames(root: Path) -> tuple[str, ...]:
-    """Return architecture doc filenames derived from ARCH_SPEC_VERSIONS."""
-    spec_file = root / "qmtl" / "foundation" / "spec.py"
-    try:
-        ns: dict[str, object] = {}
-        code = spec_file.read_text(encoding="utf-8")
-        exec(compile(code, str(spec_file), "exec"), ns, ns)
-        mapping = ns.get("ARCH_SPEC_VERSIONS", {})
-        if not isinstance(mapping, dict):
-            return ()
-        return tuple(f"{str(key)}.md" for key in mapping.keys())
-    except Exception:
-        return ()
-
-
-def _target_docs(root: Path, *locale_roots: Path) -> list[Path]:
+def _target_docs(versions: dict[str, str], *locale_roots: Path) -> list[Path]:
     """Require the architecture entry point and all versioned and discovered pages."""
     targets = {Path("architecture/architecture.md")}
-    targets.update(Path("architecture") / name for name in _load_spec_doc_filenames(root))
+    targets.update(Path("architecture") / f"{stem}.md" for stem in versions)
     for directory in locale_roots:
         targets.update(
             path.relative_to(directory) for path in directory.rglob("*.md") if path.is_file()
@@ -184,12 +171,16 @@ def check_i18n_core_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     docs_root = root / "docs"
+    try:
+        versions = load_versions(root)
+    except ValueError as exc:
+        return [str(exc)], []
     _, default = links.load_i18n_locales(root)
     primary_locale, counterpart_locale = links.mirror_locales(default)
     primary_dir = docs_root / primary_locale
     counterpart_dir = docs_root / counterpart_locale
 
-    for relative in _target_docs(root, primary_dir, counterpart_dir):
+    for relative in _target_docs(versions, primary_dir, counterpart_dir):
         filename = relative.as_posix()
         primary_file = primary_dir / relative
         counterpart_file = counterpart_dir / relative

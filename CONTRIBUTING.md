@@ -6,7 +6,7 @@
 
 1. [결정 기록](docs/ko/design/README.md)에서 제안, 채택 범위, 아직 검증할 질문을 구분합니다. 공개 동작의 정본 한 곳을 수정하고 다른 문서에서는 상대 링크로 참조합니다.
 2. 같은 경로의 영어 번역과 [탐색 목록](mkdocs.yml)을 맞춥니다. 제목 구조와 링크 대상을 유지합니다. 운영 자료와 테스트 데이터는 문서 트리 밖에서 관리합니다.
-3. 규칙을 옮길 때는 기존 Concept ID를 유지하고 [구현 추적표](docs/ko/architecture/implementation_traceability.md)의 출처를 바꿉니다. 설계 판본을 변경할 때는 [버전 목록](qmtl/foundation/spec.py)을 함께 갱신합니다. 구현과 시험의 증거가 생기면 실제 경로를 연결합니다.
+3. 규칙을 옮길 때는 기존 Concept ID를 유지하고 [구현 추적표](docs/ko/architecture/implementation_traceability.md)의 출처를 바꿉니다. 설계 판본을 변경할 때는 [버전 목록](contracts/architecture.toml)을 함께 갱신합니다. 구현과 시험의 증거가 생기면 실제 경로를 연결합니다.
 
 ## 로컬 확인
 

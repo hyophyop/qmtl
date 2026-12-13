@@ -1,32 +1,23 @@
 from __future__ import annotations
 
-import importlib.util
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 
-def load_module():
-    base = Path(__file__).resolve()
-    candidates = []
-    for parent in base.parents:
-        candidates.append(parent / "scripts" / "check_i18n_core_parity.py")
-        candidates.append(parent / "qmtl" / "scripts" / "check_i18n_core_parity.py")
-    script = next((c for c in candidates if c.exists()), None)
-    if script is None:
-        raise FileNotFoundError("check_i18n_core_parity.py not found")
-
-    spec = importlib.util.spec_from_file_location("check_i18n_core_parity", script)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+from scripts import check_i18n_core_parity as module
 
 
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def revisions(tmp_path: Path) -> None:
+    _write(tmp_path / "contracts/architecture.toml", 'architecture = "v1.0"\n')
 
 
 def _seed_docs(root: Path, ko_text: str, en_text: str) -> None:
@@ -36,7 +27,6 @@ def _seed_docs(root: Path, ko_text: str, en_text: str) -> None:
 
 
 def test_reports_missing_mirrored_file(tmp_path: Path) -> None:
-    module = load_module()
     base = "# Title\n\n## Section\n\n### Subsection\n\nMUST\n"
     _seed_docs(tmp_path, base, base)
     (tmp_path / "docs" / "en" / "architecture" / "time.md").unlink()
@@ -48,7 +38,6 @@ def test_reports_missing_mirrored_file(tmp_path: Path) -> None:
 
 
 def test_reports_heading_level_sequence_mismatch(tmp_path: Path) -> None:
-    module = load_module()
     ko = "# Title\n\n## Section\n\n### Subsection\n\nMUST\n"
     en = "# Title\n\n## Section\n\n### Subsection\n\nMUST\n"
     _seed_docs(tmp_path, ko, en)
@@ -66,7 +55,6 @@ def test_reports_heading_level_sequence_mismatch(tmp_path: Path) -> None:
 
 
 def test_normative_marker_count_delta_is_warning_not_error(tmp_path: Path) -> None:
-    module = load_module()
     ko = (
         "# Title\n\n## Section\n\n### Subsection\n\n"
         "MUST SHOULD SHALL\n\n"
@@ -86,7 +74,6 @@ def test_normative_marker_count_delta_is_warning_not_error(tmp_path: Path) -> No
 
 
 def test_normative_marker_presence_mismatch_fails(tmp_path: Path) -> None:
-    module = load_module()
     stable = "# Title\n\n## Section\n\n### Subsection\n\nMUST SHALL SHOULD MUST SHALL\n"
     _seed_docs(tmp_path, stable, stable)
     _write(
@@ -107,7 +94,6 @@ def test_normative_marker_presence_mismatch_fails(tmp_path: Path) -> None:
 
 
 def test_korean_normative_markers_are_counted(tmp_path: Path) -> None:
-    module = load_module()
     stable = "# Title\n\n## Section\n\n### Subsection\n\nMUST SHALL SHOULD MUST SHALL\n"
     _seed_docs(tmp_path, stable, stable)
     _write(
@@ -135,20 +121,18 @@ def test_korean_normative_markers_are_counted(tmp_path: Path) -> None:
 
 
 def test_lowercase_obligation_counts_in_english_prose(tmp_path: Path) -> None:
-    module = load_module()
     _seed_docs(tmp_path, "# 규칙\n" + "필수 " * 5, "# Rules\nA plan must meet every deadline.\n")
     errors, _ = module.check_i18n_core_parity(tmp_path)
     assert not errors
 
 
 def test_spec_mapped_arch_doc_is_included_in_parity_targets(tmp_path: Path) -> None:
-    module = load_module()
     base = "# Title\n\n## Section\n\n### Subsection\n\nMUST\n"
     _seed_docs(tmp_path, base, base)
-    spec_file = tmp_path / "qmtl" / "foundation" / "spec.py"
+    spec_file = tmp_path / "contracts/architecture.toml"
     _write(
         spec_file,
-        "ARCH_SPEC_VERSIONS = {'architecture': 'v1.0', 'new-contract': 'v1.0'}\n",
+        'architecture = "v1.0"\nnew-contract = "v1.0"\n',
     )
     _write(
         tmp_path / "docs" / "ko" / "architecture" / "new-contract.md",
@@ -164,7 +148,6 @@ def test_spec_mapped_arch_doc_is_included_in_parity_targets(tmp_path: Path) -> N
 def test_main_returns_nonzero_with_actionable_output(
     tmp_path: Path, capsys
 ) -> None:
-    module = load_module()
 
     rc = module.main(tmp_path)
     captured = capsys.readouterr().out
@@ -175,11 +158,10 @@ def test_main_returns_nonzero_with_actionable_output(
 
 
 def test_missing_versioned_page_in_both_languages_is_reported(tmp_path: Path) -> None:
-    module = load_module()
     _seed_docs(tmp_path, "# 설계", "# Design")
     _write(
-        tmp_path / "qmtl" / "foundation" / "spec.py",
-        "ARCH_SPEC_VERSIONS = {'placement': 'v2.0-draft'}\n",
+        tmp_path / "contracts/architecture.toml",
+        'placement = "v2.0-draft"\n',
     )
     errors, _ = module.check_i18n_core_parity(tmp_path)
     assert len(errors) == 1
@@ -187,7 +169,6 @@ def test_missing_versioned_page_in_both_languages_is_reported(tmp_path: Path) ->
 
 
 def test_discovers_missing_pages_in_either_locale(tmp_path: Path) -> None:
-    module = load_module()
     _seed_docs(tmp_path, "# 설계", "# Design")
     _write(tmp_path / "docs/ko/index.md", "# 소개")
     _write(tmp_path / "docs/en/verification/cases/quotes.md", "# Quotes")
@@ -198,7 +179,6 @@ def test_discovers_missing_pages_in_either_locale(tmp_path: Path) -> None:
 
 
 def test_compares_nested_heading_levels_and_relative_links(tmp_path: Path) -> None:
-    module = load_module()
     _seed_docs(tmp_path, "# 설계", "# Design")
     _write(
         tmp_path / "docs/ko/verification/cases/sample.md",
@@ -216,7 +196,6 @@ def test_compares_nested_heading_levels_and_relative_links(tmp_path: Path) -> No
 
 
 def test_allows_translated_anchors_and_reordered_links_outside_examples(tmp_path: Path) -> None:
-    module = load_module()
     _seed_docs(tmp_path, "# 설계", "# Design")
     _write(
         tmp_path / "docs/ko/contracts/author.md",
@@ -235,7 +214,6 @@ def test_allows_translated_anchors_and_reordered_links_outside_examples(tmp_path
 
 
 def test_uses_configured_primary_locale_with_english(tmp_path: Path) -> None:
-    module = load_module()
     _write(
         tmp_path / "mkdocs.yml",
         "plugins:\n  - i18n:\n      languages:\n"
@@ -252,7 +230,7 @@ def test_uses_configured_primary_locale_with_english(tmp_path: Path) -> None:
 def test_parity_script_runs_from_checkout_with_minimal_tree(tmp_path: Path) -> None:
     source = Path(__file__).resolve().parents[2] / "scripts"
     (tmp_path / "scripts").mkdir()
-    for script in ("check_i18n_core_parity.py", "check_docs_links.py"):
+    for script in ("check_i18n_core_parity.py", "check_docs_links.py", "design_versions.py"):
         shutil.copyfile(source / script, tmp_path / "scripts" / script)
     for locale in ("ko", "en"):
         _write(tmp_path / "docs" / locale / "architecture/architecture.md", "# Design")

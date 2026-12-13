@@ -78,7 +78,10 @@ def mirror_locales(default_locale: str) -> tuple[str, str]:
 
 
 def _iter_markdown_files(repo_root: Path, docs_dir: Path) -> Iterable[Path]:
-    """Check both full locale trees and shared Markdown at the docs root."""
+    """Check contributor guides, contract files and both full locale trees."""
+    yield from sorted(repo_root.glob("*.md"))
+    yield from sorted((repo_root / ".github").glob("*.md"))
+    yield from sorted((repo_root / "contracts").rglob("*.md"))
     locales, default_locale = load_i18n_locales(repo_root)
     other_locales = locales.difference(mirror_locales(default_locale))
     for path in sorted(docs_dir.rglob("*.md")):
@@ -111,23 +114,11 @@ def relative_targets(lines: Iterable[str]) -> Iterable[str]:
 
 
 def _validate_link_target(repo_root: Path, docs_dir: Path, md_file: Path, url: str) -> list[str]:
-    if (md_file.parent / url).exists() or (docs_dir / url).exists():
+    if (md_file.parent / url).exists() or (docs_dir in md_file.parents and (docs_dir / url).exists()):
         return []
     return [
         f"Broken link: {md_file.relative_to(repo_root)} -> '{url}' (not found relative to file or docs root)"
     ]
-
-
-def _validate_tests_paths(md_file: Path, text: str) -> list[str]:
-    errors: list[str] = []
-    # Enforce new tests tree under tests/qmtl; flag deprecated subtrees
-    deprecated = ["tests/runtime/", "tests/sdk/", "tests/services/"]
-    for pat in deprecated:
-        if pat in text:
-            errors.append(
-                f"Deprecated tests path in {md_file}: contains '{pat}'. Use 'tests/qmtl/...' instead."
-            )
-    return errors
 
 
 def check_docs_links(repo_root: Path, docs_dir: Path) -> list[str]:
@@ -135,12 +126,8 @@ def check_docs_links(repo_root: Path, docs_dir: Path) -> list[str]:
     for md in _iter_markdown_files(repo_root, docs_dir):
         text = md.read_text(encoding="utf-8")
 
-        # Markdown link targets
         for url in relative_targets(content_lines(text)):
             errors.extend(_validate_link_target(repo_root, docs_dir, md, url))
-
-        # Tests path policy
-        errors.extend(_validate_tests_paths(md, text))
 
     return errors
 
