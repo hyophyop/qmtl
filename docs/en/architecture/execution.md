@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 # Execution authority and reservations on a shared account
 
@@ -34,7 +34,11 @@ The strategy instance checks fill and correction IDs affecting the same order an
 5. Immediately before sending, the executor rechecks the applicable policy, owner generation and deadlines. For new exposure, also recheck the **post-reservation revision**, reservation validity and latest quote. Require `now < expiry`. The adapter sends only a command that has consumed its single-use authorization. Reverse this reservation immediately only with evidence that nothing was sent.
 6. If transmission is uncertain, retain the reservation and query order and fill records by the same command ID. Acknowledgement and execution are separate. A fill transfers its part of the reservation to actual usage or unsettled obligations. Never issue a fresh order to resolve uncertainty.
 
-**Proposed revocation rule.** Order the executor's application of revocation against consumption of send authority. If revocation comes first, block the send even after reservation. If authorization was consumed first, reconcile the possibly transmitted order. Measure the gap between world issuance and local application. A policy requiring an immediate stop at issuance is eligible only on paths guaranteeing that boundary.
+**[D5 · Revocation boundary](../design/README.md)** — Require expiring grants for new live exposure. Block new exposure as soon as the executor applies a revocation or the grant expires, whichever comes first. Resolve equal timestamps for application and dispatch checks by recorded executor transition order. Expiry blocks at equality regardless of ordering.
+
+Policy specifies the maximum gap from world revocation commit to blocking. The executor must honor it even during a partition, accounting for remaining grant validity and clock uncertainty. Hold new live exposure if the gap is unspecified or cannot be bounded. Policies requiring an immediate stop at commit can use only paths proven to enforce that boundary.
+
+Distinguish commit, publication, application per executor, consumption of single-use send authority and actual dispatch records. Application before consumption blocks even just after reservation. If consumption comes first, reconcile the possibly transmitted order. Without acknowledgement, application remains unconfirmed. Late older grants cannot restart execution.
 
 **Canceling an existing order.** When a quote expires in [B1](sdk.md) or an operator requests a stop, quote expiry alone must not block an allowed cancellation with valid separate risk-reduction authority, target ID, owner generation and order channel. Do not implicitly approve policy-restricted cancellations such as removal of a hedge. A simultaneous timer and stop must not duplicate a pending cancellation for the same slot. Apply intervening fills and retain the remaining reservation until cancellation is confirmed. Unclear authority, target or channel requires permitted inquiries and operator escalation.
 

@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Capabilities and state owners
@@ -43,6 +43,14 @@ Both modes use the same service implementations, submission API, messages, failu
 | `distributed` | The same clients connect to deployed services, event paths and storage. | Hold affected actions when connectivity, authentication or capabilities are missing. Closing a session must leave external services running. |
 
 Mode selection is independent of world, execution domain and live grants. Report connectivity, supported actions and durability and recovery scope per service. Never silently downgrade the mode or storage guarantees. Single-host success cannot qualify multi-host recovery. Local versus shared placement of pure computation is a separate decision within either mode.
+
+### Sessions and service lifetimes
+
+Each SDK or CLI session owns its connection settings, authentication scope, access to subscriptions and caches, and background work. Supported synchronous and asynchronous calls and the CLI follow the same [request and retry rules](../contracts/core_loop.md). Closing a session must leave the caller's event loop and other sessions' resources intact.
+
+Connect unattended to explicit targets. Report process liveness separately from dependency readiness for each action. If local startup fails or the user cancels, release only temporary resources acquired by that attempt in reverse dependency order. Preserve resumable data. When concurrent starts cannot be isolated, identify the conflicting resource, failing stage and recovery steps without revealing secrets.
+
+Storage and delivery paths identify owners, versions, retention scope and recovery positions. Write acceptance, durable storage, contiguous reads, delivery and application each require their own evidence. [Recovery trials](../verification/replay.md) distinguish a production configuration on one host from handoff across hosts.
 
 ## How an event reaches the next decision
 

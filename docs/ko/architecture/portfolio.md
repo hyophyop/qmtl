@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 # 월드의 자본 배분과 전략별 성과 기여
 

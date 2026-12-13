@@ -2,7 +2,9 @@
 
 A strategy author defines **what to observe and what outcome to seek** once. QMTL chooses where to compute, evaluates and runs strategies within their grants, and accounts for capital used and results earned together.
 
-This draft guides a new implementation. **The provisional baseline is a Haskell core with LiquidHaskell checks of critical invariants and initial public SDKs in Python and Rust.** See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
+Design revision `v2.0` guides the new implementation. **The provisional baseline is a Haskell core with LiquidHaskell checks of critical invariants and initial public SDKs in Python and Rust.** See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
+
+The [Phase 2 decision record](design/README.md) identifies the sources for approved D1–D5, the contracts by issue and the hypotheses to test during implementation.
 
 ## Start with two DAG submissions
 
@@ -18,7 +20,7 @@ These identifiers illustrate a design review. A here extends the [minimal closed
 | --- | --- | --- |
 | Observation boundary fixes quote `Q41` at 10:01:02 | The 10:01 bar has been applied. | The 10:01 bar arrives at 10:01:05. This example permits a prior bar up to 62 seconds old, so it uses 10:00. |
 | Planner validates subgraph `G` and build `K` | Ask 9 and bid 4 yield 5 ticks for both. C has a different cutoff. | Quote-only G stays the same. Recompute features that depend on a different bar version. |
-| Strategy decisions under placement `P2` | Compute spreads locally and share only a qualified common history feature. A emits a target and B emits quote intent `D41`. | Assume B reaches the same intent without the delayed bar. A policy requiring the exact 10:01 bar would be unready here. |
+| Strategy decisions under placement `P2` | Compute spreads locally and share only a qualified common history feature. A emits a target and B emits quote intent `D41`. | Assume B reaches the same intent without the delayed bar. The [D3 default](architecture/time.md) returns unavailable and blocks a new order for this decision. |
 | Account reservation `R8` and final send check | B has a valid grant and reservation. Send command `O8`. | The executor applies B’s revocation `V8` just after reservation. Block the send and release with evidence of non-dispatch. A retains its grant. |
 | Fill `F8` and ledger `J9` | Apply only the notified fill once and attribute costs to B. | O8 creates no new fill. Late fills on earlier orders keep their original attribution. |
 

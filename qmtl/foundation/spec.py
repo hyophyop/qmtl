@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 ARCH_SPEC_VERSIONS: dict[str, str] = {
-    "architecture": "v2.0-draft",
-    "computation": "v2.0-draft",
-    "decision_algebra": "v2.0-draft",
-    "design_principles": "v2.0-draft",
-    "execution": "v2.0-draft",
-    "implementation_traceability": "v2.0-draft",
-    "placement": "v2.0-draft",
-    "portfolio": "v2.0-draft",
-    "sdk": "v2.0-draft",
-    "semantic_types": "v2.0-draft",
-    "time": "v2.0-draft",
+    "architecture": "v2.0",
+    "computation": "v2.0",
+    "decision_algebra": "v2.0",
+    "design_principles": "v2.0",
+    "execution": "v2.0",
+    "implementation_traceability": "v2.0",
+    "placement": "v2.0",
+    "portfolio": "v2.0",
+    "sdk": "v2.0",
+    "semantic_types": "v2.0",
+    "time": "v2.0",
 }
 
 __all__ = ["ARCH_SPEC_VERSIONS"]

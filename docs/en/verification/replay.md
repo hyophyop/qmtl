@@ -4,14 +4,29 @@ Submit the strategy as authored once in the [SDK](../architecture/sdk.md). **Doe
 
 ## Two submissions and mode equivalence
 
-Author the [first-run fixture](../contracts/first_run.md) once per SDK in Python and Rust. Run the same submissions in [both execution modes](../architecture/architecture.md) and compare all four combinations against independent expectations. Record unsupported combinations and reasons without counting them as successes.
+Author the [D1 first-run fixture](../contracts/first_run.md) once per SDK in Python and Rust. Judge both local results and recovery first. To qualify [both execution modes](../architecture/architecture.md), compare all four combinations against independent expectations using the same submissions. Record unsupported and untested cases with reasons and exclude them from successes.
 
 - On a clean installation count externally managed services, live credentials and manual strategy rewrites required from the user. The default example targets 0 for each. Record preparation time, acceptance and grant application for both requests, time to first readable history, subscription readiness, first complete mean and result location.
 - Compare stream versions, selected events and order, duplicates, gaps, window results and failure semantics. Addresses, process IDs and elapsed time can differ. Judge deadlines independently. Test retries, restarts on either side of handoff, storage outage and recovery, invalid grants, preservation of external services and blocked real orders.
 - In [TagQuery](../architecture/computation.md), give X both `demo` and `quote` and Y only `quote`. With multiple inputs allowed, expect X and Y for `any` and only X for `all`. Y reaching `all` immediately after an `any` update fails even if a later lookup repairs the set.
 - Replace Y with Z carrying both tags. Both multi-input queries following membership now see X and Z. With `all` and `expect="one"`, a fixed subscription continues reading only the authorized X. A following subscription pauses on ambiguity. Restart just before and just after the transition to compare membership, positions and windows. In a separate trial revoke access to X and verify that even fixed delivery stops.
+- Give a consumer with read access only to a published feature a cached result from a different build. Even with source data present, expect zero independent computations if either source read or recomputation permission is missing. Continue from an authorized publication or hold with a reason. Compare independent computation only in the control with both permissions.
 
 **Limits of independent checks.** Injecting a multi-tag notification directly at the update handler after HTTP and gRPC lookup in the earlier Python implementation exposed Y to `all`. Full broker delivery was untested. A separate temporary QuestDB 9.4.3 SQL trial with a simulated in-memory subscription wrote 21 rows including an identical retry of 13 and read 20 rows. It checked the first-run contiguous positions, overlap and window counts. These independent trials leave end-to-end execution of the new SDKs and actual throughput unverified.
+
+### Distinguishing recovery scopes on the same service path
+
+Create a project from the installable package and both language guides. Record time to the first mean and to the first error diagnosis separately, along with manual configuration and tool counts. For each combination list actions, rejections and recoveries actually exercised and reasons for omissions. Mock trials cannot qualify the real path.
+
+| Environment and fault injection | Evidence to compare |
+| --- | --- |
+| Open two sessions and repeat startup cancellation, port collisions, dependency failures and restarts | Preserve the other session's endpoints, grants, caches, subscriptions and background work and the caller's loop. Leaked temporary resources or shutdown of external services fail the trial. |
+| Lose the [receipt](../contracts/core_loop.md) for a subscription already fixed to X. Add Z to the catalog and retry the same request | Resume the same run at X's applied position with zero new subscriptions. Reject changed content under that ID. Stop delivery on revocation of X read access and hide prior results if lookup rights are also lost. |
+| Run the same fixture with production storage and delivery on one host. Interrupt before and after writes, delivery and application | Pin versions, addresses, startup order, owners and storage locations. Reconcile restored views, contiguous positions and obligations with primary records. Compare startup and storage costs with the default example. This is a separate test environment. |
+| Inject authentication failure and reconnect to external services | Diagnose without local fallback. Preserve external data and processes after disconnect. |
+| Exercise partitions, handoff, mixed versions, schema migration, rollback and backup restoration across hosts | Fence prior generations of production, dispatch and limit ownership. Reconcile contiguous positions and unresolved obligations and recheck current grants. Hold affected actions under uncertain ownership. Report recovery time and untested scope per fault. |
+
+Reuse the two-world case below for partial fill application and limit contention. A passing single-host trial provides no evidence for multi-host handoff.
 
 ## Which fills are admissible?
 
@@ -80,7 +95,10 @@ Use the regular ingress path under the [time and ordering rules](../architecture
 | The same quotes at 1000 ms intervals | Apply the same preservation criteria. Use separate expectations for freshness and decisions that depend on elapsed time. |
 | Missing, duplicate and out-of-order sequences and two events with equal timestamps | Distinguish the first gap from duplicates. Restore order without duplicating effects and check the evidence for resumption. |
 | Closed-bar aggregation and consumers requiring only the latest complete snapshot | Map each explicitly permitted aggregation or coalescing operation to its input range and representative output. Never silently combine incremental quotes, fills, cancellations or authorization changes. |
-| A bar received or applied late and a revocation | Appending subsequent events must preserve earlier decisions. No command may increase exposure after revocation takes effect. |
+| [D3](../architecture/time.md) at 10:01:02 with a delayed 10:01 bar | The default is unavailable. An explicit 62 s fallback selects the 10:00 bar. Later application of the 10:01 bar cannot change past decisions. |
+| [D4](../contracts/core_loop.md) institutional author attempts self-approval after evaluation and simulation | Reject new live exposure. Even after independent approval, block orders on an account outside scope. |
+| [D5](../architecture/execution.md) revocation committed at 3, applied at 7, expiry at 6 | Synthetic times on one clock. A control meeting the gap bound and all other conditions can send at 4 but must block at 6. Move application to 5 and block immediately upon application. |
+| Immediate blocking at commit or a partition | The immediate policy also blocks at 4 following commit at 3. Hold new exposure if the gap is unspecified or a partition precludes enforcing its bound. Reconcile possibly sent orders and their reservations. |
 
 50 ms is the interarrival time of one stream. The 20-event case is a short preservation check. Measure capacity under sustained normal load, recorded arrivals retaining their intervals, short bursts followed by normal traffic and concurrent markets and strategies. If recordings are unavailable, limit conclusions to synthetic loads.
 

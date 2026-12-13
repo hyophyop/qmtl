@@ -4,7 +4,9 @@ Concept ID: `CONTRACT-CORE-LOOP-GOLDEN-PATH`
 
 An author defines a strategy once using the [Python or Rust SDK](../architecture/sdk.md) and submits it to a world. In world W, A and B can use the same feature while retaining independent evaluation and approval. C replays a different cutoff and receives only observations available at that point.
 
-The result contains a request ID, DAG or strategy version, world, acceptance status and a read-only progress reference. Retrying identical content under the same ID returns the prior result. Reject conflicting content for the same ID. **Submission alone grants no live authority.**
+The result contains a request ID, DAG or strategy version, world, acceptance status and a read-only progress reference. **Submission alone grants no live authority.**
+
+Scope the request ID to the authenticated principal and project. The same canonical request, including world, action and target version, returns the original receipt and the same run reference across reconnects. Reject changed content under that ID. Neither session nor calling convention enters the key. Check current read permission on lookup. Distinguish the original receipt from current progress and revocation status. If the outcome of the original effect is uncertain, hold reissue until the owner's records reconcile.
 
 Submit the [first data-only DAGs](first_run.md) through the same interface. Each DAG uses its own request ID. Retries must not add a duplicate publisher or subscriber. The world permits only approved data actions. Progress distinguishes service readiness, acceptance, read and publication grants, history readiness and the first valid result, with reasons and next steps for waits and rejections. Strategy promotion and order stages below apply only to trading requests.
 
@@ -18,7 +20,7 @@ Concept ID: `CONTRACT-WORLD-LIFECYCLE`
 | Data preparation | Discover inputs, backfill missing history and warm up before assessing readiness. | Authors see covered intervals and outstanding inputs. |
 | Replay and evaluation | Pin strategy and data versions and evaluate performance, risk and behavior. | Authors see outcomes and failure evidence. Operators see reproduction conditions. |
 | Promotion candidacy and simulation | World policy records evaluation success and candidate selection separately. Simulation checks orders and state transitions. | Operators see selection reasons, the [execution plan](../architecture/placement.md) and qualified loads. |
-| Approval and activation | Issue authority within the scope approved under policy and track its application. | Operators see approver, targets, expiry and reasons for pending application. |
+| Approval and activation | Issue live authority only within the explicitly approved scope and track its application. | Operators see approver, targets, expiry and reasons for pending application. |
 | Execution and reevaluation | With valid inputs and authority, the [executor](../architecture/execution.md) makes a final check for each command. | Authors use rejections, fills and [world contribution](../architecture/portfolio.md) to plan their next experiment. |
 
 Compare input selection, decisions and rejection reasons in replay and simulated real time given identical initial state, receipt and application history, dataset cutoff, graph, build and policy versions. Observe external fills or provide them as test inputs. Bind these conditions and the result ID to each evaluation.
@@ -50,7 +52,11 @@ Revocation can also reach reconciliation. Report current permission, input readi
 
 ## Controls for organizations running multiple strategies
 
-**Proposed institutional checks.** When policy separates author and approver, reject self-approval. Bind actor, role, data, model, graph, build, placement, policy, account and load scope to the decision. Reassess evidence on change or expiry. Rolling back a version must not automatically restore old dispatch rights.
+**[D4 · Live approval](../design/README.md)** — The world automates evaluation, simulation and nomination. Initial live use and any expansion beyond an existing approval require explicit operator approval. Research data submissions require no trading approval.
+
+By default, institutions separate author and approver and reject self-approval. Bind actor, role, data, model, graph, build, placement, policy, account and load scope to the approval. Reassess evidence on change or expiry. Rollback cannot automatically restore prior dispatch authority.
+
+Use the same strategy after successful evaluation and simulation. Missing approval blocks new live exposure. A restart within scope requires rechecking current authority and readiness before resumption. Adding an account outside scope blocks new exposure on that account until new approval. Existing approval cannot expand automatically.
 
 Distinguish a strategy or world stop from an account-wide stop. Show enforcement times per target, unresponsive executors, outstanding orders, cancellations, remaining obligations, assigned operators and evidence for resumption. Acceptance of a stop request does not establish resolution. Operations requiring [parent limits and external reconciliation](../architecture/portfolio.md) need an environment with corresponding evidence.
 

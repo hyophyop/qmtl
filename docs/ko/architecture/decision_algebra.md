@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # 판단에서 주문 변경안까지

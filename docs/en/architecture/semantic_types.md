@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Value semantics and legal connections

@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # 로컬 계산과 공유 계산의 선택

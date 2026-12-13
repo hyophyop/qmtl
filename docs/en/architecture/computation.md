@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Computation identity and reuse eligibility
@@ -59,7 +59,7 @@ Discovery and subscription for source streams and explicitly published features 
 ## Changes in inputs and versions
 
 - Adding an optional field permits reuse only with evidence of equivalent consumer semantics and normalized inputs. Reject unit changes and conflicting schema declarations at the boundary.
-- A stored result with irrecoverable port bindings, code digest, timing or lineage is ineligible for a cache hit. Recompute from source data if available. Otherwise return the reason reproduction is impossible.
+- Matching a historical ID cannot qualify stored results with irrecoverable port bindings, code digest, timing or lineage. Recompute only if source data exists and [placement access conditions](placement.md) hold. If there is no permitted path, report why reproduction is unavailable.
 
 ## Ownership of shared production
 

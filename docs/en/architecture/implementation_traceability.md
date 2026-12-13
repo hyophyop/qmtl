@@ -1,16 +1,16 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Design and implementation evidence
 
-These **independent expectations** guide initial work. As evidence arrives, link each rule ID to actual code, tests, builds and run records. This revision marks no rule as implemented.
+These **independent expectations** guide verification of [approved design revision `v2.0`](../design/README.md). Trace D1 through `CONTRACT-FIRST-RUN` and `CAP-RUNTIME-MODES`, D2 through `SDK-STRATEGY-IR`, D3 through `TIME-OBSERVATION`, D4 through `CTRL-LIVE-PROMOTION-GOVERNANCE` and D5 through `EXEC-RESERVATION`. Attach code, tests, builds and run records to those rules. This revision marks no rule as implemented.
 
 ## First cases to check
 
 | Source of rules | Initial check and counterexample |
 | --- | --- |
-| [First two DAGs](../contracts/first_run.md) · [Both modes](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — Compare acceptance, readiness, computation, retries and shutdown across both SDKs and modes. Actual submissions and promotion blocking remain unverified. |
+| [First two DAGs](../contracts/first_run.md) · [Both modes](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — Compare [session isolation and recovery](../verification/replay.md), duplicate submissions, lookup after revocation and external resource preservation across both SDKs and modes. Separate local results from remote handoff. Actual submissions and promotion blocking remain unverified. |
 | [Discovery](computation.md) · [History handoff](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — Check mixed match modes, membership changes, the gap at 12 and history overlap against [independent cases](../verification/replay.md). |
 | [Language choice](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [Compilation cases](../verification/assurance.md) compare clock, external state, omitted revocation, duplicate grant use and mixed cuts. Actual builds and proofs are separate. |
 | [Principles](design_principles.md) · [Capabilities and owners](architecture.md) | Combining computations leaves reservation and dispatch ownership intact. |

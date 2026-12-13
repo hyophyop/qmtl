@@ -51,7 +51,7 @@ For the actual core, separate compiler defaults, type design, selected build res
 
 Haskell is the provisional implementation language and LiquidHaskell the primary verification tool. The first unit for proof-driven development (PDD) is a pure function that takes explicit observation history and decision criteria and returns a bar or a reason for unavailability.
 
-- **Selection safety** — Show that the selected bar is final, available at the decision and fresh. Separately show that it is the latest eligible candidate under the specified order.
+- **Selection safety** — Under the [D3](../architecture/time.md) default, the bar must close at the required calendar boundary. With fallback enabled, the latest eligible bar must meet the declared inclusive age bound. Receipt, application and finality must be established within the frozen inputs in both cases.
 - **Selection completeness** — If a candidate is eligible and all other requirements hold, the function must return one. An unavailable result needs evidence for the stated failure condition.
 - **Preservation of earlier decisions** — For identical applied histories up to a decision, check that appending later arrivals preserves the original result and reason. If constructing the history falls outside the proof, check the property during [integrated replay](replay.md) as well.
 

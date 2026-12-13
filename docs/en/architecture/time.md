@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Observation time and temporal alignment
@@ -18,7 +18,7 @@ Concept ID: `TIME-OBSERVATION`
 | Source availability | First position satisfying all receipt, confirmation and application conditions for the port | Independent external features require their own arrival and application evidence. |
 | Input freeze `cut` | Event pinning the source position vector and state and policy revisions for a trigger | Keep the selected inputs. Never reread the latest value during computation. |
 | Computation completion | When a result derived from the cut reaches a consumer in usable form | Distinguish computation from delivery. Require matching sources, build and cut. |
-| Decision completion and deadline | Finalization after required computation and decision work, and the last allowed time `D` | This draft permits `completion ≤ D`. Prespecify the origin and budget. |
+| Decision completion and deadline | Finalization after required computation and decision work, and the last allowed time `D` | Accept `completion ≤ D`. Prespecify the origin and budget. |
 | Final send check | Executor reevaluation against latest applied state | Check gaps, quotes, authority, reservations and expiry according to [action prerequisites](execution.md). Record the dispatch outcome. |
 | Dataset cutoff | Selection of a dataset and revision history for replay | Each decision has its own readable range within the selected dataset. |
 
@@ -86,24 +86,27 @@ In the [QuestDB fixture](../contracts/first_run.md), [WAL application](https://q
 Consider versions whose receipt, application and availability are established within the decision's observation range. Exclude unconfirmed bars and bars closing after the reference time. Match the requested instrument and interval.
 Return the input positions considered along with the selected value or reason for unavailability. Insufficient evidence of receipt or confirmation cannot establish a valid input.
 
-### Proposed defaults and boundary cases
+**[D3 · Default selection](../design/README.md)** — Require the last close scheduled by the declared interval and trading calendar at or before input freeze. If that bar has yet to be received, applied or confirmed, return unavailable. Never require a close outside the calendar during a market break.
 
-This example compares policies. Select the **latest available completed bar** and accept it when its age from bar close to input freeze is at most 62 seconds.
-Here the preceding bar remains eligible while the newer bar is delayed. All times use one clock. Confirmation and application occur on receipt unless specified otherwise.
+Fallback requires the strategy to declare both permission and a maximum age. Reject a fallback request missing the limit at submission. Choose the latest eligible bar. Age from close to freeze may equal the limit. A required contiguous window cannot skip internal gaps.
+
+Record the interval, calendar version, selection policy and any age bound in the graph and replay record. Receipt order may establish arrival before the cut without establishing elapsed time. Exclude a bar lacking required timing, receipt or confirmation evidence. Later arrivals cannot change earlier decisions.
+
+### Default versus explicit fallback
+
+Both policies see the same one-minute bars. The control allows an older bar up to 62 seconds old. All times use one clock. Confirmation and application occur on receipt unless specified otherwise.
 
 - Bar A closes at 10:00:00 and arrives at 10:00:01.
 - Bar B closes at 10:01:00 and arrives at 10:01:05.
 
-| Input freeze for quote decision | Expected result | Reason |
-| --- | --- | --- |
-| 10:01:01.999 | A, ready | Age 61.999 seconds |
-| 10:01:02.000 | A, ready | Age 62 seconds. B has yet to arrive. |
-| 10:01:02.001 | Unavailable, stale | A is older than 62 seconds |
-| 10:01:05.000, after B arrives but before application | Unavailable, stale | A remains the latest applied bar |
-| 10:01:05.000, after B is applied and confirmed | B, ready | B is available and 5 seconds old |
-| 10:01:06, separate case with B unconfirmed | Unavailable, no valid completed bar | B is unconfirmed and A is stale |
+| Input freeze | Default | Fallback allowed | Evidence |
+| --- | --- | --- | --- |
+| 10:01:01.999 | Unavailable | A | B absent, A aged 61.999 s |
+| 10:01:02.000 | Unavailable | A | B absent, A aged 62 s |
+| 10:01:02.001 | Unavailable | Unavailable | B absent, A stale |
+| 10:01:05.000, B received before application | Unavailable | Unavailable | B unapplied, A stale |
+| 10:01:05.000, B applied and confirmed | B | B | B aged 5 s |
+| 10:01:06, variant with unconfirmed B | Unavailable | Unavailable | B unconfirmed, A stale |
 
-In a variation, omit B's receipt time and supply no alternative receipt evidence. Exclude B and record the missing evidence.
-A policy requiring an **exact close** at 10:01:00 returns unavailable at the 10:01:02 decision.
-The default policy, age limit and conditions for substituting receipt order for a missing timestamp remain open. Neither policy may overwrite historical decisions with future inputs.
+In the variation without B's receipt time or any alternative receipt evidence, exclude B and record the missing evidence.
 Record retrospective recomputation under a separate run ID and dataset version.

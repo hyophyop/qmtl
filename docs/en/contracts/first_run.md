@@ -2,9 +2,11 @@
 
 Concept ID: `CONTRACT-FIRST-RUN`
 
-The **first-run design goal** is to discover a published quote stream in another DAG and compute continuously across stored history and new quotes. The two blocks are pseudocode for each of the [Python and Rust SDKs](../architecture/sdk.md). The actual APIs and end-to-end runs in both languages remain unverified.
+**D1 · First research milestone** — Each of the [Python and Rust SDKs](../architecture/sdk.md) submits the two DAGs below to real local services and recovers the same run after a failure. A second DAG discovers published quotes and computes continuously across stored history and new quotes. The examples are pseudocode. Both SDKs' APIs and end-to-end runs remain unverified.
 
 After installation the default example automatically prepares services and QuestDB in [pseudo-distributed mode](../architecture/architecture.md). It supplies a sample feed, tick units, a schema and an isolated `research` world. No separately managed services, trading credentials or strategy rewrite are required. Limit grants to reading, publishing, storing and analyzing sample data. Block real orders and live promotion. Both submissions follow the [common request rules](core_loop.md).
+
+Creating the project provisions a shared sample scope for both DAGs. The scope survives reopening a session. A new exercise gets a separate scope. Here `research` denotes the world for this exercise. Streams with identical tags from other exercises are outside the candidate set. Status can be reopened by request or run ID from the first result.
 
 ## 1. Submit the collection DAG
 
@@ -40,4 +42,6 @@ Use one session with `i = 1…20`, timestamps 50ms apart, bid 100 ticks and ask 
 | Analysis | 20 spreads, 18 means. The mean over 12, 13 and 14 is 3 ticks. Positions 5, 10, 15 and 20 have spreads of at least 5 ticks. |
 | Failure variants | Receiving 15 without 14 holds progress at 13. A different payload for 13 records a conflict. Neither counts as success. |
 
-Never fill a gap from another user's sample or run. Results must be retrievable by run ID. [Replay verification](../verification/replay.md) covers request retries, restart and comparisons between modes. These two submissions check publishing, storage, discovery, reuse and incremental computation. Verify automatic elimination of duplicate work with an [additional consumer](../architecture/placement.md) and orders and fills with [strategy B1](../architecture/sdk.md).
+Never fill gaps from another user's or run's samples. Reopen results by run ID. D1 requires both SDKs to pass the independent fixture expectations and [failure and restart trials](../verification/replay.md). Report narrower results for a single SDK or mock services.
+
+Qualifying both modes requires all four SDK × mode combinations. Assess automatic sharing through the [additional consumer comparison](../architecture/placement.md) and trading decisions separately by replaying quotes, fills and timers for [strategy B1](../architecture/sdk.md).

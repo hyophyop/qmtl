@@ -1,16 +1,16 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # 설계와 구현 근거
 
-아래 표는 착수할 때 확인할 **독립 기대값**을 모았다. 구현 증거가 생기면 해당 규칙의 ID에 실제 코드, 검증 사례, 빌드와 실행 기록을 연결한다. 이 판본에서 구현 완료로 표시한 규칙은 없다.
+[승인한 설계 판본 `v2.0`](../design/README.md)의 첫 검증을 위한 **독립 기대값**이다. D1은 `CONTRACT-FIRST-RUN`·`CAP-RUNTIME-MODES`, D2는 `SDK-STRATEGY-IR`, D3는 `TIME-OBSERVATION`, D4는 `CTRL-LIVE-PROMOTION-GOVERNANCE`, D5는 `EXEC-RESERVATION`에서 추적한다. 해당 규칙에 코드·검증 사례·빌드·실행 기록을 연결한다. 이 판본에서 구현 완료로 표시한 규칙은 없다.
 
 ## 먼저 확인할 사례
 
 | 규칙의 출처 | 첫 검증과 반례 |
 | --- | --- |
-| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 두 SDK와 두 모드에서 접수·준비·계산·재시도·종료를 대조한다. 실제 제출과 승격 차단은 미검증이다. |
+| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. 실제 제출과 승격 차단은 미검증이다. |
 | [입력 발견](computation.md) · [이력 연결](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — 매칭 방식의 혼입, 입력 교체, 12번 공백과 이력 중복을 [독립 사례](../verification/replay.md)로 대조한다. |
 | [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [컴파일 사례](../verification/assurance.md)에서 시계·외부 상태·철회 분기·권한 중복·시점 혼합을 비교한다. 실제 빌드와 증명은 별도다. |
 | [원칙](design_principles.md) · [기능과 소유자](architecture.md) | 계산을 합쳐도 예약과 전송 주체가 바뀌지 않는다. |

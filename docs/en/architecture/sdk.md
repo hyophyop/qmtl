@@ -1,5 +1,5 @@
 ---
-spec_version: v2.0-draft
+spec_version: v2.0
 ---
 
 # Running a strategy written once
@@ -10,13 +10,15 @@ The initial public SDKs are **Python and Rust**. The author chooses one. The SDK
 
 ## Common submission boundary for data DAGs and strategies
 
-For the [two submissions](../contracts/first_run.md), SDKs represent collection and publication targets, storage capability, [TagQuery](computation.md) matching, cardinality and change rules, and window operations with units in the IR. The example pins the resolved list and emits a mean once all 3 observations are ready. Preserve the exact ratio of integer ticks summed and divided by 3. Display rounding must not alter decisions. Compare source and publication versions, gaps, results and rejection evidence across both SDKs and both modes. Implementation remains unverified.
+**D2 · Initial operations** — Start with versioned built-ins for the [two submissions](../contracts/first_run.md). Both SDKs express sample quote collection and publication, QuestDB storage, a single fixed [TagQuery](computation.md) subscription, integer tick subtraction and the trailing three-event mean in the same IR. Declare tag matching, cardinality, fixed membership, ports, units and window rules. Once three events are available, emit the exact ratio of their sum divided by 3. Display rounding must not affect decisions.
+
+Exclude arbitrary callbacks from the initial set. In follow-up trials, author one strategy with state, triggers and one registered user operation once per SDK. Compare replay, restart and execution using the same submission. Built-in coverage cannot establish user-function support.
 
 The runtime performs declared storage and publication effects after authorization. If user functions need time, randomness or external state, supply explicit inputs and record values and application positions. Without evidence excluding hidden effects, do not register or reuse a function as pure.
 
 ## Strategy B reads quotes and fills
 
-This **pseudocode** illustrates what both SDKs should express. The first test scope covers named inputs, integer arithmetic and comparison, window aggregation, conditional selection, owner-provided inventory views and quote intents by slot. The executor supplies data and reconciles fills.
+This **pseudocode** illustrates what both SDKs should express. This follow-up strategy trial covers named inputs, integer arithmetic and comparison, window aggregation, conditional selection, owner-provided inventory views and quote intents by slot. The executor supplies data and reconciles fills.
 
 ```text
 on each Quote q after applying earlier FillNotice events
@@ -72,7 +74,7 @@ M’s instance commits its trigger order, pinned X and Y positions and private s
 | Python SDK | A, B, B1 and M declarations, pinned state and timer recovery, and execution of that IR to recording dispatch are all unverified | Missing trigger `unsupported_trigger`, Python function without executable build `no_artifact` |
 | Rust SDK | Independent submission of the same four definitions, state restoration, delayed market inputs and recording dispatch are all unverified | Incompatible recovery schema `unsupported_state_version`, no multi-market alignment `unsupported_alignment` |
 
-Rejection rules apply to both. Write each form once per SDK and reuse that submission for replay, restart and relocation. Track code, build and pass, fail or unverified status per capability. If tests cover only built-ins, disclose that scope. Add one researcher-defined operation and compare required builds, call boundaries, rewrite counts and deadline compliance across SDKs. Exclude manual rewrites in another language from support evidence.
+Rejection rules apply to both. Write each form once per SDK and reuse that submission for replay, restart and relocation. Track code, build and pass, fail or unverified status per capability. If tests cover only built-ins, disclose that scope. In the D2 follow-up compare required builds, call boundaries, rewrite counts and deadline compliance across SDKs. Exclude manual rewrites in another language from support evidence.
 
 ## Submission and validation boundaries
 
@@ -90,7 +92,7 @@ Rejection rules apply to both. Write each form once per SDK and reuse that submi
 | Unknown port, incompatible units, unsupported operation or semantic version | `invalid_port`, `type_mismatch`, `unsupported_operation` respectively |
 | Feed a future label into live computation, read foreign mutable state, emit a send command from a strategy | `noncausal_input`, `foreign_state`, `unauthorized_effect` respectively |
 | Recoverable ports and time semantics in an earlier graph | Convert explicitly and revalidate. Read the cache only with matching lineage and execution key. |
-| Unrecoverable semantics or changed build | Reject the former. Validate the new build for the latter, isolate caches and recompute from source. |
+| Unrecoverable semantics or changed build | Reject the former. For the latter, validate the new build, isolate caches and check [recomputation conditions](computation.md). |
 
 Rejections identify the stage and first offending port. Check whether both SDKs produce the same graph and whether each consumer meets independent expectations. A shared wrong answer fails.
 

@@ -1,46 +1,86 @@
 # Decisions and open questions
 
-Contracts on the [design map](../index.md) draft the behavior expected from a new implementation. `v2.0-draft` identifies a design revision. Release, approval and measurement records are separate.
+**Phase 2 complete · design revision `v2.0`** — The product owner approved D1–D5 on 2026-12-13. The tag `next-design-v1` identifies this revision. We compared the [design map](../index.md) against both epics, covering 25 issues and 137 acceptance criteria in 23 children. The count excludes epic links to children.
 
-## Current basis for decisions
+- **Final retirement** — The [previous full Rust port](https://github.com/hyophyop/qmtl/issues/2018) is discontinued. The Rust SDK and language comparisons continue.
+- **Existing direction** — Both modes use the same real services and submission path. A Haskell core, LiquidHaskell checks and Python and Rust SDKs remain provisional for the first implementation. Compare [what each language enforces by default](../architecture/design_principles.md) first.
+- **Approval scope** — The contracts below fix observable outcomes and prohibited transitions for the new implementation. The linked sources own the rules. Six implementation hypotheses and operating budgets remain open. Update [implementation coverage](../architecture/implementation_traceability.md) from build and execution evidence.
 
-| Kind | Current position | Evidence for a change |
+## Approved product decisions
+
+D1 and D2 define the first research run and initial operations. D3 applies to execution and replay. D4 and D5 govern granting and blocking live authority. Design approval grants no live authority.
+
+| Decision and issues | Approved behavior and source | Rationale |
 | --- | --- | --- |
-| Final retirement | The previous full Rust port was [discontinued](https://github.com/hyophyop/qmtl/issues/2018). | Rust SDK support and compiler comparisons do not reopen the port. |
-| Provisional language decision | Use Haskell for the core, LiquidHaskell for verification and Python and Rust as initial public SDKs. Give weight to ordinary external effects being visible in the type of a pure transition. | Compare [language enforcement](../verification/assurance.md), user operation coverage, proof benefits on the same function, build and invocation costs and actual load. |
-| Runtime composition | [Two modes](../architecture/architecture.md) share service implementations and submission paths. Separate local startup from connections to deployed services to reduce duplicate implementation. | Check [common behavior](https://github.com/hyophyop/qmtl/issues/2110) and environment-specific recovery evidence separately. |
-| Initial product goal | Discover and reuse published quotes through [collection and analysis DAGs in two submissions](../contracts/first_run.md). Use the same rules for subscriptions to published features. | Check initial setup effort and [independent expectations](../verification/replay.md) in both SDKs and modes. |
-| Contracts to preserve | Define a strategy once, preserve causal observations, isolate world evaluations and grants, and retain account limits and attribution. | Identify affected consumers, concrete before-and-after expectations and approval scope. |
-| New proposals | Preserve explicit subscriptions and choose automatic sharing of pure operations after checking lineage, consumer requirements and cost. The executor applies world decisions and rechecks before dispatch. | Use the paired trials below to locate first divergences and measure costs. Record adoption, revision or rejection. |
-| Support evidence | This draft grants no approval or verified operating range for the new implementation. | Link results from actual builds, raw records, applicable loads and expiry conditions to [implementation coverage](../architecture/implementation_traceability.md). |
+| **D1 First milestone** [#2114](https://github.com/hyophyop/qmtl/issues/2114) · [#2110](https://github.com/hyophyop/qmtl/issues/2110) · [#2120](https://github.com/hyophyop/qmtl/issues/2120) | Both SDKs must submit [two DAGs](../contracts/first_run.md) and recover from failures on the real `pseudo-distributed` path. Qualify both modes after all four combinations and assess trading decisions separately by replaying [B1](../architecture/sdk.md) on quotes, fills and timers. | Requiring all four combinations at once ties local usability checks to deployment. Python alone can hide language-dependent assumptions. |
+| **D2 Initial SDK operations** [#2126](https://github.com/hyophyop/qmtl/issues/2126) | The initial SDKs must provide [versioned built-ins](../architecture/sdk.md) for publication, QuestDB storage, fixed TagQuery subscriptions, tick subtraction and a trailing three-event mean. Then exercise state, triggers and one registered user operation with the same strategy across paths. | Arbitrary callbacks can hide clocks, external state and language calls. Built-ins alone cannot establish expressiveness for custom strategies. |
+| **D3 Default closed bar** [#2124](https://github.com/hyophyop/qmtl/issues/2124) · [#2125](https://github.com/hyophyop/qmtl/issues/2125) | The default must require the [last scheduled close](../architecture/time.md) on the declared calendar. Allow an older bar only with explicit fallback and maximum age. Exclude inputs lacking receipt or finality evidence. | At 10:01:02 without the 10:01 bar, the default waits. An explicit ≤62 s policy admits the 10:00 bar. This permits more decisions using data from a different interval. |
+| **D4 Live promotion** [#2129](https://github.com/hyophyop/qmtl/issues/2129) · [#2130](https://github.com/hyophyop/qmtl/issues/2130) | Automate evaluation, simulation and nomination. Operators must [explicitly approve](../contracts/core_loop.md) initial live use or expansion. Separate author and approver by default for institutions. | This adds a step compared with automatic promotion and prevents grants carrying to new builds, accounts or risk scopes. Research DAGs require no trading approval. |
+| **D5 Revocation boundary** [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2128](https://github.com/hyophyop/qmtl/issues/2128) | Use [time-bounded grants](../architecture/execution.md). Executors must block new exposure when they apply revocation or the grant expires, whichever comes first. Require specific evidence for policies demanding immediate blocking at world commit. | This can avoid a remote check per order but allows sends between commit and application. Hold new live exposure when the permitted gap is unspecified or cannot be bounded. |
 
-Only the [computation contract](../architecture/computation.md) defines computation identity. The [product contract](../contracts/core_loop.md) defines common submission, promotion and suspension rules. The [first run](../contracts/first_run.md) defines success for the initial data workflow. Maintain operational procedures separately once a build and operating authority are specified.
+**Set budgets separately.** Roughly 50 ms is the interarrival interval for one Predict quote stream. Before qualification the operator specifies required events, market count and load, decision and send deadlines, allowed miss rates, overload recovery time and the permitted revocation gap. Measurements identify where those requirements hold. Trials without targets remain exploratory.
 
-## Scope narrowed by counterexamples
+## Domain contracts independent of environment
+
+[#2121](https://github.com/hyophyop/qmtl/issues/2121) explains decisions, permitted actions and ledger outcomes for one submission on the same observation history. Keep [semantic types](../architecture/semantic_types.md) and [decision-to-command transitions](../architecture/decision_algebra.md) independent of placement.
+
+| Issue and source | Adopted design contract | Evidence required in implementation or review |
+| --- | --- | --- |
+| [#2122](https://github.com/hyophyop/qmtl/issues/2122) [Traceability](../architecture/implementation_traceability.md) | Use one source and owner per question. Separate design, approval and support. | Trace one change across expected outcomes, both locales, affected consumers and actual evidence. |
+| [#2123](https://github.com/hyophyop/qmtl/issues/2123) [Computation](../architecture/computation.md) | Distinguish operation, graph, build, result and state. Subscription is independent of automatic sharing. | Exercise swapped ports, fixed and following membership, revocation, producer changes and placement costs. |
+| [#2124](https://github.com/hyophyop/qmtl/issues/2124) [Time](../architecture/time.md) | Separate source freeze, derived completion, decision deadline and dispatch check. | Check Q41 and Q42, late independent inputs, bar boundaries and history handoff. |
+| [#2125](https://github.com/hyophyop/qmtl/issues/2125) [Assurance](../verification/assurance.md) | Check acceptance of valid inputs and rejection of invalid states. | Compare language defaults, added type design and proof effects per mutation. |
+| [#2126](https://github.com/hyophyop/qmtl/issues/2126) [SDK](../architecture/sdk.md) | Define a strategy once and preserve its meaning in replay and execution. | Check triggers, recovery, user operations and unsupported cases for A, B, B1 and M in both SDKs. |
+| [#2127](https://github.com/hyophyop/qmtl/issues/2127) [Execution](../architecture/execution.md) | The world owns grants, the venue executor owns dispatch and the ledger owns reservations. | Check revocation after reservation, cancellation during expiry, fills, replacement and concurrent claims. |
+| [#2128](https://github.com/hyophyop/qmtl/issues/2128) [Replay](../verification/replay.md) | Judge preservation of required events, backlog recovery and deadlines separately. | Count missing, unfinished and justifiably blocked sends against expected sends and measure latency by type. |
+| [#2129](https://github.com/hyophyop/qmtl/issues/2129) [Submission](../contracts/core_loop.md) | Separate evaluation, approval, readiness, dispatch and fills. | Inspect stage, restrictions, obligations and resumption evidence after gaps, stops and restart. |
+| [#2130](https://github.com/hyophyop/qmtl/issues/2130) [Ledger](../architecture/portfolio.md) | Preserve parent limits and confirmed attribution. Separate reconciliation from exclusion trials. | Test two claims of 6 against 10, split and duplicate notices, corrections and unknown fills. |
+
+## Shared contracts for both runtime modes
+
+[#2106](https://github.com/hyophyop/qmtl/issues/2106) exercises those expectations on real services. Report local submissions, remote connections, single-host restart and multi-host handoff separately.
+
+| Issue and source | Adopted design contract | Evidence required in implementation or review |
+| --- | --- | --- |
+| [#2107](https://github.com/hyophyop/qmtl/issues/2107) [Services](../architecture/architecture.md) | Separate action support, mode and world grants. | Missing storage capability holds affected actions without silent fallback. |
+| [#2108](https://github.com/hyophyop/qmtl/issues/2108) [Submission](../contracts/core_loop.md) | Retries add no effects. Separate acceptance, commit, propagation and reconciliation. | Check current actions after lost replies, conflicts and reconciled revocation. |
+| [#2109](https://github.com/hyophyop/qmtl/issues/2109) [Services](../architecture/architecture.md) | Distinguish liveness from readiness. | Check configured targets and diagnostics during dependency failure. |
+| [#2110](https://github.com/hyophyop/qmtl/issues/2110) [Replay](../verification/replay.md) | Preserve decisions and rejection reasons for identical inputs, order and grants. | Check two SDKs × two modes against independent answers. Matching errors fail. |
+| [#2111](https://github.com/hyophyop/qmtl/issues/2111) [Services](../architecture/architecture.md) | Isolate session connections, grants and tasks. | Restart one session and check the peer subscription and caller loop. |
+| [#2112](https://github.com/hyophyop/qmtl/issues/2112) [Services](../architecture/architecture.md) | Release only owned resources and retain resume positions. | Check leaked ports and processes after concurrent starts and cancellation. |
+| [#2113](https://github.com/hyophyop/qmtl/issues/2113) [First run](../contracts/first_run.md) | Provision the real sample path and QuestDB. | Distinguish published and contiguous readable positions during storage lag. |
+| [#2114](https://github.com/hyophyop/qmtl/issues/2114) [First run](../contracts/first_run.md) | Store, discover and compute in two research submissions with trading blocked. | Expect 20 spreads and 18 means after deduplication. Hold on gaps or conflicts. |
+| [#2115](https://github.com/hyophyop/qmtl/issues/2115) [Time](../architecture/time.md) · [Storage](../architecture/architecture.md) | Separate durability, delivery and application evidence per action. | Reconcile positions after duplicates, conflicts, gaps and producer handoff. |
+| [#2116](https://github.com/hyophyop/qmtl/issues/2116) [Replay](../verification/replay.md) | Treat production components on one host as a test environment. | Compare startup, storage cost and recovery on the same fixture. |
+| [#2117](https://github.com/hyophyop/qmtl/issues/2117) [Execution](../architecture/execution.md) | Retain unresolved obligations and hold decisions on partially applied fills. | Check two worlds for 2 available after a duplicate fill and 5 after confirmed cancellation. |
+| [#2118](https://github.com/hyophyop/qmtl/issues/2118) [Services](../architecture/architecture.md) | Remote authentication failure cannot switch to local services. | Check external state and service lifetimes after reconnect and exit. |
+| [#2119](https://github.com/hyophyop/qmtl/issues/2119) [Replay](../verification/replay.md) · [Ownership](../architecture/architecture.md) | Fence prior generations of publication, dispatch and limit use. | Record recovery time and outstanding discrepancies after partitions, migrations, rollback and restore. |
+| [#2120](https://github.com/hyophyop/qmtl/issues/2120) [First run](../contracts/first_run.md) | Keep one path from project creation to run lookup and recovery. | Measure time and manual work to first mean and first diagnosis from an installed package. |
+
+## Hypotheses to test during implementation
+
+First locate any divergence from independent expectations in [replay trials](../verification/replay.md). Exclude candidates that lose required events, violate grants or exceed limits before comparing costs. Recheck affected evidence after [placement](../architecture/placement.md) or build changes.
+
+| Comparison | What to vary under common conditions | When to adopt or defer |
+| --- | --- | --- |
+| Automatic sharing [#2123](https://github.com/hyophyop/qmtl/issues/2123) | Compare with independent incremental work when source reads and recomputation are authorized. For required publications measure marginal cost against direct subscription. | Merge only for net savings including switch, recovery and delivery while preserving lineage and deadlines per consumer. |
+| Plan search [#2123](https://github.com/hyophyop/qmtl/issues/2123) | Compare exhaustive and pruned search on small graphs. Test minimum savings versus a preselected low quantile under spikes and departures. | Bound search time, memory, cost gap, switches and realized savings. Claim no optimum outside the tested set. |
+| Language and proofs [#2125](https://github.com/hyophyop/qmtl/issues/2125) | Start with closed-bar selection. Compare property tests and the same function with and without proof. Include valid code, mixed observations, hidden effects and faulty specifications. | Separate language enforcement, extra type design, tools and runtime checks. Expand proof coverage where added detection and maintenance cost justify it. |
+| Execution plan [#2126](https://github.com/hyophyop/qmtl/issues/2126) · [#2128](https://github.com/hyophyop/qmtl/issues/2128) | Compare full and incremental work, local builds, language crossings and workers on one submission. Separate warmup from per-event copies, deferred work, allocation, GC and recording. | Check decisions, rejections and recovery first. Test deadlines under sustained load, bursts and multiple markets. Qualify only measured builds and loads. |
+| Reservations [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2117](https://github.com/hyophyop/qmtl/issues/2117) | Compare a single ledger owner with precharged delegation under contention, lost replies, revocation and handoff. | Compare latency, conflicts and stranded capital only for plans that preserve parent limits and obligations. Never reassign unconfirmed recalls. |
+| Orders and attribution [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2130](https://github.com/hyophyop/qmtl/issues/2130) | Compare partial revocation and late fills on separate and combined orders. Test internal netting separately from holding or redistributing released capital in exclusion replays. | Defer combined orders pending priority, cancellation cost and attribution checks. Defer netting pending paired transfer and recovery evidence. Keep exclusion effects conditional on assumptions. |
+
+### Scope narrowed by counterexamples
 
 | Status | Decision and rationale |
 | --- | --- |
-| Incorporated into the draft | Pure computation may finish after source inputs freeze. Check independent external availability, decision deadline and final dispatch authority separately. |
+| Adopted in the contract | Pure computation may finish after source inputs freeze. Check independent external availability, decision deadline and final dispatch authority separately. |
 | Rejected | Cumulative proportional floors with fixed-order remainders can reduce prior attribution on an additional fill. Overall decision p99 alone cannot establish required-send latency or omissions. |
 | Bounded check | A unit sequence fixed before dispatch respected monotonicity, caps and split invariance on small request vectors. Actual ledger and refinement checks remain outstanding. |
 | Control and holds | Test separate orders first. Hold joint orders pending evidence on partial revocation and priority, and internal netting pending evidence on paired transfers and recovery. |
-| Proposals for trials | Compare full and incremental computation, central and delegated reservations, exhaustive and pruned search, and savings estimators on the same submission and load. |
 
-## Order for resolving open questions
+## Tracing a decision through verification
 
-| Review area | Decision | Evidence needed |
-| --- | --- | --- |
-| [End-to-end example #2121](https://github.com/hyophyop/qmtl/issues/2121) · [Documentation map #2122](https://github.com/hyophyop/qmtl/issues/2122) | Can we explain a normal run and a run with overlapping faults? | Records from input to attribution, consistent source, translation and evidence links |
-| [Composition #2106](https://github.com/hyophyop/qmtl/issues/2106) · [First use #2114](https://github.com/hyophyop/qmtl/issues/2114) | Can users start and recover the same path without managing services themselves? | Owned resources, initial readiness and restart records, tag changes, history handoff and holds on connection failure |
-| [Sharing #2123](https://github.com/hyophyop/qmtl/issues/2123) | How should the [placement proposal](../architecture/placement.md) set rates, windows and margin? | Search costs and selection loss from pruning, realized savings for minimum and lower quantile under spikes and consumer departure |
-| [Time #2124](https://github.com/hyophyop/qmtl/issues/2124) · [Verification #2125](https://github.com/hyophyop/qmtl/issues/2125) | Which [closed bar](../architecture/time.md) should be allowed by default and which properties need proofs? | Delayed arrivals and boundary counterexamples, [specification and proof comparisons](../verification/assurance.md) on identical functions and mutations |
-| [SDK #2126](https://github.com/hyophyop/qmtl/issues/2126) | Which [initial operations](../architecture/sdk.md) and user functions should run? | Independent A, B, B1 and M expectations in both SDKs, restarts, timers, market delays and dispatch records for identical definitions |
-| [Authority #2127](https://github.com/hyophyop/qmtl/issues/2127) | How quickly must [executors](../architecture/execution.md) apply revocations and how should reservations be delegated? | Fills during B revocation, cost of reduction, full cancellation and separate orders, limit contention and recovery reconciliation |
-| [Performance #2128](https://github.com/hyophyop/qmtl/issues/2128) · [User outcomes #2129](https://github.com/hyophyop/qmtl/issues/2129) | Which deadlines can we support at a given strategy count, market count and rate? | [Three verdicts](../verification/replay.md), unissued, incomplete and blocked commands by type, GC and distributions for recorder and socket endpoints |
-| [Contribution #2130](https://github.com/hyophyop/qmtl/issues/2130) | Which netting, attribution and reallocation policies should we adopt? | [Reconciliation and exclusion replays](../architecture/portfolio.md) and ranking sensitivity to costs, latency and fills |
+Before D3 the default was open when the 10:01 bar had yet to arrive at 10:01:02. [`TIME-OBSERVATION`](../architecture/time.md) now requires an unavailable result by default. The control admits the 10:00 bar only under explicit fallback up to 62 seconds. The limit is a parameter of this example.
 
-## Tracing one proposed change
-
-Consider whether `TIME-OBSERVATION` should allow a bar exactly 62 seconds old. Write independent expectations for 61.999, 62 and 62.001 seconds. Changing an inclusive boundary to an exclusive one changes only the middle case from ready to unavailable. A required missing input also blocks new orders from that decision.
-
-Test the two alternatives separately before approval. On approval record the decision owner, scope and contract version and update Korean and English together. Bind input selection, SDK expectations, reuse keys, checked function and replay results to that version. The 62-second policy remains illustrative.
+On migration include the policy in the [SDK](../architecture/sdk.md) graph and recheck [reuse eligibility](../architecture/computation.md). If the original policy cannot be recovered, applying the new default does not reproduce the historical decision. Link independent expectations and actual results for both policies separately in [specification checks](../verification/assurance.md) and [replay trials](../verification/replay.md).
