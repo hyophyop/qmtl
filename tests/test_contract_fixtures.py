@@ -1,0 +1,188 @@
+"""Cross-check the published examples. No runtime, SDK, storage or order transport."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts.check_design_drift import _extract_traceability_entries
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = ROOT / "contracts/fixtures"
+
+
+def case(name: str) -> tuple[dict, dict]:
+    fixture = json.loads((CASES / f"{name}.json").read_text(encoding="utf-8"))
+    return fixture["input"], fixture["expected"]
+
+
+@pytest.mark.parametrize("locale", ["ko", "en"])
+def test_fixture_concepts_belong_to_the_design(locale: str) -> None:
+    document = ROOT / "docs" / locale / "architecture/implementation_traceability.md"
+    known = {entry["concept_id"] for entry in _extract_traceability_entries(document)}
+    for path in CASES.glob("*.json"):
+        fixture = json.loads(path.read_text(encoding="utf-8"))
+        assert set(fixture) == {"concepts", "input", "expected"}
+        assert fixture["concepts"] and set(fixture["concepts"]) <= known, path
+
+
+def test_same_second_quotes_and_rolling_window() -> None:
+    data, expected = case("first_run")
+    rows = data["quotes"]
+    assert data["columns"] == ["seq", "at_ms", "bid_ticks", "ask_ticks"]
+    assert [row[0] for row in rows] == expected["applied"] == list(range(1, 21))
+    assert [row[1] for row in rows] == [1700000000000 + 50 * i for i in range(20)]
+    assert len({row[1] // 1000 for row in rows}) == 1
+    assert data["variants"]["control_interval_ms"] == 1000
+    assert expected["variants"]["control_count"] == len(rows)
+    assert all((bid, ask) == (100, 101 + (seq - 1) % 5) for seq, _, bid, ask in rows)
+    spreads = [ask - bid for _, _, bid, ask in rows]
+    assert spreads == expected["spread_ticks"]
+    assert data["window"] == expected["mean_denominator"] == 3
+    totals = [sum(window) for window in zip(spreads, spreads[1:], spreads[2:])]
+    assert [None, None, *totals] == expected["mean_numerators"]
+    assert len(totals) == 18
+    assert [i for i, s in enumerate(spreads, 1) if s >= data["threshold_ticks"]] == (
+        expected["at_or_above_threshold"]
+    )
+
+
+def test_history_overlap_holes_and_resume() -> None:
+    data, expected = case("first_run")
+    h, live = data["history"], data["live"]
+    assert h == list(range(1, 14)) and live == list(range(12, 21))
+    assert sorted(set(h) & set(live)) == expected["duplicates"] == [12, 13]
+    assert list(dict.fromkeys(h + live)) == expected["applied"]
+    variants, results = data["variants"], expected["variants"]
+    delayed = set(h) - {variants["history_delay_seq"]}
+    assert results["history_delay"] == {
+        "max_seen": max(delayed), "contiguous": min(set(h) - delayed) - 1, "after_repair": max(h)
+    } == {"max_seen": 13, "contiguous": 11, "after_repair": 13}
+    missing = set(expected["applied"]) - set(h) - (set(live) - {variants["live_gap_seq"]})
+    assert missing == {14}
+    assert results["live_gap"] == {"hold_at": 13, "missing": 14}
+    conflict = variants["conflicting_live_row"]
+    assert conflict[0] == 13 and conflict[0] in expected["duplicates"]
+    assert conflict != data["quotes"][conflict[0] - 1]
+    assert results["conflict"] == {"seq": conflict[0], "complete": False}
+    position = variants["restart_after_seq"]
+    assert position == max(h)
+    assert sum(expected["spread_ticks"][position - 2:position + 1]) == 9
+    assert results["restart"] == {"first_new_seq": 14, "first_mean_ticks": 3, "reapplied": []}
+
+
+def test_tag_query_membership_and_read_revocation() -> None:
+    data, expected = case("tag_query")
+    refresh, replace, revoke = data["events"]
+    assert refresh == {"refresh": "any"}
+    assert expected["initial"] == expected["after_refresh"]
+    initial = data["catalog"]
+    replaced = {k: v for k, v in initial.items() if k != replace["replace"]} | replace["with"]
+    tags = set(data["tags"])
+    for snapshot, catalog in (("initial", initial), ("after_replace", replaced)):
+        matches = expected[snapshot]
+        assert matches["any"] == sorted(k for k, v in catalog.items() if tags.intersection(v))
+        assert matches["all"] == sorted(k for k, v in catalog.items() if tags.issubset(v))
+        assert matches["fixed_one"] == "X" == revoke["revoke_read"]
+    assert expected["initial"]["any"] == ["X", "Y"]
+    assert expected["initial"]["all"] == ["X"]
+    assert expected["initial"]["following_one"] == "X"
+    assert expected["after_replace"]["all"] == ["X", "Z"]
+    assert expected["after_replace"]["following_one"] == "ambiguous"
+    assert expected["after_revoke"]["fixed_one"] == "stopped"
+
+
+def test_bar_selection_at_receipt_application_and_age_boundaries() -> None:
+    data, expected = case("bar_selection")
+    assert data["period_ms"] == 60000 and data["fallback_max_age_ms"] == 62000
+    assert [cut["at_ms"] for cut in data["cuts"]] == [61999, 62000, 62001, 65000, 65000, 66000]
+    for cut, default, fallback in zip(
+        data["cuts"], expected["default"], expected["explicit_fallback"], strict=True
+    ):
+        now = cut["at_ms"]
+        ready = {bar["id"]: bar["close_ms"] for bar in data["bars"]
+                 if bar["received_ms"] <= now and bar["id"] in cut["applied"]
+                 and bar["id"] in cut["final"] and bar["close_ms"] <= now}
+        assert default == next((k for k, t in ready.items() if t == now - now % data["period_ms"]), None)
+        recent = [k for k, t in ready.items() if now - t <= data["fallback_max_age_ms"]]
+        assert fallback == max(recent, key=ready.__getitem__, default=None)
+    assert expected["default"] == [None, None, None, None, "B", None]
+    assert expected["explicit_fallback"] == ["A", "A", None, None, "B", None]
+
+
+def test_frozen_quote_and_late_external_input() -> None:
+    data, expected = case("frozen_quote")
+    first, second = data["applied"], data["next_received"]
+    times = (first["at_us"], data["freeze_us"], second["at_us"],
+             data["computed_us"], data["decision_us"], data["budget_us"])
+    assert times == (0, 1, 2, 3, 8, 10)
+    assert first["seq"] == expected["source_seq"] == 41
+    assert second["seq"] == expected["next_required_seq"] == 42
+    assert all(row["ask_ticks"] - row["bid_ticks"] == expected["spread_ticks"] == 5
+               for row in (first, second))
+    variants, results = data["variants"], expected["variants"]
+    assert variants["other_source_seq"] == second["seq"] and results["other_source"] == "reject"
+    assert variants["short_budget_us"] < data["decision_us"] == variants["exact_budget_us"]
+    assert expected["decision"] == results["exact_budget"] == "in_time"
+    assert variants["shared_arrival_us"] > data["budget_us"]
+    assert results["short_budget"] == results["shared_arrival"] == "deadline_exceeded"
+    assert variants["external_applied_us"] == [0, 3]
+    assert results["external"] == [
+        "available" if t <= data["freeze_us"] else "unavailable" for t in variants["external_applied_us"]
+    ]
+    assert variants["invalidate_before_send"] == ["revocation_applied", "new_quote_invalidates_price"]
+    assert results["send"] == ["block", "block"]
+
+
+def test_institutional_approval_and_revocation_are_separate_checks() -> None:
+    data, expected = case("authority")
+    p, r = data["promotion"], data["revocation"]
+    assert p["evaluation_passed"] and p["simulation_passed"] and p["separate_approver"]
+    for request, result in zip(p["requests"], expected["promotion_gate"], strict=True):
+        independent = request["approver"] not in (None, p["author"])
+        in_scope = request["account"] in request["approved_accounts"]
+        assert result == ("pass" if independent and in_scope else "block")
+    assert (r["committed"], r["expires"]) == (3, 6)
+    assert [sample["check"] for sample in r["cases"]] == [4, 6, 5, 4, 4, 4]
+    for sample, result in zip(r["cases"], expected["revocation_gate"], strict=True):
+        if sample["max_gap"] is None or not sample["guaranteed"]:
+            assert result == "hold"
+        else:
+            stop = min(sample["applied"], r["expires"])
+            assert stop - r["committed"] <= sample["max_gap"]
+            assert result == ("pass" if sample["check"] < stop else "block")
+
+
+def test_reservation_conservation_across_fill_retries_and_cancel() -> None:
+    data, expected = case("shared_account")
+    assert data["order"]["world"] != data["contender"]["world"]
+    assert data["unit_cost"] == 1
+    events = data["events"]
+    assert events[-1]["type"] == "cancel_final"
+    assert events[4]["type"] == "cancel_requested" and events[4]["cancel_authorized"]
+    assert events[5] == events[6] and events[5]["type"] == "fill"
+    assert expected["duplicate_fills"] == [events[6]["id"]]
+    assert events[-1]["cumulative_filled"] == events[5]["quantity"] == 1
+    assert expected["used"] == [0] * 5 + [1] * 4
+    for event, used, reserved, available, fits in zip(
+        events, expected["used"], expected["reserved"], expected["available"],
+        expected["contender_fits"], strict=True,
+    ):
+        assert used + reserved + available == data["capacity"] == 6
+        assert reserved == (0 if event["type"] == "cancel_final" else data["order"]["quantity"] - used)
+        assert fits is (data["contender"]["quantity"] <= available)
+    assert expected["contender_fits"] == [False] * 8 + [True]
+
+
+def test_recheck_and_competition_for_last_five_units() -> None:
+    data, expected = case("shared_account")
+    final = data["after_final"]
+    for attempt, result in zip(final["attempts"], expected["attempts"], strict=True):
+        allowed = attempt["current_grant"] and attempt["within_deadline"]
+        assert result == ("reserve" if allowed else "block")
+    last = expected["available"][-1]
+    assert last == data["contender"]["quantity"] == 5
+    assert final["race_orders"] == [["M1", "M2"], ["M2", "M1"]]
+    assert expected["race_winners"] == [order[0] for order in final["race_orders"]]
+    assert expected["after_winner"] == {"used": 1, "reserved": last, "available": 0}
+    assert sum(expected["after_winner"].values()) == data["capacity"]

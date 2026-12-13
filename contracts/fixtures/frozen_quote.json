@@ -1,0 +1,33 @@
+{
+  "concepts": ["SEM-CAUSAL-STREAM", "TIME-OBSERVATION", "EXEC-RESERVATION"],
+  "input": {
+    "applied": {"seq": 41, "at_us": 0, "bid_ticks": 4, "ask_ticks": 9},
+    "freeze_us": 1,
+    "next_received": {"seq": 42, "at_us": 2, "bid_ticks": 5, "ask_ticks": 10},
+    "computed_us": 3,
+    "decision_us": 8,
+    "budget_us": 10,
+    "variants": {
+      "exact_budget_us": 8,
+      "short_budget_us": 7,
+      "shared_arrival_us": 11,
+      "other_source_seq": 42,
+      "external_applied_us": [0,3],
+      "invalidate_before_send": ["revocation_applied", "new_quote_invalidates_price"]
+    }
+  },
+  "expected": {
+    "source_seq": 41,
+    "spread_ticks": 5,
+    "next_required_seq": 42,
+    "decision": "in_time",
+    "variants": {
+      "exact_budget": "in_time",
+      "short_budget": "deadline_exceeded",
+      "shared_arrival": "deadline_exceeded",
+      "other_source": "reject",
+      "external": ["available", "unavailable"],
+      "send": ["block", "block"]
+    }
+  }
+}

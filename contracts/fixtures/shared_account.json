@@ -1,0 +1,38 @@
+{
+  "concepts": ["EXEC-RESERVATION"],
+  "input": {
+    "capacity": 6,
+    "unit_cost": 1,
+    "order": {"world": "W1", "id": "O", "quantity": 4},
+    "contender": {"world": "W2", "quantity": 5},
+    "events": [
+      {"type": "reserved"},
+      {"type": "sent_ack_lost"},
+      {"type": "restart"},
+      {"type": "stop_new_exposure", "world": "W1"},
+      {"type": "cancel_requested", "cancel_authorized": true},
+      {"type": "fill", "id": "F", "quantity": 1},
+      {"type": "fill", "id": "F", "quantity": 1},
+      {"type": "cancel_ack_lost"},
+      {"type": "cancel_final", "cumulative_filled": 1}
+    ],
+    "after_final": {
+      "attempts": [
+        {"current_grant": true, "within_deadline": true},
+        {"current_grant": true, "within_deadline": false},
+        {"current_grant": false, "within_deadline": true}
+      ],
+      "race_orders": [["M1","M2"], ["M2","M1"]]
+    }
+  },
+  "expected": {
+    "used":             [0,0,0,0,0,1,1,1,1],
+    "reserved":         [4,4,4,4,4,3,3,3,0],
+    "available":        [2,2,2,2,2,2,2,2,5],
+    "contender_fits":   [false,false,false,false,false,false,false,false,true],
+    "duplicate_fills": ["F"],
+    "attempts": ["reserve","block","block"],
+    "race_winners": ["M1","M2"],
+    "after_winner": {"used": 1, "reserved": 5, "available": 0}
+  }
+}

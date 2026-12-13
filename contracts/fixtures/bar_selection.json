@@ -1,0 +1,23 @@
+{
+  "concepts": ["TIME-OBSERVATION"],
+  "input": {
+    "period_ms": 60000,
+    "fallback_max_age_ms": 62000,
+    "bars": [
+      {"id": "A", "close_ms": 0, "received_ms": 1000},
+      {"id": "B", "close_ms": 60000, "received_ms": 65000}
+    ],
+    "cuts": [
+      {"at_ms": 61999, "applied": ["A"], "final": ["A"]},
+      {"at_ms": 62000, "applied": ["A"], "final": ["A"]},
+      {"at_ms": 62001, "applied": ["A"], "final": ["A"]},
+      {"at_ms": 65000, "applied": ["A"], "final": ["A"]},
+      {"at_ms": 65000, "applied": ["A","B"], "final": ["A","B"]},
+      {"at_ms": 66000, "applied": ["A","B"], "final": ["A"]}
+    ]
+  },
+  "expected": {
+    "default": [null, null, null, null, "B", null],
+    "explicit_fallback": ["A", "A", null, null, "B", null]
+  }
+}

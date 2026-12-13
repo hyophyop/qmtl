@@ -1,0 +1,33 @@
+{
+  "concepts": ["CTRL-LIVE-PROMOTION-GOVERNANCE", "EXEC-RESERVATION"],
+  "input": {
+    "promotion": {
+      "evaluation_passed": true,
+      "simulation_passed": true,
+      "separate_approver": true,
+      "author": "U",
+      "requests": [
+        {"approver": null, "approved_accounts": [], "account": "A"},
+        {"approver": "U", "approved_accounts": ["A"], "account": "A"},
+        {"approver": "V", "approved_accounts": ["A"], "account": "A"},
+        {"approver": "V", "approved_accounts": ["A"], "account": "B"}
+      ]
+    },
+    "revocation": {
+      "committed": 3,
+      "expires": 6,
+      "cases": [
+        {"applied": 7, "max_gap": 3, "guaranteed": true, "check": 4},
+        {"applied": 7, "max_gap": 3, "guaranteed": true, "check": 6},
+        {"applied": 5, "max_gap": 3, "guaranteed": true, "check": 5},
+        {"applied": 3, "max_gap": 0, "guaranteed": true, "check": 4},
+        {"applied": 7, "max_gap": null, "guaranteed": false, "check": 4},
+        {"applied": null, "max_gap": 1, "guaranteed": false, "check": 4}
+      ]
+    }
+  },
+  "expected": {
+    "promotion_gate": ["block","block","pass","block"],
+    "revocation_gate": ["pass","block","block","block","hold","hold"]
+  }
+}

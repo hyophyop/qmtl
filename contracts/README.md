@@ -1,3 +1,26 @@
 # 계약 검증 자료
 
-[설계 결정](../docs/ko/design/README.md)과 [구현 추적표](../docs/ko/architecture/implementation_traceability.md)를 기준으로 검산합니다. [판본 목록](architecture.toml)은 한영 아키텍처 문서의 파일 이름과 `spec_version`을 대응시킵니다. 구현이나 배포 버전은 별도로 관리합니다.
+[결정 기록](../docs/ko/design/README.md)과 [구현 추적표](../docs/ko/architecture/implementation_traceability.md)가 각 규칙의 출처와 지원 상태를 안내합니다. [판본 목록](architecture.toml)은 한국어·영어 아키텍처 문서의 파일 이름과 `spec_version`을 대응시킵니다.
+
+## 검산할 사례
+
+| 결정과 계약 | 표본 | 비교할 결과 |
+| --- | --- | --- |
+| D1·D2 [두 DAG](../docs/ko/contracts/first_run.md) · [이력 연결](../docs/ko/architecture/time.md) | [first_run.json](fixtures/first_run.json) | 한 초 안의 호가 20건, 이력과 구독의 중복 2건, 스프레드 20개와 평균 18개. 공백·충돌·복구를 별도 대조한다. |
+| D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회 |
+| D3 [완료 봉](../docs/ko/architecture/time.md) | [bar_selection.json](fixtures/bar_selection.json) | 늦은 봉의 수신·적용·확정, 이전 봉을 허용한 경우의 나이 경계 |
+| [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
+| D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
+| [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
+
+## 읽는 법
+
+각 JSON 파일은 추적표의 `concepts`, 고정한 `input`, 독립적으로 적은 `expected`로 구성한다. 같은 위치의 입력과 출력을 대응시킨다. `variants`의 각 변형은 원본에서 단독으로 실행한다. 필드 이름의 `_ms`와 `_us`는 밀리초와 마이크로초다. 수량과 가격은 정수 단위다.
+
+- 호가는 `columns` 순서로 읽는다. `history`와 `live`는 같은 표본의 원천 번호를 가리킨다. 대조군은 첫 시각을 유지하고 간격만 바꾼다. 재시작은 13번까지 적용한 상태를 복원하고 구독 구간을 다시 받는다. 평균은 분자와 공통 분모로 비교하며 `null`은 미준비다. 50ms는 입력 간격이다.
+- 태그 목록은 집합으로 비교한다. `any`와 `all`은 복수 입력을 추종한다. `fixed_one`과 `following_one`은 각각 고정·변경 추종 방식으로 `all`의 단일 입력을 요구한다. 각 사건 직후, 재조회 전에 비교한다.
+- 봉의 0은 10시 정각이다. 각 `cut`은 독립된 관측 상태이고 마지막 행은 미확정 변형이다. `null`은 선택할 봉이 없다는 뜻이다. Q41과 Q42의 스프레드는 같으므로 원천 번호도 비교한다.
+- 기관 승인과 철회는 다른 전제가 충족된 독립 사례다. `pass`는 해당 검사 통과만 뜻한다. 철회 시각은 오차가 없는 합성 시계다. 적용과 검사가 동시이면 이 표본에서는 적용이 먼저다. `max_gap`이 0인 사례는 즉시 차단을 보장한다.
+- 공유 계정은 추가 비용이 없다. 모든 주문 사건은 W1의 O에 속한다. `contender_fits`는 W2의 요청을 수용할 잔액만 검사한다. `after_final`의 각 시도와 각 경합은 최종 대사 직후부터 독립적으로 시작한다. 시장마다 같은 수량을 요청하고, 경합 순서는 원장에 도달한 순서다.
+
+`uv run --locked python -m pytest -q tests/test_contract_fixtures.py`로 표본의 산술과 경계 조건을 검산한다. 향후 각 구현은 같은 입력을 받아 실제 결과를 기대값과 대조한다. 양 SDK에서의 서비스 기동, QuestDB 저장과 재시작, [실측과 증명](../docs/ko/verification/replay.md)은 별도 증거가 필요하다.

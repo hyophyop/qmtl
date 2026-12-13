@@ -1,0 +1,18 @@
+{
+  "concepts": ["GRAPH-TAGQUERY", "CONTRACT-FIRST-RUN"],
+  "input": {
+    "tags": ["demo", "quote"],
+    "catalog": {"X": ["demo", "quote"], "Y": ["quote"]},
+    "events": [
+      {"refresh": "any"},
+      {"replace": "Y", "with": {"Z": ["demo", "quote"]}},
+      {"revoke_read": "X"}
+    ]
+  },
+  "expected": {
+    "initial": {"any": ["X","Y"], "all": ["X"], "fixed_one": "X", "following_one": "X"},
+    "after_refresh": {"any": ["X","Y"], "all": ["X"], "fixed_one": "X", "following_one": "X"},
+    "after_replace": {"any": ["X","Z"], "all": ["X","Z"], "fixed_one": "X", "following_one": "ambiguous"},
+    "after_revoke": {"fixed_one": "stopped"}
+  }
+}
