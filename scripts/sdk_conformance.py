@@ -141,10 +141,12 @@ def install(root: Path) -> Installed:
         ("qmtl-rs", "qmtl-rs"),
         ("qmtl-sync", "examples/first_run"),
         ("qmtl-async", "examples/async_sessions"),
+        ("qmtl-strategies", "examples/strategies"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)
     shutil.copy2(ROOT / "examples/python/first_run.py", root / "first_run.py")
+    shutil.copy2(ROOT / "examples/python/strategies.py", root / "strategies.py")
     installed = Installed(root, env, tools)
     info = installed.invoke(
         [

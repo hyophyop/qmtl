@@ -129,3 +129,24 @@ def assert_replay(result, expected):
     assert state["timer"] is None
     assert state["quotes"] == []
     return rows
+
+
+def modified(base, variant):
+    section, k, v = variant
+    draft = deepcopy(base)
+    if section in {"schema", "duplicate_alias", "unknown"}:
+        draft[k] = v
+    elif section in {"input", "unit"}:
+        row = next(r for r in draft["ports"] if r[0] == k)
+        row[1 if section == "input" else 2] = v
+    elif section in {"operator", "implementation"}:
+        draft["decision"][k] = v
+    elif section == "trigger":
+        draft["triggers"][draft["triggers"].index(k)] = v
+    else:
+        raise AssertionError(section)
+    return draft
+
+
+if __name__ == "__main__":
+    print(json.dumps(main_case(), separators=(",", ":")))

@@ -82,11 +82,14 @@ def main() -> int:
     target.add_argument("--project", type=Path)
     target.add_argument("--profile", type=Path)
     parser.add_argument("--control", type=Path, help="private local rehearsal socket")
+    parser.add_argument("--world", choices=["research", "paper"])
     parser.add_argument("--feed", choices=["guided", "continuous"])
     parser.add_argument("--id", dest="request_id")
     parser.add_argument("--run")
     parser.add_argument("--dag", type=Path)
     args = parser.parse_args()
+    if args.world and args.command != "submit":
+        parser.error("--world requires submit")
     try:
         if args.profile and (args.feed or args.control):
             raise Failure("invalid_configuration", stage="feed")
@@ -114,7 +117,11 @@ def main() -> int:
             elif args.command == "submit":
                 if not args.request_id or not args.dag:
                     raise Failure("invalid_input", stage="arguments")
-                value = session.submit_wire(decode(args.dag.read_bytes()), request_id=args.request_id)
+                value = session.submit_wire(
+                    decode(args.dag.read_bytes()),
+                    request_id=args.request_id,
+                    world=args.world or "research",
+                )
             else:
                 req = args.request_id or args.command
                 value = session.submit(example(args.command), request_id=req)

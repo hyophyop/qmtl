@@ -17,6 +17,7 @@ from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo
+from .strategy import Trial
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -108,6 +109,17 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
         key = "request_id" if "request_id" in request else "run"
         action = receipt["action"]
+        paper = action in ("evaluate", "simulate", "withdraw")
+        world, domain = ("paper", "recording") if paper else ("research", "research_data")
+        if paper:
+            identifier(receipt["artifact"])
+            if (
+                progress["trading"] is not False
+                or type(progress["allowed"]) is not bool
+                or (request["op"] == "submit" and action != request["dag"]["kind"])
+                or (progress["complete"] and progress["stage"] != "reconciled")
+            ):
+                raise Failure("invalid_response", stage="gateway")
         state, done = identifier(progress["state"]), progress["complete"]
         identifier(receipt["request_id"])
         identifier(receipt["run"])
@@ -115,10 +127,10 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             receipt["project"] == project
             and receipt["accepted"] is True
             and receipt[key] == request[key]
-            and receipt["world"] == request.get("world", "research") == grant["world"] == "research"
-            and action in ("publish", "analyze")
+            and receipt["world"] == request.get("world", world) == grant["world"] == world
+            and (paper or action in ("publish", "analyze"))
             and grant["action"] == ("lookup" if request["op"] in ("lookup", "trace") else action)
-            and grant["domain"] == "research_data"
+            and grant["domain"] == domain
             and grant["trade"] is False
             and grant["read"] is True
             and type(grant["version"]) is int
@@ -142,6 +154,7 @@ class Session:
         supported = peer.get("features")
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
+        self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
 
     @classmethod
     def local(
@@ -199,7 +212,19 @@ class Session:
             raise Failure("invalid_input", stage="graph")
         return self.submit_wire(dag.wire(), request_id=request_id, world=world)
 
+    def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
+        if not isinstance(trial, Trial):
+            raise Failure("invalid_input", stage="strategy")
+        return self.submit_wire(trial.wire(), request_id=request_id, world="paper")
+
+    def withdraw(self, run: str, *, request_id: str) -> dict:
+        return self.submit_wire(
+            {"kind": "withdraw", "target": identifier(run)}, request_id=request_id, world="paper"
+        )
+
     def submit_wire(self, dag: dict, *, request_id: str, world: str = "research") -> dict:
+        if world == "paper" and not self._has_paper:
+            raise Failure("unsupported_capability", stage="strategy")
         return self._call(
             {
                 "op": "submit",
@@ -286,6 +311,12 @@ class AsyncSession:
 
     async def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
         return await asyncio.to_thread(self.session.submit, dag, request_id=request_id, world=world)
+
+    async def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.run_strategy, trial, request_id=request_id)
+
+    async def withdraw(self, run: str, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.withdraw, run, request_id=request_id)
 
     async def lookup(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.lookup, request_id, run=run)

@@ -8,29 +8,13 @@ import pytest
 
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import Failure
+from scripts.strategy_cases import modified
 
 
 CASE = json.loads(Path("contracts/fixtures/strategy.json").read_bytes())
 DATA = CASE["input"]
 EXPECTED = CASE["expected"]
 DEFINITIONS = DATA["definitions"]
-
-
-def modified(base, variant):
-    section, k, v = variant
-    draft = deepcopy(base)
-    if section in {"schema", "duplicate_alias", "unknown"}:
-        draft[k] = v
-    elif section in {"input", "unit"}:
-        row = next(r for r in draft["ports"] if r[0] == k)
-        row[1 if section == "input" else 2] = v
-    elif section in {"operator", "implementation"}:
-        draft["decision"][k] = v
-    elif section == "trigger":
-        draft["triggers"][draft["triggers"].index(k)] = v
-    else:
-        raise AssertionError(section)
-    return draft
 
 
 def test_checked_strategy_declarations(kernel_path):

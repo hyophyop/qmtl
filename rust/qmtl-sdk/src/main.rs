@@ -190,6 +190,9 @@ async fn execute() -> Result<u8> {
                     _ => return Err(Failure::invalid()),
                 })
             }
+            "--world" if action == "submit" && msg.get("world").is_none() => {
+                msg["world"] = Value::String(value)
+            }
             "--id" => msg["request_id"] = Value::String(value),
             "--run" => msg["run"] = Value::String(value),
             "--dag" => {
