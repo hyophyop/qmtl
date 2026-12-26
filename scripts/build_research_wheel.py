@@ -47,6 +47,7 @@ def module_path() -> Path:
 
 def build(output: Path, *, client_only: bool = False) -> Path:
     package = "qmtl_client" if client_only else "qmtl_research"
+    distribution = package.replace("_", "-")
     info = f"{package}-{VERSION}.dist-info"
     tag = "py3-none-any" if client_only else wheel_tag()
     client_files = {"__init__.py", "config.py", "transport.py", "tls.py"}
@@ -86,7 +87,7 @@ def build(output: Path, *, client_only: bool = False) -> Path:
         add(
             f"{info}/METADATA",
             (
-                f"Metadata-Version: 2.3\nName: qmtl-research\nVersion: {VERSION}\n"
+                f"Metadata-Version: 2.3\nName: {distribution}\nVersion: {VERSION}\n"
                 "Requires-Python: >=3.11\nSummary: QMTL research client\n\n"
             ).encode(),
         )

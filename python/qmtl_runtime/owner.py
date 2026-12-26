@@ -12,7 +12,9 @@ import sys
 
 from .config import MODES
 from .rehearsal import listener, idle
-from .deployment import Deployment
+from .deployment import Deployment, Project
+from .layout import provision
+from .snapshots import backup, relocate
 from .tls import Listener
 from .transport import Channel, Address, Failure, encode
 
@@ -39,6 +41,15 @@ def _emit(message: dict):
 
 
 def run(args: argparse.Namespace) -> None:
+    if args.command == "provision":
+        _emit({"ok": True, "value": provision(args.project, args.data, Project.open)})
+        return
+    if args.command == "backup":
+        _emit({"ok": True, "value": backup(args.project, args.to)})
+        return
+    if args.command == "relocate":
+        _emit({"ok": True, "value": relocate(args.project, args.snapshot, args.to)})
+        return
     local = args.command == "local"
     tls = (
         None
@@ -132,6 +143,15 @@ def main() -> int:
                 sub.add_argument(option, type=Path)
             sub.add_argument("--tls-listen")
             sub.add_argument("--tls-host")
+    setup = commands.add_parser("provision")
+    setup.add_argument("--project", type=Path, required=True)
+    setup.add_argument("--data", type=Path, required=True)
+    for name in ("backup", "relocate"):
+        copy = commands.add_parser(name)
+        copy.add_argument("--project", type=Path, required=True)
+        copy.add_argument("--to", type=Path, required=True)
+        if name == "relocate":
+            copy.add_argument("--snapshot", type=Path, required=True)
     args = parser.parse_args()
     try:
         run(args)

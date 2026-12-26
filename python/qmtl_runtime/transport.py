@@ -28,6 +28,8 @@ REMEDIES = {
     "gap": "Restore the missing source position before continuing.",
     "pending_ack": "Reconcile the committed application with the source before acknowledging it.",
     "invalid_checkpoint": "Reconcile the durable source and consumer records before resuming.",
+    "stale_snapshot": "Stop the active owner and take a fresh checkpoint of every authoritative journal.",
+    "missing_journal": "Restore the original project identity and complete durable volume before resuming.",
     "ownership_lost": "Reopen the current owner generation.",
     "cancelled": "Startup stopped. Reopen the project to resume its durable records.",
     "invalid_tags": "Use at least one unpadded tag of 1 to 80 characters.",

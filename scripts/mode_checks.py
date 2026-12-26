@@ -33,8 +33,16 @@ INPUT = TRIAL["input"]
 EXPECTED = TRIAL["expected"]
 
 
-def disk(root: Path):
-    sizes = [p.stat() for p in root.rglob("*") if p.is_file()]
+def disk(*roots: Path):
+    sizes = []
+    for root in roots:
+        for p in root.rglob("*"):
+            try:
+                if p.is_file():
+                    sizes.append(p.stat())
+            except FileNotFoundError:
+                # A temporary writer file may disappear during the scan.
+                continue
     return {"bytes": sum(p.st_size for p in sizes), "allocated": sum(p.st_blocks * 512 for p in sizes)}
 
 
@@ -189,6 +197,84 @@ def interrupted(client: Client):
     return latency
 
 
+def durable(install: Installed, sdk: str):
+    """Reuse the full guided and fault cases with explicitly placed owner storage."""
+    mode = "pseudo-distributed"
+    label = sdk + "-dedicated"
+    root = install.root / label
+    volume = install.root / (label + "-volume")
+    snapshot = install.root / (label + "-backup")
+    final = label + "-relocated"
+    program = install.tools / "qmtl-runtime"
+
+    def operator(command, *args):
+        return install.invoke([program, command, "--project", root, *args])["value"]
+
+    start = now()
+    created = operator("provision", "--data", volume)
+    setup = elapsed(start)
+    start = now()
+    with launch(install, sdk, label) as c:
+        ready = c.call("ready")
+        boot = elapsed(start)
+        inventory = json.loads((root / "inventory.json").read_bytes())
+        assert created["project"] == inventory["project"] == ready["project"]
+        assert inventory["order"] == ["questdb", "world", "events", "dag", "gateway"]
+        assert inventory["artifact"]["service"] == ready["artifact"]
+        assert Path(inventory["artifact"]["kernel"]).is_relative_to(volume.resolve())
+        assert all(Path(p).is_relative_to(volume.resolve()) for p in inventory["storage"].values())
+        assert {k: int(v.rsplit(":", 1)[1]) for k, v in inventory["endpoints"].items()} == c.operate(
+            "status"
+        )["ports"]
+        cost = {}
+        first, second = single(c, mode, sampled=lambda: cost.update(disk(root, volume)))
+        rows = check_trace(c, first["run"], mode)
+        positions = report_times(rows)
+    start = now()
+    with launch(install, sdk, label) as c:
+        assert c.call("lookup", request_id="analyze")["receipt"] == second
+        assert check_trace(c, first["run"], mode) == rows
+        reopen = elapsed(start)
+        choices = handoff(c)
+        recovery = interrupted(c)
+    start = now()
+    manifest = operator("backup", "--to", snapshot)
+    assert manifest["project"] == created["project"]
+    receipt = operator("relocate", "--snapshot", snapshot, "--to", install.root / final)
+    assert receipt["prior"] == "retired" and not receipt["trade"]
+    with launch(install, sdk, final) as c:
+        assert c.call("lookup", request_id="analyze")["receipt"] == second
+        assert check_trace(c, first["run"], mode) == rows
+    relocated = elapsed(start)
+    faults = label + "-faults"
+    install.invoke(
+        [
+            program,
+            "provision",
+            "--project",
+            install.root / faults,
+            "--data",
+            install.root / (faults + "-data"),
+        ]
+    )
+    with launch(install, sdk, faults) as c:
+        pub, _ = recover(c, mode)
+        check_trace(c, pub["run"], mode)
+    emit(
+        stage="dedicated",
+        sdk=sdk,
+        mode=mode,
+        provision_ms=setup,
+        boot_ms=boot,
+        disk=cost,
+        reopen_ms=reopen,
+        ack_recovery_ms=recovery,
+        ownership=choices,
+        relocate_ms=relocated,
+        **positions,
+    )
+
+
 def matrix(install: Installed):
     trust = issuer(install.root / "certs")
     alternate = issuer(install.root / "bad-ca")
@@ -286,6 +372,7 @@ def matrix(install: Installed):
                 ownership=choices,
                 skipped=[],
             )
+        durable(install, sdk)
     assert len(completed) == EXPECTED["pairs"]
     assert all(f == next(iter(completed.values())) for f in completed.values())
     emit(stage="equivalence", pairs=len(completed), deadline="unspecified")
