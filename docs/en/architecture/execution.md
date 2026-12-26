@@ -50,6 +50,8 @@ Distinguish commit, publication, application per executor, consumption of single
 - If a crash after consumption before the first byte, a partial write and a lost reply after acceptance are indistinguishable, reconcile all as uncertain. Missing ID lookup does not justify resending or releasing a reservation. Preserve capacity for simple cancellations and queries while respecting preceding fills, revocations and action checks on that order.
 - History replication may run asynchronously within the recovery range of the original and consumer positions. Apply [saturation handling](placement.md) before replication falls outside retention. Only optional telemetry may be sampled under policy, with omission counts. Kafka acceptance or a local socket write alone cannot establish recoverability.
 
+In the [recording continuation control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_continuation.json), the same executor may extend a history it has verified. The journal owner’s committed history is authoritative. Inputs, outcomes, dispatch records, order and ownership scope must match. If persistence fails after computation, the provisional result cannot justify the next step or any dispatch. Revalidate from originals on restart or a change in history. Withhold reuse and dispatch on damaged evidence.
+
 ### Orders still active during amendment
 
 For each venue, product, API and effective rule version, the adapter specifies activation delay and exceptions, cancellation and amendment windows, whether the old order remains active, total versus remaining quantity and evidence of effect. Hold the change if prerequisites are unknown. Match batch replies by command ID regardless of array order and reconcile against order and fill notices.

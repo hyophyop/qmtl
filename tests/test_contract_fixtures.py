@@ -904,3 +904,21 @@ def test_disjoint_history_preserves_one_time_grid_in_any_submission_order():
         0,
     )
     assert checks["missing_neighbour"] == checks["inconsistent_edition"] == "recovery_required"
+
+
+def test_recording_continuation_has_one_committed_effect_in_both_orders():
+    data, want = case("recording_continuation")
+    actions, outcomes = case("account_actions")
+    assert want["committed_rows"] == [len(data["prepared"]) + n for n in (0, 1, 1, 1)]
+    assert want["reserved"] == [data["quantity"]] * len(data["steps"])
+    assert want["commands"] == [0, 1, 0, 0] and want["commands_on_damage"] == 0
+    paired = data["paired"]
+    assert set(paired["paths"]) == set(actions["paths"])
+    assert paired["sinks"] == actions["sinks"] and paired["sync"] == "full"
+    assert paired["order"] == ["base", "candidate", "candidate", "base"]
+    repetitions = len(paired["sinks"]) * paired["cycles"] * paired["order"].count("base")
+    assert want["paired"]["episodes_per_build"] == repetitions * len(paired["paths"])
+    sends = repetitions * sum(len(outcomes[name]["commands"]) for name in paired["paths"])
+    assert want["paired"]["commands_per_build"] == sends
+    # A replacement needs a cancel and a new order. It counts as one required decision.
+    assert want["paired"]["required_per_build"] == sends - 2 * repetitions
