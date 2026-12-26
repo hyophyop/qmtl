@@ -45,3 +45,7 @@ runtime.submit(analysis, world="research")
 다른 사용자나 실행에서 나온 표본으로 빠진 구간을 채우지 않는다. 실행 ID로 결과를 다시 열 수 있어야 한다. 양 SDK가 각각 표본의 독립 기대값과 [실패·재시작 시험](../verification/replay.md)을 통과해야 D1을 충족한다. 한 SDK만 통과하거나 모의 서비스로 대체한 결과는 해당 범위만 기록한다.
 
 두 모드 지원을 선언하려면 두 SDK × 두 모드의 네 조합을 따로 검증한다. 자동 계산 공유는 [추가 소비자 비교](../architecture/placement.md)로, 주문 판단은 [전략 B1](../architecture/sdk.md)의 호가·체결·타이머 재생으로 확인한다.
+
+### 적용과 확인의 복구 경계
+
+[적용 누락 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/application_checkpoint.json)에서 원천은 소비자가 내구 저장한 연속 적용 결과까지만 확인을 받는다. 적용 키·결과가 예상한 연속 구간과 다르면 그 변경을 취소하고 확인을 보내지 않는다. 이미 확정한 적용 결과와 완료 기록 또는 원천 확인이 어긋나면 조회·추적·재개에서 `invalid_checkpoint`로 복구를 요구한다. 미확인 적용을 재전달할 때는 원래 결과와 대조한 뒤 빠진 확인만 보낸다. 시각만 누락된 경우에는 시각을 추정하거나 완료 근거가 모두 있다고 표시하지 않는다.

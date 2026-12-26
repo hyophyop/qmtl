@@ -1,0 +1,34 @@
+{
+  "concepts": ["CONTRACT-CORE-LOOP-GOLDEN-PATH", "PORTFOLIO-CONTRIBUTION", "TIME-OBSERVATION", "GRAPH-REUSE", "CTRL-LIVE-PROMOTION-GOVERNANCE"],
+  "input": {
+    "base": "campaign",
+    "orders": ["AB", "BA"],
+    "slots": ["A", "B"],
+    "opening": [41, 0, 4, 9],
+    "end": [60, 950],
+    "stop_after": ["B", "O8"],
+    "notice": ["B", "F8"],
+    "cases": [["full",5,false],["flat",4,true],["rise",5,true],["fall",3,true]],
+    "excluded": ["unposted_tail", "replay"],
+    "incompatible": ["session", "source_time", "bid", "ask"],
+    "arrivals": [[41,42],[41,42,41],[41,42,40]],
+    "stops": [["strategy","A"],["account","A"]],
+    "missing": ["secondary_member", "approval_receipt", "operator_transition"]
+  },
+  "expected": {
+    "position": {"origin":"recorded","feed":"recorded","market":"X","session":"session","seq":60,"at_ms":950},
+    "balance": [2,2,0,99180,4,20],
+    "before_late_fill": [2,1,1,99590,3,10],
+    "net_nav": {"full":[380,101180],"flat":[-20,100780],"rise":[380,101180],"fall":[-420,100380]},
+    "slot_net": {"full":190,"flat":-10,"rise":190,"fall":-210},
+    "incompatible": ["incomparable_source","conflicting_quote","conflicting_quote","conflicting_quote"],
+    "held": [null,null],
+    "received": [[41,42],[41,41],[41,40]],
+    "applied": [["X",42]],
+    "observations": 2,
+    "pending": ["B"],
+    "damaged": "recovery_required",
+    "new_orders_on_retry": 0,
+    "trade": false
+  }
+}

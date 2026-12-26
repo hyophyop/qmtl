@@ -18,6 +18,8 @@
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
 | [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
+| [계정 평가와 운영 근거](../docs/ko/contracts/core_loop.md) | [campaign_consistency.json](fixtures/campaign_consistency.json) | A·B 재개 순서와 가격 경로별 귀속, 마지막 수신과 적용, 겹친 중단과 영수증 유실 |
+| [첫 분석의 연속 적용](../docs/ko/contracts/first_run.md) | [application_checkpoint.json](fixtures/application_checkpoint.json) | 중간·마지막 저장 누락, 확인 단절과 손상 후 재개 |
 | [월드와 계정](../docs/ko/architecture/portfolio.md) | [배분](fixtures/rebalancing.json) · [원장](fixtures/world_book.json) · [기여도](fixtures/contribution.json) | 승인 범위와 한도 축소, 미결 의무와 정정, 같은 자본에서의 제외 재생 |
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
 

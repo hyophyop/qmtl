@@ -45,3 +45,7 @@ Use one session with `i = 1…20`, timestamps 50ms apart, bid 100 ticks and ask 
 Never fill gaps from another user's or run's samples. Reopen results by run ID. D1 requires both SDKs to pass the independent fixture expectations and [failure and restart trials](../verification/replay.md). Report narrower results for a single SDK or mock services.
 
 Qualifying both modes requires all four SDK × mode combinations. Assess automatic sharing through the [additional consumer comparison](../architecture/placement.md) and trading decisions separately by replaying quotes, fills and timers for [strategy B1](../architecture/sdk.md).
+
+### Recovering application and acknowledgement
+
+In the [missing application cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/application_checkpoint.json) the source may acknowledge only a contiguous prefix of durably applied consumer results. Roll back changes and withhold acknowledgement if the keys or effects disagree with the expected prefix. When committed effects disagree with a completed record or source acknowledgement, lookup, trace and resume require recovery with `invalid_checkpoint`. On redelivery after application, compare the original results before sending just the missing acknowledgement. For absent timestamps, leave the times unknown and evidence incomplete.

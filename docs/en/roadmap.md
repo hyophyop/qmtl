@@ -78,3 +78,15 @@ Connect [training, decisions and grading](contracts/forecast.md) in the implemen
 Recheck M1–M6 on the same build in [#2131](https://github.com/hyophyop/qmtl/issues/2131). New users should be able to follow installation through the first result and recovery. Operators should be able to trace the same strategy from inputs to decisions, authority and performance reconciliation.
 
 Link missing behavior between the epics to issues. Fix and retest defects on required paths. Publish verified coverage, limitations and revalidation conditions in both languages. Run tests without live orders. Live approval remains separate.
+
+## M8
+
+**[Account valuation and consistent recovery](https://github.com/hyophyop/qmtl/milestone/13)** · [#2153](https://github.com/hyophyop/qmtl/issues/2153) · [#2154](https://github.com/hyophyop/qmtl/issues/2154) · [#2155](https://github.com/hyophyop/qmtl/issues/2155) · [#2156](https://github.com/hyophyop/qmtl/issues/2156)
+
+Distinguish the last arrival, actual application and price used to value the account in the [recording exercise](contracts/core_loop.md). Reverse the resume order and compare valuation and attribution after withdrawal and a late fill. Prevent false completion and expanded grants when overlapping stop records, approval receipts or [first analysis](contracts/first_run.md) results are missing. Recover the same request.
+
+## M9
+
+**[Dispatch latency investigation and improvements](https://github.com/hyophyop/qmtl/milestone/14)** · [#2152](https://github.com/hyophyop/qmtl/issues/2152) · [#2157](https://github.com/hyophyop/qmtl/issues/2157)
+
+Locate the first deadline miss for [required actions](verification/latency.md) in queueing, decisions, authorization, durable recording and dispatch. Vary one condition at a time in repeated runs at equal load. Apply changes that preserve authority, reservations, commitment before dispatch and reconciliation after interruption. Compare latency including logs, bytes, backlog and recovery. Sample SDK reads separately.

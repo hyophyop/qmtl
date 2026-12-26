@@ -1,0 +1,19 @@
+{
+  "concepts": ["CAP-RUNTIME-MODES","CONTRACT-FIRST-RUN","TIME-HISTORY-HANDOFF","CAP-OBSERVATION"],
+  "input": {
+    "fixture": "first_run",
+    "modes": ["pseudo-distributed","distributed"],
+    "absent": [12,20],
+    "altered": 15,
+    "after_commit": ["omit","replace","renumber"],
+    "operations": ["lookup","trace","resume"]
+  },
+  "expected": {
+    "incomplete": "invalid_checkpoint",
+    "ack_on_failed_batch": 0,
+    "successful_retry": [20,20],
+    "effects": 20,
+    "averages": 18,
+    "duplicate_effects": 0
+  }
+}

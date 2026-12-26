@@ -78,3 +78,15 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 M1~M6의 결과를 같은 빌드로 다시 확인한다. 새 사용자는 설치부터 첫 결과와 장애 복구까지, 운영자는 같은 전략의 입력부터 판단·권한·성과 대사까지 따라갈 수 있어야 한다.
 
 두 에픽 사이에서 빠진 동작을 이슈로 연결하고 필수 경로의 결함은 수정 후 재검증한다. 실제 지원 범위, 제약과 재검증 조건을 양 언어로 공개한다. 시험은 실제 주문 없이 수행하며 실전 승인은 별도다.
+
+## M8
+
+**[계정 평가와 복구 일관성](https://github.com/hyophyop/qmtl/milestone/13)** · [#2153](https://github.com/hyophyop/qmtl/issues/2153) · [#2154](https://github.com/hyophyop/qmtl/issues/2154) · [#2155](https://github.com/hyophyop/qmtl/issues/2155) · [#2156](https://github.com/hyophyop/qmtl/issues/2156)
+
+[기록 실습](contracts/core_loop.md)에서 마지막 수신과 실제 적용, 계정이 평가에 사용한 시세를 구분한다. 전략별 재개 순서를 바꿔 중단·늦은 체결 뒤의 평가와 귀속을 대조한다. 겹치는 중단과 승인 영수증, [첫 분석](contracts/first_run.md)의 적용 결과가 일부 사라질 때 잘못된 완료와 권한 확대를 막고 같은 요청을 복구한다.
+
+## M9
+
+**[전송 지연 조사와 개선](https://github.com/hyophyop/qmtl/milestone/14)** · [#2152](https://github.com/hyophyop/qmtl/issues/2152) · [#2157](https://github.com/hyophyop/qmtl/issues/2157)
+
+[필수 전송 판단](verification/latency.md)의 최초 기한 초과를 대기·판단·권한 확인·내구 기록·송신 구간에서 찾는다. 같은 부하에서 한 조건씩 바꿔 반복 측정한다. 권한·예약과 전송 전 확정, 장애 후 대사를 보존하는 변경을 적용하고 로그를 포함한 지연과 전송량, 적체·회복을 비교한다. SDK 조회는 별도 표본으로 검증한다.
