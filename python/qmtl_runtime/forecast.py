@@ -44,6 +44,11 @@ def study_binding(project: str, submission: dict) -> dict:
     return dict(**identity, project=project, plan=submission["plan"])
 
 
+def _confirmed_digest(db: sqlite3.Connection, run: str) -> str | None:
+    row = db.execute("select digest from research_reports where run=?", (run,)).fetchone()
+    return row[0] if row else None
+
+
 def recover_or_run(
     db: sqlite3.Connection,
     dag: Channel,
@@ -57,13 +62,13 @@ def recover_or_run(
     confirmed here, the absence of that row means damage, never a fresh request.
     """
     run = submission["run"]
-    known = db.execute("select digest from research_reports where run=?", (run,)).fetchone()
-    if known:
+    known = _confirmed_digest(db, run)
+    if known is not None:
         # Bind the short request to the exact submission and outcome that
         # crossed this boundary. It never carries instructions to recompute.
         identity = {k: submission[k] for k in ("run", "world", "subject")}
-        report = dag.call(dict(op="study", operation="confirm", expected=known[0], **identity))
-        if fingerprint([submission, report]) != known[0]:
+        report = dag.call(dict(op="study", operation="confirm", expected=known, **identity))
+        if fingerprint([submission, report]) != known:
             raise recovery()
         if operation == "trace":
             trace = dict(input=submission["dag"], binding=study_binding(dag.project, submission))
@@ -76,6 +81,8 @@ def recover_or_run(
         digest = fingerprint([submission, summary])
         with db:
             db.execute("insert into research_reports values(?,?)", (run, digest))
+            if _confirmed_digest(db, run) != digest:
+                raise recovery()
     return report
 
 
@@ -248,11 +255,14 @@ class Studies:
         db.executescript(DDL)
         self.originals = Originals(db, self.project)
 
-    def _load(self, run: str, subject: str) -> Record | None:
-        row = self.db.execute(
+    def _row(self, run: str, subject: str) -> sqlite3.Row | None:
+        return self.db.execute(
             "select run,subject,binding,dag,outcome,seal from research_runs where run=? and subject=?",
             (run, subject),
         ).fetchone()
+
+    def _load(self, run: str, subject: str) -> Record | None:
+        row = self._row(run, subject)
         return Record.restore(row, self.project) if row else None
 
     def _ancestors(self, binding: dict) -> list[dict]:
@@ -299,15 +309,33 @@ class Studies:
                 raise
             return Commitment(Record(binding, dag, blocked(error)), None)
 
+    def _check_points(self, record: Record) -> None:
+        # Training uses a contiguous window. A forecast or grade has one quote.
+        points = record.observations()
+        rows = self.db.execute(
+            """select seq,digest from research_rows where subject=? and market=?
+               and series=? and version=? and seq between ? and ? order by seq""",
+            (*record.source, points[0].seq, points[-1].seq),
+        )
+        if [tuple(row) for row in rows] != [(p.seq, p.digest) for p in points]:
+            raise recovery()
+
     def _commit(self, pending: Commitment) -> Record:
         record, admission = pending.record, pending.admission
+        identity = record.identity
         with self.db:
-            self.db.execute("insert into research_runs values(?,?,?,?,?,?)", record.identity)
+            self.db.execute("insert into research_runs values(?,?,?,?,?,?)", identity)
             if admission and admission.additions:
                 self.db.executemany(
                     "insert into research_rows values(?,?,?,?,?,?)",
                     ((*record.source, point.seq, point.digest) for point in admission.additions),
                 )
+            # Verify what will survive this transaction before publishing the history.
+            row = self._row(identity[0], identity[1])
+            if row is None or tuple(row) != identity:
+                raise recovery()
+            if admission:
+                self._check_points(record)
         if admission and admission.additions:
             self.originals.histories[record.source] = admission.history
         return record

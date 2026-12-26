@@ -5,6 +5,8 @@ import sqlite3
 
 import pytest
 
+from scripts import confirmation_checks as checks
+
 from qmtl_runtime import dispatch, kernel, transport
 from qmtl_runtime.dispatch import Journal
 from qmtl_runtime.kernel import Kernel
@@ -172,3 +174,8 @@ def test_small_step_cannot_commit_if_full_recovery_would_overflow(
         assert stored(path) == (3, 10)
     with Journal(path, kernel_path, config()) as restored:
         assert restored.apply("consume", send(order)).outbound
+
+
+@pytest.mark.parametrize("fault", checks.DATA["recording"]["faults"])
+def test_no_recording_without_both_writes(kernel_path, fault):
+    assert checks.columns(checks.recording(kernel_path, fault)) == checks.EXPECTED["recording"]

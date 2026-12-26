@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from . import action_report, budget_trial, latency_report
+from . import action_report, budget_trial, confirmation_checks, latency_report
 from .action_cases import DATA as ACTIONS
 from .campaign_trial import checksum
 from .dispatch_cases import case, wait_cases
@@ -182,6 +182,8 @@ def summarize(root):
         sha256=checksum(budget), results=budget_trial.verify(raw)
     )
     replay = interrupt(read(root / "process.json"))
+    confirmations = read(root / "confirmed.json")
+    confirmation_checks.verify_recording(confirmations, version["artifact"])
     hashes = {
         str(p.relative_to(root)): checksum(p)
         for p in root.rglob("*")
@@ -193,6 +195,7 @@ def summarize(root):
         cases=trials,
         actions=results,
         dispatch=replay,
+        confirmations=confirmations["trials"],
         deadline="exploratory",
         live=False,
     )

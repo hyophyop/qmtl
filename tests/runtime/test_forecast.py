@@ -10,6 +10,8 @@ import sqlite3
 
 import pytest
 
+from scripts import confirmation_checks as checks
+
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.transport import Failure
 from scripts.forecast_checks import exercise, inspect
@@ -462,3 +464,10 @@ def test_two_already_completed_inconsistent_windows_are_quarantined_as_one_revis
         assert client.submit("insert", window("legacy", "right"))["state"] == "recovery_required"
         assert client.submit("other", window("separate", "left"))["complete"]
         assert client.submit("new", {**window("legacy", "left"), "version": 2})["complete"]
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_each_owner_rolls_back_only_its_unconfirmed_part(tmp_path, kernel_path, mode):
+    with Deployment(tmp_path, kernel_path, mode=mode) as owner:
+        client = ResearchClient(owner)
+        checks.exercise(client, client.control, owner.data)

@@ -110,6 +110,7 @@ def measure(directory, packages, capture):
         run("action_trial", directory / "paired.json.gz", "--paired")
         run("budget_trial", "--run", directory / "capacity")
         run("dispatch_trial", "--kernel", kernel, record="process.json")
+        run("confirmation_checks", record="confirmed.json")
         if origin != market_evidence(capture):
             raise ValueError("Changed market capture")
         run("load_evidence", directory, "--seal")

@@ -232,6 +232,7 @@ class Journal:
             db.execute("""create table entries(
                 n integer primary key, request text not null unique,
                 body blob not null, frame blob not null, digest text not null, dispatch blob not null)""")
+            require(self._snapshot(db) == checkpoint.snapshot)
         self._checkpoint = checkpoint
 
     @contextmanager
@@ -304,6 +305,8 @@ class Journal:
             entry = updated.snapshot.rows[-1]
             db.execute("insert into entries values(?,?,?,?,?,?)", entry)
             db.execute("update metadata set n=?,tail=? where id=1", (entry.position, entry.digest))
+            # A successful statement may still have skipped or changed a row.
+            require(self._snapshot(db) == updated.snapshot)
         self._checkpoint = updated
         return result
 

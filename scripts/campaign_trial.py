@@ -53,6 +53,7 @@ def version(install: Installed):
         ROOT / "contracts/fixtures/rebalancing.json",
         ROOT / "contracts/fixtures/contribution.json",
         ROOT / "contracts/fixtures/forecast.json",
+        ROOT / "contracts/fixtures/confirmation_failures.json",
         install.root / "forecast.py",
         install.tools / "qmtl-forecast",
         install.tools / "qmtl-strategies",

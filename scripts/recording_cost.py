@@ -120,7 +120,7 @@ def expected_bytes(build, case):
 
 def volume(build, cases, observed):
     readings = {name: expected_bytes(build, cases[name]) for name in SPEC["paths"]}
-    if readings != observed:
+    if encode(readings) != encode(observed):
         raise ValueError("wire counters and encoded exchanges disagree")
     calls, sent, received = [sum(rows[-1][i] for rows in readings.values()) for i in (1, 2, 3)]
     return dict(
@@ -194,7 +194,7 @@ def recording(raw):
         if identity != sources.setdefault(name, identity) or any(meta[k] != first[k] for k in VERSIONS):
             raise ValueError("build or environment changed")
         for path in SPEC["paths"]:
-            if meta["cases"][path] != first["cases"][path]:
+            if encode(meta["cases"][path]) != encode(first["cases"][path]):
                 raise ValueError(f"different decisions at block {i}/{path}")
         samples[name].extend(batch)
         if (i + 1) % len(SPEC["order"]) == 0:
@@ -225,6 +225,8 @@ def verify(folder: Path):
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("checks require assertions")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--base", type=Path, help="collect against this clean baseline checkout")
