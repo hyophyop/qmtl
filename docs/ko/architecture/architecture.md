@@ -56,6 +56,10 @@ SDK와 CLI의 세션은 연결 설정, 인증 범위, 구독·캐시의 접근 �
 
 포트를 이미 쓰고 있으면 `address_in_use`, 프로세스를 시작할 수 없으면 `startup_failed`로 구분한다. 단계는 해당 서비스 또는 소유자를 기다리는 `launcher`다. 원인과 다음 조치를 알려 주고 실패한 시도를 자동으로 다른 주소나 저장소에 연결하지 않는다. 같은 경로를 다시 열 때 기존 접수로 복구한다.
 
+[응답 확인](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/response_completion.json)은 QMTL 서비스가 예고한 본문 길이를 모두 받은 뒤에만 성립한다. 일부만 받고 닫힌 연결에서는 JSON이 온전해도 성공이나 거부를 확정하지 않는다. SDK는 조회 실패를 `transport / connection_failed`로, 제출·재개 결과가 미확정이면 `gateway / outcome_unknown`으로 알린다. 자동으로 다시 보내지 않는다. [원래 요청 ID로 조회](../contracts/core_loop.md)해 접수와 현재 진행을 확인한다.
+
+Gateway와 DAG Manager는 내부 권한 확인에 각각 하나의 로컬 연결을 유지할 수 있다. WorldService가 기다리는 유휴 연결은 최대 두 개다. 운영자의 새 요청을 가로막지 않는다. 연결을 이어 써도 요청마다 프로젝트, 자격, 빌드와 [현재 읽기 권한](../contracts/core_loop.md)을 반드시 확인한다. 응답이 불완전하거나 소유자가 종료되면 연결을 버린다.
+
 저장소와 이벤트 경로는 소유자, 버전, 보존 범위와 복구 위치를 밝힌다. 쓰기 접수·내구 저장·연속 조회·전달·적용은 각 단계의 확인 기록이 있어야 주장할 수 있다. [복구 시험](../verification/replay.md)은 한 호스트의 운영용 구성과 여러 호스트의 인계를 구분한다.
 
 ## 한 사건이 다음 판단으로 돌아오는 경로
