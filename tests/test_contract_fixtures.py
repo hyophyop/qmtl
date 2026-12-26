@@ -629,3 +629,24 @@ def test_counterfactuals_reprice_each_fixed_opportunity() -> None:
             assert want["runs"]["included"][3] - want["runs"][f"without_{actor}_{policy}"][3] == delta
     assert want["by_owner"]["B"][-1] < 0 < want["by_owner"]["B"][-2]
     assert not want["automatic_reallocation"]
+
+
+def test_campaign_assignment_and_statement_provenance() -> None:
+    data, expected = case("campaign")
+    a, b = data["activation_limits"]
+    capacity = data["account_limit"]
+    assert max(a, b) <= capacity < a + b
+    unresolved = data["opening_lots_per_slot"] + expected["partial"]["stopped_reserve"]
+    assert unresolved == expected["simulation"]["inventory"]
+    charges = [a, a, a, unresolved, unresolved + b, unresolved + b]
+    assert expected["limit_path"] == [[used, capacity - used] for used in charges]
+    sample, book = case("world_book")
+    source, imported = sample["import"], book["imported"]
+    rows = sample["events"] + sample["unassigned"]
+    assert imported["rows"] == source["end_offsets"]
+    assert [len({r[1] for r in rows[:end]}) for end in imported["rows"]] == imported["unique"]
+    assert imported["revisions"] == list(range(1, len(imported["rows"]) + 1))
+    assert imported["collector"] == source["actor"]
+    assert all(r[2] == source["source"] for r in rows if r[0] == "statement")
+    assert [r[3] for r in rows if r[0] == "correct"] == [imported["correction_author"]]
+    assert imported["can_reserve"] is False
