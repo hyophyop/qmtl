@@ -162,7 +162,10 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             if self.omitted is None:
                 return
             try:
-                self.send_response(status)
+                # Keep JSON replies independent of the server and Python version.
+                self.log_request(status)
+                self.send_response_only(status)
+                self.send_header("Date", self.date_time_string())
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(output) + self.omitted))
                 self.end_headers()

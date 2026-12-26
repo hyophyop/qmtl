@@ -46,6 +46,13 @@ def endpoint(tmp_path, role="world"):
     )
 
 
+def assert_json_reply(reply):
+    assert reply.getheader("Server") is None
+    assert reply.getheader("Date")
+    assert reply.getheader("Content-Type") == "application/json"
+    assert reply.length is not None and reply.length > 0
+
+
 @pytest.mark.parametrize("position", range(2))
 def test_input_is_complete_before_dispatch(tmp_path, position):
     accepted = []
@@ -67,6 +74,7 @@ def test_input_is_complete_before_dispatch(tmp_path, position):
             client.sock.shutdown(socket.SHUT_WR)
             server.handle_request()
             with client.getresponse() as reply:
+                assert_json_reply(reply)
                 result = decode(reply.read())
         assert len(accepted) == WANT["handled"][position]
         assert result["ok"] is WANT["complete"][position]
@@ -122,7 +130,9 @@ def service(tmp_path, kernel_path, monkeypatch):
                 def getresponse(self):
                     messages.append(self.sock)
                     server.handle_request()
-                    return super().getresponse()
+                    reply = super().getresponse()
+                    assert_json_reply(reply)
+                    return reply
 
             def connect(address, timeout, trust=None):
                 return Local(address.host, address.port, timeout=1)
