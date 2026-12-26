@@ -3,6 +3,8 @@
   "input": {
     "body": "{\"ok\":true,\"value\":{\"read\":true,\"version\":1}}",
     "announced": [45, 49],
+    "request": "{\"dag\":{\"kind\":\"analyze\"},\"op\":\"submit\",\"request_id\":\"request\",\"world\":\"research\"}",
+    "request_announced": [82, 86],
     "missing": 4,
     "reads": ["ready", "lookup", "trace"],
     "writes": ["submit", "resume"],
@@ -11,6 +13,8 @@
   },
   "expected": {
     "complete": [true, false],
+    "handled": [1, 0],
+    "short_request": {"stage": "http", "error": "invalid_input"},
     "reads": {"stage": "transport", "error": "connection_failed"},
     "writes": {"stage": "gateway", "error": "outcome_unknown"},
     "same_run": true,

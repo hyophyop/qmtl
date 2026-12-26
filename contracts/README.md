@@ -50,7 +50,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 
 [기동 경계](fixtures/startup.json)의 관측 행은 대상·경과 밀리초·관측 상태·취소 순서다. [서비스 수명](../docs/ko/architecture/architecture.md)과 대조한다. [접수 근거](fixtures/receipt_confirmation.json)는 두 DAG의 실행 전후에 같은 정의와 접수 기록이 남았는지 확인한다.
 
-[응답 확인](fixtures/response_completion.json)의 `announced`는 예고한 본문 바이트 수다. `missing`은 완전한 JSON을 보낸 뒤 연결을 닫을 때까지 전송하지 않은 바이트 수다. 각 SDK 연산에 독립적으로 적용하며 `extra`는 접수 후 같은 ID로 조회했을 때 추가된 수다.
+[서비스 요청과 응답](fixtures/response_completion.json)에서 `request_announced`와 `announced`는 각각 요청과 응답의 예고된 본문 바이트 수다. `handled`는 요청별 처리 함수 호출 수다. `missing`은 완전한 JSON을 보낸 뒤 연결을 닫을 때까지 전송하지 않은 바이트 수다. 각 SDK 연산에 독립적으로 적용하며 `extra`는 접수 후 같은 ID로 조회했을 때 추가된 수다.
 
 [읽기 권한](fixtures/read_permission.json)은 주체별 설정 요청과 그 뒤의 허용 여부·판본을 나타낸다. `observed`는 접수 확인 전부터 응답 전까지 관측한 판본이며 `legacy`는 이전 저널의 주체별 마지막 설정이다. [월드가 확정하는 권한](../docs/ko/contracts/core_loop.md)과 대조한다.
 

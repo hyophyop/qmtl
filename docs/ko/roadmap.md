@@ -71,7 +71,7 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 추적표에 남은 [학습·판단·사후 평가](contracts/forecast.md)를 연결한다. 점수와 방향, 주문 의도와 변경안을 검증하고 외부 명령을 만들지 않는다. 다른 요청 ID로 이미 고정한 판본을 바꾸거나, 나누어 제출한 구간 사이에서 시각을 옮길 수 없는지 확인한다.
 
-[#2142](https://github.com/hyophyop/qmtl/issues/2142)에서 같은 입력과 동기화 조건으로 사건별 응답 시간, 전송 바이트, 마지막 처리까지의 지연을 비교한다. 중단·복구와 보류 사유의 일치를 먼저 확인한다. [#2143](https://github.com/hyophyop/qmtl/issues/2143)에서 기록이 일부만 남은 경우의 완료 표시와 재개 위치를 검증한다. [#2144](https://github.com/hyophyop/qmtl/issues/2144)에서 [접수한 계획](contracts/core_loop.md)과 실행할 정의가 일치하는지 확인한다. [#2145](https://github.com/hyophyop/qmtl/issues/2145)에서 [기동](architecture/architecture.md) 실패의 원인과 준비 시점을 확인하고 같은 경로를 다시 연다. [#2146](https://github.com/hyophyop/qmtl/issues/2146)에서 [읽기 권한](contracts/core_loop.md)의 변경·복구와 이전 승인의 만료를 확인한다. [#2147](https://github.com/hyophyop/qmtl/issues/2147)에서 응답 일부만 받은 경우와 연결을 이어 쓸 때의 복구를 확인한다.
+[#2142](https://github.com/hyophyop/qmtl/issues/2142)에서 같은 입력과 동기화 조건으로 사건별 응답 시간, 전송 바이트, 마지막 처리까지의 지연을 비교한다. 중단·복구와 보류 사유의 일치를 먼저 확인한다. [#2143](https://github.com/hyophyop/qmtl/issues/2143)에서 기록이 일부만 남은 경우의 완료 표시와 재개 위치를 검증한다. [#2144](https://github.com/hyophyop/qmtl/issues/2144)에서 [접수한 계획](contracts/core_loop.md)과 실행할 정의가 일치하는지 확인한다. [#2145](https://github.com/hyophyop/qmtl/issues/2145)에서 [기동](architecture/architecture.md) 실패의 원인과 준비 시점을 확인하고 같은 경로를 다시 연다. [#2146](https://github.com/hyophyop/qmtl/issues/2146)에서 [읽기 권한](contracts/core_loop.md)의 변경·복구와 이전 승인의 만료를 확인한다. [#2147](https://github.com/hyophyop/qmtl/issues/2147)에서 요청이나 응답 일부만 받은 경우와 연결을 이어 쓸 때의 복구를 확인한다.
 
 [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 M1~M6의 결과를 같은 빌드로 다시 확인한다. 새 사용자는 설치부터 첫 결과와 장애 복구까지, 운영자는 같은 전략의 입력부터 판단·권한·성과 대사까지 따라갈 수 있어야 한다.
 
