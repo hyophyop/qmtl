@@ -85,6 +85,15 @@ def test_only_a_jointly_confirmed_result_may_use_a_reference(kernel_path):
         known = seen[-1]
         assert set(known) == {"op", "operation", "world", "subject", "run", "expected"}
         assert known["operation"] == "confirm"
+        confirmed = call(known)
+        assert confirmed == {"result": original["result"]}
+
+        for bad in ({"result": {}}, {**confirmed, "orders": []}, {"complete": True}):
+            with pytest.raises(Failure, match="recovery_required"):
+                forecast.recover_or_run(
+                    gw, SimpleNamespace(call=lambda request: bad, project=settings.project),
+                    submission, operation="lookup",
+                )
         traced = run("trace")
         assert traced["trace"]["input"] == dag_input
         assert traced["trace"]["binding"] == {

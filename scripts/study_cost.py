@@ -32,6 +32,7 @@ def bodies(chain, candidate):
                 if previous:
                     query["parents"] = previous[0] if kind == "forecast" else digest(previous)
                 previous.append(query["expected"])
+                outcome = {"result": outcome["result"]}
             else:
                 query = dict(
                     op="study", operation="trace" if op == "trace" else "lookup", **submission

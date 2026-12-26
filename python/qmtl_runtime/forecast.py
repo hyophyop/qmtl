@@ -71,6 +71,10 @@ def recover_or_run(
         report = dag.call(
             dict(op="study", operation="confirm", expected=known, **identity, **proof)
         )
+        # The stored digest covers the full public result, including the reference.
+        # Reconstruct only the fixed envelope for an already confirmed success.
+        if report.keys() == {"result"}:
+            report = complete(study_binding(dag.project, submission), report["result"])
         if fingerprint([submission, report]) != known:
             raise recovery()
         if operation == "trace":
@@ -365,7 +369,8 @@ class Studies:
             raise recovery()
         if request["expected"] != stored.confirmation():
             raise recovery()
-        return self._verified(stored, proof)
+        outcome = self._verified(stored, proof)
+        return {"result": outcome["result"]} if outcome["complete"] else outcome
 
     def handle(self, request: dict) -> dict:
         if request.get("world") != "research":
