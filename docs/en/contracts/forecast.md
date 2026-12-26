@@ -47,6 +47,8 @@ In the [partial write cases](https://github.com/hyophyop/qmtl/blob/next/contract
 
 The [lineage recovery sample](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/study_lineage.json) follows the training behind a forecast and both the forecast and training behind a grade. When a principal uses a reference it received, each accepted definition and Gateway confirmation must agree with the DAG manager's result and source evidence. If either side is unverifiable, hold new calculations and lookups, resumes and traces of existing descendants with `recovery_required` at `research_journal`. Retain the receipt. Write no new result, source check, confirmation or permanent refusal.
 
+Check agreement between owners before rejecting a submitted reference. Even an internally consistent result and local integrity check must wait for recovery if they disagree with another confirmation of the same run.
+
 Restore the originals at the affected stage first. If only the Gateway confirmation is missing, use the original parent receipt to confirm that result again. Resume the held request with the same ID to commit it once on that lineage. Do not recompute intact results in the original revision. Unknown references, another principal's runs and stages or digests that disagree with intact evidence are refused with `model_not_allowed` or `prediction_not_allowed` as appropriate. Preserve previously committed refusals.
 
 ## Training and decision boundaries

@@ -1037,12 +1037,17 @@ def test_lineage_damage_covers_direct_and_transitive_dependencies():
         for i, child in enumerate(steps)
         for ancestor in steps[:i]
     )
+    assert {"lose_result", "change_result", "replace_result"} == set(data["faults"]["dag"])
+    replacement = data["replacement"]
+    source, study = case(data["source"])
+    assert replacement["delta_ms"] != 0
+    assert source["fit"][replacement["fit"]] == source["fit"]["completed_ms"]
+    assert study["grade"][replacement["forecast"]] == study["grade"]["target_ms"]
     # The fresh request uses the very same quotes as a completed descendant.
     # A successful retry adds one result and its confirmation, no new quotes.
     before, after = (expected[k] for k in ("held_writes", "recovered_writes"))
     assert before == {"receipts": 1, "reports": 0, "results": 0, "points": 0}
     assert after == {**before, "reports": 1, "results": 1}
-    _, study = case(data["source"])
     assert expected["held"] == study["integrity"]["unverified"]
     assert expected["orders"] == len(study["integrity"]["orders"]) == 0
     assert set(expected["unknown_or_foreign"]) == set(steps[1:])
