@@ -1,4 +1,4 @@
-"""M4–M6 service upgrade rehearsal. Requires the complete repository history."""
+"""Service upgrade rehearsal from M4–M6 or the schema 5 preview. Requires the complete repository history."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ BASELINES = {
     "M4": ("31d0532a3ed8647a9562b51bcfce3cab38d46f32", 2),
     "M5": ("276cfb1a03346feee1f628afe948bfa2067c6011", 3),
     "M6": ("b69f8f60875bac2e01b169100a133881ac3c5920", 4),
+    "V5": ("b2cfeedcb7efde355c6133b972e3efcc0f0e5c96", 5),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +46,47 @@ def schemas(root):
         with closing(sqlite3.connect(path, uri=True)) as db:
             result[role] = db.execute("select schema_no from identity").fetchone()[0]
     return result
+
+
+def seed_study(call):
+    from scripts.forecast_cases import training, decision, grading, primary_results
+
+    expected = primary_results()
+    accepted = {}
+    ref = None
+    for kind, create in (("fit", training), ("forecast", decision), ("grade", grading)):
+        sample = create(ref) if ref else create()
+        response = call(dict(op="submit", request_id="study-" + kind, world="research", dag=sample))
+        assert response["progress"]["result"] == expected[kind]
+        ref = response["progress"]["reference"]
+        accepted[kind] = response
+    return accepted
+
+
+def verify_study(call, originals):
+    from scripts.forecast_cases import primary_results
+
+    expected = primary_results()
+    assert set(originals) == set(expected)
+    for kind, old in originals.items():
+        for op in ("lookup", "resume", "trace"):
+            reply = call(dict(op=op, run=old["receipt"]["run"]))
+            assert reply["receipt"] == old["receipt"]
+            status = reply["progress"]
+            assert status["reference"] == old["progress"]["reference"]
+            assert status["result"] == old["progress"]["result"] == expected[kind]
+            assert not reply["grant"]["trade"] and status["orders"] == []
+            if op == "trace":
+                trail = status["trace"]
+                assert trail["binding"]["artifact"] == old["receipt"]["artifact"]
+                assert trail["current_artifact"] != old["receipt"]["artifact"]
+    return dict(
+        receipts=len(originals),
+        matching_references=True,
+        orders=0,
+        rate=expected["forecast"]["score"]["rate"],
+        error=expected["grade"]["brier"],
+    )
 
 
 def seed_obligations(owner, schema):
@@ -91,7 +133,10 @@ def seed_obligations(owner, schema):
     assert campaign["progress"]["allowed"] and not campaign["progress"]["complete"]
     owner.operate("world", next(statement_requests()))
     statement = owner.operate("world", inspect_statement())
-    return dict(simulation=recording, campaign=campaign, statement=statement)
+    prior = dict(simulation=recording, campaign=campaign, statement=statement)
+    if schema >= 5:
+        prior["study"] = seed_study(call)
+    return prior
 
 
 def verify_obligations(owner, originals):
@@ -125,6 +170,8 @@ def verify_obligations(owner, originals):
             extra_commands=0,
         )
     }
+    if "study" in originals:
+        results["study"] = verify_study(call, originals["study"])
     if "campaign" not in originals:
         return results
     from scripts.campaign_cases import query, review

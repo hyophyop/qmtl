@@ -8,24 +8,16 @@ import time
 
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
+from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from . import forecast, recording
 from .transport import Failure, decode, encode, fields, identifier
 
 DDL = """
-create table if not exists receipts (
- subject text, request_id text, run text unique, identity blob not null, dag blob not null,
- primary key(subject,request_id)
-);
-create table if not exists acceptance (
- run text primary key references receipts(run),artifact text not null, accepted_ns integer not null,durable_ns integer
-);
 create table if not exists research_reports(
  run text primary key references acceptance(run), digest text not null
 );
-create table if not exists simulation_owner(
- run text primary key references acceptance(run), custody text not null
-);
+
 """
 
 
@@ -60,6 +52,7 @@ class Gateway:
         self.dag = settings.channel("dag")
         self.world = settings.channel("world")
         db.executescript(DDL)
+        self.receipts = Receipts(db, settings.project)
 
     def _admit(self, subject: str, world: str, action: str) -> dict:
         return self.world.call({"op": "admit", "subject": subject, "world": world, "action": action})
@@ -155,74 +148,76 @@ class Gateway:
             "trading": False,
         }
 
-    def _lookup(self, subject: str, request: dict) -> sqlite3.Row:
-        if "request_id" in request:
-            fields(request, {"op", "request_id"})
-            row = self.db.execute(
-                "select * from receipts where subject=? and request_id=?",
-                (subject, identifier(request["request_id"])),
-            ).fetchone()
+    def _plan(self, world: str, dag: dict):
+        body = None
+        study = forecast.supports(dag)
+        paper = not study and (world == "paper" or recording.paper_body(dag))
+        if study:
+            plan = forecast.prepare(self.kernel, dag)
+        elif paper:
+            body = recording.parse(dag, self.kernel)
+            plan = body.plan()
         else:
-            fields(request, {"op", "run"})
-            row = self.db.execute(
-                "select * from receipts where subject=? and run=?",
-                (subject, identifier(request["run"])),
-            ).fetchone()
+            plan = self.kernel("plan", dag=dag)
+        identity = encode({"world": world, "action": plan["kind"], "plan": plan})
+        return identity, plan, body
+
+    def _find(self, subject: str, by: Key, value: str) -> Receipt | None:
+        saved = self.receipts.find(subject, by, value)
+        if saved and saved.imported:
+            # A legacy receipt was sealed at upgrade, not at initial submission.
+            try:
+                world = identifier(decode(saved.identity)["world"])
+                identity, _, _ = self._plan(world, decode(saved.dag))
+            except (Failure, KeyError, TypeError) as exc:
+                raise incomplete() from exc
+            if saved.identity != identity:
+                raise incomplete()
+        return saved
+
+    def _lookup(self, subject: str, request: dict) -> Receipt:
+        by = Key.REQUEST if "request_id" in request else Key.RUN
+        fields(request, {"op", by.value})
+        row = self._find(subject, by, identifier(request[by.value]))
         if row is None:
             raise Failure("not_found", stage="receipt")
         return row
 
-    def _accept(self, subject: str, request: dict) -> sqlite3.Row:
+    def _accept(self, subject: str, request: dict) -> Receipt:
         fields(request, {"op", "request_id", "world", "dag"})
         req = identifier(request["request_id"])
         world = identifier(request["world"])
-        study = forecast.supports(request["dag"])
-        paper = not study and (world == "paper" or recording.paper_body(request["dag"]))
-        if study:
-            plan = forecast.prepare(self.kernel, request["dag"])
-        elif paper:
-            body = recording.parse(request["dag"], self.kernel)
-            plan = body.plan()
-        else:
-            plan = self.kernel("plan", dag=request["dag"])
-        identity = encode({"world": world, "action": plan["kind"], "plan": plan})
-        row = self.db.execute(
-            "select * from receipts where subject=? and request_id=?", (subject, req)
-        ).fetchone()
+        identity, plan, body = self._plan(world, request["dag"])
+        row = self._find(subject, Key.REQUEST, req)
         if row:
-            if row["identity"] != identity:
+            if row.identity != identity:
                 raise Failure("request_conflict", stage="receipt")
             return row
         self._admit(subject, world, plan["kind"])
-        if paper:
+        if body is not None:
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
             elif isinstance(body, recording.Withdrawal):
                 target = self._lookup(subject, {"op": "lookup", "run": body.target})
-                if decode(target["identity"])["action"] != "simulate":
+                if decode(target.identity)["action"] != "simulate":
                     raise Failure("wrong_scope", stage="activation")
         else:
             ready = self._ready(subject)
             permission = ready["actions"][plan["kind"]]
             if permission not in ("ready", "waiting_history"):
                 raise Failure(permission, stage="readiness")
-        run = secrets.token_hex(16)
-        accepted = time.time_ns()
-        with self.db:
-            self.db.execute(
-                "insert into receipts values(?,?,?,?,?)",
-                (subject, req, run, identity, encode(request["dag"])),
-            )
-            self.db.execute(
-                "insert into acceptance values(?,?,?,null)", (run, self.settings.artifact, accepted)
-            )
-            if paper and plan["kind"] in ("simulate", "campaign"):
-                self.db.execute(
-                    "insert into simulation_owner values(?,?)", (run, self.settings.custody)
-                )
-        with self.db:
-            self.db.execute("update acceptance set durable_ns=? where run=?", (time.time_ns(), run))
-        return self._lookup(subject, {"op": "lookup", "request_id": req})
+        custody = self.settings.custody if plan["kind"] in ("simulate", "campaign") else None
+        pending = Receipt(
+            subject,
+            req,
+            secrets.token_hex(16),
+            identity,
+            encode(request["dag"]),
+            self.settings.artifact,
+            time.time_ns(),
+            custody,
+        )
+        return self.receipts.accept(pending)
 
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
         if admin:
@@ -241,25 +236,22 @@ class Gateway:
             raise Failure("unsupported_operation")
         self._admit(subject, "research", "lookup")
         row = self._accept(subject, request) if op == "submit" else self._lookup(subject, request)
-        identity = decode(row["identity"])
+        identity = decode(row.identity)
         grant = self._admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
         paper = identity["world"] == "paper"
-        proof = self.db.execute("select * from acceptance where run=?", (row["run"],)).fetchone()
         study = identity["action"] in forecast.ACTIONS
-        if (paper or study) and not proof:
-            raise Failure("recovery_required", stage="receipt")
         receipt = {
             "accepted": True,
             "project": self.settings.project,
-            "request_id": row["request_id"],
-            "run": row["run"],
+            "request_id": row.request_id,
+            "run": row.run,
             **identity,
             "graph": recording.graph(identity["plan"]),
-            **({"artifact": proof["artifact"]} if paper or study else {}),
+            **({"artifact": row.artifact} if paper or study else {}),
         }
-        query = {"run": row["run"], "subject": subject, "world": identity["world"]}
+        query = {"run": row.run, "subject": subject, "world": identity["world"]}
         try:
             if study:
                 operation = (
@@ -273,19 +265,15 @@ class Gateway:
                     dict(
                         **query,
                         plan=identity["plan"],
-                        artifact=proof["artifact"],
-                        dag=decode(row["dag"]),
+                        artifact=row.artifact,
+                        dag=decode(row.dag),
                     ),
                     operation=operation,
                 )
             elif paper:
                 owner_matches = (
                     identity["action"] not in ("simulate", "campaign")
-                    or self.db.execute(
-                        "select 1 from simulation_owner where run=? and custody=?",
-                        (row["run"], self.settings.custody),
-                    ).fetchone()
-                    is not None
+                    or row.custody == self.settings.custody
                 )
                 # An immutable receipt can cross a custody transfer. Even if
                 # interrupted before commitment it never becomes a new grant.
@@ -299,15 +287,15 @@ class Gateway:
                     {
                         "op": "campaign" if campaign else "paper",
                         **(
-                            {"accepted_ns": proof["accepted_ns"], "original_owner": owner_matches}
+                            {"accepted_ns": row.accepted_ns, "original_owner": owner_matches}
                             if campaign
                             else {}
                         ),
                         "operation": "lookup" if inspect else "run",
                         **query,
                         "plan": identity["plan"],
-                        "artifact": proof["artifact"],
-                        **({} if inspect else {"dag": decode(row["dag"])}),
+                        "artifact": row.artifact,
+                        **({} if inspect else {"dag": decode(row.dag)}),
                     }
                 )
                 if not owner_matches and not campaign:
@@ -315,7 +303,7 @@ class Gateway:
             elif op in ("lookup", "trace"):
                 progress = self.dag.call({"op": "trace" if op == "trace" else "result", **query})
             else:
-                progress = self.dag.call({"op": "run", **query, "dag": decode(row["dag"])})
+                progress = self.dag.call({"op": "run", **query, "dag": decode(row.dag)})
         except Failure as error:
             if study:
                 if error.code in forecast.UNAUTHORIZED:
@@ -342,7 +330,7 @@ class Gateway:
                     progress = {**recording.accepted(), **progress, "phase": "accepted"}
         self._admit(subject, identity["world"], "lookup")
         if op == "trace":
-            progress.setdefault("trace", {})["request"] = dict(proof) if proof else None
+            progress.setdefault("trace", {})["request"] = row.proof
             progress["trace"]["current_artifact"] = self.settings.artifact
         return {"receipt": receipt, "grant": grant, "progress": progress}
 

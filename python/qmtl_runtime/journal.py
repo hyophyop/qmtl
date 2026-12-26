@@ -7,11 +7,12 @@ import fcntl
 from pathlib import Path
 import sqlite3
 
+from . import receipts
 from .config import Settings
 from .transport import Failure
 
-SCHEMA = 5
-READABLE_SCHEMAS = frozenset({1, 2, 3, 4, SCHEMA})
+SCHEMA = 6
+READABLE_SCHEMAS = frozenset({1, 2, 3, 4, 5, SCHEMA})
 
 
 @contextmanager
@@ -54,6 +55,8 @@ def journal(settings: Settings):
                     db.execute("update identity set schema_no=? where id=1", (SCHEMA,))
                 elif saved != (settings.role, settings.project, SCHEMA):
                     raise Failure("configuration_mismatch", stage="journal")
+                if settings.role == "gateway":
+                    receipts.initialize(db, settings.project, migrating=saved[2] != SCHEMA)
             yield db
         finally:
             db.close()

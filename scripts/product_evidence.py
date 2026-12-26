@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from itertools import product
 
-from . import confirmation_checks, forecast_checks, forecast_repair, forecast_windows
+from . import confirmation_checks, forecast_checks, forecast_repair, forecast_windows, receipt_checks
 from .campaign_cases import WANT
 from .campaign_trial import SDKS, MODES
 from .latency_metrics import distribution
@@ -102,6 +102,7 @@ def pair(rows, artifact, sdk, mode):
     forecast_repair.verify(info["source_recovery"])
     forecast_windows.verify(info["source_windows"])
     confirmation_checks.verify(info["confirmations"])
+    receipt_checks.verify(info["receipts"])
     assert info["skipped"] == [] and info["ownership"] == EXPECTED["actions"]
     assert 0 <= flow["initially_published"] <= flow["before_analysis"] <= flow["applied"] == 20
     assert 1 <= flow["boundary"] == info["continuous_boundary"] <= 20
@@ -122,6 +123,7 @@ def pair(rows, artifact, sdk, mode):
         source_recovery=info["source_recovery"],
         source_windows=info["source_windows"],
         confirmations=info["confirmations"],
+        receipts=info["receipts"],
     )
 
 

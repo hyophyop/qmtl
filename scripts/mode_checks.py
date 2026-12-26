@@ -8,7 +8,7 @@ import socket
 import subprocess
 import time
 
-from . import confirmation_checks, forecast_checks, forecast_repair, forecast_windows
+from . import confirmation_checks, forecast_checks, forecast_repair, forecast_windows, receipt_checks
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
@@ -374,6 +374,9 @@ def matrix(install: Installed):
                 confirmations = confirmation_checks.exercise(c, c.operate, install.root / label)
                 choices = handoff(c)
                 recovery = interrupted(c)
+            receiving = label + "-receipts"
+            with run_client(install, sdk, receiving, mode, trust) as c:
+                receipt_evidence = receipt_checks.exercise(c, c.operate, install.root / receiving)
             reviewed = validate_campaign(install, sdk, mode, trust)
             completed[sdk, mode]["campaign"] = {
                 "observations": {k: r["observations"] for k, r in reviewed["reports"].items()},
@@ -402,6 +405,7 @@ def matrix(install: Installed):
                 source_recovery=repairs,
                 source_windows=windows,
                 confirmations=confirmations,
+                receipts=receipt_evidence,
                 skipped=[],
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))

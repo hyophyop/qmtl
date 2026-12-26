@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 
-from scripts import confirmation_checks as checks
+from scripts import confirmation_checks as checks, receipt_checks
 
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.transport import Failure
@@ -471,3 +471,10 @@ def test_each_owner_rolls_back_only_its_unconfirmed_part(tmp_path, kernel_path, 
     with Deployment(tmp_path, kernel_path, mode=mode) as owner:
         client = ResearchClient(owner)
         checks.exercise(client, client.control, owner.data)
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_receipts_are_bound_to_plans_and_definitions(tmp_path, kernel_path, mode):
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        receipt_checks.exercise(client, client.control, tmp_path)
