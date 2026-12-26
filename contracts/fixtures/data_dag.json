@@ -1,0 +1,44 @@
+{
+  "concepts": ["SDK-STRATEGY-IR", "GRAPH-REUSE", "GRAPH-TAGQUERY", "CAP-RUNTIME-MODES", "CONTRACT-FIRST-RUN"],
+  "input": {
+    "world": "research",
+    "modes": ["pseudo-distributed", "distributed"],
+    "publish": {
+      "ir": 1,
+      "source": {"op": "market@1", "provider": "demo", "instrument": "BTC", "type": "quote_ticks"},
+      "output": {"op": "publish@1", "storage": "questdb@1", "tags": ["demo","quote"]}
+    },
+    "analyze": {
+      "ir": 1,
+      "source": {"op": "tag_query@1", "tags": ["demo","quote"], "match": "all", "expect": "one", "membership": "fixed", "type": "quote_ticks"},
+      "output": {
+        "op": "observe@1",
+        "spread": {"op": "subtract_ticks@1", "ports": [["lhs","ask"],["rhs","bid"]]},
+        "mean": {"op": "mean@1", "input": "spread", "last": 3}
+      }
+    },
+    "ports": [
+      [["rhs","bid"],["lhs","ask"]],
+      [["lhs","bid"],["rhs","ask"]],
+      [["lhs","ask"],["lhs","bid"]],
+      [["lhs","ask"]],
+      [["lhs","ask"],["rhs","future_label"]]
+    ],
+    "example_quote": {"ask": 9, "bid": 4},
+    "dependencies": [
+      {"events":true, "storage":true, "published":13, "contiguous":13},
+      {"events":true, "storage":true, "published":13, "contiguous":11},
+      {"events":true, "storage":false, "published":13, "contiguous":11},
+      {"events":false, "storage":true, "published":13, "contiguous":13}
+    ]
+  },
+  "expected": {
+    "ports": [5,-5,"duplicate_port","missing_port","invalid_source_port"],
+    "same_graph": [true,false,null,null,null],
+    "append": ["ready","ready","storage_unavailable","events_unavailable"],
+    "analyze": ["ready","waiting_history","storage_unavailable","events_unavailable"],
+    "submit_retry": ["accepted","same_run","request_conflict"],
+    "research_order": "forbidden",
+    "research_promote": "forbidden"
+  }
+}

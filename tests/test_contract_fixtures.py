@@ -271,3 +271,30 @@ def test_d3_boundary_reference_and_hypothetical_change() -> None:
                 else "not_applied" if not applied else "not_final" if not final else None
             )
     assert changes == expected["hypothetical_strict_changes"]
+
+
+def test_data_dag_independent_ports_and_availability() -> None:
+    data, expected = case("data_dag")
+    quote = data["example_quote"]
+    standard = dict(data["analyze"]["output"]["spread"]["ports"])
+    assert data["publish"]["output"]["storage"] == "questdb@1"
+    assert data["analyze"]["output"]["mean"]["last"] == 3
+    for ports, value, same in zip(data["ports"], expected["ports"], expected["same_graph"], strict=True):
+        bound = dict(ports)
+        if len(bound) < len(ports):
+            assert (value, same) == ("duplicate_port", None)
+        elif set(bound) != {"lhs", "rhs"}:
+            assert (value, same) == ("missing_port", None)
+        elif not set(bound.values()) <= set(quote):
+            assert (value, same) == ("invalid_source_port", None)
+        else:
+            assert value == quote[bound["lhs"]] - quote[bound["rhs"]]
+            assert (standard == bound) is same
+    for state, write, read in zip(data["dependencies"], expected["append"], expected["analyze"], strict=True):
+        if not state["events"]:
+            assert write == read == "events_unavailable"
+        elif not state["storage"]:
+            assert write == read == "storage_unavailable"
+        else:
+            assert write == "ready"
+            assert read == ("waiting_history" if state["contiguous"] < state["published"] else "ready")
