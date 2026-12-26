@@ -139,3 +139,22 @@ Read [executor measurements](latency.md) alongside the [criteria](replay.md). Co
 Two simultaneous submissions of the first position applied once each to A and B. B remained after A left. Losing the final reader released the on-demand writer at committed position 2. Explicit collection retained its writer. Generation changes, gaps and conflicts required comparison of history and position. Publications from an old generation failed. Cache eviction used published history alone for restoration. Incremental and total costs were (5,105) for subscription and (13,113) for independent computation with both source and executable permissions.
 
 The operator recording covers one scope with up to eight registered publications, six queries and 64 events. The public SDK first run uses the [D1 fixed subscription](../contracts/first_run.md). Dynamic public SDK membership submission and external catalog update latency are untested.
+
+### Upgrade and custody change
+
+In the [upgrade record](https://github.com/hyophyop/qmtl/blob/next/verification/m5-upgrade.json) from M4 `31d0532a` to M5 `9d4ca4c9`, submit twice, migrate WorldService and the events service to schema 3, then interrupt. DAG Manager and Gateway remained at 2. The trial reached interruption in 9.348 seconds and took 10.853 seconds for restart and reconciliation. WorldService refused rollback at both partial and complete migration. A service started with a different kernel failed the build check. After forward recovery the second receipt and all 20 inputs matched, application and acknowledgement reached 20 and the producer generation moved from 1 to 3. Stop services before migration. Rolling upgrades are unsupported.
+
+A custody transfer initially let the replacement owner call `resume` after the first recorded order and increase the row count from 1 to 23. Following the [transfer expectations](https://github.com/hyophyop/qmtl/blob/70785942/contracts/fixtures/recording_service.json), `3c80478f` and `14245d38` bound both admission and the world decision to their original owner. Lookup, resume and resubmission at five stops retained original receipts and obligations. A new owner cannot append under the previous grant. Withdraw, reconcile and submit a fresh request. A restart under unchanged custody checks the original evidence.
+
+Use full Git history, the [test environment](services.md) and the variables above.
+
+```sh
+uv run --locked python -m scripts.upgrade_trial
+uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper,policy}.py
+```
+
+### Coverage by mode
+
+[Policy checks](services.md) at `4304e9a8` compared 25 D3, four D4 and six D5 cases per mode. Findings distinguish self-approval, accounts outside scope, expiration, applied revocation and an unproven bound. Regular clients, internal service credentials and operators with diagnostics disabled could not invoke these checks. Even a successful finding grants no trading authority.
+
+At `4136b623`, M restores standing order P7 on Y. X and Y retain independent working quantities and fill histories under a common account limit. Y is never reissued. The same fill number on two distinct orders applies once per order. Mismatched market retries and insertion of standing state after the initial cut are refused. Installation tests in both languages exercise local and isolated runs, including M and registered operation recovery after executor interruption.
