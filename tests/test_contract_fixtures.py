@@ -846,3 +846,30 @@ def test_fit_forecast_grade_are_chronological_and_independently_derived():
         assert {"increase": increase, "decrease": decrease, "flatten": flatten}[direction] == half
     assert len(dict(expected["blocked"])) == len(expected["blocked"])
     assert len(dict(expected["plans"])) == len(expected["plans"])
+
+
+def test_source_repair_preserves_the_observed_edition_independently_of_request_id():
+    from fractions import Fraction
+
+    data, expected = case("forecast")
+    damage, integrity = data["damage"], expected["integrity"]
+    original = {q[0]: q for q in data["fit"]["quotes"]}
+    corrected = data["correction"]["quote"]
+    at = damage["affected"]
+    assert list(original) == damage["committed"]
+    assert at == corrected[0] and original[at] != corrected
+    assert not set(original).intersection(q[0] for q in damage["extensions"])
+
+    def one_tick(rows):
+        rises = [rows[i + 1][4] > q[4] for i, q in rows.items() if i + 1 in rows and q[5] - q[4] == 1]
+        return Fraction(sum(rises), len(rises))
+
+    restored = one_tick(original)
+    revised = one_tick({**original, at: corrected})
+    assert restored == Fraction(*integrity["restored"]) == Fraction(2, 3)
+    assert revised == Fraction(*integrity["revised"]) == Fraction(1, 3)
+    assert set(damage["faults"]) == {"missing_check", "altered_check", "missing_result"}
+    assert integrity["unverified"] == "recovery_required"
+    assert integrity["new_rows"] == 0 and integrity["orders"] == []
+    assert integrity["unaffected"] == "complete"
+    assert integrity["changed_when_healthy"] == "source_conflict"
