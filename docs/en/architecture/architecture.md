@@ -60,6 +60,10 @@ A [complete request or response](https://github.com/hyophyop/qmtl/blob/next/cont
 
 Gateway and DAG Manager may each keep one loopback connection for admission. WorldService holds at most two idle connections and must still serve new operator requests. Check project, credentials, build and [current read access](../contracts/core_loop.md) on every request, including on a reused connection. Discard the connection after an incomplete response or owner shutdown.
 
+A [kernel exchange](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/kernel_exchange.json) must take less than five seconds on a monotonic clock from just before the owner writes the request through receipt of the final newline. Partial progress never extends the deadline. Startup, waiting for a turn and cleanup are separate. This bound does not qualify a strategy deadline.
+
+A complete domain refusal answers its own request and allows another call. Report `kernel / kernel_unavailable` on interrupted I/O, deadline expiry or a malformed reply and discard the pipe. Never deliver a late reply to a different caller or retransmit automatically. Retain `message_limit` for a complete oversized response and discard the pipe. Reopen the owner and reconcile against [confirmed records](../contracts/core_loop.md).
+
 Storage and delivery paths identify owners, versions, retention scope and recovery positions. Write acceptance, durable storage, contiguous reads, delivery and application each require their own evidence. [Recovery trials](../verification/replay.md) distinguish a production configuration on one host from handoff across hosts.
 
 ## How an event reaches the next decision

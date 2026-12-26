@@ -1,0 +1,20 @@
+{
+  "concepts": ["CAP-RUNTIME-MODES", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "budget_ns": 5000000000,
+    "elapsed_ns": [0, 3000000000, 4999999999, 5000000000, 5000000001],
+    "calls": ["first", "second"],
+    "stalls": ["request", "silence", "delimiter", "slow_chunks"],
+    "broken": ["write_error", "read_error", "closed", "short", "bad_json", "bad_envelope"],
+    "refusal": "invalid_input"
+  },
+  "expected": {
+    "remaining_ns": [5000000000, 2000000000, 1, null, null],
+    "interrupted": {"stage": "kernel", "error": "kernel_unavailable"},
+    "reusable": false,
+    "extra_writes": 0,
+    "after_refusal": ["invalid_input", "second"],
+    "after_restart": ["second"],
+    "recorded": {"before": 3, "after_failure": 3, "after_recovery": 4, "after_repeat": 4, "commands": 1}
+  }
+}
