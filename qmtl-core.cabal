@@ -20,7 +20,7 @@ library
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
                    Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget, Qmtl.Control.Review,
-                   Qmtl.Portfolio.Book, Qmtl.Portfolio.Positions
+                   Qmtl.Portfolio.Comparison, Qmtl.Portfolio.Book, Qmtl.Portfolio.Positions
   other-modules: Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity
 
 test-suite contracts

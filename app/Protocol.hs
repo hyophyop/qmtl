@@ -238,6 +238,7 @@ request o = do
     "strategyReplay" -> replayRequest o
     "policyCheck" -> policy o
     "book" -> BookWire.replay o
+    "contribution" -> BookWire.experiment o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]

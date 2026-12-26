@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module BookWire (errors, replay, schema, event, output, steps) where
+module BookWire (errors, replay, experiment, schema, event, output, steps) where
 
 import Control.Monad (unless,when)
 import Data.Aeson
@@ -9,11 +9,12 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import Qmtl.Portfolio.Positions
 import Qmtl.Portfolio.Book
+import qualified Qmtl.Portfolio.Comparison as C
 import Qmtl.Strategy.Definition (validName)
 import StrategyWire (strict,reason)
 
 errors :: [Text]
-errors = ["missing_approval","missing_mark","invalid_price","insufficient_cash","invalid_limit","invalid_settlement",
+errors = ["invalid_offer","missing_approval","missing_mark","invalid_price","insufficient_cash","invalid_limit","invalid_settlement",
           "insufficient_inventory","incompatible_schema","wrong_domain","unallocated","unreconciled",
           "correction_requires_reconciliation","unknown_fill","request_conflict","invalid_account"]
 
@@ -114,3 +115,36 @@ replay o = do
   statement <- output result
   scope <- o .: "scope" :: Parser Value
   pure (object ["rows" .= history,"ledger" .= statement,"scope" .= scope,"domain" .= (if origin==Recording then String "recording" else String "statement"),"trade" .= False])
+
+experiment :: Object -> Parser Value
+experiment o = do
+  strict o ["op","money","lot","cash","initial_inventory","external","start_ms","end_ms",
+            "fee_per_lot_per_leg","deadline_ms","drawdown_limit","mark_ms","settle_ms","offers","late"]
+  currency <- o .: "money"
+  unit <- o .: "lot"
+  openingLots <- o .: "initial_inventory"
+  external <- o .: "external"
+  unless ((currency::Text)=="cent" && [unit,openingLots,external]==([1,0,0]::[Integer]))
+    (fail "incompatible_schema")
+  horizon <- C.Horizon <$> o .: "cash" <*> o .: "fee_per_lot_per_leg" <*> o .: "deadline_ms"
+            <*> o .: "drawdown_limit" <*> o .: "start_ms" <*> o .: "mark_ms" <*> o .: "settle_ms"
+            <*> o .: "end_ms"
+  let fields=["owner","arrival_ms","delay_ms","quantity","buy","exit"]
+      offer a = do
+        strict a (fields ++ ["quota","mark"])
+        C.Offer <$> a .: "owner" <*> a .: "quota" <*> a .: "arrival_ms" <*> a .: "delay_ms"
+                <*> a .: "quantity" <*> a .: "buy" <*> a .: "mark" <*> a .: "exit"
+      late a = do
+        strict a fields
+        C.Miss <$> a .: "owner" <*> a .: "arrival_ms" <*> a .: "delay_ms"
+               <*> a .: "quantity" <*> a .: "buy" <*> a .: "exit"
+  offers <- o .: "offers" >>= mapM offer
+  missed <- o .: "late" >>= late
+  comparison <- reason (C.tape horizon offers missed >>= C.compareOffers)
+  let details l=object ["filled" .= C.quantity l,"short" .= C.missed l,"fees" .= C.charged l,
+                        "pnl" .= C.profit l,"at_mark" .= C.markChange l,"late" .= C.missedDeadline l,
+                        "late_estimate" .= C.estimate l]
+  pure (object ["owners" .= C.columns comparison,"runs" .= fmap C.profile (C.cases comparison),
+                "by_owner" .= C.contributions comparison,"nav" .= fmap C.checkpoints (C.cases comparison),
+                "legs" .= fmap (fmap details . C.owners) (C.cases comparison),
+                "automatic_reallocation" .= False,"basis" .= String "fixed_offers","trade" .= False])
