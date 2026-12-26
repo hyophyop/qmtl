@@ -1,4 +1,6 @@
 import sqlite3
+import json
+from pathlib import Path
 
 import pytest
 
@@ -339,3 +341,26 @@ def test_reject_unknown_rule_and_refresh_after_gap(kernel_path):
         rows = reference(kernel, config(), events)
     assert [rows[n]["reason"] for n in [4, 6, 8]] == ["gap", "gap", "stale_quote"]
     assert rows[-1]["result"] == "consumed"
+
+
+def test_sealed_failure_scope():
+    host = json.loads(Path("verification/m5-host.json").read_text())
+    local = json.loads(Path("verification/m5-process.json").read_text())
+    data, expected = case("dispatch_recovery")
+    assert [local["waiting"][k]["reason"] for k in data["changes"]] == expected["declined"]
+    assert [v["interruption"] for v in local["process"]] == data["interruptions"]
+    assert host["host"][0] != host["sender"][0]
+    assert host["control"] == "recovery_required"
+    assert host["same_request_duplicate"] and host["old_epoch"] == "ownership_lost"
+    after = host["after_loss"]
+    assert after["digest"] == host["before_loss"]["digest"]
+    assert after["epoch"] == host["before_loss"]["epoch"] + 1
+    assert after["pending"] == [host["before_loss"]["order"]]
+    for key, value in expected["after_loss"].items():
+        assert after[key] == value
+    for entry in local["process"]:
+        assert entry["consumption"] == host["before_loss"]
+        assert entry["resends"] == 0
+        assert entry["restored"]["pending"] == after["pending"]
+        assert entry["elapsed_ns"] == sorted(entry["elapsed_ns"])
+    assert host["elapsed_ns"] == sorted(host["elapsed_ns"])

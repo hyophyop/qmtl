@@ -34,6 +34,9 @@ def main():
         execute("docker", "build", "-t", image, context)
         try:
             execute(sys.executable, "-m", "scripts.guest_trial", image, tools)
+            # Access the same installed kernel as the SDK rehearsals.
+            env.pop("PYTHONPATH", None)
+            execute(tools / "python", "-m", "scripts.host_loss", "--image", image)
         finally:
             execute("docker", "image", "rm", image)
 
