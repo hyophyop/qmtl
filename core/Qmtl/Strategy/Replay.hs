@@ -2,7 +2,7 @@
 -- | A recording-only interpreter. No credential, IO handle or transport is
 -- accessible to the program. Reservations and notices share one owner.
 module Qmtl.Strategy.Replay
-  ( Config(..), Replay, Frame(..), Report(..), launch, apply, run
+  ( Config(..), Replay, Frame(..), Report(..), launch, launchFor, apply, applyWith, run
   , view, ledger, inventory, slot
   ) where
 
@@ -18,6 +18,7 @@ import Qmtl.Execution.Planner
 import Qmtl.Strategy.Definition
 import Qmtl.Strategy.Input
 import Qmtl.Strategy.State
+import qualified Qmtl.Strategy.Features as F
 import qualified Qmtl.Stream as Q
 
 data Config = Config
@@ -52,7 +53,10 @@ slot :: Replay -> Maybe Order
 slot r = currentOrder r >>= (\k -> order k (book r))
 
 launch :: Evaluation -> Program -> Config -> [Candle] -> Either Text Replay
-launch evaluation program config history = do
+launch = launchFor "instance"
+
+launchFor :: Text -> Evaluation -> Program -> Config -> [Candle] -> Either Text Replay
+launchFor name evaluation program config history = do
   let begin = cut config
   _ <- bounded (policyEnd config)
   unless (all (\n -> n<=9223372036854775807)
@@ -63,7 +67,7 @@ launch evaluation program config history = do
         Target x _ _ -> x
         Quotes x _ _ _ _ _ _ _ -> x
         Cross x _ _ _ _ _ -> x
-  scopeKey <- scope "recording" "instance" "simulated" market
+  scopeKey <- scope "recording" name "simulated" market
   a <- account "simulated" (riskLimit config)
   pure (Replay scopeKey config s a Nothing (firstOrder config))
 
@@ -115,8 +119,8 @@ send proposal r = case proposal of
           proof = Evidence now now gen True fresh True (Just Process) Process True
       in consume policy proof (version acc) cmd acc
 
-step :: Bool -> Datum -> Replay -> Either Text (Replay,[Frame])
-step synthetic e original = do
+step :: F.Values -> Bool -> Datum -> Replay -> Either Text (Replay,[Frame])
+step values synthetic e original = do
   s <- tick (time e) (state original)
   let r = original {state=s}
   case message e of
@@ -137,7 +141,7 @@ step synthetic e original = do
     _ -> judge r
   where
     judge r = do
-      (next,output) <- advance (inventory r) e (state r)
+      (next,output) <- advanceWith values (inventory r) e (state r)
       finish r {state=next} output
     finish r output = do
       let a = book r
@@ -157,13 +161,16 @@ step synthetic e original = do
       pure (next,[row])
 
 apply :: Replay -> Datum -> Either Text (Replay,[Frame])
-apply r e = case due e (state r) of
-  Nothing -> step False e r
+apply = applyWith F.local
+
+applyWith :: F.Values -> Replay -> Datum -> Either Text (Replay,[Frame])
+applyWith values r e = case due e (state r) of
+  Nothing -> step values False e r
   Just (n,t) -> do
     when (t<clock (state r)) (Left "recovery_required")
     triggered <- stamp t t t >>= (\when' -> datum when' (Alarm n))
-    (before,expired) <- step True triggered r
-    (after,rows) <- step False e before
+    (before,expired) <- step F.local True triggered r
+    (after,rows) <- step values False e before
     pure (after,expired++rows)
 
 run :: Replay -> [Datum] -> Either Text (Replay,[Frame])

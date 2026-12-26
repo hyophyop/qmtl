@@ -3,7 +3,7 @@
 -- only after the ledger proves that both inventory and leaves have advanced.
 module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
-  , start, advance, tick, expiry, activeQuotes, positions, latest, clock, due
+  , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
   , signalPosition, barVersions
   ) where
 
@@ -15,6 +15,7 @@ import Qmtl.Plan (difference)
 import qualified Qmtl.Stream as Q
 import Qmtl.Strategy.Definition
 import Qmtl.Strategy.Input
+import qualified Qmtl.Strategy.Features as F
 
 data Evaluation = Reference | Incremental deriving (Eq,Show)
 data Extent = Full | Partial deriving (Eq,Show)
@@ -35,6 +36,7 @@ data DecisionState = State
   , seen :: !(M.Map (Text,Natural) Q.Quote)
   , lastSequence :: !(M.Map Text (Q.Source,Natural))
   , history :: !Window, cached :: !(Maybe (Integer,Either Integer Integer))
+  , computations :: !F.Counts
   , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
   } deriving (Eq,Show)
 
@@ -43,7 +45,7 @@ start kind p cut bars = do
   _ <- bounded cut
   initial <- makeWindow cut bars
   unless (null bars || length (marketNames p)==1) (Left "unsupported_alignment")
-  pure (State p kind cut M.empty M.empty M.empty initial Nothing Nothing Nothing)
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty Nothing Nothing)
 
 clock :: DecisionState -> Integer
 clock = current
@@ -78,29 +80,49 @@ due event s = do
   let t = applied (time event)
   if end<t || (end==t && message event==Restore) then Just x else Nothing
 
-range :: DecisionState -> (DecisionState, Either Integer Integer)
-range s
-  | mode s==Incremental, Just (at,x)<-cached s, bucket==at = (s,x)
-  | otherwise = let x = widthAt (current s) (history s)
-                in (s {cached=Just (bucket,x)},x)
-  where bucket = current s `div` 60000
+produced :: DecisionState -> F.Counts
+produced = computations
 
-judge :: Natural -> DecisionState -> Either Text (DecisionState,Step)
-judge owned s = case decision (program s) of
+hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
+hot at s
+  | mode s==Incremental, Just (key,x)<-cached s, at `div` 60000==key = Just x
+  | otherwise = Nothing
+
+-- Optional pre-production for an authorized peer. A missing or late trigger
+-- remains the consumer's own decision. Its order and inventory never move.
+supply :: Bool -> Bool -> Datum -> DecisionState -> Either Text (F.Values,F.Counts)
+supply priceShared rangeShared e s = case (message e,decision (program s)) of
+  (Price m q,Quotes x ports _ _ _ _ _ _) | m==x -> do
+    let at = applied (time e)
+        price = if priceShared then Just (ports,q) else Nothing
+        bars = if rangeShared && hot at s==Nothing then Just (at,history s) else Nothing
+    F.provide price bars
+  _ -> pure (F.local,mempty)
+
+range :: F.Values -> DecisionState -> Either Text (DecisionState,Either Integer Integer)
+range values s = case hot (current s) s of
+  Just x -> pure (s,x)
+  Nothing -> do
+    (x,work) <- F.widthFor values (current s) (history s)
+    let bucket = current s `div` 60000
+    pure (s {cached=Just (bucket,x),computations=computations s<>work},x)
+
+judge :: F.Values -> Natural -> DecisionState -> Either Text (DecisionState,Step)
+judge values owned s = case decision (program s) of
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
     case latest x s of
       Nothing -> unavailable "quote" Nothing
       Just (_,q) -> do
-        raw <- bounded (difference ports q)
+        (raw,work) <- F.spreadFor values ports q
         edge <- case (registered,signal s) of
           (Nothing,_) -> pure (Just raw)
           (Just (Registration _ _ expr), Just (SignalRow _ value end _))
             | current s<end -> Just <$> evaluate raw value expr
           _ -> pure Nothing
-        let (next,window) = range s
+        (next,window) <- range values s {computations=computations s<>work}
         case (edge,window) of
-          (Nothing,_) -> unavailable "signal" Nothing
+          (Nothing,_) -> pure (next,Judged (Unavailable "signal" Nothing) Nothing Nothing)
           (_,Left missing) -> pure (next,Judged (Unavailable "closed.minute" (Just missing)) edge Nothing)
           (Just ticks',Right width) -> do
             _ <- bounded width
@@ -127,7 +149,10 @@ tick t s
   | otherwise = Right s {current=applied t}
 
 advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
-advance owned event original = do
+advance = advanceWith F.local
+
+advanceWith :: F.Values -> Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
+advanceWith values owned event original = do
   when (at < current original) (Left "invalid_time")
   case message event of
     Price market q -> do
@@ -153,11 +178,11 @@ advance owned event original = do
               if at>=end
                 then pure (next {timer=Nothing,books=M.delete market (books next)},
                            Judged (Unavailable "stale_quote" Nothing) Nothing Nothing)
-                else judge owned next {timer=Just (seqNo,end)}
-            _ -> judge owned next
+                else judge values owned next {timer=Just (seqNo,end)}
+            _ -> judge values owned next
     Trade market _ _ _ _ -> do
       inScope market
-      if OnFill `elem` triggers p then judge owned s else skip "no_trigger"
+      if OnFill `elem` triggers p then judge values owned s else skip "no_trigger"
     CancelledAt _ _ -> skip "no_trigger"
     Alarm ident -> case (timer s,decision p) of
       (Just (n,end),Quotes x _ _ _ _ _ _ _) | ident==n && at>=end ->
