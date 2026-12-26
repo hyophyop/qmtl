@@ -6,7 +6,7 @@ import secrets
 import sqlite3
 import time
 
-from .admission import Admit
+from .admission import Admit, Read
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
 from .permissions import Access, admitted, require_current
@@ -46,13 +46,21 @@ def capability_report(owner: str, present: dict[str, bool]) -> dict:
 
 
 class Gateway:
-    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, admit: Admit):
+    def __init__(
+        self,
+        settings: Settings,
+        db: sqlite3.Connection,
+        kernel: Kernel,
+        admit: Admit,
+        confirm: Read | None = None,
+    ):
         self.settings = settings
         self.db = db
         self.kernel = kernel
         self.admit = admit
         self.pause: str | None = None
         self.dag = settings.channel("dag")
+        self.confirm = confirm
         self.world = settings.channel("world")
         db.executescript(DDL)
         self.receipts = Receipts(db, settings.project)
@@ -280,6 +288,7 @@ class Gateway:
                         dag=decode(row.dag),
                     ),
                     operation=operation,
+                    confirm=self.confirm,
                 )
             elif paper:
                 owner_matches = (

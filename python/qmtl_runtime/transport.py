@@ -256,12 +256,12 @@ class Channel:
                     **({"X-Qmtl-Artifact": self.artifact} if self.artifact else {}),
                 },
             )
-            reply = connection.getresponse()
-            raw = reply.read(LIMIT + 1)
-            # Bounded HTTPResponse.read can return a prefix at EOF and leave
-            # bytes outstanding even when the prefix is valid JSON.
-            if len(raw) <= LIMIT and reply.length:
-                raise Failure("connection_failed", stage="transport")
+            with connection.getresponse() as reply:
+                raw = reply.read(LIMIT + 1)
+                # Bounded HTTPResponse.read can return a prefix at EOF and leave
+                # bytes outstanding even when the prefix is valid JSON.
+                if len(raw) <= LIMIT and reply.length:
+                    raise Failure("connection_failed", stage="transport")
             response = fields(decode(raw), {"ok"}, {"value", "error", "stage", "next", "context"})
             if response["ok"] is False:
                 raise Failure(

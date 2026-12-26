@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import sqlite3
 from typing import NamedTuple
 
+from .admission import Read
 from .config import Settings
 from .forecast_history import Admission, History, Inconsistent, Observation, Refusal, evaluate, restore
 from .kernel import Kernel
@@ -54,6 +55,7 @@ def recover_or_run(
     submission: dict,
     *,
     operation: str,
+    confirm: Read | None = None,
 ) -> dict:
     """Pin what the gateway actually observed before exposing a result.
 
@@ -68,7 +70,7 @@ def recover_or_run(
         # Bind the short request to the exact submission and outcome that
         # crossed this boundary. It never carries instructions to recompute.
         identity = {k: submission[k] for k in ("run", "world", "subject")}
-        report = dag.call(
+        report = (confirm or dag.call)(
             dict(op="study", operation="confirm", expected=known, **identity, **proof)
         )
         # The stored digest covers the full public result, including the reference.

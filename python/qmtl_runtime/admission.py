@@ -1,4 +1,4 @@
-"""A sequential service owner may reuse its loopback socket, never a decision."""
+"""Single-owner loopback readers. Reuse the socket and check every new message."""
 
 from __future__ import annotations
 
@@ -9,22 +9,23 @@ import select
 from .transport import Channel, Failure
 
 Admit = Callable[[str, str, str], dict]
+Read = Callable[[dict], dict]
 
 
 @contextmanager
-def admissions(world: Channel) -> Iterator[Admit]:
-    connection = world.address.connect(world.timeout, world.trust)
+def reads(channel: Channel) -> Iterator[Read]:
+    if channel.address.scheme != "http":
+        yield channel.call
+        return
+    connection = channel.address.connect(channel.timeout, channel.trust)
 
-    def check(subject: str, scope: str, action: str) -> dict:
-        body = dict(op="admit", subject=subject, world=scope, action=action)
-        if world.address.scheme != "http":
-            return world.call(body)
+    def check(body: dict) -> dict:
         try:
             # EOF or unsolicited bytes on an idle link. Reconnect before sending.
             sock = connection.sock
             if sock is not None and select.select([sock], [], [], 0)[0]:
                 connection.close()
-            return world.exchange(connection, body)
+            return channel.exchange(connection, body)
         except (OSError, ValueError) as exc:
             connection.close()
             raise Failure("connection_failed", stage="transport") from exc
@@ -37,3 +38,13 @@ def admissions(world: Channel) -> Iterator[Admit]:
         yield check
     finally:
         connection.close()
+
+
+@contextmanager
+def admissions(world: Channel) -> Iterator[Admit]:
+    with reads(world) as send:
+
+        def check(subject: str, scope: str, action: str) -> dict:
+            return send(dict(op="admit", subject=subject, world=scope, action=action))
+
+        yield check

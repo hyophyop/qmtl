@@ -13,7 +13,7 @@ import signal
 import sqlite3
 import sys
 
-from .admission import admissions
+from .admission import admissions, reads
 from .artifact import artifact
 from .config import Settings
 from .events import Events
@@ -29,10 +29,15 @@ from .world import World
 @contextmanager
 def application(settings: Settings, db: sqlite3.Connection, kernel: Kernel):
     match settings.role:
-        case "gateway" | "dag":
-            owner = Gateway if settings.role == "gateway" else Runs
+        case "gateway":
+            with (
+                admissions(settings.channel("world")) as admit,
+                reads(settings.channel("dag")) as confirm,
+            ):
+                yield Gateway(settings, db, kernel, admit, confirm)
+        case "dag":
             with admissions(settings.channel("world")) as admit:
-                yield owner(settings, db, kernel, admit)
+                yield Runs(settings, db, kernel, admit)
         case "events":
             yield Events(settings, db, kernel)
         case "world":
@@ -45,7 +50,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
     class Handler(BaseHTTPRequestHandler):
         retain = False
         omitted: int | None = 0
-        disable_nagle_algorithm = settings.role == "world"
+        disable_nagle_algorithm = settings.role in ("world", "dag")
 
         def handle(self):
             # Each admitted message returns to the selector. An idle reader
@@ -103,6 +108,12 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             )
             if settings.role != "gateway" and self._one_header("X-Qmtl-Artifact") != settings.artifact:
                 raise Failure("configuration_mismatch", stage="artifact")
+            can_reuse = (settings.role == "world" and op == "admit") or (
+                settings.role == "dag" and op == "study" and body.get("operation") == "confirm"
+            )
+            pool = self.server if isinstance(self.server, ReaderServer) else None
+            if pool and pool.reused and not can_reuse:
+                raise Failure("invalid_input", stage="http")
             if op == "health":
                 return {
                     **settings.identity(),
@@ -136,11 +147,11 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 return {"armed": True}
             result = owner.handle(peer, body, admin)
             if (
-                op == "admit"
-                and isinstance(self.server, WorldServer)
+                pool
+                and can_reuse
                 and self.request_version == "HTTP/1.1"
                 and not self.headers.get_all("Connection")
-                and self.server.has_room()
+                and pool.has_room()
             ):
                 self.protocol_version = "HTTP/1.1"
             if loss is not None:
@@ -197,20 +208,23 @@ class Server(HTTPServer):
         print("request processing failed", file=sys.stderr, flush=True)
 
 
-class WorldServer(Server):
-    """Keep up to two idle readers without blocking the next owner or operator."""
+class ReaderServer(Server):
+    """Return to the selector between messages for owner ticks and other clients."""
 
-    def __init__(self, address, handler):
+    def __init__(self, address, handler, *, role: str):
+        self.limit = {"world": 2, "dag": 1}[role]
+        self.reused = False
         self.idle = {}
         super().__init__(address, handler)
 
     def has_room(self) -> bool:
-        return len(self.idle) < 2
+        return len(self.idle) < self.limit
 
     def handle_request(self):
         ready, _, _ = select.select([self.socket, *self.idle], [], [], self.timeout)
         for source in ready:
-            if source is self.socket:
+            self.reused = source is not self.socket
+            if not self.reused:
                 try:
                     request, peer = self.get_request()
                 except OSError:
@@ -234,6 +248,13 @@ class WorldServer(Server):
         super().server_close()
 
 
+def listener(settings: Settings, handler) -> Server:
+    endpoint = (settings.bind.host, settings.bind.port)
+    if not settings.tls and settings.role in ("world", "dag"):
+        return ReaderServer(endpoint, handler, role=settings.role)
+    return Server(endpoint, handler)
+
+
 def serve(settings: Settings):
     stopped = False
     settings = replace(settings, artifact=artifact(settings.kernel))
@@ -245,14 +266,11 @@ def serve(settings: Settings):
 
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
-    server_type = WorldServer if settings.role == "world" else Server
     with (
         journal(settings) as db,
         Kernel(settings.kernel) as kernel,
         application(settings, db, kernel) as handler,
-        server_type(
-            (settings.bind.host, settings.bind.port), request_handler(settings, handler, kernel)
-        ) as server,
+        listener(settings, request_handler(settings, handler, kernel)) as server,
     ):
         server.tls = tls
         server.timeout = 0.015
