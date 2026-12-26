@@ -17,4 +17,4 @@ cabal build exe:qmtl-kernel
   cargo package --offline --locked --allow-dirty --no-verify
 )
 uv run --locked python scripts/build_research_wheel.py --out "$scratch/artifacts"
-uv run --locked python -m scripts.sdk_conformance "$scratch" "$@"
+uv run --locked python -m scripts.installed_checks "$scratch" "$@"
