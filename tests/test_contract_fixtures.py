@@ -946,6 +946,27 @@ def test_confirmation_depends_on_the_responsible_owner():
         assert check[owner]["points"] == [len(quotes) * count for count in results]
 
 
+def test_later_study_saves_cannot_replace_prior_evidence():
+    data, expected = case("study_append")
+    series, _ = case(data["source"])
+    n = len(data["steps"])
+    assert expected["states"] == ["recovery_required"] + ["complete"] * (n - 1)
+    previous = series["fit"]["quotes"]
+    assert data["point"] in [q[0] for q in previous]
+    for size, stage in enumerate(data["stages"], 2):
+        want = expected[stage]
+        assert want["receipts"] == [size] * n
+        assert want["confirmations"] == [size - 1] + [size] * (n - 1)
+        quote = series[stage]["quote"]
+        assert quote[0] == previous[-1][0] + 1
+        # A failed Gateway confirmation leaves the DAG owner's new rows intact.
+        for owner, committed in (("dag", 0), ("gateway", 1)):
+            assert want[owner]["results"] == [size - 1 + committed] + [size] * (n - 1)
+            points = len(previous)
+            assert want[owner]["points"] == [points + committed] + [points + 1] * (n - 1)
+        previous = [*previous, quote]
+
+
 def test_only_a_matching_receipt_can_start_a_run():
     data, want = case("receipt_confirmation")
     dags, service = case(data["source"])

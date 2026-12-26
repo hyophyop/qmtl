@@ -41,6 +41,8 @@ Concept ID: `CONTRACT-FORECAST-REPLAY`
 
 [부분 반영 대조](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/confirmation_failures.json)에서 영수증을 받은 뒤에도 DAG 관리자가 실행 결과와 원천 검증 기록을 함께 확정하고 Gateway가 같은 제출과 결과를 확인한 경우에만 완료를 표시한다. 쓰기 오류가 없어도 기록이 빠지거나 달라지면 해당 소유자는 변경을 되돌리고 `recovery_required`로 보류한다. Gateway의 확인만 실패했다면 이미 확정한 DAG 결과는 보존한다. 같은 영수증으로 재개해 그 결과를 다시 확인한다. 조회와 추적에서도 양쪽 기록과 앞선 단계의 원천을 검증한다.
 
+[후속 결과의 저장](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/study_append.json)은 이미 확정한 근거를 변경할 권한을 주지 않는다. 예측·평가를 추가할 때 DAG 관리자는 이전 원천 검증 기록과 부모 결과를, Gateway는 이전 결과의 확인 기록을 보존한다. 저장 중 이전 근거를 잃거나 값이 바뀌면 그 소유자의 새 쓰기 전체를 취소한다. 접수 영수증은 유지하고 결과·참조를 공개하지 않으며 `research_journal` 단계의 `recovery_required`를 반환한다. Gateway의 확인만 실패했다면 DAG 관리자가 확정한 새 결과도 유지한다. 복구 후 같은 ID로 재개·반복·조회하고 다시 열어도 기존 계보와 결과가 같아야 한다.
+
 ## 학습과 판단의 시간 경계
 
 표본의 `ir`은 1이다. 호가의 열은 순번, 사건·수신·적용 시각(ms), 매수·매도 가격(정수 틱)이다. 순번과 가격은 양수이고 매도 가격은 매수 가격보다 높다. 세 시각은 순서대로 같거나 늦어져야 한다. 학습 이력은 2~256건으로, 순번은 연속이고 사건 간격은 50ms다. 수신·적용 순서는 역전되지 않는다. 시장·시계열은 이름으로, 판본은 양의 정수로 구별한다.

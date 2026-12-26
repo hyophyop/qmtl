@@ -1,0 +1,32 @@
+{
+  "concepts": ["CONTRACT-FORECAST-REPLAY", "SEM-IMMUTABLE-ARTIFACT", "CAP-INFERENCE"],
+  "input": {
+    "source": "forecast",
+    "stages": ["forecast", "grade"],
+    "point": 6,
+    "faults": {
+      "dag": ["lose_prior_point", "change_prior_point", "lose_parent", "change_parent"],
+      "gateway": ["lose_prior_confirmation", "change_prior_confirmation"]
+    },
+    "steps": ["failed", "resume", "repeat", "lookup", "reopen"]
+  },
+  "expected": {
+    "states": ["recovery_required", "complete", "complete", "complete", "complete"],
+    "held_stage": "research_journal",
+    "previous_unchanged": true,
+    "other_revision": "complete",
+    "orders": 0,
+    "forecast": {
+      "receipts": [2,2,2,2,2],
+      "confirmations": [1,2,2,2,2],
+      "dag": {"results": [1,2,2,2,2], "points": [10,11,11,11,11]},
+      "gateway": {"results": [2,2,2,2,2], "points": [11,11,11,11,11]}
+    },
+    "grade": {
+      "receipts": [3,3,3,3,3],
+      "confirmations": [2,3,3,3,3],
+      "dag": {"results": [2,3,3,3,3], "points": [11,12,12,12,12]},
+      "gateway": {"results": [3,3,3,3,3], "points": [12,12,12,12,12]}
+    }
+  }
+}
