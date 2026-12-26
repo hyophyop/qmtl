@@ -225,32 +225,34 @@ def _read(raw: bytes) -> dict:
         raise Failure("recovery_required", stage="campaign_journal") from None
 
 
-def initialize(db: sqlite3.Connection):
-    db.executescript(DDL)
+def initialize(db: sqlite3.Connection, *, create_index: bool):
+    # Keep DDL, validated target snapshots and the journal version in the caller's
+    # transaction. executescript would implicitly commit the version first.
+    for statement in DDL.strip().rstrip(";").split(";"):
+        db.execute(statement)
     tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
     targets, stops = "operator_targets" not in tables, "stop_members" not in tables
+    retained(not targets or create_index)
     if not (targets or stops):
         return
-    # Migrate an earlier journal once from the original target snapshots.
-    # Never patch missing rows in an existing index on restart.
-    with db:
-        db.execute("begin")
-        if stops:
-            db.execute("""create table stop_members(
-                seq integer primary key,run text not null references campaigns(run),
-                cause text not null references campaign_receipts(id),seal text not null,
-                unique(run,cause))""")
-            db.execute("create index stop_members_by_cause on stop_members(cause)")
-        if targets:
-            db.execute("""create table operator_targets(
-                run text not null references campaigns(run),
-                cause text not null references campaign_receipts(id),seal text not null,
-                primary key(cause,run))""")
-            db.execute("create index operator_targets_by_run on operator_targets(run)")
-        for key, body, outcome in db.execute(
-            "select id,body,outcome from campaign_receipts order by rowid"
-        ):
-            Operation.parse(key, _read(body), _read(outcome)).index(db, targets, stops)
+    if stops:
+        db.execute("""create table stop_members(
+            seq integer primary key,run text not null references campaigns(run),
+            cause text not null references campaign_receipts(id),seal text not null,
+            unique(run,cause))""")
+        db.execute("create index stop_members_by_cause on stop_members(cause)")
+    if targets:
+        db.execute("""create table operator_targets(
+            run text not null references campaigns(run),
+            cause text not null references campaign_receipts(id),seal text not null,
+            primary key(cause,run))""")
+        db.execute("create index operator_targets_by_run on operator_targets(run)")
+    for key, body, outcome in db.execute("select id,body,outcome from campaign_receipts order by rowid"):
+        operation = Operation.parse(key, _read(body), _read(outcome))
+        operation.index(db, targets, stops)
+        operation.verify(db)
+    for (run,) in db.execute("select run from campaigns"):
+        stop_groups(db, require(db, run))
 
 
 def receipt(db: sqlite3.Connection, key: str, request: dict) -> dict | None:

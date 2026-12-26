@@ -77,7 +77,6 @@ class CampaignAuthority:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, grant):
         self.settings, self.db, self.kernel, self.grant = settings, db, kernel, grant
         self.instance = secrets.token_hex(16)
-        store.initialize(db)
 
     def _epoch(self, worker: str) -> str:
         return fingerprint([self.instance, worker])

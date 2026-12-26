@@ -641,3 +641,36 @@ def test_operator_commit_recovery_and_secondary_membership(tmp_path, kernel_path
         assert (
             len(validate(call(query(b, "resume")))["orders"]) == 1 + expected["new_orders_on_retry"]
         )
+
+
+def test_migration_keeps_old_version_on_incomplete_receipt_scope(tmp_path, kernel_path):
+    from types import SimpleNamespace
+    from qmtl_runtime.journal import journal
+    from scripts.dispatch_cases import case
+
+    source, expected = case("operator_upgrade")
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        own = call(submission("old"))
+        act(owner, review(own, "stop", "first", scope="strategy"))
+        both = review(call(query(own)), "stop", "again", scope="account")
+        act(owner, both)
+
+    root = tmp_path / "world"
+    with closing(sqlite3.connect(root / "state.sqlite")) as db, db:
+        db.execute("drop table operator_targets")
+        db.execute("update identity set schema_no=?", (source["schema"],))
+        project = db.execute("select project from identity").fetchone()[0]
+        original = db.execute("select * from stop_members where cause='again'").fetchone()
+        db.execute("delete from stop_members where cause='again'")
+    settings = SimpleNamespace(role="world", root=root, project=project)
+    with pytest.raises(Failure, match="recovery_required"), journal(settings):
+        pytest.fail("opened a partially indexed journal")
+    with closing(sqlite3.connect(root / "state.sqlite")) as db, db:
+        assert db.execute("select schema_no from identity").fetchone()[0] == expected["on_error"]
+        assert not db.execute("select 1 from sqlite_master where name='operator_targets'").fetchone()
+        db.execute("insert into stop_members values(?,?,?,?)", original)
+    for _ in range(2):
+        with journal(settings) as db:
+            assert db.execute("select schema_no from identity").fetchone()[0] == expected["final"][0]
+            assert db.execute("select count(*) from operator_targets").fetchone()[0] == 2
