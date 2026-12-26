@@ -1,4 +1,4 @@
-use crate::Dag;
+use crate::{Dag, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -8,8 +8,6 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
-
-const LIMIT: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
@@ -196,7 +194,7 @@ fn response(data: &[u8]) -> Result<Value> {
     if data.len() as u64 > LIMIT {
         return Err(Failure::broken());
     }
-    let mut obj: Value = serde_json::from_slice(data).map_err(|_| Failure::broken())?;
+    let mut obj = decode_message(data).map_err(|_| Failure::broken())?;
     match obj["ok"].as_bool() {
         Some(true) if obj["value"].is_object() => Ok(obj["value"].take()),
         Some(false) => Err(serde_json::from_value(obj).map_err(|_| Failure::broken())?),
@@ -269,7 +267,7 @@ pub struct Run {
 }
 
 impl Run {
-    fn parse(data: Value, reference: Reference<'_>, project: &str) -> Result<Self> {
+    fn parse(data: Value, reference: Reference<'_>, project: &str, lookup: bool) -> Result<Self> {
         let receipt = &data["receipt"];
         let progress = &data["progress"];
         let request = Id::parse(receipt["request_id"].as_str().ok_or_else(Failure::broken)?)?;
@@ -278,7 +276,15 @@ impl Run {
             Reference::Request(x) => &request == x,
             Reference::Run(x) => &run == x,
         };
+        let grant = &data["grant"];
+        let action = receipt["action"].as_str().ok_or_else(Failure::broken)?;
         if !matches
+            || !matches!(action, "publish" | "analyze")
+            || grant["domain"] != "research_data"
+            || grant["world"] != "research"
+            || grant["action"] != if lookup { "lookup" } else { action }
+            || grant["read"] != true
+            || grant["version"].as_u64().is_none_or(|v| v == 0)
             || receipt["project"] != project
             || receipt["accepted"] != true
             || receipt["world"] != "research"
@@ -375,7 +381,9 @@ impl AsyncSession {
             }
         }
         let bytes = std::fs::read(path).map_err(|_| Failure::settings())?;
-        let target = serde_json::from_slice(&bytes).map_err(|_| Failure::settings())?;
+        let target =
+            serde_json::from_value(decode_message(&bytes).map_err(|_| Failure::settings())?)
+                .map_err(|_| Failure::settings())?;
         Self::open(target, Mode::Distributed, None).await
     }
     pub fn mode(&self) -> Mode {
@@ -419,13 +427,26 @@ impl AsyncSession {
         let value = self
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;
-        Run::parse(value, Reference::Request(id), self.project())
+        if value["receipt"]["world"] != world {
+            return Err(Failure::broken());
+        }
+        Run::parse(value, Reference::Request(id), self.project(), false)
     }
     pub async fn lookup(&self, by: Reference<'_>) -> Result<Run> {
-        Run::parse(self.message(&by.wire("lookup")).await?, by, self.project())
+        Run::parse(
+            self.message(&by.wire("lookup")).await?,
+            by,
+            self.project(),
+            true,
+        )
     }
     pub async fn resume(&self, by: Reference<'_>) -> Result<Run> {
-        Run::parse(self.message(&by.wire("resume")).await?, by, self.project())
+        Run::parse(
+            self.message(&by.wire("resume")).await?,
+            by,
+            self.project(),
+            false,
+        )
     }
     pub async fn wait(&self, id: &Id, timeout: Duration) -> Result<Run> {
         let start = tokio::time::Instant::now();
@@ -501,5 +522,33 @@ impl Session {
     }
     pub fn close(self) -> Result<()> {
         self.runtime.block_on(self.client.close())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bind_run_and_current_grant() {
+        let good = json!({"receipt":{"accepted":true,"world":"research","project":"p","request_id":"q","run":"r","action":"analyze"},
+            "grant":{"read":true,"version":2,"trade":false,"world":"research","domain":"research_data","action":"lookup"},
+            "progress":{"complete":true,"state":"complete"}});
+        let id = Id::parse("r").unwrap();
+        let accept = |v| Run::parse(v, Reference::Run(&id), "p", true);
+        assert!(accept(good.clone()).is_ok());
+        for (group, key, value) in [
+            ("receipt", "project", json!("other")),
+            ("receipt", "run", json!("other")),
+            ("grant", "domain", json!("other")),
+            ("grant", "trade", json!(true)),
+            ("grant", "read", json!(false)),
+            ("grant", "version", json!(false)),
+            ("grant", "action", json!("analyze")),
+            ("progress", "state", json!("gap")),
+        ] {
+            let mut wrong = good.clone();
+            wrong[group][key] = value;
+            assert!(accept(wrong).is_err());
+        }
     }
 }

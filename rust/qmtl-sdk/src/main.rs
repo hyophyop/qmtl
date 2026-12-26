@@ -1,6 +1,6 @@
 //! Command-line adapter around the public Rust declarations and HTTP client.
 #![forbid(unsafe_code)]
-use qmtl::{AsyncSession, Dag, Failure, Feed, Field, Id, Reference, State, Tags};
+use qmtl::{AsyncSession, Dag, Failure, Feed, Field, Id, Reference, State, Tags, decode_message};
 use serde_json::{Value, json};
 use std::{
     env,
@@ -139,9 +139,9 @@ async fn command(client: &AsyncSession, action: &str, mut msg: Value) -> Result<
         "client" => {
             for input in io::stdin().lock().lines() {
                 let raw = input.map_err(|_| Failure::invalid())?;
-                let result = match serde_json::from_str::<Value>(&raw) {
-                    Ok(value) if raw.len() <= 2 * 1024 * 1024 => call(client, &value).await,
-                    _ => Err(Failure::invalid()),
+                let result = match decode_message(raw.as_bytes()) {
+                    Ok(value) => call(client, &value).await,
+                    Err(error) => Err(error),
                 };
                 print_result(result).map_err(|_| Failure::invalid())?;
             }
@@ -191,9 +191,7 @@ async fn execute() -> Result<u8> {
             "--id" => msg["request_id"] = Value::String(value),
             "--run" => msg["run"] = Value::String(value),
             "--dag" => {
-                msg["dag"] =
-                    serde_json::from_slice(&std::fs::read(value).map_err(|_| Failure::invalid())?)
-                        .map_err(|_| Failure::invalid())?
+                msg["dag"] = decode_message(&std::fs::read(value).map_err(|_| Failure::invalid())?)?
             }
             _ => return Err(Failure::invalid()),
         }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
@@ -83,6 +84,37 @@ def _key(request_id: str | None, run: str | None) -> dict:
     return {"run": identifier(run)} if run is not None else {"request_id": identifier(request_id)}
 
 
+def _validated_run(value: dict, request: dict, project: str) -> dict:
+    """Reject an unrelated receipt or an inconsistent authorization before exposing progress."""
+    try:
+        receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
+        key = "request_id" if "request_id" in request else "run"
+        action = receipt["action"]
+        state, done = identifier(progress["state"]), progress["complete"]
+        identifier(receipt["request_id"])
+        identifier(receipt["run"])
+        valid = (
+            receipt["project"] == project
+            and receipt["accepted"] is True
+            and receipt[key] == request[key]
+            and receipt["world"] == request.get("world", "research") == grant["world"] == "research"
+            and action in ("publish", "analyze")
+            and grant["action"] == ("lookup" if request["op"] == "lookup" else action)
+            and grant["domain"] == "research_data"
+            and grant["trade"] is False
+            and grant["read"] is True
+            and type(grant["version"]) is int
+            and grant["version"] >= 1
+            and type(done) is bool
+            and (state in ("complete", "history_ready") if done else state != "complete")
+        )
+    except (TypeError, KeyError, Failure):
+        valid = False
+    if not valid:
+        raise Failure("invalid_response", stage="gateway")
+    return value
+
+
 class Session:
     def __init__(self, target: Target, owner: subprocess.Popen | None):
         self._target = target
@@ -105,7 +137,12 @@ class Session:
     def connect(cls, profile: str | Path) -> Session:
         path = Path(profile)
         try:
-            if path.is_symlink() or path.stat().st_mode & 0o077:
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.stat().st_size > LIMIT
+                or path.stat().st_mode & 0o077
+            ):
                 raise Failure("invalid_configuration", stage="private_file")
             raw = decode(path.read_bytes())
         except OSError:
@@ -124,7 +161,10 @@ class Session:
         if self._closed:
             raise Failure("session_closed", stage="session")
         try:
-            return self._target.channel.call(body)
+            response = self._target.channel.call(body)
+            if body["op"] in ("submit", "resume", "lookup"):
+                return _validated_run(response, body, self.project)
+            return response
         except Failure as error:
             if error.code == "connection_failed" and body["op"] in ("submit", "resume"):
                 raise Failure("outcome_unknown", stage="gateway", context=_request_ref(body)) from None
@@ -155,6 +195,13 @@ class Session:
         return self._call({"op": "resume", **_key(request_id, run)})
 
     def wait(self, request_id: str, *, timeout: float = 10) -> dict:
+        if (
+            type(timeout) not in (float, int)
+            or timeout < 0
+            or timeout > 2**53
+            or not math.isfinite(timeout)
+        ):
+            raise Failure("invalid_input", stage="timeout")
         deadline = time.monotonic() + timeout
         while True:
             result = self.lookup(request_id)
