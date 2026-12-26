@@ -38,3 +38,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [경계 사례](fixtures/d3_boundaries.json)는 동일 주기·종목의 달력상 종료 목록과 입력 고정 직전의 증거를 제공한다. `max_age_ms`가 `null`이면 기본 정책이다. 수신하지 않은 미래 행은 관측 범위 밖이다. 선택 결과는 종료 시각이며 실패는 해당 행을 제외한 이유다. 상한을 미포함으로 **가정**했을 때 달라질 1부터 시작하는 사례 번호도 미리 적었다. 승인된 상한 포함 규칙은 그대로 유지한다.
 
 [사전 검토 목록](d3-impact.json)은 [명세 변경 실험](../docs/ko/verification/assurance.md)의 비교 분모다. 한국어 정본과 시간 문서의 번역, 예정된 코드와 시험 경로를 포함한 제한된 파일 표본이다. 동일 표본에서 문서 직접 링크와 규칙별 추적 경로 각각의 누락과 과잉을 센다. 검토할 대상에 해당하는 것과 실제 수정할 필요가 있는 것은 구분한다.
+
+## 데이터 DAG 제출
+
+[데이터 DAG](fixtures/data_dag.json)는 [D2 연산](../docs/ko/architecture/sdk.md)을 두 모드에서 같은 본문으로 제출하는 첫 전송 형식이다. `ports`의 각 변형은 분석의 뺄셈에 독립 적용하고 `same_graph`는 원래 분석 정의와 비교한다. `dependencies`는 다른 권한과 서비스가 준비된 경우의 실제 발행·분석 가능 조건이다. 재시도는 같은 ID로 최초 제출, 동일한 정규 요청 재접수, 다른 내용을 순서대로 보낸다. [접수 계약](../docs/ko/contracts/core_loop.md)과 [저장 경계](../docs/ko/architecture/time.md)를 함께 확인한다.

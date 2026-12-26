@@ -12,6 +12,8 @@ The initial public SDKs are **Python and Rust**. The author chooses one. The SDK
 
 **D2 · Initial operations** — Start with versioned built-ins for the [two submissions](../contracts/first_run.md). Both SDKs express sample quote collection and publication, QuestDB storage, a single fixed [TagQuery](computation.md) subscription, integer tick subtraction and the trailing three-event mean in the same IR. Declare tag matching, cardinality, fixed membership, ports, units and window rules. Once three events are available, emit the exact ratio of their sum divided by 3. Display rounding must not affect decisions.
 
+The first wire format uses `ir = 1` in the [data DAG examples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/data_dag.json). Versioned operations connect source and output. Declare each subtraction port once as a name and source field pair. Reordering pairs or tags preserves meaning. Duplicate port names and delayed label inputs are rejected. Mode, authentication and addresses belong to the session outside the DAG.
+
 Exclude arbitrary callbacks from the initial set. In follow-up trials, author one strategy with state, triggers and one registered user operation once per SDK. Compare replay, restart and execution using the same submission. Built-in coverage cannot establish user-function support.
 
 The runtime performs declared storage and publication effects after authorization. If user functions need time, randomness or external state, supply explicit inputs and record values and application positions. Without evidence excluding hidden effects, do not register or reuse a function as pure.
