@@ -444,3 +444,29 @@ def test_membership_windows_are_closed_at_the_recorded_cut() -> None:
     costs = inputs["subscription_cost"]
     for option, extra in [("subscribe", costs["delivery"]+costs["store"]), ("independent", costs["independent"])]:
         assert expected["cost"][option] == [extra, costs["existing"]+extra]
+
+
+def test_account_action_orders_and_coexistence() -> None:
+    data, want = case("account_actions")
+    old, new = data["initial"][2], data["replacement"][2]
+    _, fill, duplicates = data["fill"]
+    assert duplicates == 2 and data["hedge"][2] == fill
+    count = data["runs_per_cell"]
+    for which, limit in data["paths"].items():
+        expected = want[which]
+        assert data["competitor"][2] > limit-old
+        for step in ("at_fill","at_cancel","at_final","end"):
+            used, reserved, available, _ = expected[step]
+            assert used + reserved + available == limit and available >= 0
+        assert expected["at_fill"][0] == fill
+        assert expected["at_fill"][1] == old-fill+(new if which=="overlap" else 0)
+        assert expected["end"][1] == {"hedge":fill,"withdrawn":0}.get(which,new)
+        if which in ("after_final","overlap"):
+            assert (old+new<=limit) is (which=="overlap")
+            assert expected["commands"] == ["O","M","C","R"]
+        else:
+            assert ("H" in expected["commands"]) is (which=="hedge")
+    full = count*sum(len(want[p]["commands"]) for p in data["paths"])
+    assert full == want["all_commands_per_sink"]
+    assert full - count*len(want["withdrawn"]["commands"]) == want["ordinary_commands_per_sink"]
+    assert count == want["justified_hedge_blocks_per_sink"]
