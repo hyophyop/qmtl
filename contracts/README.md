@@ -52,3 +52,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [전략 표본](fixtures/strategy.json)의 정의·트리거와 등록 연산은 [SDK 계약](../docs/ko/architecture/sdk.md)을 따른다. `minimum_5.intents`의 처음 네 결과는 Q41, F8, 중복 F8, Q42다. `orders`는 `updates`의 0부터 시작하는 행 번호다. 각 변형은 같은 B1 선언에서 하나씩 바꾼다. `tie`는 유효기간 100ms인 Q41 한 건에 대한 별도 동시각 사례다. `signal_ticks`는 재고 1과 같은 호가에서 각각 독립적으로 확인한다.
 
 [합성 부하](fixtures/strategy_load.json)는 [재생 시험](../docs/ko/verification/replay.md)의 시간·큐·복구·배치 조건이다. 기한이나 분위수는 측정 결과를 보고 사후에 맞추지 않는다.
+
+## 기록 전용 실행과 철회
+
+[단계별 중단](fixtures/recording_service.json)은 [기록 전용 제출](../docs/ko/contracts/core_loop.md)과 B1의 기본 이력을 사용한다. 각 중단은 독립 실행이며 명령 수는 `simulate`의 영속 기록 수다. 평가의 가정 명령은 제외한다. `mixed_fill`의 두 버전 중 한쪽만 진행된 두 경우에는 신규 수량을 정하지 않는다.

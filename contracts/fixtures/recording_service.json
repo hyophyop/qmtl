@@ -1,0 +1,23 @@
+{
+  "concepts": ["CONTRACT-WORLD-LIFECYCLE","CTRL-LIVE-PROMOTION-GOVERNANCE","SDK-STRATEGY-IR","EXEC-RESERVATION"],
+  "input": {
+    "project": "test", "subject": "writer", "world": "paper", "definition": "B1",
+    "source": "strategy.json", "actions": ["evaluate","simulate"], "placements":["local","worker"],
+    "request_id": "attempt", "retries": ["same","reversed_ports","different_minimum","different_input","different_plan","different_action"],
+    "stops": ["accepted","committed","propagated","first_record","reconciled"],
+    "withdrawal": {"request_id":"halt","delayed_version":1,"version":2},
+    "invalid": [["artifact","other"],["schema",0],["latency","required"],["world","research"],["kind","order"]],
+    "mixed_fill": {"target":8, "columns":["inventory_version","inventory","leaves_version","remaining"],
+      "cuts":[[1,3,1,2],[1,3,2,1],[2,4,1,2],[2,4,2,1]]}
+  },
+  "expected": {
+    "retries": ["same","same","request_conflict","request_conflict","request_conflict","request_conflict"],
+    "stages": ["accepted","committed","propagated","propagated","reconciled"],
+    "commands_at_stop": [0,0,0,1,1],
+    "commands_after_retry": [1,1,1,1,1],
+    "withdrawal": {"stage":"reconciled","allowed":false,"version":2,"extra_commands":0},
+    "invalid": ["artifact_mismatch","unsupported_state_version","unqualified","forbidden","forbidden"],
+    "additional": [3,"mixed_fill","mixed_fill",3],
+    "trading": false
+  }
+}

@@ -50,6 +50,15 @@ Report progress of an activation request using the following evidence.
 
 Revocation can also reach reconciliation. Report current permission, input readiness and support for requested latency independently. Confirm transmission from send records and fills from separate notices.
 
+## Recording-only submissions and withdrawal
+
+[Recording requests](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_service.json) use the same submission API with a separate `paper` world. `evaluate` calculates hypothetical commands from observed history. `simulate` records the commands from those decisions once in a recording adapter. Neither action grants external dispatch. `withdraw` is a new request for a simulation run ID owned by the same subject. It preserves recorded commands and outstanding obligations. The `research` data grant cannot activate a strategy.
+
+- Use the retry key above. Freeze `kind`, the [canonical strategy](../architecture/sdk.md) `strategy`, the ordered `recording`, `placement`, `latency` and `artifact`. Bind the service build selected by `current` at first acceptance. Earlier results remain readable after a build change. An incomplete run cannot issue commands under a different build. A change of history or placement requires a new request.
+- `recording` with `schema=1` contains initial settings, history and ordered events. Relative milliseconds `at` give occurrence, receipt and application in that order. Exclude bars applied after the initial cut from warm-up. `capacity` is additional unit risk available to this run. `inventory` is the opening position. The simulated venue immediately confirms new orders and price amendments. Cancellation waits for separate confirmation against cumulative fills. Timer withdrawal and authority expiry are independent.
+- `local` executes the batch on the prepared core. `worker` transfers the same inputs to an isolated process. Both preserve order and command ownership. Only `exploratory` batches can run here. Hold `required` latency requests as `unqualified` when evidence for the selected path is absent.
+- After Gateway acceptance, WorldService commits a per-target activation or withdrawal revision. The executor applies it, then reconciles input positions, the account ledger and recorded commands. Recovery verifies the stored prefix against the same inputs and applies only its suffix. An activation older than a withdrawal cannot restore permission. Lookup and trace do not advance stages. Show simulation permission, reconciliation and live authority separately.
+
 ## Controls for organizations running multiple strategies
 
 **[D4 · Live approval](../design/README.md)** — The world automates evaluation, simulation and nomination. Initial live use and any expansion beyond an existing approval require explicit operator approval. Research data submissions require no trading approval.

@@ -348,3 +348,20 @@ def test_predeclared_load_and_missing_denominators() -> None:
     rows = sorted(plan["samples"])
     assert rows[0] == want["min_savings_us"]
     assert rows[(len(rows) * a + b - 1) // b - 1] == want["lower_quartile_us"]
+
+
+def test_recording_service_reconciliation_and_fill_cuts() -> None:
+    data, expected = case("recording_service")
+    _, strategy = case("strategy")
+    fills = data["mixed_fill"]
+    assert [
+        fills["target"] - owned - rest if iv == ov else "mixed_fill"
+        for iv, owned, ov, rest in fills["cuts"]
+    ] == expected["additional"]
+    issued = len(strategy["minimum_5"]["commands"])
+    assert expected["commands_at_stop"] == [
+        issued if stage in ("first_record", "reconciled") else 0 for stage in data["stops"]
+    ]
+    assert expected["commands_after_retry"] == [issued] * len(data["stops"])
+    assert data["withdrawal"]["delayed_version"] < expected["withdrawal"]["version"]
+    assert not expected["withdrawal"]["allowed"] and not expected["trading"]
