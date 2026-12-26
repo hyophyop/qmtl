@@ -72,6 +72,24 @@ def normal(n=None):
     return quotes_at("normal", [i * params["period_us"] * 1000 for i in range(count)])
 
 
+def operation(extension):
+    """Match a nonjudging prefix and 200 quotes. Zero signal preserves the five-tick edge."""
+    tape = normal()
+    prefix = (
+        dict(type="signal", at=stamp(0), version=1, ticks=0, expires=tape.schedule[-1] // 1_000_000 + 1)
+        if extension
+        else dict(type="restore", at=stamp(0))
+    )
+    data = {**tape.data, "events": [prefix, *tape.data["events"]]}
+    return Tape(
+        "registered" if extension else "builtin",
+        data,
+        (0, *tape.schedule),
+        {i + 1: command for i, command in tape.required.items()},
+        "registered" if extension else "B1",
+    )
+
+
 def control():
     params = LOAD["control"]
     events, required = [], {}

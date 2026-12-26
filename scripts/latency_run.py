@@ -12,7 +12,7 @@ import platform
 import subprocess
 
 from .latency_check import compare
-from .latency_inputs import LOAD, actions, b1, burst, control, market, normal, quotes_at
+from .latency_inputs import LOAD, actions, b1, burst, control, market, normal, operation, quotes_at
 from .latency_io import declarations, digest, invoke, kernel_path, wire
 
 
@@ -22,6 +22,12 @@ def cases(group, captures):
             for venue in (0, 1):
                 tape = market(captures / f"peak.{channel}.{venue}")
                 yield tape.name, tape, "python", {}
+    elif group == "operation":
+        # Symmetric order on both sides of each SDK switch.
+        for i, sdk in enumerate(("python", "rust", "rust", "python")):
+            for extension in (False, True) if i % 2 == 0 else (True, False):
+                tape = operation(extension)
+                yield f"{i}-{tape.name}", tape, sdk, {}
     elif group == "placement":
         tape = normal(1200)
         # 75 consecutive 800ms windows of 16 rows. Window 1 is warmup.

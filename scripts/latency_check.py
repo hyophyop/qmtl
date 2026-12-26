@@ -62,6 +62,10 @@ def compare(tape: Tape, spec: dict, raw: Raw) -> Difference | None:
             frame = proof["frames"][0]
             if frame["event"] != event or frame["automatic"]:
                 return fault("TIME-OBSERVATION", event, frame)
+            if tape.definition == "registered" and frame["signal"] != 1:
+                return fault("SDK-STRATEGY-IR", 1, frame)
+            if tape.name in ("registered", "builtin") and i == 0 and frame["judged"]:
+                return fault("SDK-STRATEGY-IR", "non-trigger", frame)
             if event["type"] == "quote":
                 width = 12
                 if (
