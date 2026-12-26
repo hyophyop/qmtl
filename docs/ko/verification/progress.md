@@ -127,3 +127,7 @@ uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
 uv run --locked python -m scripts.check_guest
 uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
 ```
+
+### 체결 귀속과 지연 측정
+
+[실행기 실측](latency.md)과 [기준](replay.md)을 함께 확인한다. `da18a672`에서 340개 요청 벡터, 17,160개 누적 전이, 837,590개 분할을 검증했다. 수량 증가와 미배분 감소가 일치하는 함수는 LiquidHaskell을 통과했고 차감을 뺀 변형은 실패했다. `54578bba`에서 B 철회 후 응답 유실과 2개 추가 체결을 주입했다. 분리·조건부 감축·전체 취소 모두 귀속 (5, 3), 예약 (3, 1)을 확정 전까지 지켰다. 전체 취소 후 A 재제출은 합성 시각 5→8의 공백과 우선순위 상실이 있었다. 실제 외부 효력은 미측정이다.

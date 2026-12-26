@@ -1,0 +1,587 @@
+{
+  "K": [
+    4,
+    16,
+    64
+  ],
+  "affinity": "OS default",
+  "cases": {
+    "normal-b1": {
+      "arrival_ns": 1050000000,
+      "commands": 1,
+      "inputs": 23,
+      "name": "b1",
+      "options": {},
+      "positions": {
+        "inventory": 2,
+        "ledger": 4,
+        "positions": [
+          [
+            "X",
+            60
+          ]
+        ],
+        "range": 1,
+        "spread": 21
+      },
+      "proof": "3330abf5db319e47e1d24b5cccadd25fa766b339120da20ce30856e40992c856",
+      "sdk": "rust",
+      "sha256": "a941b6a27794c9f92960f25bcf28309318414e64835cfd23e08c9d0d06535538",
+      "socket": true
+    },
+    "normal-control": {
+      "arrival_ns": 19110000000,
+      "commands": 40,
+      "inputs": 60,
+      "name": "control",
+      "options": {},
+      "positions": {
+        "inventory": 1,
+        "ledger": 100,
+        "positions": [
+          [
+            "X",
+            60
+          ]
+        ],
+        "range": 1,
+        "spread": 20
+      },
+      "proof": "75721c58afb52ad32e6500437fb7b659d2be54ee0cc3b99d30c00f6406374218",
+      "sdk": "python",
+      "sha256": "4e434346e34d5215c69fea4516572f4f5ff33ebab20891f16adec19a5c5f652a",
+      "socket": false
+    },
+    "normal-direct": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {},
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "fixture",
+      "sha256": "835c3deaba6533b2f38661e409f5524932693c7f00ab9999255c650997cc6ecb",
+      "socket": false
+    },
+    "normal-explicit": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "force": true
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "855ea12c76cdc4683279acb7217aa83e1c413a3ff8b0045e78396bfa15a0ee43",
+      "socket": false
+    },
+    "normal-flush": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "sync": true
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "124d31bc63028a2cf74540941b479916f1e5de95c1a4b1dcd0d84811f5f1a41d",
+      "socket": true
+    },
+    "normal-full": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "evaluation": "reference"
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 200,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "5ef4b5cf3f7bbfe84a22f27876cab01d43c41ce8cd2055d143332173d2ae6dbf",
+      "socket": false
+    },
+    "normal-ingress": {
+      "arrival_ns": 9950000000,
+      "commands": 0,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "layout": "ingress"
+      },
+      "positions": {
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ]
+      },
+      "proof": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sdk": "fixture",
+      "sha256": "54df8ff78545d2fd382c3f56c57926589cebaaacaaca0d5bf2b2abce8e8c8911",
+      "socket": false
+    },
+    "normal-python": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {},
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "5cb69f7275c38e171d038c6ac8f65a11ac59d15b83f2b3f321095a0725418636",
+      "socket": false
+    },
+    "normal-queue": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "mode": "queue"
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "e95419f88ced220aa456997204154add93fb451c58bbe08903b7075e167d6427",
+      "socket": false
+    },
+    "normal-ring": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {
+        "mode": "ring"
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "b6939a0ddb0e77f89bceaaf6c4b1754b1e5ff146b8e943296081d6109f4b4156",
+      "socket": false
+    },
+    "normal-rust": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {},
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "rust",
+      "sha256": "11ea9650e448dc7f6fc5f4493a9292a812f67328371c310b368b91ffad704108",
+      "socket": false
+    },
+    "normal-socket": {
+      "arrival_ns": 9950000000,
+      "commands": 1,
+      "inputs": 200,
+      "name": "normal",
+      "options": {},
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            240
+          ]
+        ],
+        "range": 1,
+        "spread": 200
+      },
+      "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
+      "sdk": "python",
+      "sha256": "574614d02f727fd0e882ff2e1788d1b5e9b89b2993421acbab3b35a65673f3f0",
+      "socket": true
+    },
+    "placement-II": {
+      "arrival_ns": 59950000000,
+      "commands": 2,
+      "inputs": 1200,
+      "name": "normal",
+      "options": {
+        "layout": "II"
+      },
+      "positions": {
+        "A": {
+          "range": 0,
+          "spread": 0
+        },
+        "B": {
+          "range": 0,
+          "spread": 0
+        },
+        "inventory": [
+          1,
+          1
+        ],
+        "producer": {
+          "range": 1,
+          "spread": 1200
+        },
+        "total": {
+          "range": 1,
+          "spread": 1200
+        }
+      },
+      "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
+      "sdk": "rust",
+      "sha256": "10511a5e0ac725a59bc27ee5e559f5ea5085fee9f3a5bf76b9a58d12ec056a14",
+      "socket": false
+    },
+    "placement-IL": {
+      "arrival_ns": 59950000000,
+      "commands": 2,
+      "inputs": 1200,
+      "name": "normal",
+      "options": {
+        "layout": "IL"
+      },
+      "positions": {
+        "A": {
+          "range": 1,
+          "spread": 0
+        },
+        "B": {
+          "range": 1,
+          "spread": 0
+        },
+        "inventory": [
+          1,
+          1
+        ],
+        "producer": {
+          "range": 0,
+          "spread": 1200
+        },
+        "total": {
+          "range": 2,
+          "spread": 1200
+        }
+      },
+      "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
+      "sdk": "rust",
+      "sha256": "3e18f1af3015a999437b15f578147c695c5608d23cfe21905640e5eca3ab82db",
+      "socket": false
+    },
+    "placement-LI": {
+      "arrival_ns": 59950000000,
+      "commands": 2,
+      "inputs": 1200,
+      "name": "normal",
+      "options": {
+        "layout": "LI"
+      },
+      "positions": {
+        "A": {
+          "range": 0,
+          "spread": 1200
+        },
+        "B": {
+          "range": 0,
+          "spread": 1200
+        },
+        "inventory": [
+          1,
+          1
+        ],
+        "producer": {
+          "range": 1,
+          "spread": 0
+        },
+        "total": {
+          "range": 1,
+          "spread": 2400
+        }
+      },
+      "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
+      "sdk": "rust",
+      "sha256": "2d6ed0cce308170b48978ce9a95423baf760bbca4a76dc6b8dccc1f6911598e0",
+      "socket": false
+    },
+    "placement-LL": {
+      "arrival_ns": 59950000000,
+      "commands": 2,
+      "inputs": 1200,
+      "name": "normal",
+      "options": {
+        "layout": "LL"
+      },
+      "positions": {
+        "A": {
+          "range": 1,
+          "spread": 1200
+        },
+        "B": {
+          "range": 1,
+          "spread": 1200
+        },
+        "inventory": [
+          1,
+          1
+        ],
+        "producer": {
+          "range": 0,
+          "spread": 0
+        },
+        "total": {
+          "range": 2,
+          "spread": 2400
+        }
+      },
+      "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
+      "sdk": "rust",
+      "sha256": "cc3516713db60361075f6a2ce8bb38dd0b30fb747858c291972850b13600d652",
+      "socket": false
+    },
+    "placement-one": {
+      "arrival_ns": 59950000000,
+      "commands": 1,
+      "inputs": 1200,
+      "name": "normal",
+      "options": {
+        "layout": "one"
+      },
+      "positions": {
+        "inventory": 1,
+        "ledger": 3,
+        "positions": [
+          [
+            "X",
+            1240
+          ]
+        ],
+        "range": 1,
+        "spread": 1200
+      },
+      "proof": "ba980853aa656867baae37ce040c10a093d60c8aef32bd478d3215451be27c03",
+      "sdk": "rust",
+      "sha256": "bf35ad044af499b0ed2c3f6f4809cfe33efe68dfaddc2e5b08a67836ddf71cd9",
+      "socket": false
+    }
+  },
+  "cpu": "Apple M1 Max",
+  "fraction": [
+    1,
+    5
+  ],
+  "future": [
+    65,
+    75
+  ],
+  "ghc": "9.14.2",
+  "groups": [
+    "normal",
+    "placement"
+  ],
+  "kernel": "5542e7e8192074be70ab02ffb078bf14a828af1c589898410efb372ff0916b21",
+  "load": {
+    "burst": {
+      "capacity": 64,
+      "simultaneous": 80,
+      "subsequent_normal": 60
+    },
+    "control": {
+      "length": 20,
+      "period_us": 1000000
+    },
+    "internal_us": {
+      "amend": 5000,
+      "cancel": 5000,
+      "conflict": 5000,
+      "hedge": 5000,
+      "new": 5000,
+      "none": 5000,
+      "reject": 5000,
+      "replace": 8000
+    },
+    "max_miss_fraction": 0,
+    "min_p999": 10000,
+    "normal": {
+      "length": 200,
+      "markets": 1,
+      "period_us": 50000
+    },
+    "placement": {
+      "lower_fraction": [
+        1,
+        4
+      ],
+      "samples": [
+        120,
+        125,
+        0,
+        124,
+        140,
+        150,
+        131,
+        142,
+        124,
+        112,
+        135,
+        128,
+        141,
+        145,
+        119,
+        130
+      ],
+      "switch_cost": 40,
+      "units": "us",
+      "windows": [
+        4,
+        16,
+        64
+      ]
+    },
+    "queue_wait_us": 5000,
+    "recovery_us": 1000000,
+    "stalls_us": {
+      "consumer": 150000,
+      "dispatch": 80000,
+      "slow_strategy": 65000
+    },
+    "tail": {
+      "count": 100000,
+      "dispatch_us": 80000,
+      "dropped": 3,
+      "incomplete": 2,
+      "ordinary_us": 10,
+      "required": 500,
+      "revoked": 10
+    },
+    "workload": "strategy/B1"
+  },
+  "machine": "arm64",
+  "margin_ns": 30000,
+  "os": "Darwin",
+  "rates_ns": {
+    "cpu_ns": 1,
+    "memory_MB_s": 1000,
+    "network_byte": 10,
+    "storage_byte": 5
+  },
+  "release": "25.5.0",
+  "residence": 2,
+  "reverse": true,
+  "revision": "45b94d390b29b99b5be46b77f74eab462ced680b",
+  "rts": [
+    "-T",
+    "-N2"
+  ],
+  "sdk": {
+    "fixture": {},
+    "python": {
+      "digest": "c54ecd1e4f0fa2aee65bd0d40a283409021364100a51734863fa05840b352d47",
+      "process_ns": 148192250,
+      "serialized_bytes": 1482
+    },
+    "rust": {
+      "digest": "e28fdbbaf0f08c27c4d058846e0d066f085ee8adb3210a2e1f5c39046a7d06e7",
+      "process_ns": 12519667,
+      "serialized_bytes": 1482
+    }
+  },
+  "training": [
+    1,
+    65
+  ],
+  "units": "ns",
+  "utc": "2026-12-26T07:49:07.043360+00:00",
+  "window_inputs": 16
+}

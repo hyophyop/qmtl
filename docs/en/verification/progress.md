@@ -127,3 +127,7 @@ uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
 uv run --locked python -m scripts.check_guest
 uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
 ```
+
+### Attribution and latency
+
+Read [executor measurements](latency.md) alongside the [criteria](replay.md). Commit `da18a672` checked 340 request vectors, 17,160 cumulative transitions and 837,590 partitions. LiquidHaskell validated the posting function for attributed and unallocated quantity. A mutant omitting the debit failed. At `54578bba` a lost reply and 2 late fills followed B's revocation. Separate, conditional reduction and full cancellation retained attribution (5, 3) and reservations (3, 1) until confirmation. Reposting A after full cancellation lost priority with a gap from synthetic time 5 to 8. External effect was unmeasured.

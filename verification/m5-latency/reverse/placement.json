@@ -1,0 +1,6636 @@
+{
+  "controls": [
+    [
+      10,
+      1,
+      null,
+      {
+        "kind": "keep",
+        "layout": "LL"
+      }
+    ],
+    [
+      10,
+      1,
+      [
+        1,
+        5
+      ],
+      {
+        "gain": 100,
+        "kind": "prepare",
+        "layout": "II"
+      }
+    ],
+    [
+      5,
+      1,
+      null,
+      {
+        "kind": "keep",
+        "layout": "LL"
+      }
+    ],
+    [
+      5,
+      1,
+      [
+        1,
+        5
+      ],
+      {
+        "kind": "keep",
+        "layout": "LL"
+      }
+    ],
+    [
+      10,
+      2,
+      null,
+      {
+        "kind": "keep",
+        "layout": "LL"
+      }
+    ],
+    [
+      10,
+      2,
+      [
+        1,
+        5
+      ],
+      {
+        "kind": "keep",
+        "layout": "LL"
+      }
+    ]
+  ],
+  "enumeration": {
+    "cost_gap": 10,
+    "exhaustive": {
+      "inspected": [
+        "LL",
+        "LI",
+        "LR",
+        "IL",
+        "II",
+        "IR",
+        "RL",
+        "RI",
+        "RR"
+      ],
+      "qualified": [
+        "LL",
+        "LI",
+        "LR",
+        "IL",
+        "II",
+        "RL",
+        "RI",
+        "RR"
+      ],
+      "refused": [
+        [
+          "IR",
+          "deadline_B"
+        ]
+      ],
+      "selected": {
+        "gain": 220,
+        "kind": "prepare",
+        "layout": "II"
+      }
+    },
+    "missed": [
+      "II",
+      "RI",
+      "RR"
+    ],
+    "single": {
+      "inspected": [
+        "LL",
+        "IL",
+        "RL",
+        "LI",
+        "LR"
+      ],
+      "qualified": [
+        "LL",
+        "LI",
+        "LR",
+        "IL",
+        "RL"
+      ],
+      "refused": [],
+      "selected": {
+        "gain": 120,
+        "kind": "prepare",
+        "layout": "LR"
+      }
+    }
+  },
+  "kernel": "5542e7e8192074be70ab02ffb078bf14a828af1c589898410efb372ff0916b21",
+  "policies": [
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4637986,
+      "paired_net_ns": -10411199,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 4359458,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6771033,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 719292,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10069695,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4948364,
+      "paired_net_ns": -5457540,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 336209,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10069695,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4948364,
+      "paired_net_ns": -5335998,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 214667,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6267199,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 215458,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 4,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6282741,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 231000,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9421277,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 379541,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9256569,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 214833,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10069695,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 2620629,
+      "paired_net_ns": -7687316,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 238250,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10069695,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 2620629,
+      "paired_net_ns": -7694983,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 245917,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10069695,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 2620629,
+      "paired_net_ns": -7668191,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 219125,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10069695,
+      "h": 2,
+      "k": 4,
+      "matched_ns": 2620629,
+      "paired_net_ns": -7685649,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_B"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 236583,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "IL"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6251824,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 200083,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6281407,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 229666,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6300116,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 248375,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6451866,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 400125,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6288949,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 237208,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": null,
+      "extra_setup_ns": 10689727,
+      "h": 10,
+      "k": 16,
+      "matched_ns": 4637986,
+      "paired_net_ns": -6269283,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 217542,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -12346861,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 3305125,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9915486,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 873750,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 0,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -10474320,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 1432584,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9173111,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 131375,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 1,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9551611,
+      "queue_misses": 0,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 509875,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "exit": {
+        "common_cost_ns": 51758941,
+        "reassess": "one",
+        "remaining": 8,
+        "violations": {
+          "A": 2
+        }
+      },
+      "extra_setup_ns": 10689727,
+      "h": 2,
+      "k": 16,
+      "matched_ns": 1647991,
+      "paired_net_ns": -9998695,
+      "queue_misses": 0,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_B"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 956959,
+      "selected": {
+        "gain": null,
+        "kind": "prepare",
+        "layout": "LI"
+      },
+      "spikes": 2,
+      "switches": 1,
+      "violations": {
+        "A": 0,
+        "B": 0
+      }
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 1340208,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 0,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 295375,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 0,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 571666,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 1,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 196000,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 1,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 200417,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 2,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 10,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 338292,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 2,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 135166,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 0,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 99542,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 0,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 106167,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 1,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 118167,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 1,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": null,
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 107125,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 2,
+      "switches": 0,
+      "violations": null
+    },
+    {
+      "h": 2,
+      "k": 64,
+      "paired_net_ns": null,
+      "rank": [
+        1,
+        5
+      ],
+      "refused": [
+        [
+          "LL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LI",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "LR",
+          "unmeasured"
+        ],
+        [
+          "IL",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "II",
+          "deadline_A,deadline_B,queue"
+        ],
+        [
+          "IR",
+          "unmeasured"
+        ],
+        [
+          "RL",
+          "unmeasured"
+        ],
+        [
+          "RI",
+          "unmeasured"
+        ],
+        [
+          "RR",
+          "unmeasured"
+        ]
+      ],
+      "search_ns": 297917,
+      "selected": {
+        "kind": "hold",
+        "reason": "unqualified"
+      },
+      "spikes": 2,
+      "switches": 0,
+      "violations": null
+    }
+  ],
+  "search": {
+    "exhaustive": {
+      "peak_rts_live_bytes": 105000,
+      "warm_request_ns": {
+        "max": 9306417,
+        "n": 128,
+        "p50": 256750,
+        "p95": 935083,
+        "p99": 2550542,
+        "p999": null
+      }
+    },
+    "single": {
+      "peak_rts_live_bytes": 107160,
+      "warm_request_ns": {
+        "max": 4027875,
+        "n": 128,
+        "p50": 244667,
+        "p95": 906500,
+        "p99": 2391458,
+        "p999": null
+      }
+    }
+  },
+  "usage": {
+    "II": {
+      "layout": "II",
+      "overlap_ns": 8779716,
+      "setup": 13406716,
+      "startup_cpu_ns": 4627000,
+      "windows": [
+        {
+          "cost": 8779716,
+          "cpu_ns": 8703000,
+          "heap_byte_seconds": 8686000,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13606
+        },
+        {
+          "cost": 7896081,
+          "cpu_ns": 7819000,
+          "heap_byte_seconds": 9221632,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13572
+        },
+        {
+          "cost": 9158455,
+          "cpu_ns": 9081000,
+          "heap_byte_seconds": 9455690,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13600
+        },
+        {
+          "cost": 7920035,
+          "cpu_ns": 7841000,
+          "heap_byte_seconds": 10885820,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13630
+        },
+        {
+          "cost": 7143395,
+          "cpu_ns": 7064000,
+          "heap_byte_seconds": 10915632,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 8083373,
+          "cpu_ns": 8004000,
+          "heap_byte_seconds": 10893576,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7689508,
+          "cpu_ns": 7610000,
+          "heap_byte_seconds": 10908652,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13720
+        },
+        {
+          "cost": 8300604,
+          "cpu_ns": 8221000,
+          "heap_byte_seconds": 10964964,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7985494,
+          "cpu_ns": 7906000,
+          "heap_byte_seconds": 10854917,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8378509,
+          "cpu_ns": 8299000,
+          "heap_byte_seconds": 10869257,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8018578,
+          "cpu_ns": 7939000,
+          "heap_byte_seconds": 10938178,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 9089544,
+          "cpu_ns": 9010000,
+          "heap_byte_seconds": 10904917,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7837871,
+          "cpu_ns": 7758000,
+          "heap_byte_seconds": 10891436,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13796
+        },
+        {
+          "cost": 8493165,
+          "cpu_ns": 8413000,
+          "heap_byte_seconds": 10885983,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8416198,
+          "cpu_ns": 8336000,
+          "heap_byte_seconds": 10918644,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8437207,
+          "cpu_ns": 8357000,
+          "heap_byte_seconds": 10927927,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7791187,
+          "cpu_ns": 7711000,
+          "heap_byte_seconds": 10907357,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8043151,
+          "cpu_ns": 7963000,
+          "heap_byte_seconds": 10871152,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7418215,
+          "cpu_ns": 7338000,
+          "heap_byte_seconds": 10935765,
+          "misses": {
+            "A": 2,
+            "B": 2
+          },
+          "network_bytes": 0,
+          "queue_misses": 2,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8163183,
+          "cpu_ns": 8083000,
+          "heap_byte_seconds": 10903186,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7822175,
+          "cpu_ns": 7742000,
+          "heap_byte_seconds": 10895089,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7823187,
+          "cpu_ns": 7743000,
+          "heap_byte_seconds": 10907807,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8264182,
+          "cpu_ns": 8184000,
+          "heap_byte_seconds": 10902327,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8412177,
+          "cpu_ns": 8332000,
+          "heap_byte_seconds": 10897870,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8493182,
+          "cpu_ns": 8413000,
+          "heap_byte_seconds": 10902000,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8644199,
+          "cpu_ns": 8564000,
+          "heap_byte_seconds": 10919298,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7638166,
+          "cpu_ns": 7558000,
+          "heap_byte_seconds": 10886283,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8296200,
+          "cpu_ns": 8216000,
+          "heap_byte_seconds": 10920444,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7867158,
+          "cpu_ns": 7787000,
+          "heap_byte_seconds": 10878758,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8553198,
+          "cpu_ns": 8473000,
+          "heap_byte_seconds": 10918699,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7596197,
+          "cpu_ns": 7516000,
+          "heap_byte_seconds": 10917472,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8304193,
+          "cpu_ns": 8224000,
+          "heap_byte_seconds": 10913778,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7701183,
+          "cpu_ns": 7621000,
+          "heap_byte_seconds": 10903909,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8899180,
+          "cpu_ns": 8819000,
+          "heap_byte_seconds": 10900187,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7884182,
+          "cpu_ns": 7804000,
+          "heap_byte_seconds": 10902695,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8836182,
+          "cpu_ns": 8756000,
+          "heap_byte_seconds": 10902368,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7844197,
+          "cpu_ns": 7764000,
+          "heap_byte_seconds": 10917745,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8487164,
+          "cpu_ns": 8407000,
+          "heap_byte_seconds": 10884443,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8720195,
+          "cpu_ns": 8640000,
+          "heap_byte_seconds": 10915386,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8817184,
+          "cpu_ns": 8737000,
+          "heap_byte_seconds": 10904454,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8920167,
+          "cpu_ns": 8840000,
+          "heap_byte_seconds": 10887578,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8241209,
+          "cpu_ns": 8161000,
+          "heap_byte_seconds": 10929699,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7502184,
+          "cpu_ns": 7422000,
+          "heap_byte_seconds": 10904863,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7114198,
+          "cpu_ns": 7034000,
+          "heap_byte_seconds": 10918412,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8523153,
+          "cpu_ns": 8443000,
+          "heap_byte_seconds": 10873279,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7735200,
+          "cpu_ns": 7655000,
+          "heap_byte_seconds": 10920130,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8673196,
+          "cpu_ns": 8593000,
+          "heap_byte_seconds": 10916559,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7912181,
+          "cpu_ns": 7832000,
+          "heap_byte_seconds": 10901373,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8298164,
+          "cpu_ns": 8218000,
+          "heap_byte_seconds": 10884197,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8365200,
+          "cpu_ns": 8285000,
+          "heap_byte_seconds": 10920839,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 9161179,
+          "cpu_ns": 9081000,
+          "heap_byte_seconds": 10899492,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8455200,
+          "cpu_ns": 8375000,
+          "heap_byte_seconds": 10920839,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8700185,
+          "cpu_ns": 8620000,
+          "heap_byte_seconds": 10905285,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8966174,
+          "cpu_ns": 8886000,
+          "heap_byte_seconds": 10894448,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7840188,
+          "cpu_ns": 7760000,
+          "heap_byte_seconds": 10908543,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8029396,
+          "cpu_ns": 7949000,
+          "heap_byte_seconds": 11116587,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7285969,
+          "cpu_ns": 7206000,
+          "heap_byte_seconds": 10689090,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7986167,
+          "cpu_ns": 7906000,
+          "heap_byte_seconds": 10887210,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8301210,
+          "cpu_ns": 8221000,
+          "heap_byte_seconds": 10930885,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8496208,
+          "cpu_ns": 8416000,
+          "heap_byte_seconds": 10898429,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13862
+        },
+        {
+          "cost": 8271650,
+          "cpu_ns": 8191000,
+          "heap_byte_seconds": 10890986,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 8787686,
+          "cpu_ns": 8707000,
+          "heap_byte_seconds": 10926251,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 7936743,
+          "cpu_ns": 7856000,
+          "heap_byte_seconds": 10903377,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13968
+        },
+        {
+          "cost": 7774824,
+          "cpu_ns": 7694000,
+          "heap_byte_seconds": 10904617,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7982823,
+          "cpu_ns": 7902000,
+          "heap_byte_seconds": 10903718,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7799821,
+          "cpu_ns": 7719000,
+          "heap_byte_seconds": 10901237,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8088811,
+          "cpu_ns": 8008000,
+          "heap_byte_seconds": 10891299,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8105854,
+          "cpu_ns": 8025000,
+          "heap_byte_seconds": 10934825,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7119806,
+          "cpu_ns": 7039000,
+          "heap_byte_seconds": 10886924,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7378823,
+          "cpu_ns": 7298000,
+          "heap_byte_seconds": 10903213,
+          "misses": {
+            "A": 1,
+            "B": 2
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7664835,
+          "cpu_ns": 7584000,
+          "heap_byte_seconds": 10915373,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7536821,
+          "cpu_ns": 7456000,
+          "heap_byte_seconds": 10901114,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7778815,
+          "cpu_ns": 7698000,
+          "heap_byte_seconds": 10895552,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8109818,
+          "cpu_ns": 8029000,
+          "heap_byte_seconds": 10898551,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7921838,
+          "cpu_ns": 7841000,
+          "heap_byte_seconds": 10918753,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        }
+      ]
+    },
+    "IL": {
+      "layout": "IL",
+      "overlap_ns": 7391695,
+      "setup": 10069695,
+      "startup_cpu_ns": 2678000,
+      "windows": [
+        {
+          "cost": 7391695,
+          "cpu_ns": 7315000,
+          "heap_byte_seconds": 8665631,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13606
+        },
+        {
+          "cost": 8072217,
+          "cpu_ns": 7995000,
+          "heap_byte_seconds": 9357969,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13572
+        },
+        {
+          "cost": 7053040,
+          "cpu_ns": 6975000,
+          "heap_byte_seconds": 10040018,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13600
+        },
+        {
+          "cost": 6485224,
+          "cpu_ns": 6407000,
+          "heap_byte_seconds": 10074684,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13630
+        },
+        {
+          "cost": 7773564,
+          "cpu_ns": 7695000,
+          "heap_byte_seconds": 10084851,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7541548,
+          "cpu_ns": 7463000,
+          "heap_byte_seconds": 10068267,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7292656,
+          "cpu_ns": 7214000,
+          "heap_byte_seconds": 10056829,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13720
+        },
+        {
+          "cost": 6935678,
+          "cpu_ns": 6857000,
+          "heap_byte_seconds": 10038911,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7908742,
+          "cpu_ns": 7830000,
+          "heap_byte_seconds": 10102719,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8324741,
+          "cpu_ns": 8246000,
+          "heap_byte_seconds": 10101574,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8728661,
+          "cpu_ns": 8650000,
+          "heap_byte_seconds": 10021622,
+          "misses": {
+            "A": 0,
+            "B": 2
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7772700,
+          "cpu_ns": 7694000,
+          "heap_byte_seconds": 10060541,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8628043,
+          "cpu_ns": 8549000,
+          "heap_byte_seconds": 10063196,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13796
+        },
+        {
+          "cost": 7953356,
+          "cpu_ns": 7874000,
+          "heap_byte_seconds": 10076609,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7645370,
+          "cpu_ns": 7566000,
+          "heap_byte_seconds": 10090249,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8310323,
+          "cpu_ns": 8231000,
+          "heap_byte_seconds": 10043416,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8299351,
+          "cpu_ns": 8220000,
+          "heap_byte_seconds": 10071224,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7290352,
+          "cpu_ns": 7211000,
+          "heap_byte_seconds": 10072281,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7272349,
+          "cpu_ns": 7193000,
+          "heap_byte_seconds": 10069211,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8209326,
+          "cpu_ns": 8130000,
+          "heap_byte_seconds": 10046322,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8058344,
+          "cpu_ns": 7979000,
+          "heap_byte_seconds": 10064215,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7313352,
+          "cpu_ns": 7234000,
+          "heap_byte_seconds": 10072419,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8072361,
+          "cpu_ns": 7993000,
+          "heap_byte_seconds": 10081605,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7614397,
+          "cpu_ns": 7535000,
+          "heap_byte_seconds": 10117554,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7162326,
+          "cpu_ns": 7083000,
+          "heap_byte_seconds": 10046964,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7368299,
+          "cpu_ns": 7289000,
+          "heap_byte_seconds": 10019055,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7647356,
+          "cpu_ns": 7568000,
+          "heap_byte_seconds": 10076521,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7869337,
+          "cpu_ns": 7790000,
+          "heap_byte_seconds": 10057974,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8464376,
+          "cpu_ns": 8385000,
+          "heap_byte_seconds": 10096641,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7933319,
+          "cpu_ns": 7854000,
+          "heap_byte_seconds": 10039779,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8543348,
+          "cpu_ns": 8464000,
+          "heap_byte_seconds": 10068984,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8269350,
+          "cpu_ns": 8190000,
+          "heap_byte_seconds": 10070733,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8108346,
+          "cpu_ns": 8029000,
+          "heap_byte_seconds": 10066996,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7306371,
+          "cpu_ns": 7227000,
+          "heap_byte_seconds": 10091281,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7813306,
+          "cpu_ns": 7734000,
+          "heap_byte_seconds": 10026731,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8454355,
+          "cpu_ns": 8375000,
+          "heap_byte_seconds": 10075326,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7423399,
+          "cpu_ns": 7344000,
+          "heap_byte_seconds": 10119391,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7159342,
+          "cpu_ns": 7080000,
+          "heap_byte_seconds": 10062466,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7102290,
+          "cpu_ns": 7023000,
+          "heap_byte_seconds": 10010650,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7604341,
+          "cpu_ns": 7525000,
+          "heap_byte_seconds": 10061812,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8134332,
+          "cpu_ns": 8055000,
+          "heap_byte_seconds": 10052249,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7589370,
+          "cpu_ns": 7510000,
+          "heap_byte_seconds": 10090966,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7440446,
+          "cpu_ns": 7361000,
+          "heap_byte_seconds": 10166741,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8836288,
+          "cpu_ns": 8757000,
+          "heap_byte_seconds": 10008171,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7952302,
+          "cpu_ns": 7873000,
+          "heap_byte_seconds": 10022301,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8158362,
+          "cpu_ns": 8079000,
+          "heap_byte_seconds": 10082649,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7756320,
+          "cpu_ns": 7677000,
+          "heap_byte_seconds": 10040937,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8246332,
+          "cpu_ns": 8167000,
+          "heap_byte_seconds": 10052953,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8373343,
+          "cpu_ns": 8294000,
+          "heap_byte_seconds": 10063246,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7918336,
+          "cpu_ns": 7839000,
+          "heap_byte_seconds": 10056980,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8366395,
+          "cpu_ns": 8287000,
+          "heap_byte_seconds": 10115075,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7040333,
+          "cpu_ns": 6961000,
+          "heap_byte_seconds": 10053104,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6173332,
+          "cpu_ns": 6094000,
+          "heap_byte_seconds": 10052953,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7172346,
+          "cpu_ns": 7093000,
+          "heap_byte_seconds": 10066505,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6889346,
+          "cpu_ns": 6810000,
+          "heap_byte_seconds": 10066782,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7168355,
+          "cpu_ns": 7089000,
+          "heap_byte_seconds": 10075578,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6866346,
+          "cpu_ns": 6787000,
+          "heap_byte_seconds": 10066619,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7651362,
+          "cpu_ns": 7572000,
+          "heap_byte_seconds": 10082297,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8102305,
+          "cpu_ns": 8023000,
+          "heap_byte_seconds": 10025334,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 9008402,
+          "cpu_ns": 8929000,
+          "heap_byte_seconds": 10092338,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13862
+        },
+        {
+          "cost": 8677826,
+          "cpu_ns": 8598000,
+          "heap_byte_seconds": 10066417,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 8793792,
+          "cpu_ns": 8714000,
+          "heap_byte_seconds": 10032959,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 8245927,
+          "cpu_ns": 8166000,
+          "heap_byte_seconds": 10087368,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13968
+        },
+        {
+          "cost": 8004998,
+          "cpu_ns": 7925000,
+          "heap_byte_seconds": 10078988,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7629974,
+          "cpu_ns": 7550000,
+          "heap_byte_seconds": 10054187,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7497009,
+          "cpu_ns": 7417000,
+          "heap_byte_seconds": 10089935,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7165002,
+          "cpu_ns": 7085000,
+          "heap_byte_seconds": 10082020,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7902950,
+          "cpu_ns": 7823000,
+          "heap_byte_seconds": 10030166,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7630034,
+          "cpu_ns": 7550000,
+          "heap_byte_seconds": 10114320,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7252925,
+          "cpu_ns": 7173000,
+          "heap_byte_seconds": 10005289,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7954005,
+          "cpu_ns": 7874000,
+          "heap_byte_seconds": 10085216,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8062974,
+          "cpu_ns": 7983000,
+          "heap_byte_seconds": 10054728,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7778979,
+          "cpu_ns": 7699000,
+          "heap_byte_seconds": 10059107,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8078004,
+          "cpu_ns": 7998000,
+          "heap_byte_seconds": 10084738,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8638961,
+          "cpu_ns": 8559000,
+          "heap_byte_seconds": 10041012,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        }
+      ]
+    },
+    "LI": {
+      "layout": "LI",
+      "overlap_ns": 7980727,
+      "setup": 10689727,
+      "startup_cpu_ns": 2709000,
+      "windows": [
+        {
+          "cost": 7980727,
+          "cpu_ns": 7904000,
+          "heap_byte_seconds": 8697915,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13606
+        },
+        {
+          "cost": 8285061,
+          "cpu_ns": 8208000,
+          "heap_byte_seconds": 9201112,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13572
+        },
+        {
+          "cost": 8578247,
+          "cpu_ns": 8501000,
+          "heap_byte_seconds": 9247296,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13600
+        },
+        {
+          "cost": 8142935,
+          "cpu_ns": 8064000,
+          "heap_byte_seconds": 10785039,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13630
+        },
+        {
+          "cost": 8257393,
+          "cpu_ns": 8178000,
+          "heap_byte_seconds": 10913832,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7443374,
+          "cpu_ns": 7364000,
+          "heap_byte_seconds": 10894448,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7762505,
+          "cpu_ns": 7683000,
+          "heap_byte_seconds": 10905135,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13720
+        },
+        {
+          "cost": 8049539,
+          "cpu_ns": 7970000,
+          "heap_byte_seconds": 10899178,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7427551,
+          "cpu_ns": 7348000,
+          "heap_byte_seconds": 10911828,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7889567,
+          "cpu_ns": 7810000,
+          "heap_byte_seconds": 10927914,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7877525,
+          "cpu_ns": 7798000,
+          "heap_byte_seconds": 10885056,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8089553,
+          "cpu_ns": 8010000,
+          "heap_byte_seconds": 10913464,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7632876,
+          "cpu_ns": 7553000,
+          "heap_byte_seconds": 10896070,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13796
+        },
+        {
+          "cost": 8533201,
+          "cpu_ns": 8453000,
+          "heap_byte_seconds": 10921684,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7850169,
+          "cpu_ns": 7770000,
+          "heap_byte_seconds": 10889282,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8108189,
+          "cpu_ns": 8028000,
+          "heap_byte_seconds": 10909198,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7859192,
+          "cpu_ns": 7779000,
+          "heap_byte_seconds": 10912837,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7625188,
+          "cpu_ns": 7545000,
+          "heap_byte_seconds": 10908039,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7981177,
+          "cpu_ns": 7901000,
+          "heap_byte_seconds": 10897979,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7190253,
+          "cpu_ns": 7110000,
+          "heap_byte_seconds": 10973047,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7426187,
+          "cpu_ns": 7346000,
+          "heap_byte_seconds": 10907453,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7807131,
+          "cpu_ns": 7727000,
+          "heap_byte_seconds": 10851250,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7609144,
+          "cpu_ns": 7529000,
+          "heap_byte_seconds": 10864568,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7773215,
+          "cpu_ns": 7693000,
+          "heap_byte_seconds": 10935002,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7646181,
+          "cpu_ns": 7566000,
+          "heap_byte_seconds": 10901223,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7720179,
+          "cpu_ns": 7640000,
+          "heap_byte_seconds": 10899724,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8081166,
+          "cpu_ns": 8001000,
+          "heap_byte_seconds": 10886242,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7716266,
+          "cpu_ns": 7636000,
+          "heap_byte_seconds": 10986774,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7144132,
+          "cpu_ns": 7064000,
+          "heap_byte_seconds": 10852695,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7916208,
+          "cpu_ns": 7836000,
+          "heap_byte_seconds": 10928363,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7510154,
+          "cpu_ns": 7430000,
+          "heap_byte_seconds": 10874819,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8281175,
+          "cpu_ns": 8201000,
+          "heap_byte_seconds": 10895825,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7767187,
+          "cpu_ns": 7687000,
+          "heap_byte_seconds": 10907916,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7928193,
+          "cpu_ns": 7848000,
+          "heap_byte_seconds": 10913451,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7751160,
+          "cpu_ns": 7671000,
+          "heap_byte_seconds": 10880871,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7816204,
+          "cpu_ns": 7736000,
+          "heap_byte_seconds": 10924151,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7934196,
+          "cpu_ns": 7854000,
+          "heap_byte_seconds": 10916654,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7575169,
+          "cpu_ns": 7495000,
+          "heap_byte_seconds": 10889432,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8038191,
+          "cpu_ns": 7958000,
+          "heap_byte_seconds": 10911229,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8203188,
+          "cpu_ns": 8123000,
+          "heap_byte_seconds": 10908802,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8063184,
+          "cpu_ns": 7983000,
+          "heap_byte_seconds": 10904563,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8684190,
+          "cpu_ns": 8604000,
+          "heap_byte_seconds": 10910506,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8130174,
+          "cpu_ns": 8050000,
+          "heap_byte_seconds": 10894939,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8277196,
+          "cpu_ns": 8197000,
+          "heap_byte_seconds": 10916218,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8160184,
+          "cpu_ns": 8080000,
+          "heap_byte_seconds": 10904372,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8567196,
+          "cpu_ns": 8487000,
+          "heap_byte_seconds": 10916068,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7761165,
+          "cpu_ns": 7681000,
+          "heap_byte_seconds": 10885670,
+          "misses": {
+            "A": 1,
+            "B": 4
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7616177,
+          "cpu_ns": 7536000,
+          "heap_byte_seconds": 10897447,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 5958205,
+          "cpu_ns": 5878000,
+          "heap_byte_seconds": 10925419,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7756179,
+          "cpu_ns": 7676000,
+          "heap_byte_seconds": 10899369,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7580177,
+          "cpu_ns": 7500000,
+          "heap_byte_seconds": 10897584,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6902188,
+          "cpu_ns": 6822000,
+          "heap_byte_seconds": 10908966,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7331188,
+          "cpu_ns": 7251000,
+          "heap_byte_seconds": 10908121,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8029185,
+          "cpu_ns": 7949000,
+          "heap_byte_seconds": 10905163,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8198185,
+          "cpu_ns": 8118000,
+          "heap_byte_seconds": 10905340,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7389192,
+          "cpu_ns": 7309000,
+          "heap_byte_seconds": 10912524,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7436186,
+          "cpu_ns": 7356000,
+          "heap_byte_seconds": 10906321,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8172164,
+          "cpu_ns": 8092000,
+          "heap_byte_seconds": 10884552,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7435192,
+          "cpu_ns": 7355000,
+          "heap_byte_seconds": 10912742,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7309192,
+          "cpu_ns": 7229000,
+          "heap_byte_seconds": 10882780,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13862
+        },
+        {
+          "cost": 7679697,
+          "cpu_ns": 7599000,
+          "heap_byte_seconds": 10937360,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 7056658,
+          "cpu_ns": 6976000,
+          "heap_byte_seconds": 10898456,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 6534740,
+          "cpu_ns": 6454000,
+          "heap_byte_seconds": 10900692,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13968
+        },
+        {
+          "cost": 7747824,
+          "cpu_ns": 7667000,
+          "heap_byte_seconds": 10904904,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7795833,
+          "cpu_ns": 7715000,
+          "heap_byte_seconds": 10913505,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7974819,
+          "cpu_ns": 7894000,
+          "heap_byte_seconds": 10899519,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7659830,
+          "cpu_ns": 7579000,
+          "heap_byte_seconds": 10910111,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7473844,
+          "cpu_ns": 7393000,
+          "heap_byte_seconds": 10924315,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8197812,
+          "cpu_ns": 8117000,
+          "heap_byte_seconds": 10892104,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8141804,
+          "cpu_ns": 8061000,
+          "heap_byte_seconds": 10884429,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7423829,
+          "cpu_ns": 7343000,
+          "heap_byte_seconds": 10909961,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7361806,
+          "cpu_ns": 7281000,
+          "heap_byte_seconds": 10886283,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8422850,
+          "cpu_ns": 8342000,
+          "heap_byte_seconds": 10930858,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7893851,
+          "cpu_ns": 7813000,
+          "heap_byte_seconds": 10931294,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7720776,
+          "cpu_ns": 7640000,
+          "heap_byte_seconds": 10856839,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        }
+      ]
+    },
+    "LL": {
+      "layout": "LL",
+      "overlap_ns": 7595502,
+      "setup": 12979502,
+      "startup_cpu_ns": 5384000,
+      "windows": [
+        {
+          "cost": 7595502,
+          "cpu_ns": 7518000,
+          "heap_byte_seconds": 9472126,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13606
+        },
+        {
+          "cost": 8481928,
+          "cpu_ns": 8404000,
+          "heap_byte_seconds": 10068972,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13572
+        },
+        {
+          "cost": 8809329,
+          "cpu_ns": 8731000,
+          "heap_byte_seconds": 10329709,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13600
+        },
+        {
+          "cost": 7442036,
+          "cpu_ns": 7363000,
+          "heap_byte_seconds": 10886624,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13630
+        },
+        {
+          "cost": 8305396,
+          "cpu_ns": 8226000,
+          "heap_byte_seconds": 10916013,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 7110386,
+          "cpu_ns": 7031000,
+          "heap_byte_seconds": 10906730,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13696
+        },
+        {
+          "cost": 6774482,
+          "cpu_ns": 6695000,
+          "heap_byte_seconds": 10882139,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13720
+        },
+        {
+          "cost": 7808563,
+          "cpu_ns": 7729000,
+          "heap_byte_seconds": 10923742,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8208547,
+          "cpu_ns": 8129000,
+          "heap_byte_seconds": 10907889,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7148526,
+          "cpu_ns": 7069000,
+          "heap_byte_seconds": 10886201,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8313594,
+          "cpu_ns": 8234000,
+          "heap_byte_seconds": 10954999,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 7503502,
+          "cpu_ns": 7424000,
+          "heap_byte_seconds": 10862551,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13728
+        },
+        {
+          "cost": 8370885,
+          "cpu_ns": 8291000,
+          "heap_byte_seconds": 10905503,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13796
+        },
+        {
+          "cost": 7968189,
+          "cpu_ns": 7888000,
+          "heap_byte_seconds": 10909279,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8914208,
+          "cpu_ns": 8834000,
+          "heap_byte_seconds": 10928691,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8644152,
+          "cpu_ns": 8564000,
+          "heap_byte_seconds": 10872202,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7906202,
+          "cpu_ns": 7826000,
+          "heap_byte_seconds": 10922693,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8112187,
+          "cpu_ns": 8032000,
+          "heap_byte_seconds": 10907794,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6773193,
+          "cpu_ns": 6693000,
+          "heap_byte_seconds": 10913805,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6916180,
+          "cpu_ns": 6836000,
+          "heap_byte_seconds": 10900705,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7541178,
+          "cpu_ns": 7461000,
+          "heap_byte_seconds": 10898701,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8391187,
+          "cpu_ns": 8311000,
+          "heap_byte_seconds": 10907807,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8221175,
+          "cpu_ns": 8141000,
+          "heap_byte_seconds": 10895375,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8258207,
+          "cpu_ns": 8178000,
+          "heap_byte_seconds": 10927137,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7432169,
+          "cpu_ns": 7352000,
+          "heap_byte_seconds": 10889814,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6429245,
+          "cpu_ns": 6349000,
+          "heap_byte_seconds": 10965155,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8544115,
+          "cpu_ns": 8464000,
+          "heap_byte_seconds": 10835683,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 6891194,
+          "cpu_ns": 6811000,
+          "heap_byte_seconds": 10914255,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7993184,
+          "cpu_ns": 7913000,
+          "heap_byte_seconds": 10904536,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8208182,
+          "cpu_ns": 8128000,
+          "heap_byte_seconds": 10902409,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8291174,
+          "cpu_ns": 8211000,
+          "heap_byte_seconds": 10894326,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7589201,
+          "cpu_ns": 7509000,
+          "heap_byte_seconds": 10921234,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7005190,
+          "cpu_ns": 6925000,
+          "heap_byte_seconds": 10910397,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7121170,
+          "cpu_ns": 7041000,
+          "heap_byte_seconds": 10890509,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8483186,
+          "cpu_ns": 8403000,
+          "heap_byte_seconds": 10906539,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7809210,
+          "cpu_ns": 7729000,
+          "heap_byte_seconds": 10930067,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8246157,
+          "cpu_ns": 8166000,
+          "heap_byte_seconds": 10877286,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8374374,
+          "cpu_ns": 8294000,
+          "heap_byte_seconds": 11094886,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7954998,
+          "cpu_ns": 7875000,
+          "heap_byte_seconds": 10718779,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8911167,
+          "cpu_ns": 8831000,
+          "heap_byte_seconds": 10887496,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 9120211,
+          "cpu_ns": 9040000,
+          "heap_byte_seconds": 10931662,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8704171,
+          "cpu_ns": 8624000,
+          "heap_byte_seconds": 10891736,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 9316166,
+          "cpu_ns": 9236000,
+          "heap_byte_seconds": 10886856,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7305221,
+          "cpu_ns": 7225000,
+          "heap_byte_seconds": 10941940,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8145170,
+          "cpu_ns": 8065000,
+          "heap_byte_seconds": 10890550,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8323197,
+          "cpu_ns": 8243000,
+          "heap_byte_seconds": 10917840,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8965182,
+          "cpu_ns": 8885000,
+          "heap_byte_seconds": 10902845,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7569168,
+          "cpu_ns": 7489000,
+          "heap_byte_seconds": 10888805,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8112201,
+          "cpu_ns": 8032000,
+          "heap_byte_seconds": 10921684,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7866190,
+          "cpu_ns": 7786000,
+          "heap_byte_seconds": 10910370,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8616177,
+          "cpu_ns": 8536000,
+          "heap_byte_seconds": 10897474,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8843158,
+          "cpu_ns": 8763000,
+          "heap_byte_seconds": 10878813,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8660210,
+          "cpu_ns": 8580000,
+          "heap_byte_seconds": 10930476,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 9160178,
+          "cpu_ns": 9080000,
+          "heap_byte_seconds": 10898660,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8765201,
+          "cpu_ns": 8685000,
+          "heap_byte_seconds": 10921357,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8433175,
+          "cpu_ns": 8353000,
+          "heap_byte_seconds": 10895184,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8181198,
+          "cpu_ns": 8101000,
+          "heap_byte_seconds": 10918917,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7385150,
+          "cpu_ns": 7305000,
+          "heap_byte_seconds": 10870402,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 8422209,
+          "cpu_ns": 8342000,
+          "heap_byte_seconds": 10929127,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13856
+        },
+        {
+          "cost": 7810215,
+          "cpu_ns": 7730000,
+          "heap_byte_seconds": 10905558,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13862
+        },
+        {
+          "cost": 8076669,
+          "cpu_ns": 7996000,
+          "heap_byte_seconds": 10909756,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 7524694,
+          "cpu_ns": 7444000,
+          "heap_byte_seconds": 10934266,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13952
+        },
+        {
+          "cost": 7238725,
+          "cpu_ns": 7158000,
+          "heap_byte_seconds": 10885070,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13968
+        },
+        {
+          "cost": 8254849,
+          "cpu_ns": 8174000,
+          "heap_byte_seconds": 10929004,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7641822,
+          "cpu_ns": 7561000,
+          "heap_byte_seconds": 10902900,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8860791,
+          "cpu_ns": 8780000,
+          "heap_byte_seconds": 10871247,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8421849,
+          "cpu_ns": 8341000,
+          "heap_byte_seconds": 10929236,
+          "misses": {
+            "A": 1,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8731793,
+          "cpu_ns": 8651000,
+          "heap_byte_seconds": 10873347,
+          "misses": {
+            "A": 0,
+            "B": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8682818,
+          "cpu_ns": 8602000,
+          "heap_byte_seconds": 10898783,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8134840,
+          "cpu_ns": 8054000,
+          "heap_byte_seconds": 10920212,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8448828,
+          "cpu_ns": 8368000,
+          "heap_byte_seconds": 10908557,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7592821,
+          "cpu_ns": 7512000,
+          "heap_byte_seconds": 10901700,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8233813,
+          "cpu_ns": 8153000,
+          "heap_byte_seconds": 10893808,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 7750823,
+          "cpu_ns": 7670000,
+          "heap_byte_seconds": 10903799,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        },
+        {
+          "cost": 8050831,
+          "cpu_ns": 7970000,
+          "heap_byte_seconds": 10911188,
+          "misses": {
+            "A": 0,
+            "B": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 13984
+        }
+      ]
+    },
+    "one": {
+      "layout": "one",
+      "overlap_ns": 7891528,
+      "setup": 12466528,
+      "startup_cpu_ns": 4575000,
+      "windows": [
+        {
+          "cost": 7891528,
+          "cpu_ns": 7848000,
+          "heap_byte_seconds": 9513008,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6803
+        },
+        {
+          "cost": 6850965,
+          "cpu_ns": 6807000,
+          "heap_byte_seconds": 10035023,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6786
+        },
+        {
+          "cost": 6674046,
+          "cpu_ns": 6630000,
+          "heap_byte_seconds": 10046234,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6800
+        },
+        {
+          "cost": 7938138,
+          "cpu_ns": 7894000,
+          "heap_byte_seconds": 10063737,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6815
+        },
+        {
+          "cost": 7272327,
+          "cpu_ns": 7228000,
+          "heap_byte_seconds": 10087204,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6848
+        },
+        {
+          "cost": 6320293,
+          "cpu_ns": 6276000,
+          "heap_byte_seconds": 10053532,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6848
+        },
+        {
+          "cost": 6318370,
+          "cpu_ns": 6274000,
+          "heap_byte_seconds": 10070922,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6860
+        },
+        {
+          "cost": 6686375,
+          "cpu_ns": 6642000,
+          "heap_byte_seconds": 10055218,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6864
+        },
+        {
+          "cost": 7012402,
+          "cpu_ns": 6968000,
+          "heap_byte_seconds": 10082511,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6864
+        },
+        {
+          "cost": 7242386,
+          "cpu_ns": 7198000,
+          "heap_byte_seconds": 10066266,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6864
+        },
+        {
+          "cost": 6920396,
+          "cpu_ns": 6876000,
+          "heap_byte_seconds": 10076710,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6864
+        },
+        {
+          "cost": 7110094,
+          "cpu_ns": 7065000,
+          "heap_byte_seconds": 10774799,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6864
+        },
+        {
+          "cost": 6682422,
+          "cpu_ns": 6637000,
+          "heap_byte_seconds": 10932985,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6898
+        },
+        {
+          "cost": 7287535,
+          "cpu_ns": 7242000,
+          "heap_byte_seconds": 10895784,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6353531,
+          "cpu_ns": 6308000,
+          "heap_byte_seconds": 10891068,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6901593,
+          "cpu_ns": 6856000,
+          "heap_byte_seconds": 10953554,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 5507509,
+          "cpu_ns": 5462000,
+          "heap_byte_seconds": 10869271,
+          "misses": {
+            "A": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6633534,
+          "cpu_ns": 6588000,
+          "heap_byte_seconds": 10894366,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6021553,
+          "cpu_ns": 5976000,
+          "heap_byte_seconds": 10913355,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6801518,
+          "cpu_ns": 6756000,
+          "heap_byte_seconds": 10878022,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7072648,
+          "cpu_ns": 7027000,
+          "heap_byte_seconds": 11008053,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7477450,
+          "cpu_ns": 7432000,
+          "heap_byte_seconds": 10810860,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7536542,
+          "cpu_ns": 7491000,
+          "heap_byte_seconds": 10902886,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7543565,
+          "cpu_ns": 7498000,
+          "heap_byte_seconds": 10925065,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6888517,
+          "cpu_ns": 6843000,
+          "heap_byte_seconds": 10877668,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7508564,
+          "cpu_ns": 7463000,
+          "heap_byte_seconds": 10924492,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7538532,
+          "cpu_ns": 7493000,
+          "heap_byte_seconds": 10892526,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6437560,
+          "cpu_ns": 6392000,
+          "heap_byte_seconds": 10920348,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6734596,
+          "cpu_ns": 6689000,
+          "heap_byte_seconds": 10956281,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7254498,
+          "cpu_ns": 7209000,
+          "heap_byte_seconds": 10858189,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7240529,
+          "cpu_ns": 7195000,
+          "heap_byte_seconds": 10889173,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 5816557,
+          "cpu_ns": 5771000,
+          "heap_byte_seconds": 10917431,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6584550,
+          "cpu_ns": 6539000,
+          "heap_byte_seconds": 10910765,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6953539,
+          "cpu_ns": 6908000,
+          "heap_byte_seconds": 10899874,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7471537,
+          "cpu_ns": 7426000,
+          "heap_byte_seconds": 10897379,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7237547,
+          "cpu_ns": 7192000,
+          "heap_byte_seconds": 10907425,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7037703,
+          "cpu_ns": 6992000,
+          "heap_byte_seconds": 11063329,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7853369,
+          "cpu_ns": 7808000,
+          "heap_byte_seconds": 10729889,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7594562,
+          "cpu_ns": 7549000,
+          "heap_byte_seconds": 10922516,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7510546,
+          "cpu_ns": 7465000,
+          "heap_byte_seconds": 10906880,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 8243568,
+          "cpu_ns": 8198000,
+          "heap_byte_seconds": 10928064,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6527586,
+          "cpu_ns": 6482000,
+          "heap_byte_seconds": 10946848,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7064482,
+          "cpu_ns": 7019000,
+          "heap_byte_seconds": 10842703,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6971545,
+          "cpu_ns": 6926000,
+          "heap_byte_seconds": 10905558,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6358538,
+          "cpu_ns": 6313000,
+          "heap_byte_seconds": 10898824,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7443566,
+          "cpu_ns": 7398000,
+          "heap_byte_seconds": 10926400,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7026528,
+          "cpu_ns": 6981000,
+          "heap_byte_seconds": 10888069,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6868548,
+          "cpu_ns": 6823000,
+          "heap_byte_seconds": 10908925,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6999540,
+          "cpu_ns": 6954000,
+          "heap_byte_seconds": 10900719,
+          "misses": {
+            "A": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6532575,
+          "cpu_ns": 6487000,
+          "heap_byte_seconds": 10935983,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7098527,
+          "cpu_ns": 7053000,
+          "heap_byte_seconds": 10887523,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7545532,
+          "cpu_ns": 7500000,
+          "heap_byte_seconds": 10892172,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7364554,
+          "cpu_ns": 7319000,
+          "heap_byte_seconds": 10914105,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7096658,
+          "cpu_ns": 7051000,
+          "heap_byte_seconds": 11018536,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6857425,
+          "cpu_ns": 6812000,
+          "heap_byte_seconds": 10785178,
+          "misses": {
+            "A": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7286527,
+          "cpu_ns": 7241000,
+          "heap_byte_seconds": 10887837,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7155569,
+          "cpu_ns": 7110000,
+          "heap_byte_seconds": 10929808,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6957538,
+          "cpu_ns": 6912000,
+          "heap_byte_seconds": 10898606,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 6692551,
+          "cpu_ns": 6647000,
+          "heap_byte_seconds": 10911106,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6928
+        },
+        {
+          "cost": 7190540,
+          "cpu_ns": 7145000,
+          "heap_byte_seconds": 10885438,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6931
+        },
+        {
+          "cost": 6487852,
+          "cpu_ns": 6442000,
+          "heap_byte_seconds": 10972543,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6976
+        },
+        {
+          "cost": 6517733,
+          "cpu_ns": 6472000,
+          "heap_byte_seconds": 10853418,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6976
+        },
+        {
+          "cost": 6694830,
+          "cpu_ns": 6649000,
+          "heap_byte_seconds": 10910179,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6984
+        },
+        {
+          "cost": 6391864,
+          "cpu_ns": 6346000,
+          "heap_byte_seconds": 10904835,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6402863,
+          "cpu_ns": 6357000,
+          "heap_byte_seconds": 10903159,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6875859,
+          "cpu_ns": 6830000,
+          "heap_byte_seconds": 10899328,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6451862,
+          "cpu_ns": 6406000,
+          "heap_byte_seconds": 10902832,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6388851,
+          "cpu_ns": 6343000,
+          "heap_byte_seconds": 10891490,
+          "misses": {
+            "A": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6121872,
+          "cpu_ns": 6076000,
+          "heap_byte_seconds": 10912006,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6459932,
+          "cpu_ns": 6414000,
+          "heap_byte_seconds": 10972011,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6467798,
+          "cpu_ns": 6422000,
+          "heap_byte_seconds": 10838178,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6098871,
+          "cpu_ns": 6053000,
+          "heap_byte_seconds": 10911583,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6397853,
+          "cpu_ns": 6352000,
+          "heap_byte_seconds": 10893944,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 6791878,
+          "cpu_ns": 6746000,
+          "heap_byte_seconds": 10918426,
+          "misses": {
+            "A": 1
+          },
+          "network_bytes": 0,
+          "queue_misses": 1,
+          "storage_bytes": 6992
+        },
+        {
+          "cost": 7031886,
+          "cpu_ns": 6986000,
+          "heap_byte_seconds": 10926714,
+          "misses": {
+            "A": 0
+          },
+          "network_bytes": 0,
+          "queue_misses": 0,
+          "storage_bytes": 6992
+        }
+      ]
+    }
+  }
+}

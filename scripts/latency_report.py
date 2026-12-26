@@ -101,22 +101,22 @@ def classes(name, raw, ordinal):
         phases["from_schedule"].append(end - s["schedule"])
         phases["gc_overlap" if s["gc_inside"] else "outside_gc"].append(outcome.elapsed_ns)
         if name == "actions" and action == "cancel" and i + 2 in expected:
-            # Conditional cancel-last-replace action. Same trigger receives
-            # a new quote after the final cancellation confirmation.
+            # Independent later quote. Measure the interval without
+            # counting this pair as a single mandated replacement.
             nxt = rows[i + 2]["consumers"][ordinal]
             if expected[i + 2][1] != "new" or i + 1 in expected:
                 raise ValueError("not a cancel/final/reopen sequence")
             replacements.append(Outcome("replace", nxt["writes"][-1]["last"] - begin, next_quote, True))
     by_action = {k: population([o for o in outcomes if o.action == k]) for k in LOAD["internal_us"]}
-    by_action["replace"] = population(replacements)
     return {
+        "cancel_to_next_open": population(replacements),
         "actions": by_action,
         "all": population(outcomes),
         "send": population(dispatch),
         "decide": population(decisions),
         "not_decisions": nondecisions,
         "stages": {k: distribution(v) for k, v in phases.items()},
-        "first_ns": outcomes[0].elapsed_ns,
+        "first_ns": outcomes[0].elapsed_ns if outcomes else None,
         "steady": population(outcomes[1:]),
     }
 
@@ -148,7 +148,7 @@ def report(root: Path):
             resource=resource(raw),
             queue=metrics,
             by_role=roles,
-            internal_deadlines=ok if roles else None,
+            internal_deadlines=ok if roles and raw["definition"] == "B1" else None,
             quotes=len(raw["quotes"]),
         )
     for name, proofs in groups.items():

@@ -45,6 +45,6 @@ Join the records by run ID. The first divergence is an input version. In this ex
 | 3. Data | Was a value knowable and reusable then? | [Semantic types](architecture/semantic_types.md) · [Observation time](architecture/time.md) · [Identity and reuse](architecture/computation.md) |
 | 4. Actions | Who decides and changes limits and orders? | [Decisions and proposals](architecture/decision_algebra.md) · [Authority and reservations](architecture/execution.md) · [Allocation and contribution](architecture/portfolio.md) |
 | 5. Implementation | Where does a strategy written once run? | [SDK and artifacts](architecture/sdk.md) · [Choosing local or shared computation](architecture/placement.md) |
-| 6. Evidence | What drives adoption and support claims? | [Decisions and open questions](design/README.md) · [Specifications and proofs](verification/assurance.md) · [Replay and load trials](verification/replay.md) |
+| 6. Evidence | What drives adoption and support claims? | [Decisions and open questions](design/README.md) · [Specifications and proofs](verification/assurance.md) · [Replay and load trials](verification/replay.md) · [Measurements](verification/latency.md) |
 
 Low-latency trials distinguish roughly 50ms Predict arrivals from simultaneous bursts. Follow [execution regions and waits](architecture/placement.md) → [recovery before dispatch and amendments](architecture/execution.md) → [action budgets and load trials](verification/replay.md) → [qualified scope](contracts/core_loop.md).
