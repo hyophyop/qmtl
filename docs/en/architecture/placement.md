@@ -35,6 +35,8 @@ An execution region groups work one owner can process in a defined order. In [bo
 
 The first candidate normalizes market input and checks order, then freezes inputs, updates affected dependencies and evaluates the strategy through direct calls in one executor. Conflicting account resources still require [reservation and dispatch checks](execution.md). Measure even same-host interprocess transfers separately. Avoid global ordering across unrelated accounts or markets.
 
+The [market data reception plan](../contracts/market_data.md) specifies paths per symbol, group placement and eligibility for sharing subscriptions.
+
 ## Which computations can be compared?
 
 A publication selected by [TagQuery](computation.md) is a plan input. Exclude independent recomputation when the consumer lacks access to the source or authority to reconstruct the same version. If a producer must keep running regardless of a new subscriber, include it in both plans. Separate incremental delivery, retention and recovery costs from total cost. Recheck affected candidates when subscriber membership or resolution version changes.

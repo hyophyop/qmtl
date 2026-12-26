@@ -47,6 +47,43 @@ def test_same_second_quotes_and_rolling_window() -> None:
     )
 
 
+def test_market_data_receipt_selection_and_application() -> None:
+    data, expected = case("market_data")
+    race, result = data["race"], expected["race"]
+    rows = [dict(zip(race["columns"], row, strict=True)) for row in race["copies_in_owner_order"]]
+    checked = [row["checked_us"] for row in rows]
+    assert checked == sorted(checked)
+    assert all(row["received_us"] <= row["checked_us"] for row in rows)
+    assert {row["seq"] for row in rows} == {41, 42}
+    assert result["applied"] == result["decisions"] == [41, 42]
+    assert len(rows) - len(result["decisions"]) == result["duplicate_copies"] == 6
+    for i, seq in enumerate(result["decisions"]):
+        copies = [(n, row) for n, row in enumerate(rows, 1) if row["seq"] == seq]
+        assert sorted(row["connection"] for _, row in copies) == [1, 2, 3, 4]
+        assert {(row["bid"], row["ask"]) for _, row in copies} == {(4, 9)}
+        position, selected = copies[0]
+        assert position == result["selected_rows"][i]
+        assert selected["connection"] == result["connections"][i]
+        assert selected["checked_us"] <= race["apply_us"][i] < copies[-1][1]["checked_us"]
+        (reference,) = (
+            row["received_us"] for _, row in copies if row["connection"] == race["reference_connection"]
+        )
+        earliest = min(row["received_us"] for _, row in copies)
+        assert earliest == result["earliest_valid_receipt_us"][i]
+        assert selected["received_us"] == result["selected_receipt_us"][i]
+        assert reference - earliest == result["earliest_gain_us"][i]
+        assert reference - selected["received_us"] == result["selected_gain_us"][i]
+    expiry = result["selected_receipt_us"][-1] + race["ttl_us"]
+    assert expiry == result["expires_us"] == 150
+    restart = race["variants"]["restart"]
+    recovery = result["variants"]["restart"]
+    assert recovery["expires_us"] == [expiry, expiry]
+    assert recovery["apply_after_resume"] == [
+        list(range(committed + 1, restart["selected_through"] + 1))
+        for committed in restart["committed_through"]
+    ]
+
+
 def test_history_overlap_holes_and_resume() -> None:
     data, expected = case("first_run")
     h, live = data["history"], data["live"]

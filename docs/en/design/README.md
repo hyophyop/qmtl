@@ -5,6 +5,7 @@
 - **Final retirement** — The [previous full Rust port](https://github.com/hyophyop/qmtl/issues/2018) is discontinued. The Rust SDK and language comparisons continue.
 - **Existing direction** — Both modes use the same real services and submission path. Python and Rust remain the provisional choices for the first public SDKs.
 - **Approval scope** — The contracts below fix observable outcomes and prohibited transitions for the new implementation. The linked sources own the rules. Six implementation hypotheses and operating budgets remain open. Update [implementation coverage](../architecture/implementation_traceability.md) from build and execution evidence.
+- **M10 extension** — [Multiple WebSockets](../contracts/market_data.md) apply the observation rules across connections. Channel coverage and latency gains await verification.
 
 ## Why Haskell and LiquidHaskell
 

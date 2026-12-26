@@ -62,6 +62,8 @@ Keep direct best quotes and best quotes derived from depth on separate channels.
 
 Apply slower external features locally as update events. Preserve reference time, availability, applied position, version, lineage and validity interval. A decision can read only valid values inside its frozen cut. If none qualifies, report unavailable without waiting to insert the next update. Apply a fallback only when explicitly specified.
 
+See the [multi-connection contract](../contracts/market_data.md) for selection and recording when the same event arrives over several paths.
+
 ### Controls at the receipt boundary
 
 Starting at `t₀ = 1700000000000 ms`, inject sequence `i = 0…19` at `t₀ + i × Δ`. Assume all other inputs for per-event decisions are ready.
