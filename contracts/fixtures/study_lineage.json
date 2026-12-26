@@ -5,9 +5,10 @@
     "steps": ["fit", "forecast", "grade"],
     "dependencies": [["fit","forecast"], ["forecast","grade"], ["fit","grade"]],
     "faults": {
-      "dag": ["lose_result", "change_result"],
+      "dag": ["lose_result", "change_result", "replace_result"],
       "gateway": ["lose_confirmation", "change_confirmation", "lose_binding", "change_definition"]
     },
+    "replacement": {"fit": "completed_ms", "forecast": "target_ms", "delta_ms": 1},
     "existing": ["lookup", "trace", "resume", "repeat"],
     "fresh": ["submit", "resume", "repeat"],
     "restored": ["resume", "repeat", "reopen", "trace"]
