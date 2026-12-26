@@ -127,10 +127,11 @@ def test_followup_requires_new_complete_runs_against_the_original_builds(change,
 @pytest.mark.parametrize(
     "change", ["short", "connection", "request", "headers", "body", "overflow", "type"]
 )
-def test_every_permission_query_and_its_http_framing_must_be_present(build, change, encoded):
+@pytest.mark.parametrize("link,occupied", [("admissions", "occupied"), ("confirmations", "busy")])
+def test_every_read_and_its_http_framing_must_be_present(build, change, link, occupied, encoded):
     proof = json.loads(encoded)["study"]["volumes"][build]
-    rows = proof["admissions"]
-    full = proof["occupied"]
+    rows = proof[link]
+    full = proof[occupied]
     match change:
         case "short":
             rows.pop()
@@ -151,7 +152,10 @@ def test_every_permission_query_and_its_http_framing_must_be_present(build, chan
         case "type":
             full[0][0] = True
     with pytest.raises(ValueError):
-        recording_cost.study_cost.admissions(proof, build)
+        if link == "admissions":
+            recording_cost.study_cost.admissions(proof, build)
+        else:
+            recording_cost.study_cost.volume(proof, proof["artifact"], build)
 
 
 @pytest.mark.parametrize(

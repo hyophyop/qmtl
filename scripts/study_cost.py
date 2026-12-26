@@ -52,13 +52,14 @@ def volume(proof, artifact, build):
         raise ValueError("unexpected study volume")
     sent = sum(tx for tx, rx in rows)
     received = sum(rx for tx, rx in rows)
-    return dict(requests=len(rows), sent=sent, received=received, total=sent + received)
+    opened = (0,) if build == "candidate" else range(len(rows))
+    measured = http_traffic(proof["confirmations"], proof["busy"], rows, opened)
+    return dict(requests=len(rows), sent=sent, received=received, total=sent + received, http=measured)
 
 
 def admissions(proof, build):
     """Account for each independent permission check, including HTTP framing."""
-    rows = proof["admissions"]
-    queries, replies = [], []
+    bodies = []
     for op in OPS:
         for kind in KINDS:
             receipt = proof["chain"][kind]
@@ -66,35 +67,41 @@ def admissions(proof, build):
             for action in ("lookup", kind if op == "resume" else "lookup", "lookup", "lookup"):
                 query = dict(op="admit", subject=who, world="research", action=action)
                 grant = {**receipt["grant"], "action": action}
-                queries.append(len(encode(query)))
-                replies.append(len(encode(dict(ok=True, value=grant))))
-    for batch in (rows, proof["occupied"]):
-        if len(batch) != len(queries) or any(
+                bodies.append([len(encode(query)), len(encode(dict(ok=True, value=grant)))])
+    opened = (0, 2) if build == "candidate" else range(len(bodies))
+    return http_traffic(proof["admissions"], proof["occupied"], bodies, opened)
+
+
+def http_traffic(rows, busy, bodies, connects):
+    """Match each request and reply separately, including overflow and reconnects."""
+    for batch in (rows, busy):
+        if len(batch) != len(bodies) or any(
             not isinstance(row, list) or len(row) != 4 or any(type(n) is not int for n in row)
             for row in batch
         ):
-            raise ValueError("incomplete admission samples")
+            raise ValueError("incomplete HTTP samples")
     opened, sent, headers, payload = zip(*rows, strict=True)
-    if proof["occupied"] != [[1, *row[1:]] for row in rows]:
-        raise ValueError("unexpected admission overflow")
-    expected = [1] * len(rows)
-    if build == "candidate":
-        expected = [int(i in (0, 2)) for i in range(len(rows))]
-    overhead = {n - body for n, body in zip(sent, queries, strict=True)}
+    if busy != [[1, *row[1:]] for row in rows]:
+        raise ValueError("unexpected HTTP overflow")
+    queries, replies = zip(*bodies, strict=True)
+
+    def framing(lengths, sizes):
+        # The only variable header length is the number of Content-Length digits.
+        fixed = {n - len(str(size)) for n, size in zip(lengths, sizes, strict=True)}
+        return len(fixed) == 1 and min(fixed) > 0
+
     if (
-        list(opened) != expected
-        or list(payload) != replies
-        or len(overhead) != 1
-        or min(overhead) <= 0
-        or len(set(headers)) != 1
-        or min(headers) <= 0
+        opened != tuple(int(i in connects) for i in range(len(rows)))
+        or payload != replies
+        or not framing([n - q for n, q in zip(sent, queries, strict=True)], queries)
+        or not framing(headers, replies)
     ):
-        raise ValueError("unexpected admission traffic")
+        raise ValueError("unexpected HTTP traffic")
     received = sum(headers) + sum(payload)
     return dict(
         requests=len(rows),
         connections=sum(opened),
-        overflow_connections=len(proof["occupied"]),
+        overflow_connections=len(busy),
         sent=sum(sent),
         received=received,
         total=sum(sent) + received,

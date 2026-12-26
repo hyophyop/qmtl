@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 from http.client import HTTPConnection, HTTPResponse
 from importlib.util import find_spec
 import json
@@ -63,35 +63,28 @@ def timed(session, chain):
 
 
 def volume(owner, chain):
-    """Meter only JSON bodies on the Gateway-DAG link, outside all timed runs."""
+    """Meter a fresh or occupied Gateway-DAG link, outside all timed runs."""
     target = owner._channel("dag")
-    sent, received = [], []
-    send, read = HTTPConnection.request, HTTPResponse.read
-
-    def outbound(connection, method, url, body, headers):
-        sent.append(len(body))
-        return send(connection, method, url, body, headers)
-
-    def inbound(response, limit):
-        data = read(response, limit)
-        received.append(len(data))
-        return data
-
     # Read already confirmed submissions. Never write the live owner's database.
     db = (owner.data / "gateway" / "state.sqlite").as_uri() + "?mode=ro"
     with (
         closing(sqlite3.connect(db, uri=True)) as proofs,
-        patch.object(HTTPConnection, "request", outbound),
-        patch.object(HTTPResponse, "read", inbound),
+        traffic(target) as (counts, sent),
+        ExitStack() as scope,
     ):
         proofs.row_factory = sqlite3.Row
+        options = {}
+        if find_spec("qmtl_runtime.admission") is not None:
+            from qmtl_runtime.admission import reads
+
+            options["confirm"] = scope.enter_context(reads(target))
         for op, kind in requests():
             expected = chain[kind]
             trace = expected["progress"]["trace"]
             submission = {k: v for k, v in trace["binding"].items() if k != "project"}
             submission["dag"] = trace["input"]
             report = forecast.recover_or_run(
-                proofs, target, submission, operation="run" if op == "resume" else op
+                proofs, target, submission, operation="run" if op == "resume" else op, **options
             )
             if op == "trace":
                 report["trace"].update(
@@ -99,12 +92,13 @@ def volume(owner, chain):
                 )
             if report != progress(expected, op):
                 raise ValueError(f"{op}/{kind}: measured reply changed")
-    return [list(pair) for pair in zip(sent, received, strict=True)]
+    return counts, [[n, row[3]] for n, row in zip(sent, counts, strict=True)]
 
 
-def world_volume(owner):
-    """Isolated loopback exchanges for the same two readers, outside all timed blocks."""
-    counts = []
+@contextmanager
+def traffic(target):
+    """Track each HTTP message and connection on exactly one loopback link."""
+    counts, sent = [], []
 
     class Meter(HTTPResponse):
         def begin(self):
@@ -126,6 +120,11 @@ def world_volume(owner):
     class Link(HTTPConnection):
         response_class = Meter
 
+        def request(self, method, url, body, headers):
+            counts.append([0, 0, 0, 0])
+            sent.append(len(body))
+            super().request(method, url, body, headers)
+
         def connect(self):
             super().connect()
             counts[-1][0] += 1
@@ -134,16 +133,22 @@ def world_volume(owner):
             super().send(data)
             counts[-1][1] += len(data)
 
-    target = owner._channel("world")
-
     def opened(address, timeout, trust):
         assert address == target.address and address.scheme == "http"
         return Link(address.host, address.port, timeout=timeout)
 
+    with patch.object(type(target.address), "connect", opened):
+        yield counts, sent
+
+
+def world_volume(owner):
+    """Probe both readers outside all timed blocks."""
+    target = owner._channel("world")
+
     def once(subject, world, action):
         return target.call(dict(op="admit", subject=subject, world=world, action=action))
 
-    with patch.object(type(target.address), "connect", opened), ExitStack() as scope:
+    with traffic(target) as (counts, _), ExitStack() as scope:
         gateway = dag = once
         if find_spec("qmtl_runtime.admission") is not None:
             from qmtl_runtime.admission import admissions
@@ -158,7 +163,6 @@ def world_volume(owner):
                 (dag, "lookup"),
                 (gateway, "lookup"),
             ):
-                counts.append([0, 0, 0, 0])
                 grant = reader("researcher", "research", action)
                 if grant != dict(
                     world="research",
@@ -187,12 +191,24 @@ def main():
         check_chain(chain, owner.build)
         for line in sys.stdin:
             if line.strip() == "volume":
+                occupied = world_volume(owner)
+                busy, bodies = volume(owner, chain)
+                # Release the Gateway's warm link. The new DAG must confirm the
+                # same results before and after the SDK warms up again.
+                owner.stop("dag")
+                owner.start("dag")
+                confirmations, checked = volume(owner, chain)
+                if bodies != checked:
+                    raise ValueError("confirmation changed across restart")
+                timed(session, chain)
                 result = dict(
                     chain=chain,
                     artifact=owner.build,
-                    volumes=volume(owner, chain),
+                    volumes=bodies,
+                    confirmations=confirmations,
+                    busy=busy,
                     admissions=idle,
-                    occupied=world_volume(owner),
+                    occupied=occupied,
                 )
             elif line.strip() == "time":
                 result = timed(session, chain)
