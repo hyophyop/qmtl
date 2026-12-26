@@ -23,6 +23,12 @@ Pin project and reader, market, series and version, run and original build, inpu
 - On completion return the computation in `progress.result` and run ID and digest in `progress.reference`. Use `trace` to inspect the original input. Digests use SHA-256 over compact JSON with sorted keys. They bind identifiers, inputs and results for comparison. The service checks permissions separately. Validate predecessors when reading or reusing a result.
 - `fit`, `forecast` and `grade` freeze each quote by sequence within the same source market, series, version and reader. A decision can skip positions if event time advances by exactly 50ms per sequence. Receipt and application times cannot precede those of the prior step.
 
+### Damaged source evidence
+
+Return `source_conflict` if the original can be verified and the proposed content differs. If either the committed quote or its per-sequence check is lost, or the two disagree, select neither. Hold the affected sequence and dependent decisions with `recovery_required` even on a fresh ID, an identical retry or a submission including other valid inputs. Damage takes priority over an ordinary conflict.
+
+Preserve the receipt and commit no result, reference or new source. Unaffected sequences, revisions and readers can continue. Once an operator restores the original evidence, look up the original run and resume a held request with its own ID. Use a new revision for corrections. This check covers damage where at least one independent record survives. Loss of both the original and its check requires a separate backup.
+
 ## Training and decision boundaries
 
 The sample uses `ir` 1. Quote fields are sequence, event, receipt and application times in ms, bid and ask in integer ticks. Sequence and prices are positive and the ask exceeds the bid. Times are nondecreasing in that order. Training uses 2–256 contiguous quotes at 50ms event spacing. Receipt and application order cannot reverse. Market and series are named and the revision is a positive integer.
