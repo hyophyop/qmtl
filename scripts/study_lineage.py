@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+import json
 from pathlib import Path
 
 from .dispatch_cases import case
-from .forecast_cases import decision, grading, primary_results, training
+from .forecast_cases import decision, digest, grading, primary_results, training
 from .forecast_repair import connect
 from .study_append import Evidence, check_parents, evidence
 
@@ -58,6 +59,17 @@ class Sample:
         return client.call("lookup" if step == "reopen" else step, request_id=request)
 
 
+def replacement(row):
+    """A different result whose local checks agree, unlike the other owner's copy."""
+    binding, dag, report = map(json.loads, row[2:5])
+    change = DATA["replacement"]
+    result = report["result"]
+    result[change[dag["kind"]]] += change["delta_ms"]
+    report["reference"]["digest"] = digest(dict(binding=binding, result=result))
+    encoded = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
+    return encoded, digest([binding, dag, report])
+
+
 def alter(db, fault: str, run: str):
     action, target = fault.split("_", 1)
     table, column = TABLES[target]
@@ -65,6 +77,11 @@ def alter(db, fault: str, run: str):
     assert row
     if action == "lose":
         changed = db.execute(f"delete from {table} where run=?", (run,))
+    elif action == "replace":
+        assert target == "result"
+        changed = db.execute(
+            "update research_runs set outcome=?,seal=? where run=?", (*replacement(row), run)
+        )
     else:
         assert action == "change"
         value = b"{}" if column == "dag" else "0" * 64

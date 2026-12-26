@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from itertools import pairwise
 import sqlite3
 from typing import NamedTuple
 
@@ -183,6 +184,23 @@ class Record:
             raise recovery() from None
 
 
+def disallowed_parent(binding: dict) -> Failure:
+    key, _ = PARENT[binding["plan"]["kind"]]
+    return Failure(key + "_not_allowed", stage="research_parent")
+
+
+def require_reference(binding: dict, parent: Record) -> None:
+    """Compare the requested link only after both owners agree about its target."""
+    plan = binding["plan"]
+    key, _ = PARENT[plan["kind"]]
+    if not parent.outcome["complete"] or parent.outcome["reference"] != plan[key]:
+        raise disallowed_parent(binding)
+    if parent.binding["artifact"] != binding["artifact"]:
+        raise Failure("artifact_mismatch", stage="research_parent")
+    if any(plan[k] != parent.dag[k] for k in ("market", "series", "version")):
+        raise Failure("different_lineage", stage="research_parent")
+
+
 class Originals:
     """Rebuild the derived time index on reopen or external repair.
 
@@ -275,41 +293,38 @@ class Studies:
         row = self._row(run, subject)
         return Record.restore(row, self.project) if row else None
 
-    def _ancestors(self, binding: dict, *, confirmed: bool) -> tuple[Record, ...]:
+    def _parents(self, binding: dict, proof: str | None) -> tuple[Record, ...]:
+        """Resolve the same reader's chain before judging a submitted reference."""
         plan = binding["plan"]
-        if plan["kind"] == "fit":
-            return ()
-        key, stage = PARENT[plan["kind"]]
-        ref = plan[key]
-        parent = self._load(ref["run"], binding["subject"])
-        if parent is None and confirmed:
-            raise recovery()
-        if (
-            not parent
-            or parent.dag["kind"] != stage
-            or not parent.outcome["complete"]
-            or parent.outcome["reference"] != ref
-        ):
-            raise Failure(key + "_not_allowed", stage="research_parent")
-        if parent.binding["artifact"] != binding["artifact"]:
-            raise Failure("artifact_mismatch", stage="research_parent")
-        if any(plan[k] != parent.dag[k] for k in ("market", "series", "version")):
-            raise Failure("different_lineage", stage="research_parent")
-        return (*self._verified_inputs(parent), parent)
+        found: list[Record] = []
+        while plan["kind"] in PARENT:
+            key, required = PARENT[plan["kind"]]
+            parent = self._load(plan[key]["run"], binding["subject"])
+            if parent is None or parent.dag["kind"] != required:
+                # An intact completed parent has already vouched for its own inputs.
+                if proof is not None or (found and found[0].outcome["complete"]):
+                    raise recovery()
+                raise disallowed_parent(binding)
+            found.append(parent)
+            plan = parent.binding["plan"]
 
-    def _verified_inputs(self, stored: Record) -> tuple[Record, ...]:
-        # A missing ancestor of a committed prediction indicates damage.
-        # Never turn that into a new permission to fit a replacement model.
+        parents = tuple(reversed(found))
+        if combine(p.confirmation() for p in parents) != proof:
+            raise recovery()
+        if not parents:
+            return ()
+        direct = parents[-1]
+        if not direct.outcome["complete"]:
+            raise disallowed_parent(binding)
         try:
-            self.originals.inspect(stored, committed=True)
-            return self._ancestors(stored.binding, confirmed=True)
+            for prior in parents:
+                self.originals.inspect(prior, committed=True)
+            for prior, successor in pairwise(parents):
+                require_reference(successor.binding, prior)
         except Failure:
             raise recovery() from None
-
-    @staticmethod
-    def _check_lineage(parents: tuple[Record, ...], expected: str | None) -> None:
-        if combine(record.confirmation() for record in parents) != expected:
-            raise recovery()
+        require_reference(binding, direct)
+        return parents
 
     def _evaluate(self, binding: dict, dag: dict, proof: str | None) -> Commitment:
         if binding["artifact"] != self.artifact:
@@ -317,8 +332,7 @@ class Studies:
         if encode(prepare(self.kernel, dag)) != encode(binding["plan"]):
             raise recovery()
         try:
-            parents = self._ancestors(binding, confirmed=proof is not None)
-            self._check_lineage(parents, proof)
+            parents = self._parents(binding, proof)
             result = self.kernel("researchRun", dag=dag, parents=[p.dag for p in parents])
             outcome = Record(binding, dag, complete(binding, result))
             return Commitment(outcome, self.originals.inspect(outcome, committed=False))
@@ -361,7 +375,11 @@ class Studies:
 
     def _verified(self, stored: Record, proof: str | None) -> dict:
         if stored.outcome["complete"]:
-            self._check_lineage(self._verified_inputs(stored), proof)
+            try:
+                self.originals.inspect(stored, committed=True)
+                self._parents(stored.binding, proof)
+            except Failure:
+                raise recovery() from None
         return stored.outcome
 
     def _confirm(self, request: dict, proof: str | None) -> dict:
