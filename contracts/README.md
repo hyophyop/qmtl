@@ -97,3 +97,5 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [부분 반영과 완료 확인](fixtures/confirmation_failures.json)은 쓰기 오류 없이 일부만 반영된 경우 어느 소유자의 기록이 남아야 하는지, 같은 영수증 또는 키로 재개한 뒤 명령과 연구 결과가 몇 건이어야 하는지 비교한다.
 
 [후속 결과의 저장](fixtures/study_append.json)은 학습부터 예측·평가까지 같은 판본의 누적 건수다. `point`는 보존할 학습 호가의 순번이고 `dag`와 `gateway`는 저장을 중단한 소유자다. `receipts`는 접수, `confirmations`는 결과 확인, `results`와 `points`는 각각 DAG 관리자의 연구 결과와 순번별 검증 기록이다. `repeat`은 같은 ID와 같은 정의를 다시 제출한다.
+
+[연구 계보 복구](fixtures/study_lineage.json)의 `dependencies`는 근거가 손상된 앞 단계와 그에 의존하는 단계다. 정상 세 단계를 먼저 완료한다. 같은 입력에 다른 요청 ID를 붙여 제출할 때 손상 직후를 기준으로 늘어난 영수증·확인·결과·원천 검증 기록의 수를 센다. 원본을 복원한 뒤에도 이미 확인한 호가는 늘지 않는다.

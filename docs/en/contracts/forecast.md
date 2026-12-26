@@ -43,6 +43,12 @@ In the [partial write cases](https://github.com/hyophyop/qmtl/blob/next/contract
 
 [Appending a later result](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/study_append.json) grants no permission to change earlier evidence. When adding a forecast or grade, the DAG manager preserves earlier source checks and parent results. The Gateway preserves earlier confirmations. If an earlier record disappears or changes during the write, that owner rolls back the entire new write. Keep the acceptance receipt, withhold the result and reference and return `recovery_required` at `research_journal`. If only Gateway confirmation failed, retain the new result committed by the DAG manager. Resuming, repeating and looking up the same ID after repair must preserve the lineage and result, including after reopening.
 
+### Referring to an earlier result
+
+The [lineage recovery sample](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/study_lineage.json) follows the training behind a forecast and both the forecast and training behind a grade. When a principal uses a reference it received, each accepted definition and Gateway confirmation must agree with the DAG manager's result and source evidence. If either side is unverifiable, hold new calculations and lookups, resumes and traces of existing descendants with `recovery_required` at `research_journal`. Retain the receipt. Write no new result, source check, confirmation or permanent refusal.
+
+Restore the originals at the affected stage first. If only the Gateway confirmation is missing, use the original parent receipt to confirm that result again. Resume the held request with the same ID to commit it once on that lineage. Do not recompute intact results in the original revision. Unknown references, another principal's runs and stages or digests that disagree with intact evidence are refused with `model_not_allowed` or `prediction_not_allowed` as appropriate. Preserve previously committed refusals.
+
 ## Training and decision boundaries
 
 The sample uses `ir` 1. Quote fields are sequence, event, receipt and application times in ms, bid and ask in integer ticks. Sequence and prices are positive and the ask exceeds the bid. Times are nondecreasing in that order. Training uses 2–256 contiguous quotes at 50ms event spacing. Receipt and application order cannot reverse. Market and series are named and the revision is a positive integer.
