@@ -16,6 +16,8 @@
 | [위임과 회수](../docs/ko/verification/replay.md) | [delegation.json](fixtures/delegation.json) | 중앙 경합, 추가 위임, 유휴량, 기한·소유 세대와 두 계정의 상위 한도 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
+| [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
+| [월드와 계정](../docs/ko/architecture/portfolio.md) | [배분](fixtures/rebalancing.json) · [원장](fixtures/world_book.json) · [기여도](fixtures/contribution.json) | 승인 범위와 한도 축소, 미결 의무와 정정, 같은 자본에서의 제외 재생 |
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
 
 ## 읽는 법
@@ -72,3 +74,9 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 ## 공유 경계와 철회
 
 [배치](fixtures/placement.json)는 적격 후보, 누락 후보, 전환 추정과 소비자별 복구를 [배치 제안](../docs/ko/architecture/placement.md)에 맞춰 검산한다. [공동 주문](fixtures/joint_order.json)은 [철회 경합](../docs/ko/architecture/execution.md)의 세 가지 시장 경로를 독립적으로 비교한다. 비용은 최소 단위 정수다.
+
+## 운영과 원장
+
+[생애주기](fixtures/campaign.json)는 B1의 원래 60봉 중 한 건을 보충 목록으로 옮긴다. `actions`의 `apply`는 해당 세대의 실행기 적용, `reconcile`은 대사다. 두 시점의 새 노출 가능 여부를 구분한다. A·B·C는 이 사례의 작성 슬롯이다. 전략 표본의 연산 이름과 독립적이다. 각 실행이 한 번 기록한 명령은 실행 ID와 합쳐서 식별한다. 계정 열의 금액은 센트다. 지연 사례는 B의 마지막 호가 적용이 51ms 늦고 B에 중단이 먼저 적용된다. 비교하는 C의 입력은 50ms까지다.
+
+[배분](fixtures/rebalancing.json)의 전략 우선순위와 한도 적용은 별도 검산이다. `short_cash`는 현금 3,000, `poor_A`는 A 성과 0, `independent`는 상관 7,499bp, `opposite`는 B 목표 −4다. [원장](fixtures/world_book.json)의 주문 순서는 지정한 요청 순서, 화폐는 센트다. `statement`의 차이는 외부에서 내부를 뺀 현금·재고·비용·받을 돈·지급할 돈이다. [제외 재생](fixtures/contribution.json)은 별도 가격 이력이다. 유동성·수수료·자본·재배분 가정을 바꾸면 별도로 재계산한다.

@@ -1,0 +1,26 @@
+{
+  "concepts":["PORTFOLIO-CONTRIBUTION","CTRL-WORLD-ALLOCATION-TWO-STEP","EXEC-RESERVATION"],
+  "input":{
+    "money":"cent","lot":1,"cash":6060,"initial_inventory":0,"external":0,
+    "start_ms":0,"end_ms":300,"fee_per_lot_per_leg":10,"deadline_ms":5,
+    "drawdown_limit":600,"mark_ms":100,"settle_ms":200,
+    "offers":[
+      {"owner":"B","quota":4,"arrival_ms":0,"delay_ms":2,"quantity":4,"buy":1000,"mark":950,"exit":1200},
+      {"owner":"A","quota":2,"arrival_ms":50,"delay_ms":2,"quantity":6,"buy":1000,"mark":800,"exit":1270}
+    ],
+    "late":{"owner":"A","arrival_ms":250,"delay_ms":6,"quantity":1,"buy":1000,"exit":1250}
+  },
+  "expected":{
+    "columns":["qty_A","qty_B","fees","pnl","cash","max_drawdown","breach_ms","short_offers","short_lots","late_offers","late_estimate"],
+    "runs":{
+      "included":[2,4,120,1220,7280,660,100,1,4,1,230],
+      "without_A_cash":[0,4,80,720,6780,240,0,0,0,0,0],
+      "without_B_cash":[2,0,40,500,6560,420,0,1,4,1,230],
+      "without_A_reassign":[0,4,80,720,6780,240,0,0,0,0,0],
+      "without_B_reassign":[6,0,120,1500,7560,1260,100,0,0,1,230]
+    },
+    "columns_by_owner":["standalone","attributed","marginal_cash","marginal_reassign"],
+    "by_owner":{"A":[1500,500,500,500],"B":[720,720,720,-280]},
+    "automatic_reallocation":false
+  }
+}

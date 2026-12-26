@@ -1,0 +1,27 @@
+{
+  "concepts":["CONTRACT-CORE-LOOP-GOLDEN-PATH","CONTRACT-WORLD-LIFECYCLE","CTRL-CAMPAIGN-TICK","CTRL-LIVE-PROMOTION-GOVERNANCE","GRAPH-REUSE","TIME-OBSERVATION","PORTFOLIO-CONTRIBUTION"],
+  "input":{
+    "world":"paper","account":"desk","author":"researcher","reviewer":"operator",
+    "policy":"institutional@1","source":"strategy.json","definition":"B1",
+    "backfill_ms":-60000,"warmup":60,"minimum_observations":2,"max_observations":64,
+    "scenarios":["normal","no_backfill","failed_evaluation","self_approval","missing_approval","wrong_account","latency_required","unverified_host","expired","prior_build","transferred","restarted"],
+    "actions":["submit","approve","activate","apply","reconcile","stop","apply","reconcile"],
+    "binding":["project","run","world","author","slot","account","graph","input","artifact","policy","placement","load","execution","assessment","revision"],
+    "stop_scopes":["strategy","account","world"],
+    "actors":[["A","paper",1050],["B","paper",1050],["C","replay",50]],
+    "unit":100,"fee":10,"cash":100000,"account_limit":12,
+    "opening_lots_per_slot":1,"mark_ticks":4,
+    "incident":{"late_actor":"B","delay_ms":51,"before_dispatch":"stop","actor":"B"}
+  },
+  "expected":{
+    "findings":["candidate","missing_history","evaluation_failed","self_approval","missing_approval","outside_approval","unqualified","unqualified","expired","artifact_mismatch","authority_changed","recheck_required"],
+    "phases":["candidate","approved","committed","propagated","reconciled","committed","propagated","reconciled"],
+    "active":[false,false,false,false,true,false,false,false],
+    "simulation":{"orders":[["O8","new","X",4,1]],"inventory":2,"new_fills":1,"quotes":20,"fill_judgments":1,"applied":23,"first":41},
+    "input_match":[true,false],"reuse_permission":[true,false],"world_members":["A","B"],
+    "columns":["recorded","fills","reserved","cash","inventory","fees","net","nav"],
+    "normal":[2,2,0,99180,4,20,-20,100780],"incident":[1,1,0,99590,3,10,-10,100790],
+    "partial":{"commands":1,"fills":0,"reserved":1,"stopped_reserve":1,"after_late_fill":0,"new_after_stop":0},
+    "source_positions":[41,60],"reissued":0,"trade":false
+  }
+}
