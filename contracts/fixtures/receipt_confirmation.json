@@ -1,0 +1,24 @@
+{
+  "concepts": ["CONTRACT-CORE-LOOP-GOLDEN-PATH","CONTRACT-FIRST-RUN","CAP-RUNTIME-MODES"],
+  "input": {
+    "source": "data_dag", "prices": "first_run",
+    "faults": {
+      "publish": ["skip_acceptance", "skip_receipt", "change_build", "change_key"],
+      "analyze": ["swap_ports", "skip_binding", "abort_receipt"]
+    },
+    "after_commit": ["lose_time", "change_body", "lose_binding", "lose_proof"],
+    "steps": ["submit", "retry", "resume", "reopen"],
+    "reversed": [["lhs","bid"],["rhs","ask"]]
+  },
+  "expected": {
+    "held": {"code":"recovery_required","stage":"receipt"},
+    "new_receipt_counts": [0,1,1,1],
+    "new_execution_counts": [0,1,1,1],
+    "accepted_without_time": true,
+    "after_damage": {"extra_runs":0,"additional_effects":0},
+    "reordered_tags": "same_run",
+    "reordered_ports": "request_conflict",
+    "first_spreads": [1,2,3],
+    "third_numerator": 6
+  }
+}
