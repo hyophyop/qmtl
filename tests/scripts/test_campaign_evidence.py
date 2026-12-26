@@ -44,3 +44,47 @@ def test_invalid_archive_cannot_supply_a_new_summary(mutation):
         pair["timings"]["B"]["first_judgment_ns"] = 0
     with pytest.raises(AssertionError):
         summarize(raw)
+
+
+def test_reviewed_ledger_and_both_upgrade_paths_use_the_same_executable():
+    directory = Path("verification/m6-review")
+    verify(directory / "campaign")
+    version = json.loads((directory / "campaign/observed.json").read_bytes())["version"]
+    assert version["commit"] == "4e7a4bbb25dac26d748f8e570717b39b67d5d0f4"
+    assert not version["modified"]
+    for source, initial in [("M4", 2), ("M5", 3)]:
+        result = json.loads((directory / f"from-{source}.json").read_bytes())
+        assert (
+            result["origin"] == source
+            and result["revision"] == "f4281f3e5c05aae805061c3bdca595b69d97aa49"
+        )
+        assert (
+            result["new_artifact"] == version["artifact"]
+            and result["kernel"] == version["sha256"]["qmtl-kernel"]
+        )
+        assert result["baseline_kernel"] != result["kernel"] and not result["trade"]
+        assert result["before"] == dict.fromkeys(("events", "world", "gateway", "dag"), initial)
+        assert result["partial"] == dict(world=4, events=4, gateway=initial, dag=initial)
+        assert result["final"] == dict.fromkeys(result["before"], 4)
+        assert result["mixed_build"] == dict(code="configuration_mismatch", stage="artifact")
+        assert (
+            result["partial_rollback"]["reason"]
+            == result["rollback"]["reason"]
+            == "configuration_mismatch"
+        )
+        assert result["receipt_matching"] and result["history_matching"]
+        assert result["applied"] == result["ack"] == 20
+        assert result["obligations"] == (
+            {}
+            if source == "M4"
+            else dict(
+                simulation=dict(
+                    receipt_matching=True,
+                    orders=1,
+                    reserved=1,
+                    extra_commands=0,
+                    before_withdrawal="artifact_mismatch",
+                    post_stop="artifact_mismatch",
+                )
+            )
+        )
