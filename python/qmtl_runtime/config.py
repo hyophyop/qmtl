@@ -11,7 +11,16 @@ from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
 PROTOCOL = 2
-FEATURES = ("d1@1", "trace@1", "generation@1", "strategy@2", "recording@1", "campaign@1", "portfolio@1")
+FEATURES = (
+    "d1@1",
+    "trace@1",
+    "generation@1",
+    "strategy@2",
+    "recording@1",
+    "campaign@1",
+    "portfolio@1",
+    "forecast@1",
+)
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
 MODES = ("pseudo-distributed", "distributed")
@@ -26,6 +35,9 @@ ACTIONS = {
     "simulate",
     "withdraw",
     "campaign",
+    "fit",
+    "forecast",
+    "grade",
 }
 
 

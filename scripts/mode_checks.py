@@ -8,6 +8,7 @@ import socket
 import subprocess
 import time
 
+from . import forecast_checks
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
@@ -229,7 +230,9 @@ def durable(install: Installed, sdk: str):
             "status"
         )["ports"]
         cost = {}
-        first, second = single(c, mode, sampled=lambda: cost.update(disk(root, volume)))
+        first, second = single(
+            c, mode, purpose="dedicated", sampled=lambda: cost.update(disk(root, volume))
+        )
         rows = check_trace(c, first["run"], mode)
         positions = report_times(rows)
     start = now()
@@ -260,10 +263,11 @@ def durable(install: Installed, sdk: str):
         ]
     )
     with launch(install, sdk, faults) as c:
-        pub, _ = recover(c, mode)
+        pub, _ = recover(c, mode, purpose="dedicated")
         check_trace(c, pub["run"], mode)
     emit(
         stage="dedicated",
+        artifact=ready["artifact"],
         sdk=sdk,
         mode=mode,
         provision_ms=setup,
@@ -323,6 +327,7 @@ def matrix(install: Installed):
                     version=application["binding"]["version"],
                 )
                 functional["paper"] = verify_paper(install, c, mode)
+                study = forecast_checks.exercise(c, ready)
                 completed[sdk, mode] = functional
                 emit(
                     stage="positions",
@@ -345,6 +350,7 @@ def matrix(install: Installed):
                     ) as other:
                         assert other.submit("analyze")["receipt"] == second
                     typed_client(install, sdk, "connect", install.root / (label + ".json"))
+                    forecast_checks.typed(install, sdk, "connect", install.root / (label + ".json"))
                     assert c.operate("status") == before
             start = now()
             with run_client(install, sdk, label, mode, trust) as c:
@@ -357,6 +363,7 @@ def matrix(install: Installed):
                 check_output(stored["progress"])
                 assert check_trace(c, first["run"], mode) == rows
                 reboot = elapsed(start)
+                functional["forecast"] = forecast_checks.restarted(c, mode, ready["artifact"], study)
                 choices = handoff(c)
                 recovery = interrupted(c)
             reviewed = validate_campaign(install, sdk, mode, trust)
@@ -387,6 +394,7 @@ def matrix(install: Installed):
                 skipped=[],
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))
+        forecast_checks.typed(install, sdk, "local", install.root / (sdk + "-typed"))
         durable(install, sdk)
     assert len(completed) == EXPECTED["pairs"]
     assert all(f == next(iter(completed.values())) for f in completed.values())

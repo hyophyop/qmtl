@@ -7,6 +7,7 @@ import time
 
 from .config import Settings, validate_peer
 from .kernel import Kernel
+from .forecast import Studies
 from .paper import Paper
 from .campaign import Campaigns
 from .subscriptions import Subscriptions
@@ -72,6 +73,7 @@ class Runs:
         self.world = settings.channel("world")
         self.last = 0.0
         db.executescript(DDL)
+        self.studies = Studies(settings, db, kernel)
         self.apps = Applications(db)
         self.paper = Paper(settings, db, kernel)
         self.campaigns = Campaigns(settings, db, kernel)
@@ -294,6 +296,9 @@ class Runs:
             self.pause_ack = request["paused"]
             return {"paused": self.pause_ack}
         op = request["op"]
+        if op == "study":
+            self._grant(request, "lookup")
+            return self.studies.handle(request)
         if op == "campaign":
             return self.campaigns.handle(request, self.paper.pause)
         if op == "paper":

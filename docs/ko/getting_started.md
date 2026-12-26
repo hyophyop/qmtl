@@ -90,3 +90,5 @@ qmtl-rs ready --profile .qmtl/operator.json
 ## 전략 검토와 대사
 
 같은 연구용 휠로 [B1을 평가하고 승인·중단하기](verification/campaign.md)를 실행한다. 작성자와 운영자가 다른 요청을 사용하며 외부 주문은 전송하지 않는다.
+
+[학습·판단·사후 평가 실습](verification/forecast.md)에서는 모형과 점수를 재현하고 기존 주문 잔량을 반영한 변경안을 확인한다.

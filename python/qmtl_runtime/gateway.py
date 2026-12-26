@@ -9,7 +9,7 @@ import time
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
 from .runs import held
-from . import recording
+from . import forecast, recording
 from .transport import Failure, decode, encode, fields, identifier
 
 DDL = """
@@ -19,6 +19,9 @@ create table if not exists receipts (
 );
 create table if not exists acceptance (
  run text primary key references receipts(run),artifact text not null, accepted_ns integer not null,durable_ns integer
+);
+create table if not exists research_reports(
+ run text primary key references acceptance(run), digest text not null
 );
 create table if not exists simulation_owner(
  run text primary key references acceptance(run), custody text not null
@@ -120,6 +123,15 @@ class Gateway:
                 "mean@1",
                 "questdb@1",
             ],
+            "forecast": {
+                "world": "research",
+                "trade": False,
+                "max_quotes": 256,
+                "horizon_ms": 50,
+                "method": "bidRise@1",
+                "rule": "threshold@1",
+                "available": services,
+            },
             "campaign": {
                 "policy": "institutional@1",
                 "world": "paper",
@@ -167,8 +179,11 @@ class Gateway:
         fields(request, {"op", "request_id", "world", "dag"})
         req = identifier(request["request_id"])
         world = identifier(request["world"])
-        paper = world == "paper" or recording.paper_body(request["dag"])
-        if paper:
+        study = forecast.supports(request["dag"])
+        paper = not study and (world == "paper" or recording.paper_body(request["dag"]))
+        if study:
+            plan = forecast.prepare(self.kernel, request["dag"])
+        elif paper:
             body = recording.parse(request["dag"], self.kernel)
             plan = body.plan()
         else:
@@ -235,7 +250,8 @@ class Gateway:
         )
         paper = identity["world"] == "paper"
         proof = self.db.execute("select * from acceptance where run=?", (row["run"],)).fetchone()
-        if paper and not proof:
+        study = identity["action"] in forecast.ACTIONS
+        if (paper or study) and not proof:
             raise Failure("recovery_required", stage="receipt")
         receipt = {
             "accepted": True,
@@ -244,11 +260,28 @@ class Gateway:
             "run": row["run"],
             **identity,
             "graph": recording.graph(identity["plan"]),
-            **({"artifact": proof["artifact"]} if paper else {}),
+            **({"artifact": proof["artifact"]} if paper or study else {}),
         }
         query = {"run": row["run"], "subject": subject, "world": identity["world"]}
         try:
-            if paper:
+            if study:
+                operation = (
+                    op
+                    if op in ("trace", "lookup")
+                    else ("lookup" if self.pause == "accepted" else "run")
+                )
+                progress = forecast.recover_or_run(
+                    self.db,
+                    self.dag,
+                    dict(
+                        **query,
+                        plan=identity["plan"],
+                        artifact=proof["artifact"],
+                        dag=decode(row["dag"]),
+                    ),
+                    operation=operation,
+                )
+            elif paper:
                 owner_matches = (
                     identity["action"] not in ("simulate", "campaign")
                     or self.db.execute(
@@ -287,7 +320,15 @@ class Gateway:
             else:
                 progress = self.dag.call({"op": "run", **query, "dag": decode(row["dag"])})
         except Failure as error:
-            if paper and error.code not in (
+            if study:
+                if error.code in forecast.UNAUTHORIZED:
+                    raise
+                progress = forecast.blocked(
+                    Failure("outcome_unknown", stage="dag")
+                    if error.code in forecast.TRANSIENT
+                    else error
+                )
+            elif paper and error.code not in (
                 "connection_failed",
                 "outcome_unknown",
                 "kernel_unavailable",

@@ -23,6 +23,7 @@ from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fie
 
 from .graph import DataDag, ObserveThree, PublishDemo
 from .strategy import Trial
+from . import forecast
 from .campaign import Campaign, response_matches
 
 
@@ -126,8 +127,20 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
         key = "request_id" if "request_id" in request else "run"
         action = receipt["action"]
+        study = action in ("fit", "forecast", "grade")
         paper = action in ("evaluate", "simulate", "withdraw", "campaign")
         world, domain = ("paper", "recording") if paper else ("research", "research_data")
+        if request["op"] == "submit":
+            proposed = request["dag"]
+            if (study or proposed.get("kind") in ("fit", "forecast", "grade")) and (
+                proposed.get("kind") != action or receipt["plan"]["input"] != forecast.digest(proposed)
+            ):
+                raise Failure("invalid_response", stage="gateway")
+        if study and (
+            not forecast.matches(receipt, progress)
+            or (request["op"] == "trace" and progress["complete"] and "trace" not in progress)
+        ):
+            raise Failure("invalid_response", stage="gateway")
         if paper:
             identifier(receipt["artifact"])
             if (
@@ -145,7 +158,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and receipt["accepted"] is True
             and receipt[key] == request[key]
             and receipt["world"] == request.get("world", world) == grant["world"] == world
-            and (paper or action in ("publish", "analyze"))
+            and (paper or study or action in ("publish", "analyze"))
             and grant["action"] == ("lookup" if request["op"] in ("lookup", "trace") else action)
             and grant["domain"] == domain
             and grant["trade"] is False
@@ -159,7 +172,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
                 else (state in ("complete", "history_ready") if done else state != "complete")
             )
         )
-    except (TypeError, KeyError, Failure):
+    except (TypeError, KeyError, AttributeError, Failure):
         valid = False
     if not valid:
         raise Failure("invalid_response", stage="gateway")
@@ -174,6 +187,7 @@ class Session:
         supported = peer.get("features")
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
+        self._has_forecast = "forecast@1" in supported
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
         # Register only after validation. On failure the local factory retains ownership.
@@ -236,6 +250,11 @@ class Session:
             raise Failure("invalid_input", stage="graph")
         return self.submit_wire(dag.wire(), request_id=request_id, world=world)
 
+    def study(self, study: forecast.Study, *, request_id: str) -> dict:
+        if not isinstance(study, forecast.Study):
+            raise Failure("invalid_input", stage="forecast")
+        return self.submit_wire(study.wire(), request_id=request_id, world="research")
+
     def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         if not isinstance(trial, Trial):
             raise Failure("invalid_input", stage="strategy")
@@ -252,6 +271,12 @@ class Session:
         )
 
     def submit_wire(self, dag: dict, *, request_id: str, world: str = "research") -> dict:
+        if (
+            isinstance(dag, dict)
+            and dag.get("kind") in ("fit", "forecast", "grade")
+            and not self._has_forecast
+        ):
+            raise Failure("unsupported_capability", stage="forecast")
         if isinstance(dag, dict) and dag.get("kind") == "campaign" and not self._has_campaign:
             raise Failure("unsupported_capability", stage="campaign")
         if world == "paper" and not self._has_paper:
@@ -365,6 +390,9 @@ class AsyncSession:
 
     async def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
         return await asyncio.to_thread(self.session.submit, dag, request_id=request_id, world=world)
+
+    async def study(self, study: forecast.Study, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.study, study, request_id=request_id)
 
     async def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.run_strategy, trial, request_id=request_id)

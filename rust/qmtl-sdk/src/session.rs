@@ -1,3 +1,4 @@
+use crate::forecast::{self, Study};
 use crate::{Campaign, Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
@@ -371,6 +372,9 @@ impl Run {
         let grant = &data["grant"];
         let action = receipt["action"].as_str().ok_or_else(Failure::broken)?;
         let (world, domain) = match action {
+            "fit" | "forecast" | "grade" if forecast::valid(receipt, progress) => {
+                ("research", "research_data")
+            }
             "publish" | "analyze" => ("research", "research_data"),
             "evaluate" | "simulate" | "withdraw" | "campaign"
                 if progress["trading"] == false
@@ -428,6 +432,7 @@ pub struct AsyncSession {
     owner: Option<Owner>,
     paper: bool,
     campaign: bool,
+    forecast: bool,
 }
 
 impl AsyncSession {
@@ -456,6 +461,7 @@ impl AsyncSession {
         let mut session = Self {
             paper: false,
             campaign: false,
+            forecast: false,
             target,
             url,
             client,
@@ -491,6 +497,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.forecast = features.iter().any(|x| x == "forecast@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");
         session.paper = ["strategy@2", "recording@1"]
             .iter()
@@ -567,6 +574,9 @@ impl AsyncSession {
     pub async fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.submit_wire(id, &dag.wire(), "research").await
     }
+    pub async fn study(&self, id: &Id, study: &Study) -> Result<Run> {
+        self.submit_wire(id, study.wire(), "research").await
+    }
     pub async fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.submit_wire(id, &trial.wire(), "paper").await
     }
@@ -582,6 +592,14 @@ impl AsyncSession {
         .await
     }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        let study = forecast::is_study(&dag["kind"]);
+        if study && !self.forecast {
+            return Err(Failure::at(
+                "forecast",
+                "unsupported_capability",
+                "Select a Gateway with forecast@1.",
+            ));
+        }
         if dag["kind"] == "campaign" && !self.campaign {
             return Err(Failure::at(
                 "campaign",
@@ -600,7 +618,9 @@ impl AsyncSession {
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;
         if value["receipt"]["world"] != world
-            || (world == "paper" && value["receipt"]["action"] != dag["kind"])
+            || ((world == "paper" || study || forecast::is_study(&value["receipt"]["action"]))
+                && value["receipt"]["action"] != dag["kind"])
+            || (study && value["receipt"]["plan"]["input"] != forecast::digest(dag))
         {
             return Err(Failure::broken());
         }
@@ -615,12 +635,14 @@ impl AsyncSession {
         )
     }
     pub async fn trace(&self, by: Reference<'_>) -> Result<Run> {
-        Run::parse(
-            self.message(&by.wire("trace")).await?,
-            by,
-            self.project(),
-            true,
-        )
+        let reply = self.message(&by.wire("trace")).await?;
+        if forecast::is_study(&reply["receipt"]["action"])
+            && reply["progress"]["complete"] == true
+            && reply["progress"].get("trace").is_none()
+        {
+            return Err(Failure::broken());
+        }
+        Run::parse(reply, by, self.project(), true)
     }
     pub async fn resume(&self, by: Reference<'_>) -> Result<Run> {
         Run::parse(
@@ -699,6 +721,9 @@ impl Session {
     }
     pub fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.runtime.block_on(self.client.submit(id, dag))
+    }
+    pub fn study(&self, id: &Id, study: &Study) -> Result<Run> {
+        self.runtime.block_on(self.client.study(id, study))
     }
     pub fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.runtime.block_on(self.client.run_strategy(id, trial))

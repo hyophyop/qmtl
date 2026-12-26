@@ -144,12 +144,15 @@ def install(root: Path) -> Installed:
         ("qmtl-cleanup", "examples/owner_cleanup"),
         ("qmtl-strategies", "examples/strategies"),
         ("qmtl-campaign", "examples/campaign"),
+        ("qmtl-forecast", "examples/forecast"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)
     shutil.copy2(ROOT / "examples/python/first_run.py", root / "first_run.py")
     shutil.copy2(ROOT / "examples/python/strategies.py", root / "strategies.py")
     shutil.copy2(ROOT / "examples/python/campaign.py", root / "campaign.py")
+    shutil.copy2(ROOT / "examples/python/review_form.py", root / "review_form.py")
+    shutil.copy2(ROOT / "examples/python/forecast.py", root / "forecast.py")
     installed = Installed(root, env, tools)
     info = installed.invoke(
         [
@@ -253,7 +256,7 @@ def launch(install: Installed, sdk: str, label: str, *, feed="guided", profile=N
             assert not socket_path.exists()
 
 
-def single(client: Client, mode: str, *, sampled=None):
+def single(client: Client, mode: str, *, sampled=None, purpose="matrix"):
     t = now()
     ready = client.call("ready")
     assert ready["mode"] == mode and ready["world"] == "research" and not ready["trading"]
@@ -289,6 +292,7 @@ def single(client: Client, mode: str, *, sampled=None):
         sdk=client.sdk,
         mode=mode,
         stage="two_submissions",
+        purpose=purpose,
         first_mean_ms=first_ms,
         error_ms=error_ms,
         last_applied=final["progress"]["contiguous"],
@@ -306,7 +310,7 @@ def graph(kind, tags):
     return dag
 
 
-def recover(client: Client, mode: str):
+def recover(client: Client, mode: str, *, purpose="matrix"):
     """Inject defects through the actual storage, transport and ownership boundaries."""
     ready = client.call("ready")
     assert ready["mode"] == mode
@@ -371,6 +375,7 @@ def recover(client: Client, mode: str):
         sdk=client.sdk,
         mode=mode,
         stage="recovery",
+        purpose=purpose,
         pinned=True,
         history_gap=12,
         transport_loss=True,
@@ -512,18 +517,27 @@ def external(install: Installed, label: str, *, feed="guided", options=()):
 
 
 def profile_isolation(install: Installed):
+    from .forecast_cases import check_chain, training, decision, grading
+
     # Both clients use a profile. Their exit never owns the remote processes.
     with external(install, "operator") as (profile, path):
         before = control(path, "status")
         with launch(install, "qmtl", "remote", profile=profile, control_path=path) as client:
-            first, second = single(client, "distributed")
+            first, second = single(client, "distributed", purpose="cross_language")
+            model = client.call("submit", request_id="fit", dag=training())["progress"]["reference"]
         assert control(path, "status") == before
         with launch(install, "qmtl-rs", "remote", profile=profile, control_path=path) as other:
             assert other.submit("publish")["receipt"] == first
             assert other.submit("analyze")["receipt"] == second
             check_output(other.call("lookup", run=second["run"])["progress"])
+            result = other.call("submit", request_id="forecast", dag=decision(model))
+            predicted = result["progress"]["reference"]
+        with launch(install, "qmtl", "review", profile=profile, control_path=path) as client:
+            client.call("submit", request_id="grade", dag=grading(predicted))
+            chain = {k: client.call("trace", request_id=k) for k in ("fit", "forecast", "grade")}
+            check_chain(chain, client.call("ready")["artifact"])
         assert control(path, "status") == before
-    emit(stage="external_ownership", same_application=True, unchanged_processes=True)
+    emit(stage="external_ownership", same_application=True, unchanged_processes=True, study=chain)
 
 
 def documented_commands(install: Installed):

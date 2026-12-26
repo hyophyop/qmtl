@@ -43,6 +43,7 @@ nav:
       - verification/replay.md
       - verification/latency.md
       - verification/campaign.md
+      - verification/forecast.md
 
 hooks:
   - scripts/docs_redirects.py

@@ -90,3 +90,5 @@ On a remote host, install the operator-issued TLS profile at that private path. 
 ## Strategy review and reconciliation
 
 Use the same research wheel to [evaluate, approve and stop B1](verification/campaign.md). Authors and operators use distinct requests and send no external orders.
+
+[Reproduce training, a decision and its grade](verification/forecast.md) to inspect the model, score and proposed change after accounting for outstanding orders.

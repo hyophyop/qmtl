@@ -15,6 +15,7 @@ import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
 import qualified StrategyWire as SW
+import qualified ForecastWire as FW
 import qualified SubscriptionWire as Sub
 import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
@@ -37,7 +38,7 @@ respond bs = case eitherDecodeStrict' bs >>= parseEither request of
       _ -> "invalid_input"
 
 publicErrors :: [Text]
-publicErrors = SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++
+publicErrors = FW.errors ++ SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
@@ -113,6 +114,9 @@ parseAction action = case action of
   "simulate" -> pure Simulate
   "withdraw" -> pure Withdraw
   "campaign" -> pure Campaign
+  "fit" -> pure Fit
+  "forecast" -> pure Forecast
+  "grade" -> pure Grade
   "promote" -> pure Promote
   "order" -> pure Order
   _ -> fail "invalid_action"
@@ -134,6 +138,7 @@ ready o = do
         Blocked reason -> reason
         Waiting reason -> reason
   pure (object ["publish" .= state Append, "analyze" .= state Analyze,
+                "fit" .= state Fit, "forecast" .= state Forecast, "grade" .= state Grade,
                 "lookup" .= state Lookup, "order" .= state Order, "promote" .= state Promote])
 
 matchSource :: Object -> Parser Value
@@ -235,6 +240,8 @@ request o = do
   case op of
     "subscriptions" -> Sub.run o
     "strategyPlan" -> SW.compileRequest o
+    "researchPlan" -> FW.prepare o
+    "researchRun" -> FW.run o
     "comparePair" -> PW.comparePair o
     "selectPlan" -> PW.selectPlan o
     "accountReplay" -> dispatchRequest o
