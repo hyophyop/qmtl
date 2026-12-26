@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from .private_ca import issuer
+from .paper_checks import verify_paper, typed_client
 from .sdk_conformance import (
     D1,
     FIXTURES,
@@ -320,6 +321,7 @@ def matrix(install: Installed):
                     world=second["world"],
                     version=application["binding"]["version"],
                 )
+                functional["paper"] = verify_paper(install, c, mode)
                 completed[sdk, mode] = functional
                 emit(
                     stage="positions",
@@ -341,10 +343,14 @@ def matrix(install: Installed):
                         control_path=c.control_path,
                     ) as other:
                         assert other.submit("analyze")["receipt"] == second
+                    typed_client(install, sdk, "connect", install.root / (label + ".json"))
                     assert c.operate("status") == before
             start = now()
             with run_client(install, sdk, label, mode, trust) as c:
                 assert c.call("lookup", request_id="publish")["receipt"] == first
+                assert (
+                    c.call("lookup", request_id="B1-local")["progress"]["rows"] == functional["paper"]
+                )
                 stored = c.call("lookup", run=second["run"])
                 assert stored["receipt"] == second
                 check_output(stored["progress"])
@@ -372,6 +378,7 @@ def matrix(install: Installed):
                 ownership=choices,
                 skipped=[],
             )
+        typed_client(install, sdk, "local", install.root / (sdk + "-typed"))
         durable(install, sdk)
     assert len(completed) == EXPECTED["pairs"]
     assert all(f == next(iter(completed.values())) for f in completed.values())

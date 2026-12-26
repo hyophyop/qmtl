@@ -14,6 +14,12 @@ import Qmtl.Discovery
 import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
+import qualified StrategyWire as SW
+import qualified SubscriptionWire as Sub
+import qualified PlacementWire as PW
+import DispatchWire (dispatchRequest)
+import ReplayWire (replayRequest)
+import PolicyWire (policy)
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -28,13 +34,13 @@ respond bs = case eitherDecodeStrict' bs >>= parseEither request of
       _ -> "invalid_input"
 
 publicErrors :: [Text]
-publicErrors =
+publicErrors = SW.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
    "unknown_world","invalid_quote","conflict","wrong_session","buffer_limit","invalid_source",
    "invalid_checkpoint","invalid_observation","invalid_position","ambiguous","waiting_input",
-   "invalid_action","invalid_catalog","ownership_lost","invalid_generation","gap"]
+   "invalid_action","invalid_catalog","ownership_lost","unsupported_rule","unqualified","different_lineage","invalid_generation","gap"]
 
 only :: Object -> [Key] -> Parser ()
 only o allowed = unless (all (`elem` allowed) (KM.keys o)) (fail "unknown_field")
@@ -100,6 +106,9 @@ parseAction action = case action of
   "publish" -> pure Append
   "analyze" -> pure Analyze
   "lookup" -> pure Lookup
+  "evaluate" -> pure Evaluate
+  "simulate" -> pure Simulate
+  "withdraw" -> pure Withdraw
   "promote" -> pure Promote
   "order" -> pure Order
   _ -> fail "invalid_action"
@@ -220,6 +229,13 @@ request :: Object -> Parser Value
 request o = do
   op <- o .: "op" :: Parser Text
   case op of
+    "subscriptions" -> Sub.run o
+    "strategyPlan" -> SW.compileRequest o
+    "comparePair" -> PW.comparePair o
+    "selectPlan" -> PW.selectPlan o
+    "accountReplay" -> dispatchRequest o
+    "strategyReplay" -> replayRequest o
+    "policyCheck" -> policy o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]

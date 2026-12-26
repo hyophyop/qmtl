@@ -1,0 +1,86 @@
+{
+  "host": [
+    "Darwin",
+    "25.5.0",
+    "arm64"
+  ],
+  "sender": [
+    "Linux",
+    "7.0.14-linuxkit",
+    "aarch64"
+  ],
+  "replacement": [
+    "Linux",
+    "7.0.14-linuxkit",
+    "aarch64"
+  ],
+  "image": "sha256:af9aab55388634f22fa59421ac443ebbf14c64ab5b61be740328b5aeab3d5032",
+  "coverage": "independent journal, separate kernel, Docker Desktop sender and tmpfs lost",
+  "control": "recovery_required",
+  "same_request_duplicate": true,
+  "old_epoch": "ownership_lost",
+  "before_loss": {
+    "command": {
+      "action": "new",
+      "id": "O8",
+      "order": "O8",
+      "price": 4,
+      "quantity": 10,
+      "version": 2
+    },
+    "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+    "order": {
+      "filled": 0,
+      "id": "O8",
+      "pending": "O8",
+      "price": 4,
+      "quantity": 10,
+      "reserved": 10,
+      "scope": [
+        "W1",
+        "B1",
+        "cash",
+        "X"
+      ],
+      "status": "uncertain"
+    },
+    "epoch": 1,
+    "reserved": 10,
+    "consumed": true
+  },
+  "after_loss": {
+    "action": "reconcile",
+    "pending": [
+      {
+        "filled": 0,
+        "id": "O8",
+        "pending": "O8",
+        "price": 4,
+        "quantity": 10,
+        "reserved": 10,
+        "scope": [
+          "W1",
+          "B1",
+          "cash",
+          "X"
+        ],
+        "status": "uncertain"
+      }
+    ],
+    "epoch": 2,
+    "version": 3,
+    "available": 0,
+    "reserved": 10,
+    "used": 0,
+    "mixed": false,
+    "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+    "resends": 0
+  },
+  "elapsed_ns": [
+    7548292,
+    9801750,
+    358185708,
+    403266208,
+    733756125
+  ]
+}

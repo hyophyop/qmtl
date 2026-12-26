@@ -1,0 +1,336 @@
+{
+  "waiting": {
+    "unchanged": {
+      "reason": null,
+      "consumed": 1,
+      "bytes": 339,
+      "reserved": 10,
+      "elapsed_ns": [
+        959667,
+        1079292,
+        8298042
+      ]
+    },
+    "price": {
+      "reason": "stale_quote",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        11501541,
+        12343625,
+        24743416
+      ]
+    },
+    "gap": {
+      "reason": "gap",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        20663875,
+        21281583,
+        26625083
+      ]
+    },
+    "revoke": {
+      "reason": "revoked",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        7401500,
+        7775458,
+        13662666
+      ]
+    },
+    "expire": {
+      "reason": "expired",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        419417,
+        681792,
+        7547125
+      ]
+    },
+    "ownership": {
+      "reason": "ownership_lost",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        10458250,
+        11211666,
+        17752833
+      ]
+    },
+    "limit": {
+      "reason": "reservation_conflict",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        9689209,
+        9901209,
+        17853917
+      ]
+    },
+    "pending": {
+      "reason": "pending_input",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        387458,
+        652542,
+        9492292
+      ]
+    },
+    "unbounded": {
+      "reason": "unbounded_revocation",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        6028584,
+        6431042,
+        13845084
+      ]
+    },
+    "skew": {
+      "reason": "unbounded_revocation",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        5340625,
+        8870833,
+        14505500
+      ]
+    },
+    "wrong_record": {
+      "reason": "recovery_required",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        2447041,
+        2607708,
+        7964208
+      ]
+    },
+    "no_channel": {
+      "reason": "channel_unavailable",
+      "consumed": 0,
+      "bytes": 0,
+      "reserved": 10,
+      "elapsed_ns": [
+        3773792,
+        4038125,
+        11064542
+      ]
+    }
+  },
+  "process": [
+    {
+      "interruption": "before_first_byte",
+      "bytes": 0,
+      "full": 339,
+      "resends": 0,
+      "restored": {
+        "action": "reconcile",
+        "pending": [
+          {
+            "filled": 0,
+            "id": "O8",
+            "pending": "O8",
+            "price": 4,
+            "quantity": 10,
+            "reserved": 10,
+            "scope": [
+              "W1",
+              "B1",
+              "cash",
+              "X"
+            ],
+            "status": "uncertain"
+          }
+        ],
+        "epoch": 1,
+        "version": 2,
+        "available": 0,
+        "reserved": 10,
+        "used": 0,
+        "mixed": false
+      },
+      "consumption": {
+        "command": {
+          "action": "new",
+          "id": "O8",
+          "order": "O8",
+          "price": 4,
+          "quantity": 10,
+          "version": 2
+        },
+        "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+        "order": {
+          "filled": 0,
+          "id": "O8",
+          "pending": "O8",
+          "price": 4,
+          "quantity": 10,
+          "reserved": 10,
+          "scope": [
+            "W1",
+            "B1",
+            "cash",
+            "X"
+          ],
+          "status": "uncertain"
+        },
+        "epoch": 1,
+        "reserved": 10,
+        "consumed": true
+      },
+      "elapsed_ns": [
+        2055625,
+        79118333,
+        85827333
+      ]
+    },
+    {
+      "interruption": "partial_write",
+      "bytes": 169,
+      "full": 339,
+      "resends": 0,
+      "restored": {
+        "action": "reconcile",
+        "pending": [
+          {
+            "filled": 0,
+            "id": "O8",
+            "pending": "O8",
+            "price": 4,
+            "quantity": 10,
+            "reserved": 10,
+            "scope": [
+              "W1",
+              "B1",
+              "cash",
+              "X"
+            ],
+            "status": "uncertain"
+          }
+        ],
+        "epoch": 1,
+        "version": 2,
+        "available": 0,
+        "reserved": 10,
+        "used": 0,
+        "mixed": false
+      },
+      "consumption": {
+        "command": {
+          "action": "new",
+          "id": "O8",
+          "order": "O8",
+          "price": 4,
+          "quantity": 10,
+          "version": 2
+        },
+        "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+        "order": {
+          "filled": 0,
+          "id": "O8",
+          "pending": "O8",
+          "price": 4,
+          "quantity": 10,
+          "reserved": 10,
+          "scope": [
+            "W1",
+            "B1",
+            "cash",
+            "X"
+          ],
+          "status": "uncertain"
+        },
+        "epoch": 1,
+        "reserved": 10,
+        "consumed": true
+      },
+      "elapsed_ns": [
+        4065375,
+        47214875,
+        52931917
+      ]
+    },
+    {
+      "interruption": "accepted_reply_lost",
+      "bytes": 339,
+      "full": 339,
+      "resends": 0,
+      "restored": {
+        "action": "reconcile",
+        "pending": [
+          {
+            "filled": 0,
+            "id": "O8",
+            "pending": "O8",
+            "price": 4,
+            "quantity": 10,
+            "reserved": 10,
+            "scope": [
+              "W1",
+              "B1",
+              "cash",
+              "X"
+            ],
+            "status": "uncertain"
+          }
+        ],
+        "epoch": 1,
+        "version": 2,
+        "available": 0,
+        "reserved": 10,
+        "used": 0,
+        "mixed": false
+      },
+      "consumption": {
+        "command": {
+          "action": "new",
+          "id": "O8",
+          "order": "O8",
+          "price": 4,
+          "quantity": 10,
+          "version": 2
+        },
+        "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+        "order": {
+          "filled": 0,
+          "id": "O8",
+          "pending": "O8",
+          "price": 4,
+          "quantity": 10,
+          "reserved": 10,
+          "scope": [
+            "W1",
+            "B1",
+            "cash",
+            "X"
+          ],
+          "status": "uncertain"
+        },
+        "epoch": 1,
+        "reserved": 10,
+        "consumed": true
+      },
+      "elapsed_ns": [
+        6557250,
+        53586917,
+        63423000
+      ]
+    }
+  ]
+}

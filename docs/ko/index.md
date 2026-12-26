@@ -45,6 +45,6 @@
 | 3. 데이터 | 당시 알 수 있었고 재사용 가능한 값인가? | [의미 타입](architecture/semantic_types.md) · [관측 시점](architecture/time.md) · [동일성과 재사용](architecture/computation.md) |
 | 4. 행동 | 누가 판단하고 한도와 주문을 바꾸는가? | [판단과 변경안](architecture/decision_algebra.md) · [실행 권한과 예약](architecture/execution.md) · [배분과 성과](architecture/portfolio.md) |
 | 5. 구현 | 한 번 작성한 전략을 어디에서 실행하는가? | [SDK와 실행 아티팩트](architecture/sdk.md) · [로컬 계산과 공유 선택](architecture/placement.md) |
-| 6. 검증 | 어떤 근거로 채택하고 지원 범위를 정하는가? | [설계 결정과 미결 사항](design/README.md) · [명세와 증명](verification/assurance.md) · [재생과 부하 시험](verification/replay.md) |
+| 6. 검증 | 어떤 근거로 채택하고 지원 범위를 정하는가? | [설계 결정과 미결 사항](design/README.md) · [명세와 증명](verification/assurance.md) · [재생과 부하 시험](verification/replay.md) · [실측 결과](verification/latency.md) |
 
 저지연 검증은 Predict 호가의 약 50ms 간격과 동시각 집중 입력을 구분한다. [실행 구간과 대기 이유](architecture/placement.md) → [전송 전 복구와 정정](architecture/execution.md) → [행동별 예산과 부하 시험](verification/replay.md) → [지원 범위](contracts/core_loop.md) 순으로 확인한다.

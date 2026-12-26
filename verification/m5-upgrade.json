@@ -1,0 +1,50 @@
+{
+  "ack": 20,
+  "applied": 20,
+  "baseline": "31d0532a3ed8647a9562b51bcfce3cab38d46f32",
+  "baseline_kernel": "15b38836d6abefa8428b57b2da4c9ce0612066838799823132139bece6cd84cd",
+  "before": {
+    "dag": 2,
+    "events": 2,
+    "gateway": 2,
+    "world": 2
+  },
+  "final": {
+    "dag": 3,
+    "events": 3,
+    "gateway": 3,
+    "world": 3
+  },
+  "generations": [
+    1,
+    3
+  ],
+  "history_matching": true,
+  "interrupted_after_us": 9348199,
+  "kernel": "3a33f18081a56b382a82df4532a30410f1b99b336a1e7beb57281e0bbee39378",
+  "mixed_build": {
+    "code": "configuration_mismatch",
+    "stage": "artifact"
+  },
+  "new_artifact": "1de56a0e5a9b6a813f01826a7fa894a71654000928f443c830b2b2cfffb571f2",
+  "old_artifact": "4c716adb0ebf2909921164ec87fb35b4eb031e50454a99dd3e411da680795386",
+  "partial": {
+    "dag": 2,
+    "events": 3,
+    "gateway": 2,
+    "world": 3
+  },
+  "partial_rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "world"
+  },
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "receipt_matching": true,
+  "restored_us": 10852610,
+  "revision": "9d4ca4c912e50520a338b08d77b5a9081e56e545",
+  "rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "world"
+  },
+  "trade": false
+}

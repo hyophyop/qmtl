@@ -123,3 +123,25 @@ def test_offline_handoff(tmp_path, kernel_path, examples, monkeypatch):
     with pytest.raises(Failure, match="missing_journal"):
         with Deployment(move, kernel_path, mode="distributed"):
             pytest.fail()
+
+
+def test_archived_m4_upgrade():
+    report = json.loads(Path("verification/m5-upgrade.json").read_text())
+    assert report["baseline"] == "31d0532a3ed8647a9562b51bcfce3cab38d46f32"
+    roles = ("dag", "world", "gateway", "events")
+    assert report["before"] == dict.fromkeys(roles, 2)
+    assert report["partial"] == {"world": 3, "events": 3, "gateway": 2, "dag": 2}
+    assert report["final"] == dict.fromkeys(roles, 3)
+    assert report["generations"] == [1, 3]
+    assert report["ack"] == report["applied"] == 20
+    assert report["receipt_matching"] is report["history_matching"] is True
+    assert report["trade"] is False
+    assert report["kernel"] != report["baseline_kernel"]
+    assert report["old_artifact"] != report["new_artifact"]
+    assert report["mixed_build"] == {"code": "configuration_mismatch", "stage": "artifact"}
+    assert (
+        report["partial_rollback"]
+        == report["rollback"]
+        == {"reason": "configuration_mismatch", "stage": "world"}
+    )
+    assert report["interrupted_after_us"] > 0 and report["restored_us"] > 0

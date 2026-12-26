@@ -26,6 +26,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_services.py
 | `role`, `project`, `mode`, `feed` | `gateway`, `world`, `dag`, `events` 중 하나. 프로젝트 ID, 명시한 모드와 `guided` 또는 `continuous` 피드를 지정한다. |
 | `root`, `kernel`, `bind` | 서비스별 영속 디렉터리, Haskell 실행 파일의 절대 경로, `http://127.0.0.1:PORT`. 중복 주소와 누락한 의존성에는 기본값이 없다. |
 | `dependencies`, `keys` | Gateway는 `world`와 `dag`, DAG Manager는 `world`와 `events`, 이벤트 서비스는 `questdb`를 사용한다. WorldService는 빈 객체 두 개를 쓴다. QuestDB는 격리한 로컬 HTTP 포트를 사용하며 나머지는 대상별 자격 증명이 필요하다. |
+| `custody`, `diagnostics` | 프로젝트 인계 세대의 식별값을 요구한다. WorldService의 정책 판정 연습은 운영자 자격과 선택적인 진단 설정이 모두 필요하다. |
 | `incoming`, `operator` | 인증 주체별로 다른 토큰을 사용한다. 권한 변경은 별도 운영자 토큰을 요구한다. 장애 주입은 시험에서만 활성화한다. |
 
 `POST /v1`은 `Authorization: Bearer …`와 `X-Qmtl-Project`를 확인한다. JSON 객체는 2 MiB 이내로 제한한다. 중복 필드와 지원하지 않는 연산 버전을 거부한다. `op=submit`에는 `request_id`, `world`와 [DAG 예제](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/data_dag.json)의 `dag` 객체를 넣는다. `lookup`과 `resume`에는 `run` 또는 `request_id` 하나만 쓴다. 읽기는 기록을 조회하며 재개는 같은 실행을 다시 대사한다.
@@ -79,7 +80,7 @@ qmtl trace --project .qmtl/moved --id analyze
 | 이벤트 서비스 | `events/state.sqlite`의 원문, 세대, 경계와 적용 확인 | 재기동과 인계 때 세대를 바꾼다. 공백·내용 충돌과 오래된 생산자를 차단한다. |
 | QuestDB | `questdb/db`의 `qmtl_quotes_v1` | 이벤트 로그로 재구성한다. 접수와 실제 조회를 분리하며 복구 중 연속 조회 위치를 확인한다. |
 
-SQLite WAL과 본체를 함께 유지한다. 저장된 프로젝트는 보존 기간이 자동으로 끝나지 않는다. 이 구성은 보존 중인 단일 연구 프로젝트의 유한 표본에 한정된다. 스키마 1은 첫 기동에서 2로 전진하며 누락한 시각은 미측정이다. 스키마 2를 구버전으로 열거나 일부 저널만 되돌리지 않는다. 서비스 혼합, 알 수 없는 버전, 누락된 저널은 먼저 대사한다.
+SQLite WAL과 본체를 함께 유지한다. 저장된 프로젝트는 보존 기간이 자동으로 끝나지 않는다. 이 구성은 보존 중인 단일 연구 프로젝트의 유한 표본에 한정된다. M4에서는 스키마 1을 2로, M5에서는 1·2를 3으로 전진시킨다. 누락한 시각은 미측정이다. 이전 뒤 구버전으로 열거나 일부 저널만 되돌리지 않는다. 서비스 혼합, 알 수 없는 버전, 누락된 저널은 먼저 대사한다.
 
 `backup`은 정지한 원본의 프로젝트·서비스 잠금을 획득하고 SQLite 백업 API로 네 저널을 복제한다. 무결성과 내용·스키마 지문을 대조한다. `relocate`는 최신 원본과 백업이 같을 때만 새 경로에 사본과 새 자격을 준비한다. 원본에 `retired.json`을 내구 저장한 뒤 대상의 활성화 보류를 해제한다. 이 사이에 끊기면 같은 인자로 재개한다. 원본이 아직 활성이라면 보류 중인 대상은 열지 않고 새 빈 경로로 다시 시작한다. 이전 후에는 새 프로필을 발급하고 `trace`에서 조회·적용·확인을 대조한다. 백업 단독 기동, 이전 주소의 재사용과 복사본 간 동시 운영은 지원하지 않는다. 관리자가 원본 파일을 변조하거나 전체 디스크를 과거로 돌리는 경우까지 검출하지 않는다.
 

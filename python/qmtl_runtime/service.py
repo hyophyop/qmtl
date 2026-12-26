@@ -60,6 +60,9 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 "append",
                 "transfer",
                 "pause_ack",
+                "subscription",
+                "policy_check",
+                "hold_stage",
             )
             peer = settings.authenticate(
                 self._one_header("X-Qmtl-Project"), self._one_header("Authorization"), admin

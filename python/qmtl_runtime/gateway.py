@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import sqlite3
 import time
@@ -10,6 +9,7 @@ import time
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
 from .runs import held
+from . import recording
 from .transport import Failure, decode, encode, fields, identifier
 
 DDL = """
@@ -19,6 +19,9 @@ create table if not exists receipts (
 );
 create table if not exists acceptance (
  run text primary key references receipts(run),artifact text not null, accepted_ns integer not null,durable_ns integer
+);
+create table if not exists simulation_owner(
+ run text primary key references acceptance(run), custody text not null
 );
 """
 
@@ -50,6 +53,7 @@ class Gateway:
         self.settings = settings
         self.db = db
         self.kernel = kernel
+        self.pause: str | None = None
         self.dag = settings.channel("dag")
         self.world = settings.channel("world")
         db.executescript(DDL)
@@ -116,6 +120,14 @@ class Gateway:
                 "mean@1",
                 "questdb@1",
             ],
+            "recording": {
+                "world": "paper",
+                "trading": False,
+                "placements": ["local", "worker"],
+                "latency": ["exploratory"],
+                "stages": ["accepted", "committed", "propagated", "reconciled"],
+                "available": services,
+            },
             "world": "research",
             "domain": "research_data",
             "trading": False,
@@ -142,7 +154,12 @@ class Gateway:
         fields(request, {"op", "request_id", "world", "dag"})
         req = identifier(request["request_id"])
         world = identifier(request["world"])
-        plan = self.kernel("plan", dag=request["dag"])
+        paper = world == "paper" or recording.paper_body(request["dag"])
+        if paper:
+            body = recording.parse(request["dag"], self.kernel)
+            plan = body.plan()
+        else:
+            plan = self.kernel("plan", dag=request["dag"])
         identity = encode({"world": world, "action": plan["kind"], "plan": plan})
         row = self.db.execute(
             "select * from receipts where subject=? and request_id=?", (subject, req)
@@ -152,10 +169,18 @@ class Gateway:
                 raise Failure("request_conflict", stage="receipt")
             return row
         self._admit(subject, world, plan["kind"])
-        ready = self._ready(subject)
-        permission = ready["actions"][plan["kind"]]
-        if permission not in ("ready", "waiting_history"):
-            raise Failure(permission, stage="readiness")
+        if paper:
+            if isinstance(body, recording.Trial):
+                recording.eligibility(body, self.settings.artifact)
+            else:
+                target = self._lookup(subject, {"op": "lookup", "run": body.target})
+                if decode(target["identity"])["action"] != "simulate":
+                    raise Failure("wrong_scope", stage="activation")
+        else:
+            ready = self._ready(subject)
+            permission = ready["actions"][plan["kind"]]
+            if permission not in ("ready", "waiting_history"):
+                raise Failure(permission, stage="readiness")
         run = secrets.token_hex(16)
         accepted = time.time_ns()
         with self.db:
@@ -166,12 +191,19 @@ class Gateway:
             self.db.execute(
                 "insert into acceptance values(?,?,?,null)", (run, self.settings.artifact, accepted)
             )
+            if paper and plan["kind"] == "simulate":
+                self.db.execute(
+                    "insert into simulation_owner values(?,?)", (run, self.settings.custody)
+                )
         with self.db:
             self.db.execute("update acceptance set durable_ns=? where run=?", (time.time_ns(), run))
         return self._lookup(subject, {"op": "lookup", "request_id": req})
 
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
         if admin:
+            if request["op"] == "hold_stage":
+                self.pause = recording.stage_control(request, gateway=True)
+                return {"stage": self.pause}
             raise Failure("forbidden")
         op = request["op"]
         if op == "ready":
@@ -188,28 +220,70 @@ class Gateway:
         grant = self._admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
+        paper = identity["world"] == "paper"
+        proof = self.db.execute("select * from acceptance where run=?", (row["run"],)).fetchone()
+        if paper and not proof:
+            raise Failure("recovery_required", stage="receipt")
         receipt = {
             "accepted": True,
             "project": self.settings.project,
             "request_id": row["request_id"],
             "run": row["run"],
             **identity,
-            "graph": hashlib.sha256(encode(identity["plan"])).hexdigest(),
+            "graph": recording.graph(identity["plan"]),
+            **({"artifact": proof["artifact"]} if paper else {}),
         }
         query = {"run": row["run"], "subject": subject, "world": identity["world"]}
         try:
-            if op in ("lookup", "trace"):
+            if paper:
+                owner_matches = (
+                    identity["action"] != "simulate"
+                    or self.db.execute(
+                        "select 1 from simulation_owner where run=? and custody=?",
+                        (row["run"], self.settings.custody),
+                    ).fetchone()
+                    is not None
+                )
+                # An immutable receipt can cross a custody transfer. Even if
+                # interrupted before commitment it never becomes a new grant.
+                inspect = op in ("lookup", "trace") or not owner_matches
+                if self.pause == "accepted" and not inspect:
+                    inspect = True
+                progress = self.dag.call(
+                    {
+                        "op": "paper",
+                        "operation": "lookup" if inspect else "run",
+                        **query,
+                        "plan": identity["plan"],
+                        "artifact": proof["artifact"],
+                        **({} if inspect else {"dag": decode(row["dag"])}),
+                    }
+                )
+                if not owner_matches:
+                    progress = recording.prior_owner(progress)
+            elif op in ("lookup", "trace"):
                 progress = self.dag.call({"op": "trace" if op == "trace" else "result", **query})
             else:
                 progress = self.dag.call({"op": "run", **query, "dag": decode(row["dag"])})
         except Failure as error:
-            if op == "trace" or error.code in ("read_revoked", "forbidden", "unauthorized"):
+            if paper and error.code not in (
+                "connection_failed",
+                "outcome_unknown",
+                "kernel_unavailable",
+                "read_revoked",
+                "forbidden",
+                "unauthorized",
+            ):
+                progress = {**recording.accepted(), **held(error), "phase": "accepted"}
+            elif op == "trace" or error.code in ("read_revoked", "forbidden", "unauthorized"):
                 raise
-            progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
+            else:
+                progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
+                if paper:
+                    progress = {**recording.accepted(), **progress, "phase": "accepted"}
         self._admit(subject, identity["world"], "lookup")
         if op == "trace":
-            proof = self.db.execute("select * from acceptance where run=?", (row["run"],)).fetchone()
-            progress["trace"]["request"] = dict(proof) if proof else None
+            progress.setdefault("trace", {})["request"] = dict(proof) if proof else None
             progress["trace"]["current_artifact"] = self.settings.artifact
         return {"receipt": receipt, "grant": grant, "progress": progress}
 

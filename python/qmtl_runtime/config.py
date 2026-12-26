@@ -11,12 +11,12 @@ from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
 PROTOCOL = 2
-FEATURES = ("d1@1", "trace@1", "generation@1")
+FEATURES = ("d1@1", "trace@1", "generation@1", "strategy@2", "recording@1")
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
 MODES = ("pseudo-distributed", "distributed")
 NEEDS = {"gateway": ("dag", "world"), "dag": ("events", "world"), "events": ("questdb",), "world": ()}
-ACTIONS = {"publish", "analyze", "lookup", "promote", "order"}
+ACTIONS = {"publish", "analyze", "lookup", "promote", "order", "evaluate", "simulate", "withdraw"}
 
 
 def mode_name(mode: str) -> str:
@@ -44,8 +44,10 @@ class Settings:
     keys: dict[str, str]
     feed: str
     operator: str | None
+    custody: str
     tls: ServerCertificate | None = None
     artifact: str | None = None
+    diagnostics: bool = False
 
     @classmethod
     def parse(cls, raw: dict) -> Settings:
@@ -54,6 +56,7 @@ class Settings:
             {
                 "role",
                 "project",
+                "custody",
                 "mode",
                 "root",
                 "kernel",
@@ -63,8 +66,11 @@ class Settings:
                 "keys",
                 "feed",
             },
-            {"operator", "tls"},
+            {"operator", "tls", "diagnostics"},
         )
+        diagnostics = raw.get("diagnostics", False)
+        if type(diagnostics) is not bool or (diagnostics and "operator" not in raw):
+            raise Failure("invalid_configuration", stage="diagnostics")
         role = identifier(raw["role"])
         if role not in SERVICES or raw["feed"] not in ("guided", "continuous"):
             raise Failure("invalid_configuration", stage="service")
@@ -97,7 +103,9 @@ class Settings:
             keys,
             raw["feed"],
             operator,
+            identifier(raw["custody"]),
             tls,
+            diagnostics=diagnostics,
         )
 
     def channel(self, role: str) -> Channel:

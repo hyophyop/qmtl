@@ -6,3 +6,8 @@ mod session;
 pub use session::{AsyncSession, Failure, Feed, Id, Mode, Reference, Run, Session, State};
 mod wire;
 pub use wire::decode_message;
+
+mod strategy;
+pub use strategy::{
+    Expression, Placement, Primitive, Recording, Registration, Strategy, Trial, TrialKind,
+};

@@ -6,6 +6,8 @@
 
 ```sh
 git fetch origin next codex/next-core
+git ls-remote --heads origin 'codex/m*'
+gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core
 gh pr list --base next --state all --limit 10
 gh issue list --state open --limit 100 --json number,title,milestone
@@ -103,3 +105,56 @@ uv run --locked python -m scripts.service_record installed.log guest.log > servi
 - TLS로 Linux 7.0.14-linuxkit aarch64 게스트에서 Mac의 서비스에 접속했다. 일시적인 클라이언트 컨테이너를 없애고 재접속해 같은 접수와 원문·효과를 대조하고 종료하는 데 Python 721ms·Rust 441ms가 걸렸다. 서비스 5개가 유지됐다. 잘못된 CA·프로젝트·인증·모드·지원 기능·주소에서 로컬을 시작하지 않았다.
 - M3의 실제 스키마 1 자료 사본은 실행과 확인 20을 유지한 채 2로 전진했다. 새로 추가한 다섯 종류의 시각은 각각 0건이다. 구버전 기동을 거부했다. 별도 시험에서 철회 전 백업·변조본·미완료 인계·이전 자격을 거부하고 새 경로에서 원래 정책과 입력을 복원했다.
 - 동일 물리 호스트의 연구용 서비스가 대상이다. 외부 주문 전송·호스트 유실·고가용성·실전 승인은 검증 범위 밖이다. [M5](../roadmap.md)는 ff998b54의 독립 전략·부하 사례에서 시작한다.
+
+## M5 · 기록 실행과 전송 복구
+
+[마일스톤 10](https://github.com/hyophyop/qmtl/milestone/10)에서 미완료 범위를 확인한다. 작업 브랜치 `codex/m5-strategies`와 `codex/next-core`의 차이를 확인한 뒤 병합 PR의 검증 빌드를 기준으로 삼는다. 모든 전송 시험은 기록 전용이다.
+
+- `41b7f7ec`에서 Python과 Rust가 각자 선언한 A·B·B1·M과 등록 계산을 설치한 패키지로 확인했다. `scripts/paper_checks.py`가 두 모드의 로컬·격리 프로세스에서 같은 IR을 재사용한다. SDK별 추가 언어 재작성은 0회다. 접수, 확정, 전파, 첫 기록, 대사의 중단과 철회를 따로 시험한다. 원래 명령이 없는 변경 전략에는 조건부 체결을 주입하지 않는다.
+- `2df38c2a`의 [프로세스 시험](https://github.com/hyophyop/qmtl/blob/next/verification/m5-process.json)에서 원본 준비 도중 한 전제씩 바꿨다. 정상만 소비 1회, 11개 차단 사례는 모두 0회였다. 대기 시작부터 변경 적용, 준비 완료, 소비 또는 거부 확정까지의 누적 시간을 ns로 남긴다. 로컬 소켓에 339바이트 중 0·169·339바이트를 쓴 뒤 각각 SIGKILL을 보냈다. 중단 요청부터 종료·복원·재시도 확인까지가 각 행의 세 시각이다. 재고 0, 미확정 예약 10, 재발행 0회였다. 대기 후 재검사는 합성 시각이고 영속화와 소켓은 실제 경로다.
+- `de74ca28`의 [송신 환경 유실](https://github.com/hyophyop/qmtl/blob/next/verification/m5-host.json)에서는 macOS arm64 기록 소유자와 Linux aarch64 송신 환경을 분리했다. 독립 소유자에 소비를 확정한 뒤 TLS로 기록용 명령을 보내고 응답 전 송신 컨테이너와 임시 파일시스템을 제거했다. 누적 시각은 확정·기록 수신·제거·원본 복원·대체 환경 확인 순이다. 이 1회는 마지막 확인까지 약 734ms였다. 지문, 원주문과 예약을 복원해 2세대로 넘겼다. 재발행은 없었고 옛 세대의 요청을 거부했다. 프로세스 범위 기록만으로는 송신 전 차단했다. 별도 물리 장비·리전 유실과 고가용성은 미검증이다.
+- `2851d7e2`의 [채널 기록](https://github.com/hyophyop/qmtl/blob/next/verification/market_channels.json)은 8개 파일 114,612,189행을 대조한다. UTC 자정을 넘겨 마지막 호가 유효시간을 늘렸던 오류를 고쳐 7월 `quotes`의 차이가 19,739μs에서 0이 됐다. [관측 구간](replay.md)의 수집 시각 동률은 파일 순서로 유지한다. 두 거래소의 실제 적용 선후와 체결은 알 수 없다.
+
+### 기록 재현
+
+```sh
+bash scripts/check_install.sh
+export PYTHONPATH="$PWD/python"
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)"
+uv run --locked python -m scripts.strategy_cases > recording.json
+uv run --locked python -m pytest -q -W error tests/runtime/test_{dispatch,paper,strategy,decisions}.py
+uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
+uv run --locked python -m scripts.check_guest
+uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
+```
+
+### 체결 귀속과 지연 측정
+
+[실행기 실측](latency.md)과 [기준](replay.md)을 함께 확인한다. `da18a672`에서 340개 요청 벡터, 17,160개 누적 전이, 837,590개 분할을 검증했다. 수량 증가와 미배분 감소가 일치하는 함수는 LiquidHaskell을 통과했고 차감을 뺀 변형은 실패했다. `54578bba`에서 B 철회 후 응답 유실과 2개 추가 체결을 주입했다. 분리·조건부 감축·전체 취소 모두 귀속 (5, 3), 예약 (3, 1)을 확정 전까지 지켰다. 전체 취소 후 A 재제출은 합성 시각 5→8의 공백과 우선순위 상실이 있었다. 실제 외부 효력은 미측정이다.
+
+### 구독 변경과 생산권
+
+[독립 기대값](https://github.com/hyophyop/qmtl/blob/3534511d/contracts/fixtures/subscription.json)을 고정했다. `tests/runtime/test_subscriptions.py`의 운영자 기록 시험에서 두 모드의 DAG Manager가 권한을 포함한 전체 스냅샷, 적용 위치, 구간 경계, 결과와 게시 세대를 같은 트랜잭션에 기록했다. X@3·Y@2의 합 벡터 [6,14]에서 X의 마지막 위치 2를 유지했다. X@3·Z@1의 첫 위치는 3·1이며 Z의 두 번째 값이 준비된 뒤 [12,22]가 됐다. 단일 추종 구독은 모호함을 표시했고 X 읽기 철회 후 고정 구독은 정지했다. 교체와 철회 직후 각 서비스 프로세스를 중단하고 재시작했다. 이전 요청 재전송은 권한을 되돌리지 못했고 7번째 기록 손실은 복원 거부로 드러났다.
+
+같은 첫 위치를 두 클라이언트가 동시에 발행해도 A·B에 한 번씩 적용했다. A 이탈 뒤 B는 유지되고 마지막 구독자 이탈 시 확정 위치 2에서 수요 기반 생산권이 해제됐다. 명시적 수집 생산권은 유지됐다. 세대 전환과 공백·충돌에서 이력과 확정 위치를 대조하고 이전 세대의 게시를 거부했다. 캐시 제거 후 복원은 발행 내역만 사용한다. 증분·전체 비용은 구독 (5,105), 원천 읽기와 연산을 모두 허용한 독립 계산 (13,113)으로 검산했다.
+
+기록 범위는 관리자 자격, 단일 범위의 사전 등록 발행물 8종, 질의 6개, 사건 64개까지다. 현재의 일반 SDK 첫 실행은 [D1 고정 구독](../contracts/first_run.md)이다. 입력 목록이 동적으로 변하는 공개 SDK 제출, 외부 카탈로그의 실제 갱신 지연은 시험하지 않았다.
+
+### 이전과 소유권 교체
+
+M4 `31d0532a`와 M5 `9d4ca4c9`의 [업그레이드 기록](https://github.com/hyophyop/qmtl/blob/next/verification/m5-upgrade.json)에서 두 건을 제출한 뒤 WorldService와 이벤트 서비스만 스키마 3으로 옮기고 중단했다. DAG Manager와 Gateway는 2였다. 중단까지 9.348초, 새 기동과 대사에 10.853초가 걸렸다. 일부·전체 이전 후 구버전 기동은 WorldService에서 거절됐다. 다른 커널과 함께 기동한 서비스는 빌드 불일치로 거부됐다. 기록을 현재 버전으로 다 옮긴 뒤 두 번째 접수증과 20개 입력이 보존됐고 적용·확인 위치는 20, 생산 세대는 1→3이었다. 이전은 정지 상태에서 시작한다. 무중단 전환은 지원하지 않는다.
+
+소유권 이전 시험에서 첫 주문까지 기록한 실행에 새 소유자가 `resume`을 호출하자 행이 1개에서 23개로 늘었다. [소유자 교체 기대값](https://github.com/hyophyop/qmtl/blob/70785942/contracts/fixtures/recording_service.json)에 따라 `3c80478f`·`14245d38`에서 접수와 월드 승인에 원래 소유자를 연결했다. 중단 지점 5개에서 조회·재개·재제출이 원래 접수와 의무를 유지했다. 새 소유자는 이전 권한으로 기록을 늘릴 수 없고, 철회와 대사 후 새 요청으로 진행한다. 동일 소유자의 재시작에서는 기존 근거를 검증한다.
+
+전체 Git 이력과 [시험 환경](services.md)을 준비하고 위의 환경 변수를 사용한다.
+
+```sh
+uv run --locked python -m scripts.upgrade_trial
+uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper,policy}.py
+```
+
+### 모드별 범위
+
+[정책 진단](services.md) `4304e9a8`에서 모드마다 D3 25건과 D4 4건, D5 6건을 비교했다. 작성자 승인, 계정 범위 이탈, 만료, 반영된 철회와 상한 미확인의 사유를 분리했다. 일반 자격, 내부 서비스 자격과 진단이 꺼진 운영자 호출은 실패했다. 모든 성공 판정도 거래 권한을 생성하지 않는다.
+
+`4136b623`에서 M의 시작 주문 P7을 Y에 복원했다. X와 Y는 서로 다른 미체결 수량과 체결 이력을 가지며 계정 한도를 함께 쓴다. Y의 시작 주문은 재발행하지 않는다. X·Y에 같은 체결 번호가 와도 주문별로 한 번씩 적용한다. 주문과 시장이 일치하지 않는 중복 통지와 시작 이후의 원주문 삽입은 거부한다. 두 언어의 설치 시험은 로컬·분리 실행, 실행기 중단 뒤 M과 등록 연산의 복원을 포함한다.

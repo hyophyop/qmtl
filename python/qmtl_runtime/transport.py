@@ -16,8 +16,14 @@ LIMIT = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 REMEDIES = {
     "unauthorized": "Check credentials and the target project.",
-    "forbidden": "Use the allowed research data operations.",
-    "unknown_world": "Select the research world for this project.",
+    "forbidden": "Select an operation authorized for this world.",
+    "unqualified": "Verify the requested load and fault scope before activation. Only exploratory replay is available here.",
+    "artifact_mismatch": "Open the original build for recovery or start a new reviewed request.",
+    "unsupported_state_version": "Use recording schema 1 with a compatible kernel.",
+    "recovery_required": "Keep unresolved obligations and compare the recorded prefix with its owner.",
+    "withdrawn": "Confirm the withdrawal and remaining obligations. A new trial requires a new request.",
+    "mixed_fill": "Reconcile fills against both orders and inventory before planning.",
+    "unknown_world": "Select the research or paper world for this project.",
     "read_revoked": "Ask the world owner to restore read access, then reconcile.",
     "request_conflict": "Use the original request or a new request ID.",
     "waiting_history": "Restore the missing rows and retry the original request.",
