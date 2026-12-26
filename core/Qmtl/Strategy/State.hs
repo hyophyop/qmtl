@@ -196,6 +196,9 @@ freeze event original = do
                            Judged (Unavailable "stale_quote" Nothing) Nothing Nothing))
                 else pure (Needs next {timer=Just (seqNo,end)})
             _ -> pure (Needs next)
+    -- The account owner must restore the opening balance before the
+    -- strategy can observe any subsequent fills.
+    Standing {} -> Left "invalid_checkpoint"
     Trade market _ _ _ _ -> do
       inScope market
       if OnFill `elem` triggers p then pure (Needs s) else skip "no_trigger"

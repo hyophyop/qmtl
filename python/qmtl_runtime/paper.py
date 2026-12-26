@@ -147,6 +147,7 @@ class Paper:
                     "reserved": last.get("reserved", 0),
                     "used": last.get("used", 0),
                     "working": last.get("working"),
+                    "markets_state": last.get("markets_state", []),
                 },
                 [],
             )

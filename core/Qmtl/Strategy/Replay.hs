@@ -5,7 +5,7 @@ module Qmtl.Strategy.Replay
   ( Config(..), Replay, Frame(..), Report(..), launch, launchFor, apply, applyWith, run
   , Arrival, Recommendation, Staged, accept, recommend, stage, commit
   , forceInput, forceProposal, forceReservation, forceFrame
-  , view, ledger, inventory, slot
+  , view, ledger, inventory, slot, marketViews
   ) where
 
 import Control.Monad (unless,when)
@@ -28,9 +28,16 @@ data Config = Config
   , firstOrder :: !Natural, maxAge :: !Natural, policyEnd :: !Integer
   } deriving (Eq,Show)
 
+-- The second market of a cross-market strategy owns an independent
+-- order slot. Only the first input may initialize a confirmed balance.
+data Secondary = Single | AtStart !Scope | Observing !Scope !(Maybe Text) deriving (Eq,Show)
+
+type Working = (Text,Integer,Natural)
+type MarketView = (Text,Natural,Maybe Working)
+
 data Replay = Replay
   { owner :: !Scope, settings :: !Config, state :: !DecisionState, book :: !Account
-  , currentOrder :: !(Maybe Text), nextId :: !Natural
+  , currentOrder :: !(Maybe Text), nextId :: !Natural, peer :: !Secondary
   } deriving (Eq,Show)
 
 data Report = Idle | Declined !Text | Recorded !Issued deriving (Eq,Show)
@@ -39,7 +46,7 @@ data Frame = Frame
   , report :: !Report, held :: !Natural, watermark :: ![(Text,Natural)]
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
-  , openOrder :: !(Maybe (Text,Integer,Natural)), signalAt :: !(Maybe Natural)
+  , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)
 
 view :: Replay -> DecisionState
@@ -53,6 +60,22 @@ inventory r = initialInventory (settings r) + positionDelta (owner r) (book r)
 
 slot :: Replay -> Maybe Order
 slot r = currentOrder r >>= (\k -> order k (book r))
+
+activeOrder :: Maybe Order -> Maybe Working
+activeOrder (Just existing) | leaves existing>0 =
+  let (p,n)=working existing in Just (orderId (offer existing),p,n)
+activeOrder _ = Nothing
+
+marketViews :: Replay -> [MarketView]
+marketViews r = case peer r of
+  Single -> []
+  AtStart y -> pair y Nothing
+  Observing y outstanding -> pair y outstanding
+  where
+    name k = let (_,_,_,m) = coordinates k in m
+    pair y outstanding =
+      [(name (owner r),inventory r,activeOrder (slot r)),
+       (name y,positionDelta y (book r),activeOrder (outstanding >>= (\k -> order k (book r))))]
 
 launch :: Evaluation -> Program -> Config -> [Candle] -> Either Text Replay
 launch = launchFor "instance"
@@ -71,7 +94,10 @@ launchFor name evaluation program config history = do
         Cross x _ _ _ _ _ -> x
   scopeKey <- scope "recording" name "simulated" market
   a <- account "simulated" (riskLimit config)
-  pure (Replay scopeKey config s a Nothing (firstOrder config))
+  secondary <- case decision program of
+    Cross _ y _ _ _ _ -> AtStart <$> scope "recording" name "simulated" y
+    _ -> pure Single
+  pure (Replay scopeKey config s a Nothing (firstOrder config) secondary)
 
 -- A simulated venue accepts an open immediately, while cancellation remains
 -- pending until the recording supplies its cumulative final. A price change
@@ -142,20 +168,37 @@ data Staged = Silent !Replay | Prepared !Bool !Datum !Replay !Step !Plan !Pendin
 arrive :: Bool -> Replay -> Datum -> Either Text Arrival
 arrive synthetic original e = do
   s <- tick (time e) (state original)
-  let r = original {state=s}
+  let nextPeer = case peer original of
+        AtStart other -> Observing other Nothing
+        other -> other
+      r = original {state=s,peer=nextPeer}
       record next effect = pure (Arrival synthetic e next effect)
       observe next = freeze e (state next) >>= record next . Observed
+      marketName k = let (_,_,_,m) = coordinates k in m
+      scopeFor m | m==marketName (owner r) = Right (owner r)
+                 | Observing other _ <- peer r, m==marketName other = Right other
+                 | otherwise = Left "wrong_scope"
   case message e of
+    Standing market k p n -> case peer original of
+      AtStart other -> do
+        unless (marketName other==market) (Left "wrong_scope")
+        unless (applied (time e)==cut (settings r)) (Left "invalid_checkpoint")
+        prior <- buy k other p n
+        updated <- restoreWorking prior (book r)
+        record r {book=updated,peer=Observing other (Just k)} (Settled (Skipped "standing"))
+      _ -> Left "invalid_checkpoint"
     Trade market k ident size conditional -> do
-      let (_,_,_,name) = coordinates (owner r)
-      unless (name==market) (Left "wrong_scope")
-      if conditional && not (consumed k (book r))
-        then record r Unmatched
-        else do
+      expected <- scopeFor market
+      case order k (book r) of
+        Nothing | conditional -> record r Unmatched
+                | otherwise -> Left "recovery_required"
+        Just existing -> do
+          -- Check scope even for duplicate matches.
+          unless (scopeOf (offer existing)==expected) (Left "wrong_scope")
           (updated,change) <- applyNotice (A.Trade k ident size) (book r)
           case change of
             Duplicate -> record r (Settled (Skipped "duplicate"))
-            AppliedFill who _ | who==owner r -> observe r {book=updated}
+            AppliedFill who _ | who==expected -> observe r {book=updated}
             _ -> Left "wrong_scope"
     CancelledAt ident cumulative -> do
       (updated,change) <- applyNotice (CancelFinal ident cumulative) (book r)
@@ -188,13 +231,10 @@ commit (Silent r) = pure (r,[])
 commit (Prepared synthetic e r output change pending) = do
   (next,record) <- send pending r
   let after = book next
-      active = case slot next of
-        Just existing | leaves existing>0 ->
-          let (p,n)=working existing in Just (orderId (offer existing),p,n)
-        _ -> Nothing
+      active = activeOrder (slot next)
       row = Frame e synthetic output change record (inventory next) (positions (state next))
             (expiry (state next)) (version after) (used after) (reserved after) (available after)
-            active (signalPosition (state next))
+            active (signalPosition (state next)) (marketViews next)
   pure (next,[row])
 
 -- Optional probes force observations explicitly, without traversing the

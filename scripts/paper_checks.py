@@ -11,7 +11,9 @@ from .strategy_cases import (
     REPLAY,
     assert_replay,
     bar_case,
+    check_standing,
     cross_case,
+    standing_case,
     main_case,
     modified,
     registered,
@@ -110,6 +112,13 @@ def verify_paper(install, c, mode):
         assert [r["intent"] for r in cross[2:4]] == EXPECTED["cross"]["updates"][i]
         assert cross[-1]["intent"] == EXPECTED["cross"]["late"]
         assert sum(r["command"] is not None for r in cross) == EXPECTED["cross"]["proposals"][i]
+    open_y = run("M-carry", "M", standing_case())
+    check_standing(open_y["rows"])
+    check_standing(run("M-limited", "M", standing_case(True))["rows"], confined=True)
+    slots = open_y["execution"]["market_slots"]
+    assert [row["market"] for row in slots] == decl["M"]["markets"]
+    assert slots[0]["owner"] != slots[1]["owner"] and slots[0]["account"] == slots[1]["account"]
+    assert [row["propose"] for row in slots] == [True, False]
     for i, ticks in enumerate(DATA["signal_ticks"]):
         result = run(f"registered{i}", "registered", signal_case(ticks))
         assert result["rows"][-1]["intent"] == EXPECTED["registered"][i]
@@ -127,8 +136,20 @@ def verify_paper(install, c, mode):
     partial = submit("paper-restart", base)
     assert partial["progress"]["stage"] == "propagated"
     assert partial["progress"]["orders"] == EXPECTED["minimum_5"]["commands"]
+    for req, name, tape in [
+        ("M-restart", "M", standing_case()),
+        ("registered-restart", "registered", signal_case(0)),
+    ]:
+        held = submit(req, trial(decl[name], tape, "worker"))
+        assert len(held["progress"]["orders"]) == 1
     c.operate("crash", service="dag")
     c.operate("start", service="dag")
+    restored = c.call("resume", request_id="M-restart")
+    assert restored["progress"]["rows"] == open_y["rows"]
+    assert restored["progress"]["orders"] == EXPECTED["standing"]["commands"]
+    again = c.call("resume", request_id="registered-restart")
+    assert again["progress"]["complete"] and len(again["progress"]["orders"]) == 1
+    assert again["progress"]["rows"] == run("registered-after", "registered", signal_case(0))["rows"]
     target = partial["receipt"]["run"]
     prior = c.call("trace", run=target)
     assert prior["progress"]["rows"] == rows[:1]

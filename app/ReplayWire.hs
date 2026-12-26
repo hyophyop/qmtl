@@ -49,6 +49,9 @@ parseEvent o = do
     "bar" -> do
       require ["market","revision","final","hlc"]
       Bar <$> o .: "market" <*> readCandle t o >>= make
+    "standing" -> do
+      require ["market","order","price","lots"]
+      Standing <$> o .: "market" <*> o .: "order" <*> o .: "price" <*> o .: "lots" >>= make
     "fill" -> do
       require ["market","order","id","lots","conditional"]
       Trade <$> o .: "market" <*> o .: "order" <*> o .: "id" <*> o .: "lots"
@@ -75,6 +78,7 @@ eventRow e = object ("at" .= times (time e) : content)
             ++ ["sizes" .= (b,a) | Just b <- [Q.bidSize q],Just a <- [Q.askSize q]]
       Bar m b -> [kind "bar","market" .= m,"revision" .= revision b,"final" .= confirmed b,
                   "hlc" .= (high b,low b,closePrice b)]
+      Standing m k p n -> [kind "standing","market" .= m,"order" .= k,"price" .= p,"lots" .= n]
       Trade m k ident size conditional -> [kind "fill","market" .= m,"order" .= k,"id" .= ident,
                                            "lots" .= size,"conditional" .= conditional]
       CancelledAt ident n -> [kind "cancel_final","id" .= ident,"cumulative" .= n]
@@ -142,6 +146,7 @@ frame r = object $
    "timer" .= alarm r,"ledger" .= ledgerVersion r,"used" .= using r,
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
   ++ intentFields (result r) ++ receipt (report r)
+  ++ ["markets_state" .= marketsState r | not (null (marketsState r))]
 
 replayRequest :: Object -> Parser Value
 replayRequest o = do
@@ -163,7 +168,8 @@ replayRequest o = do
           quotes = [(m,times t,Q.number q,Q.bid q,Q.ask q,Q.bidSize q,Q.askSize q)
                    | (m,t,q) <- activeQuotes s]
       pure (object ["logical" .= logical p,"rows" .= map frame rows,
-          "state" .= object ["schema" .= (1::Natural),"clock" .= clock s,
+          "state" .= object (["schema" .= (1::Natural),"clock" .= clock s,
           "timer" .= expiry s,"positions" .= positions s,"bars" .= barVersions s,
           "quotes" .= quotes,"inventory" .= inventory final,"ledger" .= book,
-          "applied" .= length events,"signal" .= signalPosition s]])
+          "applied" .= length events,"signal" .= signalPosition s]
+          ++ ["markets_state" .= marketViews final | not (null (marketViews final))])])

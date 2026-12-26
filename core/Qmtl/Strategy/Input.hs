@@ -11,6 +11,7 @@ import Control.Monad (unless)
 import Data.Foldable (foldlM)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
+import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import qualified Qmtl.Bar as B
 import Qmtl.Strategy.Definition (bounded,validName)
@@ -103,6 +104,7 @@ widthAt cut bars = do
 data Message
   = Price !Text !Q.Quote
   | Bar !Text !Candle
+  | Standing !Text !Text !Integer !Natural
   | Trade !Text !Text !Text !Natural !Bool
   | CancelledAt !Text !Natural
   | Alarm !Natural
@@ -140,6 +142,10 @@ datum s m = do
               version==1 && Q.atMicros q==occurred s*1000) (Left "invalid_source")
     Bar market (Candle t _ _ _ _ _) ->
       unless (validName market && t==s) (Left "invalid_bar")
+    Standing market order price size -> do
+      unless (validName market && validName order && "P" `T.isPrefixOf` order &&
+              size>0 && size<=9223372036854775807) (Left "invalid_order")
+      () <$ bounded price
     Trade market order ident size _ ->
       unless (all validName [market,order,ident] && size>0) (Left "invalid_fill")
     CancelledAt ident _ -> unless (validName ident) (Left "invalid_order")

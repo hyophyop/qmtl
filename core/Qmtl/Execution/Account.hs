@@ -6,7 +6,7 @@ module Qmtl.Execution.Account
   , handover, resize, Submission, buy, orderId, scopeOf, price, quantity
   , Status(..), Close(..), Order, order, offer, leaves, status, filled, working
   , Command(..), commandId, commandOrder, Issued, instruction, issuedVersion
-  , reserve, consume, discardUnsent, Notice(..), Update(..), applyNotice
+  , restoreWorking, reserve, consume, discardUnsent, Notice(..), Update(..), applyNotice
   , positionDelta, consumed, orderList
   ) where
 
@@ -143,6 +143,19 @@ handover original a
 
 resize :: Natural -> Account -> Account
 resize n a = a { maxRisk=n, change=version a+1 }
+
+-- A synthetic opening balance, not an authorization to issue anything.
+-- Only an empty account can be initialized from this one confirmed order.
+-- Retain the historical command ID so neither retry nor fill can reopen it.
+restoreWorking :: Submission -> Account -> Either Text Account
+restoreWorking prior a = do
+  unless (version a==0) (Left "invalid_checkpoint")
+  let (_,_,name,_) = coordinates (scopeOf prior)
+      ident = orderId prior
+  unless (name==key a) (Left "wrong_scope")
+  when (toInteger (quantity prior)>available a) (Left "insufficient_limit")
+  let next = replace (Order prior (price prior) 0 Live) a
+  pure next {issued=M.singleton ident (Open prior)}
 
 reserve :: Natural -> Natural -> Submission -> Account -> Either Text Account
 reserve expected epochNo request a

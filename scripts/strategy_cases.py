@@ -100,6 +100,59 @@ def cross_case(order):
     return recording([quote(*row) for row in events], history=False)
 
 
+def standing_case(confined=False):
+    sample = DATA["standing"]
+    tape = cross_case(DATA["cross"]["orders"][0])
+    tape["config"]["capacity"] = sample["risk_limits"][int(confined)]
+    events = tape["events"]
+    events.insert(0, deepcopy(sample["start"]))
+    events.insert(4, dict(type="restore", at=stamp(sample["restore_ms"])))
+    if not confined:
+        events[-1:-1] = [
+            dict(type="fill", market=market, order=order, id=k, lots=n, conditional=False, at=stamp(t))
+            for market, order, k, n, t in sample["fills"]
+        ]
+    return tape
+
+
+def check_standing(rows, confined=False):
+    expected = EXPECTED["standing"]
+    commands = [r["command"] for r in rows if r["command"]]
+    if confined:
+        want = expected["confined"]
+        assert commands == want["orders"]
+        assert rows[3]["blocked"] == want["reason"]
+        assert rows[-1]["available"] == want["available"]
+        assert rows[-1]["reserved"] == want["reserved"]
+        return
+
+    def view(row):
+        (x, held_x, order_x), (y, held_y, order_y) = row["markets_state"]
+        assert [x, y] == DEFINITIONS["M"]["markets"]
+
+        def leaves(order):
+            return order[2] if order else 0
+
+        return [
+            held_x,
+            leaves(order_x),
+            held_y,
+            leaves(order_y),
+            row["used"],
+            row["reserved"],
+            row["available"],
+        ]
+
+    assert commands == expected["commands"]
+    assert view(rows[0]) == expected["start"]
+    assert view(rows[3]) == view(rows[4]) == expected["after_x"]
+    assert rows[4]["intent"] == "restored"
+    assert [view(r) for r in rows[6:10]] == expected["after_fills"]
+    assert [r["intent"] for r in rows[6:10]] == expected["notices"]
+    assert all(not r["judged"] for r in rows[6:10])
+    assert rows[-1]["markets_state"] == rows[9]["markets_state"]
+
+
 def bar_case():
     return recording([bar(*row) for row in DATA["bar"]["events"]], history=False)
 

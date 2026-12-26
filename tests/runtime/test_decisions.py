@@ -15,6 +15,8 @@ from scripts.strategy_cases import (
     bar,
     bar_case,
     cross_case,
+    check_standing,
+    standing_case,
     fill,
     main_case,
     quotes,
@@ -193,3 +195,29 @@ def test_cancel_is_not_release_and_fill_is_not_an_ack(replay):
         replay("B1", recording([first, expiry, dict(final, cumulative=1)]))
     later = replay("B1", recording([first, expiry, fill(101), dict(final, cumulative=1)]))["rows"]
     assert later[-1]["used"] == 1 and later[-1]["available"] == 5
+
+
+def test_cross_carries_independent_working_balances_and_one_risk_limit(replay):
+    case = standing_case()
+    normal = replay("M", case)
+    check_standing(normal["rows"])
+    check_standing(replay("M", standing_case(True))["rows"], confined=True)
+    assert normal["state"]["markets_state"] == normal["rows"][-1]["markets_state"]
+    for n in range(1, len(case["events"])):
+        partial = replay("M", {**case, "events": case["events"][:n]})
+        assert normal["rows"][:n] == partial["rows"], n
+    want = EXPECTED["standing"]
+    for key in ["missing_order", "wrong_market", "after_start"]:
+        changed = deepcopy(case)
+        events = changed["events"]
+        if key == "after_start":
+            events.insert(1, events.pop(0))
+        elif key == "wrong_market":
+            events[7]["market"] = "X"  # duplicate ID cannot bypass scope
+        else:
+            events.pop(0)
+        with pytest.raises(Failure, match=want[key]):
+            replay("M", changed)
+    case["events"][0]["order"] = "O8"
+    with pytest.raises(Failure, match="invalid_order"):
+        replay("M", case)

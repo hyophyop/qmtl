@@ -154,6 +154,15 @@ def placement_plan(program: dict, plan: dict, build: str, run: str, version: int
         "eligibility": "exploratory",
         "fault_scope": "process",
         "writer": ["paper", plan["kind"], run, markets[0], version],
+        "market_slots": [
+            {
+                "market": market,
+                "owner": ["paper", run, market, version],
+                "propose": index == 0,
+                "account": ["paper", run, version],
+            }
+            for index, market in enumerate(markets)
+        ],
         "resources": ["application_order", "account", "order_slot", "authority"],
         "queue": {
             "unit": "batch",
