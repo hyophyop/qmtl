@@ -98,6 +98,7 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
         "account": world["book"],
         "stops": world["stops"],
         "support": evidence["support"],
+        "reuse": world["reuse"],
         "verified": world["checks"],
         "trace": {
             "timing": evidence["timing"],

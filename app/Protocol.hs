@@ -241,6 +241,7 @@ request o = do
     "strategyReplay" -> replayRequest o
     "policyCheck" -> policy o
     "book" -> BookWire.replay o
+    "campaignBook" -> BookWire.chargedBook o
     "rebalance" -> RebalanceWire.preview o
     "campaignPrepare" -> CampaignWire.evaluateCut True o
     "campaignAssess" -> CampaignWire.evaluateCut False o

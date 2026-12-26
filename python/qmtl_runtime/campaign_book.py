@@ -71,7 +71,7 @@ def journal(db: sqlite3.Connection, file: File) -> list[dict]:
             retained(n == len(entries))
         else:
             retained(data[1] in ("fill", "released"))
-        head = fingerprint([head, n, row["revision"], row["kind"], data, row["at_ns"]])
+        head = fingerprint([head, row["seq"], n, row["revision"], row["kind"], data, row["at_ns"]])
         retained(head == row["seal"])
         entries.append({**dict(row), "record": data})
     retained(head == membership["head"] and len(entries) == membership["posted"])
@@ -86,7 +86,9 @@ def record(db: sqlite3.Connection, file: File, numbers: list[int], *, late=False
     possible = prepared(file)
     head = history[-1]["seal"] if history else file.proof
     kind = "notice" if late else "record"
+    seq = db.execute("select coalesce(max(seq),0) from recording_log").fetchone()[0]
     for n in numbers:
+        seq += 1
         retained(n not in existing and 0 <= n < len(possible))
         row = possible[n]
         if late:
@@ -94,10 +96,10 @@ def record(db: sqlite3.Connection, file: File, numbers: list[int], *, late=False
         else:
             retained(n == len(existing))
         now = time.time_ns()
-        head = fingerprint([head, n, file.version, kind, row, now])
+        head = fingerprint([head, seq, n, file.version, kind, row, now])
         db.execute(
-            "insert into recording_log(run,n,revision,kind,record,at_ns,seal) values(?,?,?,?,?,?,?)",
-            (file.run, n, file.version, kind, encode(row), now, head),
+            "insert into recording_log(seq,run,n,revision,kind,record,at_ns,seal) values(?,?,?,?,?,?,?,?)",
+            (seq, file.run, n, file.version, kind, encode(row), now, head),
         )
         existing.add(n)
     changed = db.execute(
@@ -182,6 +184,16 @@ def project(entries: list[dict], slots: dict[str, str]) -> tuple[list[list], lis
     return rows, links
 
 
+def assignment(file: File) -> tuple[str, int, bool]:
+    actions = [e["action"] for e in file.history]
+    ceilings = [action[3] for action in actions if action[0] == "approve"]
+    retained(len(ceilings) == 1)
+    # A stop always creates a distinct target. Apply and reconcile cannot
+    # have occurred before that target, even after a prior recheck.
+    closed = [act[0] for act in actions[-3:]] == ["stop", "apply", "reconcile"]
+    return file.slot, ceilings[0], closed
+
+
 def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
     members = [
         require(db, r[0])
@@ -200,20 +212,23 @@ def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
     rows, links = project(records, {file.run: file.slot for file in members})
     if opening and not any(row[0] == "mark" for row in rows):
         rows.insert(0, ["mark", "opening", opening[0][2]])
-    result = kernel(
-        "book",
+    projected = kernel(
+        "campaignBook",
+        assignments=[assignment(m) for m in members],
         scope=scope(account),
         domain="recording",
         cash=CASH,
         capacity=MAX_LOTS,
         opening=opening,
         events=rows,
-    )["ledger"]
+    )
+    result = projected["ledger"]
     cash, lots, reserved, _, _, _, fees, _ = result["book"]
     count = sum(link["action"] in ("new", "cancel") for link in links)
     fills = sum(link["action"] == "fill" for link in links)
     return dict(
         ledger=result,
+        allocation=projected["allocation"],
         links=links,
         opening=opening,
         members=[{"slot": f.slot, "run": f.run, "proof": f.proof} for f in members],

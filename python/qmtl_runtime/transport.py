@@ -19,6 +19,7 @@ REMEDIES = {
     "missing_approval": "Review the original evidence and authorize the account bound to that run.",
     "evaluation_failed": "Review the first failed or unavailable decision and the minimum observation count.",
     "self_approval": "Use a separate authorized reviewer.",
+    "insufficient_capacity": "Reconcile outstanding holds or request a smaller allocation.",
     "outside_approval": "Request a review for the specific account and required exposure.",
     "version_conflict": "Read the current version and inspect intervening decisions before applying a new change.",
     "authority_changed": "Preserve existing obligations. Use a new campaign under the current owner.",

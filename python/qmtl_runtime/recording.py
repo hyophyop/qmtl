@@ -259,7 +259,9 @@ def placement_plan(program: dict, plan: dict, build: str, run: str, version: int
             {
                 "step": "command",
                 "site": "dag",
-                "call": "record" if plan["kind"] == "simulate" else "hypothetical",
+                "call": {"simulate": "record", "campaign": "reviewed_recording"}.get(
+                    plan["kind"], "hypothetical"
+                ),
                 "positions": ["ledger", "row", "command_id"],
                 "external": False,
             },

@@ -8,6 +8,7 @@ import sqlite3
 import time
 
 from . import campaign_book as book
+from . import reuse
 from . import campaign_store as store
 from .config import Settings
 from .kernel import Kernel
@@ -166,6 +167,7 @@ class CampaignAuthority:
                     state = book.reconcile(self.db, self.kernel, account)
                     balances[account] = {
                         "summary": state["summary"],
+                        "allocation": state["allocation"],
                         "pending": state["ledger"]["outstanding"],
                     }
                 except Failure as exc:
@@ -220,8 +222,33 @@ class CampaignAuthority:
             )
         return details
 
-    def _status(self, file: store.File, worker: str) -> dict:
+    def _reuse(self, file: store.File) -> dict:
+        # Diagnostics only. Limit comparisons to the caller's own account
+        # and a bounded recent window. No authority is derived from the list.
+        scope = (self.grant(file.subject), self.settings.custody, self.settings.artifact)
+        producer = reuse.observation(file, *scope)
+        comparisons = []
+        more = False
+        if producer:
+            rows = self.db.execute(
+                "select run from campaigns where subject=? and account=? and run!=? order by rowid desc limit 33",
+                (file.subject, file.account, file.run),
+            ).fetchall()
+            more = len(rows) > 32
+            for row in rows[:32]:
+                other = store.require(self.db, row[0])
+                reader = reuse.observation(other, *scope)
+                if reader is None:
+                    continue
+                comparisons.append(
+                    dict(run=other.run, snapshot=reader, **reuse.compare(self.kernel, producer, reader))
+                )
+        return dict(snapshot=producer, comparisons=comparisons, more=more, execution="independent")
+
+    def _status(self, file: store.File, worker: str, original: bool) -> dict:
         authority = self._decision(file, worker)
+        if not original and authority["goal"] != "stop":
+            authority = {**authority, "active": False, "reason": "authority_changed"}
         history = book.journal(self.db, file)
         ledger = book.reconcile(self.db, self.kernel, file.account)
         commands = []
@@ -231,7 +258,8 @@ class CampaignAuthority:
                 commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
         return dict(
             decision=authority,
-            checks=file.checked == self._epoch(worker),
+            reuse=self._reuse(file),
+            checks=original and file.checked == self._epoch(worker),
             recorded=len(history),
             journal=[row["record"] for row in history],
             orders=commands,
@@ -305,7 +333,7 @@ class CampaignAuthority:
             if op == "register" and file.evidence != request["evidence"]:
                 raise Failure("request_conflict", stage="assessment")
             if op in ("inspect", "register"):
-                return self._status(file, worker)
+                return self._status(file, worker, request["original_owner"])
             if file.proof != identifier(request["proof"]):
                 raise Failure("different_lineage", stage="campaign")
             decision = self._decision(file, worker)
@@ -341,4 +369,4 @@ class CampaignAuthority:
                 if not current["active"]:
                     raise Failure(current["reason"] or "pending_input", stage="recording")
                 book.record(self.db, file, indices)
-            return self._status(file, worker)
+            return self._status(file, worker, request["original_owner"])

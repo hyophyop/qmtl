@@ -3,7 +3,8 @@
 -- adapter are disjoint input domains. Never settle by replaying an order.
 module Qmtl.Portfolio.Book
   ( Origin(..), Event(..), Snapshot(..), Difference(..), Book, start, apply
-  , view, confirmed, ready, cashAvailable, pending, audit, differences
+  , view, confirmed, ready, canReserve, cashAvailable, pending, audit, differences
+  , Charge(..), charges
   , snapshot, balances, netAssets, inventory, held, valuation
   ) where
 
@@ -81,6 +82,37 @@ cashAvailable b = cash (economy b)-payable b-sum (map hold (M.elems (orders (eco
     hold (Local Buy allocation price unit) = toInteger (A.pending allocation)*(price+toInteger unit)
     hold (External Buy q _ price) = toInteger q*price
     hold _ = 0
+
+-- Reconstruction of an imported balance never grants authority to
+-- originate a reservation, including after an exact statement match.
+canReserve :: Book -> Bool
+canReserve b = domain b==Recording && ready b
+
+-- A committed limit covers existing holdings and outstanding buy orders.
+-- A stop releases the excess only after its delivery has been reconciled.
+data Charge = Committed !Natural | Returned !Natural deriving (Eq,Show)
+
+charges :: Book -> [(Text,Charge)] -> Either Text (M.Map Text Natural,Natural,Natural)
+charges b limits = do
+  unless (domain b==Recording) (Left "wrong_domain")
+  let expected = M.fromList limits
+      balancesByName = fmap owned (positions s)
+      positive = M.keysSet (M.filter (/=0) balancesByName)
+      reserved = M.unionsWith (+) [A.reservations a | Local Buy a _ _ <- M.elems (orders s)]
+      covered = positive `S.union` M.keysSet reserved
+      charge name cap = do
+        let ceilingLots = case cap of Committed n -> n; Returned n -> n
+            actual = M.findWithDefault 0 name balancesByName + toInteger (M.findWithDefault 0 name reserved)
+        unless (clientName name && ceilingLots>0 && actual>=0 && actual<=toInteger ceilingLots)
+          (Left "outside_approval")
+        pure (case cap of Committed n -> n; Returned _ -> fromInteger actual)
+  unless (M.size expected==length limits && covered `S.isSubsetOf` M.keysSet expected)
+    (Left "outside_approval")
+  byName <- M.traverseWithKey charge expected
+  let charged=sum byName
+  when (charged>ceilings s) (Left "insufficient_capacity")
+  pure (byName,charged,ceilings s-charged)
+  where s=economy b
 
 ready :: Book -> Bool
 ready b = permitted b && (domain b==Recording || matched b)

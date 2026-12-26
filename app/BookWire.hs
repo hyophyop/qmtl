@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module BookWire (errors, replay, experiment, schema, event, output, steps) where
+module BookWire (errors, replay, chargedBook, experiment, schema, event, output, steps) where
 
 import Control.Monad (unless,when)
 import Data.Aeson
@@ -14,7 +14,7 @@ import Qmtl.Strategy.Definition (validName)
 import StrategyWire (strict,reason)
 
 errors :: [Text]
-errors = ["invalid_offer","missing_approval","missing_mark","invalid_price","insufficient_cash","invalid_limit","invalid_settlement",
+errors = ["insufficient_capacity","invalid_offer","missing_approval","missing_mark","invalid_price","insufficient_cash","invalid_limit","invalid_settlement",
           "insufficient_inventory","incompatible_schema","wrong_domain","unallocated","unreconciled",
           "correction_requires_reconciliation","unknown_fill","request_conflict","invalid_account"]
 
@@ -87,7 +87,7 @@ output b = do
         object ["id" .= number,"source" .= source,"delta" .= [c,q,f,r,p]]
       summary = ["book" .= view b,"audit_count" .= length (audit b),
                  "differences" .= map diff (differences b),"outstanding" .= pending b,
-                 "reconciled" .= confirmed b,"can_reserve" .= ready b,"cash_available" .= cashAvailable b]
+                 "reconciled" .= confirmed b,"can_reserve" .= canReserve b,"cash_available" .= cashAvailable b]
   case balances b of
     Left "missing_mark" -> pure (object (("valuation" .= String "missing_mark"):summary))
     Left failure -> reason (Left failure)
@@ -97,8 +97,14 @@ output b = do
                      "world" .= values (total (M.elems positions)),"valuation" .= valuation b] ++ summary))
 
 replay :: Object -> Parser Value
-replay o = do
-  strict o ["op","domain","scope","opening","cash","capacity","events"]
+replay = project False
+
+chargedBook :: Object -> Parser Value
+chargedBook = project True
+
+project :: Bool -> Object -> Parser Value
+project institutional o = do
+  strict o (["op","domain","scope","opening","cash","capacity","events"] ++ ["assignments"|institutional])
   _ <- o .: "scope" >>= schema
   origin <- o .: "domain" >>= \name -> case (name::Text) of
     "recording" -> pure Recording
@@ -114,7 +120,14 @@ replay o = do
   (result,history) <- reason (steps initial parsed)
   statement <- output result
   scope <- o .: "scope" :: Parser Value
-  pure (object ["rows" .= history,"ledger" .= statement,"scope" .= scope,"domain" .= (if origin==Recording then String "recording" else String "statement"),"trade" .= False])
+  capacity <- if institutional then do
+    limits <- o .: "assignments"
+    when (length limits>32) (fail "buffer_limit")
+    let assignment (name,cap,returned) = (name,if returned then Returned cap else Committed cap)
+    (bySlot,totalUsed,free) <- reason (charges result (map assignment limits))
+    pure ["allocation" .= object ["by_slot" .= bySlot,"charged" .= totalUsed,"available" .= free]]
+    else pure []
+  pure (object (capacity++["rows" .= history,"ledger" .= statement,"scope" .= scope,"domain" .= (if origin==Recording then String "recording" else String "statement"),"trade" .= False]))
 
 experiment :: Object -> Parser Value
 experiment o = do

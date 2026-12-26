@@ -202,6 +202,21 @@ def test_three_consumers_separate_their_private_obligations(tmp_path, kernel_pat
         # The dashboard is observing even if both commands use the same local id.
         after = call(query(a, "resume"))
         first = validate(after)
+        reuse = first["reuse"]
+        assert reuse["execution"] == "independent" and not reuse["more"]
+        assert reuse["snapshot"]["as_of"] == 1050
+        pairs = {r["snapshot"]["slot"]: r for r in reuse["comparisons"]}
+        assert set(pairs) == {"B", "C"}
+        assert pairs["C"]["snapshot"]["as_of"] == 50
+        assert pairs["B"]["run"] == b["receipt"]["run"]
+        for field, column in (("identical", "input_match"), ("eligible", "reuse_permission")):
+            assert [pairs[slot]["calculation"][field] for slot in ("B", "C")] == (
+                [False, False] if incident else WANT[column]
+            )
+        assert all(
+            not r["selected"] and r["strategy_state"]["reason"] == "private_state"
+            for r in pairs.values()
+        )
         assert first["complete"] and first["account"]["summary"] == WANT["incident"]
         assert first["account"]["ledger"]["by_owner"]["B"][0] == 1
         # The second run can be stopped before the recording boundary.
@@ -334,3 +349,44 @@ def test_lost_record_never_allows_implicit_reissue(tmp_path, kernel_path):
         )
         with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db:
             assert db.execute("select count(*) from recording_log").fetchone()[0] == 1
+
+
+def test_second_commit_cannot_overallocate_and_stop_does_not_return_obligations(tmp_path, kernel_path):
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        west, east = DATA["activation_limits"]
+        a = call(submission("first"))
+        b = call(submission("second", "B"))
+        act(owner, approval(a, "allow_a", maximum=west))
+        act(owner, approval(b, "allow_b", maximum=east))
+        a = call(query(a))
+        b = call(query(b))
+        initiate = review(b, "activate", "allocate_b")
+        charges = []
+
+        def collect():
+            result = validate(call(query(b)))["account"]["allocation"]
+            charges.append([result["charged"], result["available"]])
+            assert sum(result["by_slot"].values()) == result["charged"]
+
+        act(owner, review(a, "activate", "allocate_a"))
+        collect()
+        with pytest.raises(Failure, match=WANT["limit_rejection"]):
+            owner.operate("world", initiate)
+        assert call(query(b))["progress"]["state"] == "approved"
+        collect()
+        pause(owner, "first_record")
+        a = call(query(a, "resume"))
+        act(owner, review(a, "stop", "cancel_a", scope="strategy"))
+        collect()
+        pause(owner, None)
+        a = call(query(a, "resume"))
+        collect()
+        act(owner, initiate)
+        collect()
+        act(owner, review(a, "notice", "late_A", notice="F8"))
+        collect()
+        assert charges == WANT["limit_path"]
+        account = validate(call(query(b, "resume")))["account"]
+        assert account["summary"] == WANT["normal"]
+        assert account["allocation"]["by_slot"] == {"A": 2, "B": 6}
