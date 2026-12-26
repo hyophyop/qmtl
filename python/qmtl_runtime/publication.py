@@ -178,13 +178,16 @@ class Publications:
                     ((observed, feed, n) for n in matching),
                 )
 
-    def acknowledge(self, feed: str, run: str, n: int) -> int:
+    def checkpoint(self, feed: str, run: str) -> dict:
         row = self.db.execute(
-            "select ack from subscriptions where run=? and feed=?", (run, feed)
+            "select boundary,ack from subscriptions where run=? and feed=?", (run, feed)
         ).fetchone()
         if not row:
-            raise Failure("not_found", stage="ack")
-        previous = row[0]
+            raise Failure("invalid_checkpoint", stage="ack")
+        return dict(row)
+
+    def acknowledge(self, feed: str, run: str, n: int) -> int:
+        previous = self.checkpoint(feed, run)["ack"]
         if n <= previous:
             return previous
         natural(n, upper=len(self.rows(feed)))
@@ -194,6 +197,8 @@ class Publications:
                 "insert into acknowledgements(run,n) values(?,?)",
                 ((run, i) for i in range(previous + 1, n + 1)),
             )
+            if self.checkpoint(feed, run)["ack"] != n:
+                raise Failure("invalid_checkpoint", stage="ack")
         with self.db:
             self.db.execute(
                 "update acknowledgements set ack_ns=? where run=? and n between ? and ?",

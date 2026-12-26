@@ -59,10 +59,24 @@ def analyse_state(observations: dict, length: int) -> str:
     return "following"
 
 
-def fresh_rows(old: list, incoming: list) -> list:
-    if incoming[: len(old)] != old:
-        raise Failure("conflict", stage="checkpoint")
-    return incoming[len(old) :]
+def verify_completion(result: dict, position: dict | None) -> None:
+    results = result.get("results")
+    if not isinstance(results, list) or not results:
+        raise Failure("invalid_checkpoint", stage="application")
+    sequence = list(range(1, len(results) + 1))
+    if (
+        result.get("ack") != len(results)
+        or result.get("contiguous") != len(results)
+        or result.get("applied") != sequence
+        or (
+            position is not None
+            and (
+                position.get("ack") != result["ack"]
+                or position.get("boundary") != result.get("boundary")
+            )
+        )
+    ):
+        raise Failure("invalid_checkpoint", stage="ack")
 
 
 class Runs:
@@ -194,7 +208,8 @@ class Runs:
                 live=delivery["live"],
                 resume=bool(prior),
             )
-            fresh = fresh_rows(prior, observed["results"])
+            if observed["results"][: len(prior)] != prior:
+                raise Failure("invalid_checkpoint", stage="application")
         except Failure as error:
             if error.code == "conflict" and error.stage == "observe":
                 history = {q[0]: q for q in delivery["history"]}
@@ -203,7 +218,7 @@ class Runs:
                 )
                 return held(error, binding=binding, conflict=seq, contiguous=len(prior))
             return held(error, binding=binding, contiguous=len(prior))
-        self.apps.record(run, delivery, received, len(prior), fresh)
+        self.apps.record(run, delivery, received, len(prior), observed["results"])
         if self.pause_ack:
             return held(
                 Failure("pending_ack", stage="application"),
@@ -212,7 +227,11 @@ class Runs:
             )
         # Redelivery after an interrupted ack compares the immutable prefix
         # before appending. Only a committed effect can be acknowledged.
-        ack = self._events({"op": "ack", "feed": feed, "run": run, "position": observed["contiguous"]})
+        ack = self._events(
+            {"op": "ack", "feed": feed, "run": run, "position": observed["contiguous"]}
+        )
+        if ack["ack"] != observed["contiguous"]:
+            raise Failure("invalid_checkpoint", stage="ack")
         state = analyse_state(observed, delivery["length"])
         return {
             "state": state,
@@ -233,7 +252,7 @@ class Runs:
             **{k: v for k, v in observed.items() if k != "new"},
         }
 
-    def _trace(self, job: sqlite3.Row) -> dict:
+    def _trace(self, job: sqlite3.Row, result: dict) -> dict:
         run = job["run"]
         analysis = job["kind"] == "analyze"
         if analysis and not job["binding"]:
@@ -252,12 +271,38 @@ class Runs:
                 live=[],
                 resume=False,
             )["results"]
-        return reconcile(trace, expected, self.apps.effects(run), self.apps.deliveries(run))
+        effects = self.apps.effects(run)
+        if analysis and result.get("complete"):
+            verify_completion(result, trace["binding"] or {})
+            if effects != result["results"]:
+                raise Failure("invalid_checkpoint", stage="application")
+        return reconcile(trace, expected, effects, self.apps.deliveries(run))
+
+    def _cached(self, job: sqlite3.Row, result: dict) -> dict:
+        if job["kind"] == "analyze" and result.get("complete"):
+            try:
+                verify_completion(result, self._checkpoint(job))
+                self.apps.verify(job["run"], result["results"])
+            except Failure as error:
+                return held(error)
+        return result
+
+    def _checkpoint(self, job: sqlite3.Row) -> dict | None:
+        try:
+            return self._events(
+                {"op": "checkpoint", "feed": decode(job["binding"])["stream"], "run": job["run"]}
+            )
+        except Failure as error:
+            # Stored results remain readable during an Events outage. A read never pins
+            # a subscription or writes another acknowledgement.
+            if error.code != "events_unavailable":
+                raise
+            return None
 
     def _advance(self, job: sqlite3.Row) -> dict:
         previous = decode(job["outcome"]) if job["outcome"] else None
         if previous and not job["active"]:
-            return previous
+            return self._cached(job, previous)
         try:
             self._grant(job, job["kind"])
             if job["kind"] == "publish":
@@ -332,5 +377,5 @@ class Runs:
             return self._advance(job)
         result = decode(job["outcome"]) if job["outcome"] else held(Failure("outcome_unknown"))
         if op == "trace":
-            return {**result, "trace": self._trace(job)}
-        return result
+            return {**result, "trace": self._trace(job, result)}
+        return self._cached(job, result)
