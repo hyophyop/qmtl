@@ -88,6 +88,10 @@ class Paper:
                 eligibility(body, build)
         grant = self.world.call({"op": "inspect_paper", **key})
         job = self._job(run, digest)
+        if job and not grant["decision"]:
+            # Inspection already reported lost evidence. Never recommit an
+            # activation from an applied DAG job on a subsequent retry.
+            return self._status(job, plan, grant, run, build)
         if not grant["same_owner"]:
             return prior_owner(self._status(job, plan, grant, run, build))
         # Once complete, a retry is a read even under a different build.

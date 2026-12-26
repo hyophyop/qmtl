@@ -220,3 +220,40 @@ def test_new_owner_has_history_and_obligations_without_prior_execution_grants(tm
         current = restart.client().call(dict(op="lookup", request_id="fresh"))
         assert current["progress"]["allowed"] and current["receipt"] == fresh["receipt"]
         assert not restart.client().call(submission("first_record"))["progress"]["allowed"]
+
+
+def test_missing_grant_or_custody_cannot_restart_simulation(tmp_path, kernel_path):
+    with Deployment(tmp_path, kernel_path, mode="distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        stop_at(owner, "accepted")
+        pending = call(submission("pending"))
+        owner.operate("gateway", dict(op="hold_stage", stage=None))
+        stop_at(owner, "first_record")
+        before = {k: call(submission(k)) for k in ["decision", "custody"]}
+        owner.operate("dag", dict(op="hold_stage", stage=None))
+        for role, table, column, response in [
+            ("gateway", "simulation_owner", "run", pending),
+            ("world", "simulation_decision_owner", "request_run", before["custody"]),
+            ("world", "paper_authority", "request_run", before["decision"]),
+        ]:
+            owner.stop(role, crash=True)
+            with closing(sqlite3.connect(tmp_path / role / "state.sqlite")) as db, db:
+                db.execute(f"delete from {table} where {column}=?", (response["receipt"]["run"],))
+            owner.start(role)
+        for k in ["pending", "custody", "decision"]:
+            for q in [dict(op="lookup", request_id=k), dict(op="resume", request_id=k), submission(k)]:
+                status = call(q)["progress"]
+                assert not status["allowed"]
+                if k == "decision":
+                    assert status["state"] == "recovery_required"
+                else:
+                    assert status["state"] == "authority_changed"
+                    assert (
+                        status["orders"]
+                        == (before[k] if k in before else pending)["progress"]["orders"]
+                    )
+            if k == "custody":
+                after = withdraw(call, before[k]["receipt"]["run"], "withdraw_custody")
+                assert after["progress"]["snapshot"]["reserved"] == 1
+                assert call(submission(k))["progress"]["state"] == "withdrawn"
+        assert_run(call(submission("new")))
