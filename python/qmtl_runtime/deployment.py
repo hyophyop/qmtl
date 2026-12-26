@@ -40,6 +40,7 @@ class Project:
     project: str
     keys: dict[str, str]
     operator: str
+    custody: str
 
     @classmethod
     def create(cls, root: Path, project: str) -> Project:
@@ -52,6 +53,7 @@ class Project:
                 "project": identifier(project),
                 "keys": {k: secrets.token_urlsafe(32) for k in SERVICES},
                 "operator": secrets.token_urlsafe(32),
+                "custody": secrets.token_hex(24),
             },
         )
         return cls.open(root)
@@ -63,13 +65,15 @@ class Project:
             return cls.create(root, secrets.token_hex(16))
         if path.is_symlink() or path.stat().st_mode & 0o077:
             raise Failure("invalid_configuration", stage="private_file")
-        raw = fields(decode(path.read_bytes()), {"project", "keys", "operator"})
+        raw = fields(decode(path.read_bytes()), {"project", "keys", "operator"}, {"custody"})
         keys = fields(raw["keys"], set(SERVICES))
         return cls(
             root,
             identifier(raw["project"]),
             {k: credential(v) for k, v in keys.items()},
             credential(raw["operator"]),
+            # Legacy projects predate paper execution and use their stable initial ID.
+            identifier(raw.get("custody", raw["project"])),
         )
 
 
@@ -126,6 +130,7 @@ class Deployment:
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
+        self._initialized = False
         self.cancelled = cancelled
         self.children: dict[str, subprocess.Popen] = {}
         self._resources: ExitStack | None = None
@@ -166,6 +171,7 @@ class Deployment:
         cfg = {
             "role": role,
             "project": project.project,
+            "custody": project.custody,
             "mode": self.mode,
             "root": str(self.data / role),
             "kernel": str(self.kernel),
@@ -177,6 +183,8 @@ class Deployment:
         }
         if role == "world" or (role in ("events", "gateway", "dag") and self.diagnostics):
             cfg["operator"] = project.operator
+            if role == "world" and self.diagnostics:
+                cfg["diagnostics"] = True
         if role == "gateway" and self.tls:
             cfg["tls"] = self.tls.certificate.wire()
         Settings.parse(cfg)
@@ -206,7 +214,7 @@ class Deployment:
         self._identity()
         if role not in COMPONENTS or role in self.children:
             raise Failure("invalid_configuration", stage="start")
-        if role in SERVICES and (self.root / "inventory.json").exists():
+        if role in SERVICES and self._initialized:
             verify_journal(
                 self.data / role / "state.sqlite", role, self._identity().project, schema=SCHEMA
             )
@@ -262,6 +270,7 @@ class Deployment:
             available_root(self.root)
             self.project = Project.open(self.root)
             placement = StorageLayout.open(self.root, self.project.project)
+            self._initialized = False
             self.data = placement.data
             self.kernel = placement.kernel(self.kernel_source)
             self.build = artifact(self.kernel)
@@ -271,6 +280,7 @@ class Deployment:
                 self._resources.callback(self.stop, role)
                 self.start(role)
             placement.retain(self.mode, self.feed, self.addresses, self.kernel, self.build)
+            self._initialized = True
             return self
         except BaseException:
             self.close()

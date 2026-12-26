@@ -1,0 +1,242 @@
+{-# LANGUAGE OverloadedStrings #-}
+-- | Pure strategy state, with no order authority. A fill trigger is delivered
+-- only after the ledger proves that both inventory and leaves have advanced.
+module Qmtl.Strategy.State
+  ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
+  , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
+  , Frozen, freeze, frozen, decide
+  , signalPosition, barVersions
+  ) where
+
+import Control.Monad (unless,when)
+import qualified Data.Map.Strict as M
+import Data.Text (Text)
+import Numeric.Natural (Natural)
+import Qmtl.Plan (difference)
+import qualified Qmtl.Stream as Q
+import Qmtl.Strategy.Definition
+import Qmtl.Strategy.Input
+import qualified Qmtl.Strategy.Features as F
+
+data Evaluation = Reference | Incremental deriving (Eq,Show)
+data Extent = Full | Partial deriving (Eq,Show)
+data Intent = Desired !Text !Natural | Bid !Extent !Text !Integer !Natural
+            | Empty !Text | Withdraw !Text | Unchanged
+            | Unavailable !Text !(Maybe Integer)
+            deriving (Eq,Show)
+data Step = Skipped !Text | Judged !Intent !(Maybe Integer) !(Maybe Integer)
+          deriving (Eq,Show)
+
+-- Keep the original arrival for freshness and the full source row for
+-- distinguishing a retry from an input with different content at the same key.
+data Book = Book !Stamp !Q.Quote deriving (Eq,Show)
+data SignalRow = SignalRow !Natural !Integer !Integer !Integer deriving (Eq,Show)
+data DecisionState = State
+  { program :: !Program, mode :: !Evaluation, current :: !Integer
+  , books :: !(M.Map Text Book)
+  , seen :: !(M.Map (Text,Natural) Q.Quote)
+  , lastSequence :: !(M.Map Text (Q.Source,Natural))
+  , history :: !Window, cached :: !(Maybe (Integer,Either Integer Integer))
+  , computations :: !F.Counts
+  , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
+  } deriving (Eq,Show)
+
+start :: Evaluation -> Program -> Integer -> [Candle] -> Either Text DecisionState
+start kind p cut bars = do
+  _ <- bounded cut
+  initial <- makeWindow cut bars
+  unless (null bars || length (marketNames p)==1) (Left "unsupported_alignment")
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty Nothing Nothing)
+
+clock :: DecisionState -> Integer
+clock = current
+
+positions :: DecisionState -> [(Text,Natural)]
+positions = M.toAscList . fmap snd . lastSequence
+
+activeQuotes :: DecisionState -> [(Text,Stamp,Q.Quote)]
+activeQuotes s = [(name,t,q) | (name,Book t q)<-M.toAscList (books s)]
+
+latest :: Text -> DecisionState -> Maybe (Stamp,Q.Quote)
+latest name s = case M.lookup name (books s) of
+  Just (Book t q) -> Just (t,q)
+  Nothing -> Nothing
+
+barVersions :: DecisionState -> [(Integer,Natural)]
+barVersions = revisions . history
+
+signalPosition :: DecisionState -> Maybe Natural
+signalPosition s = case signal s of
+  Just (SignalRow n _ _ _) -> Just n
+  Nothing -> Nothing
+
+expiry :: DecisionState -> Maybe (Natural,Integer)
+expiry = timer
+
+-- Do not invent a tie order. Explicit same-time events have the recorded
+-- priority. A restore must catch up through the cut, including equality.
+due :: Datum -> DecisionState -> Maybe (Natural,Integer)
+due event s = do
+  x@(_,end) <- timer s
+  let t = applied (time event)
+  if end<t || (end==t && message event==Restore) then Just x else Nothing
+
+produced :: DecisionState -> F.Counts
+produced = computations
+
+hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
+hot at s
+  | mode s==Incremental, Just (key,x)<-cached s, at `div` 60000==key = Just x
+  | otherwise = Nothing
+
+-- Optional pre-production for an authorized peer. A missing or late trigger
+-- remains the consumer's own decision. Its order and inventory never move.
+supply :: Bool -> Bool -> Datum -> DecisionState -> Either Text (F.Values,F.Counts)
+supply priceShared rangeShared e s = case (message e,decision (program s)) of
+  (Price m q,Quotes x ports _ _ _ _ _ _) | m==x -> do
+    let at = applied (time e)
+        price = if priceShared then Just (ports,q) else Nothing
+        bars = if rangeShared && hot at s==Nothing then Just (at,history s) else Nothing
+    F.provide price bars
+  _ -> pure (F.local,mempty)
+
+range :: F.Values -> DecisionState -> Either Text (DecisionState,Either Integer Integer)
+range values s = case hot (current s) s of
+  Just x -> pure (s,x)
+  Nothing -> do
+    (x,work) <- F.widthFor values (current s) (history s)
+    let bucket = current s `div` 60000
+    pure (s {cached=Just (bucket,x),computations=computations s<>work},x)
+
+judge :: F.Values -> Natural -> DecisionState -> Either Text (DecisionState,Step)
+judge values owned s = case decision (program s) of
+  Target {} -> pure (s,Skipped "no_trigger")
+  Quotes x ports minimumEdge limit cap size _ registered ->
+    case latest x s of
+      Nothing -> unavailable "quote" Nothing
+      Just (_,q) -> do
+        (raw,work) <- F.spreadFor values ports q
+        edge <- case (registered,signal s) of
+          (Nothing,_) -> pure (Just raw)
+          (Just (Registration _ _ expr), Just (SignalRow _ value end _))
+            | current s<end -> Just <$> evaluate raw value expr
+          _ -> pure Nothing
+        (next,window) <- range values s {computations=computations s<>work}
+        case (edge,window) of
+          (Nothing,_) -> pure (next,Judged (Unavailable "signal" Nothing) Nothing Nothing)
+          (_,Left missing) -> pure (next,Judged (Unavailable "closed.minute" (Just missing)) edge Nothing)
+          (Just ticks',Right width) -> do
+            _ <- bounded width
+            let result | ticks'>=minimumEdge && width<=toInteger limit && owned+size<=cap =
+                           Bid Full x (Q.bid q) size
+                       | otherwise = Empty x
+            pure (next,Judged result edge (Just width))
+  Cross x y ports cutoff size ttl -> case (latest x s,latest y s) of
+    (Just (tx,qx),Just (ty,qy))
+      | all (\t -> current s < received t + toInteger ttl) [tx,ty] -> do
+          left <- bounded (difference ports qx)
+          right <- bounded (difference ports qy)
+          edge <- bounded (left-right)
+          let intent | edge>=cutoff = Bid Partial x (Q.bid qx) size
+                     | otherwise = Unchanged
+          pure (s,Judged intent (Just edge) Nothing)
+    _ -> unavailable "alignment" Nothing
+  where
+    unavailable why end = pure (s,Judged (Unavailable why end) Nothing Nothing)
+
+tick :: Stamp -> DecisionState -> Either Text DecisionState
+tick t s
+  | applied t<current s = Left "invalid_time"
+  | otherwise = Right s {current=applied t}
+
+advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
+advance = advanceWith F.local
+
+advanceWith :: F.Values -> Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
+advanceWith values owned event original = freeze event original >>= decide values owned
+
+-- Only the observation boundary produces a frozen input. In particular, a
+-- subsequently applied quote or fill cannot enter a delayed decision.
+data Frozen = Needs !DecisionState | Known !DecisionState !Step deriving (Eq,Show)
+
+frozen :: Frozen -> DecisionState
+frozen (Needs s) = s
+frozen (Known s _) = s
+
+decide :: F.Values -> Natural -> Frozen -> Either Text (DecisionState,Step)
+decide values owned (Needs s) = judge values owned s
+decide _ _ (Known s result) = pure (s,result)
+
+freeze :: Datum -> DecisionState -> Either Text Frozen
+freeze event original = do
+  when (at < current original) (Left "invalid_time")
+  case message event of
+    Price market q -> do
+      inScope market
+      let seqNo = Q.number q
+          src = Q.origin q
+      case M.lookup market (lastSequence s) of
+        Just (prev,n) -> do
+          when (prev/=src) (Left "wrong_session")
+          when (seqNo>n+1) (Left "gap")
+        Nothing -> pure ()
+      case M.lookup (market,seqNo) (seen s) of
+        Just prior | prior==q -> skip "duplicate"
+                   | otherwise -> Left "conflict"
+        Nothing -> do
+          let next = s {books=M.insert market (Book t q) (books s)
+                       ,seen=M.insert (market,seqNo) q (seen s)
+                       ,lastSequence=M.insert market (src,seqNo) (lastSequence s)}
+          case decision p of
+            Target {} -> pure (Known next (Skipped "no_trigger"))
+            Quotes _ _ _ _ _ _ (Expiring ttl) _ -> do
+              end <- bounded (received t+toInteger ttl)
+              if at>=end
+                then pure (Known next {timer=Nothing,books=M.delete market (books next)} (
+                           Judged (Unavailable "stale_quote" Nothing) Nothing Nothing))
+                else pure (Needs next {timer=Just (seqNo,end)})
+            _ -> pure (Needs next)
+    -- The account owner must restore the opening balance before the
+    -- strategy can observe any subsequent fills.
+    Standing {} -> Left "invalid_checkpoint"
+    Trade market _ _ _ _ -> do
+      inScope market
+      if OnFill `elem` triggers p then pure (Needs s) else skip "no_trigger"
+    CancelledAt _ _ -> skip "no_trigger"
+    Alarm ident -> case (timer s,decision p) of
+      (Just (n,end),Quotes x _ _ _ _ _ _ _) | ident==n && at>=end ->
+        pure (Known s {timer=Nothing,books=M.delete x (books s)} (Judged (Withdraw x) Nothing Nothing))
+      (Just (n,_),_) | ident==n -> Left "early_timer"
+      _ -> skip "superseded"
+    Bar market b -> do
+      inScope market
+      when (length (marketNames p)/=1) (Left "unsupported_alignment")
+      (bars,change) <- addCandle (history s) b
+      case change of
+        Provisional -> skip "unconfirmed"
+        Outdated -> skip "outdated"
+        Repeated -> skip "duplicate"
+        Accepted -> do
+          let next = s {history=bars,cached=Nothing}
+          case decision p of
+            Target x threshold size ->
+              pure (Known next (Judged (Desired x (if closePrice b>=threshold then size else 0)) Nothing Nothing))
+            _ -> pure (Known next (Skipped "no_trigger"))
+    SignalValue v value end -> do
+      case decision p of
+        Quotes _ _ _ _ _ _ _ (Just _) -> pure ()
+        _ -> Left "invalid_port"
+      let row = SignalRow v value end (occurred t)
+      case signal s of
+        Just prev@(SignalRow ver _ _ _)
+          | ver==v -> if row==prev then skip "duplicate" else Left "conflict"
+          | ver>v -> skip "outdated"
+        _ -> pure (Known s {signal=Just row} (Skipped "no_trigger"))
+    Restore -> skip "restored"
+  where
+    t = time event
+    at = applied t
+    s = original {current=at}
+    p = program s
+    inScope m = unless (m `elem` marketNames p) (Left "wrong_scope")
+    skip label = pure (Known s (Skipped label))

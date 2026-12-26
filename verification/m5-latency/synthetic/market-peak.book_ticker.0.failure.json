@@ -1,0 +1,1 @@
+{"consumer":"ingress","expected":"scheduled monotone","input":0,"observed":[365895190932000,365895191407000,365895191407000,365895191435000,365895191442000,365895191491000],"prior":null,"rule":"TIME-OBSERVATION"}

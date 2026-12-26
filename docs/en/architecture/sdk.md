@@ -75,8 +75,8 @@ M’s instance commits its trigger order, pinned X and Y positions and private s
 
 | Authoring path | Target submission and replay checks | Example unsupported results |
 | --- | --- | --- |
-| Python SDK | A, B, B1 and M declarations, pinned state and timer recovery, and execution of that IR to recording dispatch are all unverified | Missing trigger `unsupported_trigger`, Python function without executable build `no_artifact` |
-| Rust SDK | Independent submission of the same four definitions, state restoration, delayed market inputs and recording dispatch are all unverified | Incompatible recovery schema `unsupported_state_version`, no multi-market alignment `unsupported_alignment` |
+| Python SDK | The [installation trials](../verification/progress.md) cover independent A, B, B1, M and registered operations, timers, delayed input, recording and restart. Qualify deadlines separately. | Missing trigger `unsupported_trigger`, Python function without executable build `no_artifact` |
+| Rust SDK | The [installation trials](../verification/progress.md) cover independent A, B, B1, M and registered operations, timers, delayed input, recording and restart. Qualify deadlines separately. | Incompatible recovery schema `unsupported_state_version`, no multi-market alignment `unsupported_alignment` |
 
 Rejection rules apply to both. Write each form once per SDK and reuse that submission for replay, restart and relocation. Track code, build and pass, fail or unverified status per capability. If tests cover only built-ins, disclose that scope. In the D2 follow-up compare required builds, call boundaries, rewrite counts and deadline compliance across SDKs. Exclude manual rewrites in another language from support evidence.
 

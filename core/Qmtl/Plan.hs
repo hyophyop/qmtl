@@ -54,7 +54,7 @@ difference (Ports l r) q = value l - value r
 -- Each constructor fixes the source, unit, time and operation versions checked
 -- at the wire boundary. No address, authentication value or active membership.
 data DataPlan = PublishDemo !Tags | ObserveThree !Tags !Ports deriving (Eq, Ord, Show)
-data Action = Append | Analyze | Lookup | Promote | Order deriving (Eq, Ord, Show)
+data Action = Append | Analyze | Lookup | Promote | Order | Evaluate | Simulate | Withdraw deriving (Eq, Ord, Show)
 
 required :: DataPlan -> Action
 required (PublishDemo _) = Append
@@ -86,6 +86,9 @@ readiness _ Order = Blocked "forbidden"
 readiness _ Promote = Blocked "forbidden"
 readiness ServicesUnavailable _ = Blocked "services_unavailable"
 readiness _ Lookup = Ready
+readiness _ Evaluate = Ready
+readiness _ Simulate = Ready
+readiness _ Withdraw = Ready
 readiness EventsUnavailable _ = Blocked "events_unavailable"
 readiness StorageUnavailable _ = Blocked "storage_unavailable"
 readiness (Progress pub h) action
@@ -96,12 +99,20 @@ readiness (Progress pub h) action
 -- A deployment mode never grants permissions.
 authorize :: Text -> Bool -> Action -> Either Text ()
 authorize world hasRead action
-  | world /= "research" = Left "unknown_world"
+  | world /= "research" && world /= "paper" = Left "unknown_world"
   | not hasRead = Left "read_revoked"
   | otherwise = case action of
       Order -> Left "forbidden"
       Promote -> Left "forbidden"
-      _ -> Right ()
+      Lookup -> Right ()
+      Evaluate -> needs "paper"
+      Simulate -> needs "paper"
+      Withdraw -> needs "paper"
+      Append -> needs "research"
+      Analyze -> needs "research"
+  where
+    needs name | world==name = Right ()
+               | otherwise = Left "forbidden"
 
 -- Independent from the contract fixtures. This feed is versioned by market@1.
 sample :: Source -> Either Fault [Quote]

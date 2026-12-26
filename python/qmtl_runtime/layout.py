@@ -15,7 +15,7 @@ import shutil
 import sqlite3
 
 from .config import COMPONENTS, SERVICES
-from .journal import SCHEMA, exclusive
+from .journal import READABLE_SCHEMAS, SCHEMA, exclusive
 from .transport import Failure, decode, encode, fields, identifier
 
 
@@ -56,7 +56,7 @@ def verify_journal(path: Path, role: str, project: str, *, schema: int | None = 
             if (
                 not row
                 or row[:2] != (role, project)
-                or row[2] not in ({schema} if schema else {1, SCHEMA})
+                or row[2] not in ({schema} if schema else READABLE_SCHEMAS)
             ):
                 raise Failure("configuration_mismatch", stage=role)
             return row[2]
@@ -130,12 +130,19 @@ class StorageLayout:
         # The first launcher did not have inventory.json. If a Gateway has
         # accepted work, its original dependencies must all be present.
         initialized = bool(saved or moved.exists() or (data / "gateway/state.sqlite").exists())
+        # During a forward migration the old manifest remains until every role
+        # has opened. A completed migration must never accept a downgraded journal.
+        minimum = 1
+        if saved:
+            schema = fields(saved["schema"], {"journal", "event", "questdb"})
+            minimum = schema["journal"]
+            if type(minimum) is not int or minimum not in READABLE_SCHEMAS:
+                raise Failure("configuration_mismatch", stage="schema")
         for role in SERVICES:
             journal = data / role / "state.sqlite"
             if initialized or journal.exists():
-                verify_journal(
-                    journal, role, project, schema=SCHEMA if saved or moved.exists() else None
-                )
+                if verify_journal(journal, role, project) < minimum:
+                    raise Failure("configuration_mismatch", stage="schema")
         return cls(root, data, identifier(project))
 
     def kernel(self, source: Path) -> Path:

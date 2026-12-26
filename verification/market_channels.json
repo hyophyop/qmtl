@@ -1,0 +1,542 @@
+{
+  "sha256": {
+    "07.binance-futures.book_ticker.gz": "36370289c61b5b520d6676e5c5716a75e461c9d12317ce45e2f582e6cdc7da35",
+    "07.binance-futures.quotes.gz": "ff66c4ced54ac9c0a3bfcf79ca941717323bcc0f7c50a452bf9c3b45e8e36ed2",
+    "07.bybit.book_ticker.gz": "33ffb973a3ca7e92f70dfa8dcce207978efdce697f946812c99961e3ca28b101",
+    "07.bybit.quotes.gz": "b7094d4a447a2bb99e4a747e4f650d047030304e832d4ac5dab5e95dccf5bfc1",
+    "12.binance-futures.book_ticker.gz": "e8c51ac9c74a2a0e6dea91db48141b7cf981374aeaa594220169f4384f31a0af",
+    "12.binance-futures.quotes.gz": "9daa8ca446b88f44c0abc7483c318b505c5aa33217b64386e339b27bebb62d93",
+    "12.bybit.book_ticker.gz": "90647bed0c5739d7a669a57574f283f656387c8325baa4250b883d8fea2ec1a3",
+    "12.bybit.quotes.gz": "c8a37d9591a059bcf00a78c79f30517686e12ace09f9a2a735a90af51b442dff"
+  },
+  "series": {
+    "07.book_ticker": {
+      "delay_us": [
+        50,
+        500,
+        1000,
+        2000,
+        5000,
+        10000,
+        20000,
+        50000
+      ],
+      "venues": [
+        {
+          "rows": 40459753,
+          "same_us": 10527985,
+          "changed": 10527985,
+          "repriced": 136004,
+          "peak_us": 8,
+          "peak_utc_ms": 996,
+          "peak_at_ms": 1782881151262,
+          "utc_bins": 9750593,
+          "first_us": 1782864000024576,
+          "last_us": 1782950399994806
+        },
+        {
+          "rows": 2181109,
+          "same_us": 8,
+          "changed": 8,
+          "repriced": 0,
+          "peak_us": 2,
+          "peak_utc_ms": 15,
+          "peak_at_ms": 1782894543048,
+          "utc_bins": 2176439,
+          "first_us": 1782864000057988,
+          "last_us": 1782950399946653
+        }
+      ],
+      "first": {
+        "buy_by_venue": [
+          325,
+          156
+        ],
+        "both_fresh_us": 61313164550,
+        "continuous": [
+          386,
+          340,
+          331,
+          317,
+          269,
+          229,
+          173,
+          87
+        ],
+        "equal": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          383,
+          353,
+          337,
+          327,
+          278,
+          238,
+          185,
+          112
+        ],
+        "after_break": [
+          26,
+          45,
+          43,
+          51,
+          52,
+          56,
+          50,
+          42
+        ]
+      },
+      "last": {
+        "buy_by_venue": [
+          328,
+          157
+        ],
+        "both_fresh_us": 61313164550,
+        "continuous": [
+          386,
+          339,
+          331,
+          317,
+          270,
+          230,
+          174,
+          88
+        ],
+        "equal": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          385,
+          355,
+          341,
+          329,
+          280,
+          240,
+          183,
+          113
+        ],
+        "after_break": [
+          27,
+          46,
+          43,
+          49,
+          50,
+          56,
+          48,
+          44
+        ]
+      }
+    },
+    "07.quotes": {
+      "delay_us": [
+        50,
+        500,
+        1000,
+        2000,
+        5000,
+        10000,
+        20000,
+        50000
+      ],
+      "venues": [
+        {
+          "rows": 1914534,
+          "same_us": 69,
+          "changed": 69,
+          "repriced": 12,
+          "peak_us": 3,
+          "peak_utc_ms": 17,
+          "peak_at_ms": 1782873772705,
+          "utc_bins": 1913554,
+          "first_us": 1782864000778645,
+          "last_us": 1782950399919739
+        },
+        {
+          "rows": 1617066,
+          "same_us": 6,
+          "changed": 6,
+          "repriced": 1,
+          "peak_us": 2,
+          "peak_utc_ms": 11,
+          "peak_at_ms": 1782894543048,
+          "utc_bins": 1616040,
+          "first_us": 1782864000180234,
+          "last_us": 1782950399943715
+        }
+      ],
+      "first": {
+        "buy_by_venue": [
+          107,
+          49
+        ],
+        "both_fresh_us": 60674279784,
+        "continuous": [
+          153,
+          149,
+          149,
+          147,
+          142,
+          136,
+          118,
+          56
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          153,
+          145,
+          145,
+          143,
+          137,
+          123,
+          105,
+          39
+        ],
+        "after_break": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          4,
+          5
+        ]
+      },
+      "last": {
+        "buy_by_venue": [
+          107,
+          47
+        ],
+        "both_fresh_us": 60674279784,
+        "continuous": [
+          151,
+          148,
+          148,
+          146,
+          141,
+          135,
+          118,
+          56
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          151,
+          144,
+          144,
+          142,
+          136,
+          122,
+          105,
+          39
+        ],
+        "after_break": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          4,
+          5
+        ]
+      }
+    },
+    "12.book_ticker": {
+      "delay_us": [
+        50,
+        500,
+        1000,
+        2000,
+        5000,
+        10000,
+        20000,
+        50000
+      ],
+      "venues": [
+        {
+          "rows": 61157069,
+          "same_us": 25508918,
+          "changed": 25508918,
+          "repriced": 293650,
+          "peak_us": 15,
+          "peak_utc_ms": 460,
+          "peak_at_ms": 1796119554752,
+          "utc_bins": 16783393,
+          "first_us": 1796083200009164,
+          "last_us": 1796169599999452
+        },
+        {
+          "rows": 2828800,
+          "same_us": 43,
+          "changed": 43,
+          "repriced": 5,
+          "peak_us": 6,
+          "peak_utc_ms": 10,
+          "peak_at_ms": 1796118326352,
+          "utc_bins": 2828102,
+          "first_us": 1796083200016109,
+          "last_us": 1796169599999577
+        }
+      ],
+      "first": {
+        "buy_by_venue": [
+          226,
+          19
+        ],
+        "both_fresh_us": 73540567832,
+        "continuous": [
+          198,
+          171,
+          157,
+          127,
+          83,
+          41,
+          18,
+          5
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          186,
+          161,
+          140,
+          114,
+          71,
+          35,
+          14,
+          2
+        ],
+        "after_break": [
+          4,
+          8,
+          7,
+          13,
+          17,
+          11,
+          8,
+          0
+        ]
+      },
+      "last": {
+        "buy_by_venue": [
+          224,
+          22
+        ],
+        "both_fresh_us": 73540567832,
+        "continuous": [
+          193,
+          168,
+          150,
+          124,
+          80,
+          42,
+          17,
+          5
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          181,
+          155,
+          135,
+          111,
+          65,
+          33,
+          12,
+          2
+        ],
+        "after_break": [
+          4,
+          7,
+          6,
+          10,
+          11,
+          9,
+          6,
+          0
+        ]
+      }
+    },
+    "12.quotes": {
+      "delay_us": [
+        50,
+        500,
+        1000,
+        2000,
+        5000,
+        10000,
+        20000,
+        50000
+      ],
+      "venues": [
+        {
+          "rows": 2418973,
+          "same_us": 1,
+          "changed": 1,
+          "repriced": 0,
+          "peak_us": 2,
+          "peak_utc_ms": 4,
+          "peak_at_ms": 1796101226512,
+          "utc_bins": 2418906,
+          "first_us": 1796083200032312,
+          "last_us": 1796169599996508
+        },
+        {
+          "rows": 2034885,
+          "same_us": 7,
+          "changed": 7,
+          "repriced": 1,
+          "peak_us": 3,
+          "peak_utc_ms": 9,
+          "peak_at_ms": 1796162711800,
+          "utc_bins": 2034734,
+          "first_us": 1796083200117283,
+          "last_us": 1796169599997838
+        }
+      ],
+      "first": {
+        "buy_by_venue": [
+          86,
+          5
+        ],
+        "both_fresh_us": 72050741121,
+        "continuous": [
+          91,
+          89,
+          87,
+          83,
+          73,
+          60,
+          39,
+          11
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          91,
+          89,
+          87,
+          81,
+          70,
+          54,
+          27,
+          5
+        ],
+        "after_break": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "last": {
+        "buy_by_venue": [
+          86,
+          5
+        ],
+        "both_fresh_us": 72050741121,
+        "continuous": [
+          91,
+          89,
+          87,
+          83,
+          73,
+          60,
+          39,
+          11
+        ],
+        "equal": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "endpoint": [
+          91,
+          89,
+          87,
+          81,
+          70,
+          54,
+          27,
+          5
+        ],
+        "after_break": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  }
+}

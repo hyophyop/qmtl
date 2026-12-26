@@ -1,0 +1,498 @@
+[
+  {
+    "build": "before",
+    "cpu_ns": 551656000,
+    "kernel": "5542e7e8192074be70ab02ffb078bf14a828af1c589898410efb372ff0916b21",
+    "log": {
+      "command_bytes": 96855,
+      "command_digest": "f173624c3258e5029222604b0c5ad3b3f0be4f17e1f7a8b993d58af29e717978",
+      "input_digest": "32c189cfdb0e5c5de908deab3608acacbd33d9ff0083e7b668e5b513ad18a1cf",
+      "log_bytes": 860065,
+      "metrics_bytes": 1358235,
+      "metrics_digest": "6e7356c6fc33e854949ccabdac44b9204dd6b2f3cd72ccafcafbf1cd8d149b7e",
+      "process_ns": 2103439125,
+      "proof_digest": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
+      "sdk_event_calls": 0,
+      "socket": false
+    },
+    "sha256": "71e13afa802973bbc744d55deae763ce333b351e798bcc8ec84b5e1cd4f25ce3",
+    "windows": [
+      {
+        "after_decode_ns": {
+          "max": 4964000,
+          "n": 500,
+          "p50": 96000,
+          "p95": 426000,
+          "p99": 2752000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 10959000,
+          "n": 500,
+          "p50": 213000,
+          "p95": 2120000,
+          "p99": 4792000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 173232,
+          "n": 500,
+          "p50": 95464,
+          "p95": 154424,
+          "p99": 169544,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 7840000,
+          "n": 500,
+          "p50": 174000,
+          "p95": 587000,
+          "p99": 1900000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 13382000,
+          "n": 500,
+          "p50": 376000,
+          "p95": 2057000,
+          "p99": 6505000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 267704,
+          "n": 500,
+          "p50": 149352,
+          "p95": 248720,
+          "p99": 263880,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 8071000,
+          "n": 500,
+          "p50": 142000,
+          "p95": 540000,
+          "p99": 1049000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 11497000,
+          "n": 500,
+          "p50": 322000,
+          "p95": 3702000,
+          "p99": 9713000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 361720,
+          "n": 500,
+          "p50": 198264,
+          "p95": 342952,
+          "p99": 357976,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 16606000,
+          "n": 500,
+          "p50": 243000,
+          "p95": 1306000,
+          "p99": 5365000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 36797000,
+          "n": 500,
+          "p50": 1161000,
+          "p95": 27704000,
+          "p99": 34202000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 456632,
+          "n": 500,
+          "p50": 247520,
+          "p95": 436888,
+          "p99": 452488,
+          "p999": null
+        }
+      }
+    ]
+  },
+  {
+    "build": "after",
+    "cpu_ns": 386184000,
+    "kernel": "c4cdba30446da34cac52788eca3006914913d0b35131071cd5631bc4d26cb2e8",
+    "log": {
+      "command_bytes": 96855,
+      "command_digest": "f173624c3258e5029222604b0c5ad3b3f0be4f17e1f7a8b993d58af29e717978",
+      "input_digest": "32c189cfdb0e5c5de908deab3608acacbd33d9ff0083e7b668e5b513ad18a1cf",
+      "log_bytes": 860065,
+      "metrics_bytes": 1355765,
+      "metrics_digest": "c8d2006c723809b12bbdd9bd2e3bd10088b195433d2834aa4d0adf860c346490",
+      "process_ns": 3500389625,
+      "proof_digest": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
+      "sdk_event_calls": 0,
+      "socket": false
+    },
+    "sha256": "e152aad89476f4ffdf9df67ce072bf99d1b9c9cc5faf283c8e2f9c529a19f867",
+    "windows": [
+      {
+        "after_decode_ns": {
+          "max": 14824000,
+          "n": 500,
+          "p50": 86000,
+          "p95": 414000,
+          "p99": 1392000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 15205000,
+          "n": 500,
+          "p50": 283000,
+          "p95": 2784000,
+          "p99": 5060000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 149832,
+          "n": 500,
+          "p50": 73112,
+          "p95": 79792,
+          "p99": 80008,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 4773000,
+          "n": 500,
+          "p50": 61000,
+          "p95": 329000,
+          "p99": 1716000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 7251000,
+          "n": 500,
+          "p50": 365000,
+          "p95": 4789000,
+          "p99": 5473000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 80752,
+          "n": 500,
+          "p50": 73648,
+          "p95": 80272,
+          "p99": 80384,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 4610000,
+          "n": 500,
+          "p50": 91000,
+          "p95": 529000,
+          "p99": 1501000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 8912000,
+          "n": 500,
+          "p50": 301000,
+          "p95": 1704000,
+          "p99": 3328000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 80832,
+          "n": 500,
+          "p50": 73672,
+          "p95": 80520,
+          "p99": 80664,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 6066000,
+          "n": 500,
+          "p50": 90000,
+          "p95": 471000,
+          "p99": 3478000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 10139000,
+          "n": 500,
+          "p50": 291000,
+          "p95": 4282000,
+          "p99": 6199000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 81240,
+          "n": 500,
+          "p50": 73856,
+          "p95": 80856,
+          "p99": 81016,
+          "p999": null
+        }
+      }
+    ]
+  },
+  {
+    "build": "after",
+    "cpu_ns": 363131000,
+    "kernel": "c4cdba30446da34cac52788eca3006914913d0b35131071cd5631bc4d26cb2e8",
+    "log": {
+      "command_bytes": 96855,
+      "command_digest": "f173624c3258e5029222604b0c5ad3b3f0be4f17e1f7a8b993d58af29e717978",
+      "input_digest": "32c189cfdb0e5c5de908deab3608acacbd33d9ff0083e7b668e5b513ad18a1cf",
+      "log_bytes": 860065,
+      "metrics_bytes": 1356164,
+      "metrics_digest": "0db755dd14c599c657b3770bf33c09eae58eb133691f6c08b2e99447263e6c82",
+      "process_ns": 2233083708,
+      "proof_digest": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
+      "sdk_event_calls": 0,
+      "socket": false
+    },
+    "sha256": "57379e7c24422f31ad0c9cf54e26948e78716f96074edead4e9f70a0979bb73e",
+    "windows": [
+      {
+        "after_decode_ns": {
+          "max": 20906000,
+          "n": 500,
+          "p50": 70000,
+          "p95": 378000,
+          "p99": 2538000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 21535000,
+          "n": 500,
+          "p50": 286000,
+          "p95": 3455000,
+          "p99": 14201000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 149840,
+          "n": 500,
+          "p50": 73040,
+          "p95": 79824,
+          "p99": 80008,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 10976000,
+          "n": 500,
+          "p50": 80000,
+          "p95": 481000,
+          "p99": 3502000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 11219000,
+          "n": 500,
+          "p50": 266000,
+          "p95": 3054000,
+          "p99": 6601000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 80704,
+          "n": 500,
+          "p50": 73504,
+          "p95": 80256,
+          "p99": 80416,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 7878000,
+          "n": 500,
+          "p50": 75000,
+          "p95": 305000,
+          "p99": 2801000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 9580000,
+          "n": 500,
+          "p50": 277000,
+          "p95": 3617000,
+          "p99": 7254000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 80800,
+          "n": 500,
+          "p50": 73624,
+          "p95": 80512,
+          "p99": 80680,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 12525000,
+          "n": 500,
+          "p50": 71000,
+          "p95": 425000,
+          "p99": 2463000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 15179000,
+          "n": 500,
+          "p50": 304000,
+          "p95": 4846000,
+          "p99": 12831000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 81192,
+          "n": 500,
+          "p50": 73880,
+          "p95": 80856,
+          "p99": 80984,
+          "p999": null
+        }
+      }
+    ]
+  },
+  {
+    "build": "before",
+    "cpu_ns": 542104000,
+    "kernel": "5542e7e8192074be70ab02ffb078bf14a828af1c589898410efb372ff0916b21",
+    "log": {
+      "command_bytes": 96855,
+      "command_digest": "f173624c3258e5029222604b0c5ad3b3f0be4f17e1f7a8b993d58af29e717978",
+      "input_digest": "32c189cfdb0e5c5de908deab3608acacbd33d9ff0083e7b668e5b513ad18a1cf",
+      "log_bytes": 860065,
+      "metrics_bytes": 1357562,
+      "metrics_digest": "70e8ca429535fb51445f478925ad0ed38069fc5ebe7653ee80385b2a551cfc1f",
+      "process_ns": 2174770417,
+      "proof_digest": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
+      "sdk_event_calls": 0,
+      "socket": false
+    },
+    "sha256": "ed8f8ce8f166b170ac3cd6e20c79d43420cf9fca9e7b090c666e75d01fd947a1",
+    "windows": [
+      {
+        "after_decode_ns": {
+          "max": 6399000,
+          "n": 500,
+          "p50": 102000,
+          "p95": 477000,
+          "p99": 2765000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 6693000,
+          "n": 500,
+          "p50": 368000,
+          "p95": 3272000,
+          "p99": 5357000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 173304,
+          "n": 500,
+          "p50": 95456,
+          "p95": 154432,
+          "p99": 169536,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 9061000,
+          "n": 500,
+          "p50": 146000,
+          "p95": 675000,
+          "p99": 3321000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 11238000,
+          "n": 500,
+          "p50": 394000,
+          "p95": 4669000,
+          "p99": 10324000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 267784,
+          "n": 500,
+          "p50": 149320,
+          "p95": 248736,
+          "p99": 263808,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 9926000,
+          "n": 500,
+          "p50": 174000,
+          "p95": 773000,
+          "p99": 2865000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 25047000,
+          "n": 500,
+          "p50": 608000,
+          "p95": 11391000,
+          "p99": 21406000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 361784,
+          "n": 500,
+          "p50": 198216,
+          "p95": 342904,
+          "p99": 357984,
+          "p999": null
+        }
+      },
+      {
+        "after_decode_ns": {
+          "max": 23599000,
+          "n": 500,
+          "p50": 218000,
+          "p95": 892000,
+          "p99": 8246000,
+          "p999": null
+        },
+        "from_receipt_ns": {
+          "max": 77942000,
+          "n": 500,
+          "p50": 1275000,
+          "p95": 65748000,
+          "p99": 75451000,
+          "p999": null
+        },
+        "worker_allocated": {
+          "max": 456632,
+          "n": 500,
+          "p50": 247552,
+          "p95": 436824,
+          "p99": 452480,
+          "p999": null
+        }
+      }
+    ]
+  }
+]

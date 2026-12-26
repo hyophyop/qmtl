@@ -1,4 +1,4 @@
-use crate::{Dag, decode_message, wire::LIMIT};
+use crate::{Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -281,16 +281,27 @@ impl Run {
         };
         let grant = &data["grant"];
         let action = receipt["action"].as_str().ok_or_else(Failure::broken)?;
+        let (world, domain) = match action {
+            "publish" | "analyze" => ("research", "research_data"),
+            "evaluate" | "simulate" | "withdraw"
+                if progress["trading"] == false
+                    && progress["allowed"].is_boolean()
+                    && receipt["artifact"].as_str().is_some_and(identifier)
+                    && (progress["complete"] != true || progress["stage"] == "reconciled") =>
+            {
+                ("paper", "recording")
+            }
+            _ => return Err(Failure::broken()),
+        };
         if !matches
-            || !matches!(action, "publish" | "analyze")
-            || grant["domain"] != "research_data"
-            || grant["world"] != "research"
+            || grant["domain"] != domain
+            || grant["world"] != world
             || grant["action"] != if lookup { "lookup" } else { action }
             || grant["read"] != true
             || grant["version"].as_u64().is_none_or(|v| v == 0)
             || receipt["project"] != project
             || receipt["accepted"] != true
-            || receipt["world"] != "research"
+            || receipt["world"] != world
             || data["grant"]["trade"] != false
         {
             return Err(Failure::broken());
@@ -325,6 +336,7 @@ pub struct AsyncSession {
     url: Url,
     client: Client,
     owner: Option<Owner>,
+    paper: bool,
 }
 
 impl AsyncSession {
@@ -350,7 +362,8 @@ impl AsyncSession {
             return Err(Failure::settings());
         }
         let client = builder.build().map_err(|_| Failure::settings())?;
-        let session = Self {
+        let mut session = Self {
+            paper: false,
             target,
             url,
             client,
@@ -386,6 +399,9 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.paper = ["strategy@2", "recording@1"]
+            .iter()
+            .all(|f| features.iter().any(|x| x == *f));
         Ok(session)
     }
     pub async fn local(project: impl AsRef<Path>, feed: Feed) -> Result<Self> {
@@ -458,11 +474,31 @@ impl AsyncSession {
     pub async fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.submit_wire(id, &dag.wire(), "research").await
     }
+    pub async fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
+        self.submit_wire(id, &trial.wire(), "paper").await
+    }
+    pub async fn withdraw(&self, id: &Id, run: &Id) -> Result<Run> {
+        self.submit_wire(
+            id,
+            &json!({"kind":"withdraw","target":run.as_str()}),
+            "paper",
+        )
+        .await
+    }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        if world == "paper" && !self.paper {
+            return Err(Failure::at(
+                "strategy",
+                "unsupported_capability",
+                "Use a recording-enabled Gateway.",
+            ));
+        }
         let value = self
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;
-        if value["receipt"]["world"] != world {
+        if value["receipt"]["world"] != world
+            || (world == "paper" && value["receipt"]["action"] != dag["kind"])
+        {
             return Err(Failure::broken());
         }
         Run::parse(value, Reference::Request(id), self.project(), false)
@@ -553,6 +589,12 @@ impl Session {
     }
     pub fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.runtime.block_on(self.client.submit(id, dag))
+    }
+    pub fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
+        self.runtime.block_on(self.client.run_strategy(id, trial))
+    }
+    pub fn withdraw(&self, id: &Id, run: &Id) -> Result<Run> {
+        self.runtime.block_on(self.client.withdraw(id, run))
     }
     pub fn lookup(&self, by: Reference<'_>) -> Result<Run> {
         self.runtime.block_on(self.client.lookup(by))

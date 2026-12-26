@@ -6,6 +6,8 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 ```sh
 git fetch origin next codex/next-core
+git ls-remote --heads origin 'codex/m*'
+gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core
 gh pr list --base next --state all --limit 10
 gh issue list --state open --limit 100 --json number,title,milestone
@@ -103,3 +105,56 @@ Startup includes opening the owner and client through the readiness reply. Reope
 - The Linux 7.0.14-linuxkit aarch64 guest contacted services on the Mac via TLS. After discarding the first client container, reconnecting, comparing the receipt, input and effects and exiting took 721ms for Python and 441ms for Rust. Five processes remained. Wrong CA, project, credential, mode, feature and address did not start local services.
 - A copy of real M3 schema 1 data retained the run and ack 20 through migration to 2. All five additional timestamp series stayed empty. The prior binary could not start. Separate tests rejected a pre-revocation backup, tampered copy, interrupted handoff and old credentials, restoring the original policy and inputs at the new location.
 - These research services share one physical host. External orders, host loss, high availability and live authorization remain outside this trial. [M5](../roadmap.md) starts with the independent strategy and load cases at ff998b54.
+
+## M5 · Recording execution and dispatch recovery
+
+See [milestone 10](https://github.com/hyophyop/qmtl/milestone/10) for remaining work. Compare `codex/m5-strategies` with `codex/next-core` and use the verified build on the integration PR. All transports here are recording-only.
+
+- At `41b7f7ec` installed Python and Rust packages independently declared A, B, B1, M and the registered expression. `scripts/paper_checks.py` reuses each IR in local and isolated processes in both modes. Neither SDK requires a language rewrite. Interrupt acceptance, commit, propagation, first record and reconciliation separately. A changed strategy receives no contingent fill without the corresponding order.
+- The [process trial](https://github.com/hyophyop/qmtl/blob/next/verification/m5-process.json) at `2df38c2a` varied one prerequisite during preparation. Only the control consumed once. All 11 blocked cases consumed zero. Cumulative times in ns since waiting began cover application of changes, preparation and commitment or refusal. SIGKILL followed 0, 169 and 339 of 339 bytes on a local socket. The three times run from the interruption request through exit, restoration and retry checks. Each left zero inventory, 10 uncertain reserved lots and zero resends. Recheck uses synthetic time, storage and socket operations use the real paths.
+- [Sender loss](https://github.com/hyophyop/qmtl/blob/next/verification/m5-host.json) at `de74ca28` separated a macOS arm64 record owner from a Linux aarch64 sender. After independent consumption and TLS recording, remove the sender container and temporary filesystem before reply. Cumulative times mark commitment, receipt, removal, journal restoration and replacement verification. This single trial took about 734ms through verification. Recover the digest, order and reservation, transfer to epoch 2, and reject the old sender with zero resends. Sender-local recovery alone blocked transmission. Separate physical failures, regions and high availability remain unverified.
+- The [channel report](https://github.com/hyophyop/qmtl/blob/next/verification/market_channels.json) at `2851d7e2` checks 114,612,189 rows across eight files. Clipping final quote freshness at UTC midnight reduced the July `quotes` discrepancy from 19,739μs to zero. Keep file order for collector ties in the [observation study](replay.md). Inter-venue application order and fills are unknown.
+
+### Reproducing recordings
+
+```sh
+bash scripts/check_install.sh
+export PYTHONPATH="$PWD/python"
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)"
+uv run --locked python -m scripts.strategy_cases > recording.json
+uv run --locked python -m pytest -q -W error tests/runtime/test_{dispatch,paper,strategy,decisions}.py
+uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
+uv run --locked python -m scripts.check_guest
+uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
+```
+
+### Attribution and latency
+
+Read [executor measurements](latency.md) alongside the [criteria](replay.md). Commit `da18a672` checked 340 request vectors, 17,160 cumulative transitions and 837,590 partitions. LiquidHaskell validated the posting function for attributed and unallocated quantity. A mutant omitting the debit failed. At `54578bba` a lost reply and 2 late fills followed B's revocation. Separate, conditional reduction and full cancellation retained attribution (5, 3) and reservations (3, 1) until confirmation. Reposting A after full cancellation lost priority with a gap from synthetic time 5 to 8. External effect was unmeasured.
+
+### Subscription changes and production rights
+
+[Independent expectations](https://github.com/hyophyop/qmtl/blob/3534511d/contracts/fixtures/subscription.json) preceded implementation. In `tests/runtime/test_subscriptions.py` the DAG Manager in both modes recorded a complete snapshot with permissions, application positions, interval boundaries, results and producer generation in the same transaction. X@3 and Y@2 produced sums [6,14], retaining X at position 2. X@3 and Z@1 started the next interval at 3 and 1, producing [12,22] after Z's second value. The single following query reported ambiguity. Revoking X stopped the pinned query. The service process was killed and restarted immediately after replacement and again after revocation. Retrying an old request could not restore access. Removing record 7 blocked recovery.
+
+Two simultaneous submissions of the first position applied once each to A and B. B remained after A left. Losing the final reader released the on-demand writer at committed position 2. Explicit collection retained its writer. Generation changes, gaps and conflicts required comparison of history and position. Publications from an old generation failed. Cache eviction used published history alone for restoration. Incremental and total costs were (5,105) for subscription and (13,113) for independent computation with both source and executable permissions.
+
+The operator recording covers one scope with up to eight registered publications, six queries and 64 events. The public SDK first run uses the [D1 fixed subscription](../contracts/first_run.md). Dynamic public SDK membership submission and external catalog update latency are untested.
+
+### Upgrade and custody change
+
+In the [upgrade record](https://github.com/hyophyop/qmtl/blob/next/verification/m5-upgrade.json) from M4 `31d0532a` to M5 `9d4ca4c9`, submit twice, migrate WorldService and the events service to schema 3, then interrupt. DAG Manager and Gateway remained at 2. The trial reached interruption in 9.348 seconds and took 10.853 seconds for restart and reconciliation. WorldService refused rollback at both partial and complete migration. A service started with a different kernel failed the build check. After forward recovery the second receipt and all 20 inputs matched, application and acknowledgement reached 20 and the producer generation moved from 1 to 3. Stop services before migration. Rolling upgrades are unsupported.
+
+A custody transfer initially let the replacement owner call `resume` after the first recorded order and increase the row count from 1 to 23. Following the [transfer expectations](https://github.com/hyophyop/qmtl/blob/70785942/contracts/fixtures/recording_service.json), `3c80478f` and `14245d38` bound both admission and the world decision to their original owner. Lookup, resume and resubmission at five stops retained original receipts and obligations. A new owner cannot append under the previous grant. Withdraw, reconcile and submit a fresh request. A restart under unchanged custody checks the original evidence.
+
+Use full Git history, the [test environment](services.md) and the variables above.
+
+```sh
+uv run --locked python -m scripts.upgrade_trial
+uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper,policy}.py
+```
+
+### Coverage by mode
+
+[Policy checks](services.md) at `4304e9a8` compared 25 D3, four D4 and six D5 cases per mode. Findings distinguish self-approval, accounts outside scope, expiration, applied revocation and an unproven bound. Regular clients, internal service credentials and operators with diagnostics disabled could not invoke these checks. Even a successful finding grants no trading authority.
+
+At `4136b623`, M restores standing order P7 on Y. X and Y retain independent working quantities and fill histories under a common account limit. Y is never reissued. The same fill number on two distinct orders applies once per order. Mismatched market retries and insertion of standing state after the initial cut are refused. Installation tests in both languages exercise local and isolated runs, including M and registered operation recovery after executor interruption.

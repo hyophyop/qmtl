@@ -18,7 +18,20 @@ def _request(owner: Deployment, body: dict) -> dict:
     fields(
         body,
         {"op"},
-        {"service", "fault", "read", "request_id", "feed", "n", "offset", "generation", "paused"},
+        {
+            "service",
+            "fault",
+            "read",
+            "request_id",
+            "feed",
+            "n",
+            "offset",
+            "generation",
+            "paused",
+            "rule",
+            "sample",
+            "stage",
+        },
     )
     op = identifier(body["op"])
     if op == "status":
@@ -40,9 +53,17 @@ def _request(owner: Deployment, body: dict) -> dict:
     if op == "lose_response":
         fields(body, {"op", "request_id"})
         return owner.operate("gateway", body)
+    if op == "policy_check":
+        fields(body, {"op", "rule", "sample"})
+        return owner.operate("world", body)
     if op == "permission":
         fields(body, {"op", "read"})
         return owner.operate("world", {**body, "subject": "researcher"})
+    if op == "hold_stage":
+        fields(body, {"op", "service", "stage"})
+        if body["service"] not in ("gateway", "dag"):
+            raise Failure("forbidden", stage="rehearsal")
+        return owner.operate(body["service"], {"op": op, "stage": body["stage"]})
     if op == "pause_ack":
         return owner.operate("dag", body)
     if op in ("inspect", "interrupt", "append", "transfer"):

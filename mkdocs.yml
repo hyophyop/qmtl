@@ -40,6 +40,7 @@ nav:
       - verification/services.md
       - verification/assurance.md
       - verification/replay.md
+      - verification/latency.md
 
 hooks:
   - scripts/docs_redirects.py
