@@ -1,7 +1,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Execution (tests) where
 
-import Control.Monad (forM,forM_)
+import Control.Monad (foldM,forM,forM_)
+import qualified Data.Text as T
 import Data.Aeson (Object)
 import Data.Text (Text)
 import Qmtl.Execution.Account
@@ -11,7 +12,7 @@ import qualified Qmtl.Execution.Venue as V
 import Support
 
 tests :: IO ()
-tests = shared >> boundaries >> amendment >> venueRules
+tests = shared >> boundaries >> amendment >> venueRules >> projection
 
 check :: Evidence
 check = Evidence 4 5 1 True True True (Just Process) Process True
@@ -195,3 +196,41 @@ venueRules = do
   costs <- field budget "external_us"
   expect "deadline evidence" [V.Internal 1000, V.Infeasible, V.Infeasible,V.Unmeasured]
     (map (V.internalBudget timeLeft margin) costs)
+
+-- Cross-check incremental balances by an independent scan after every
+-- application, including unchanged leaves, duplicates and final releases.
+projection :: IO ()
+projection = do
+  initial <- must (account "A" 5000)
+  a <- must (scope "W1" "S" "A" "X")
+  b <- must (scope "W2" "S" "A" "Y")
+  let verify book = do
+        let allOrders = orderList book
+        expect "sum of used capacity" (sum (map filled allOrders)) (used book)
+        expect "sum of remaining risk" (sum (map leaves allOrders)) (reserved book)
+        forM_ [a,b] $ \s -> do
+          let byScope = [filled o | o<-allOrders,scopeOf (offer o)==s]
+          expect "private total" (sum byScope) (positionDelta s book)
+      cycleOrder book i = do
+        let owner = if even i then a else b
+            suffix = T.pack (show i)
+            ident = "O"<>suffix
+            cancel = "C"<>suffix
+            fill = "F"<>suffix
+            use cmd action prior = fst <$> must (consume (grantFor owner action) check (version prior) cmd prior)
+            apply current notice = fst <$> must (applyNotice notice current)
+        details <- must (buy ident owner 4 3)
+        held <- must (reserve (version book) 1 details book)
+        issued <- use (Open details) Exposure held
+        confirmed <- apply issued (Acknowledged ident)
+        trade <- apply confirmed (Trade ident fill 1)
+        waiting <- use (Cancel cancel ident) (Reduction ident) trade
+        after <- apply waiting (Trade ident ("late"<>suffix) 1)
+        duplicate <- apply after (Trade ident fill 1)
+        closed <- apply duplicate (CancelFinal cancel 2)
+        final <- apply closed (CancelFinal cancel 2)
+        mapM_ verify [held,issued,confirmed,trade,waiting,after,duplicate,closed,final]
+        pure final
+  result <- foldM cycleOrder initial [1..256::Int]
+  expect "separate accounts never sum twice" 512 (used result)
+  expect "final capacity" 4488 (available result)

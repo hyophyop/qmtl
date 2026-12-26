@@ -87,19 +87,21 @@ data Account = Account
   , orders :: !(M.Map Text Order), issued :: !(M.Map Text Command)
   , resolutions :: !(M.Map Text Notice)
   , trades :: !(M.Map (Text,Text) Natural)
+  , booked :: !Natural, outstanding :: !Natural
+  , positions :: !(M.Map Scope Natural)
   } deriving (Eq,Show)
 
 account :: Text -> Natural -> Either Text Account
 account name limit
   | not (validName name) = Left "invalid_scope"
-  | otherwise = Right (Account name limit 0 1 M.empty M.empty M.empty M.empty)
+  | otherwise = Right (Account name limit 0 1 M.empty M.empty M.empty M.empty 0 0 M.empty)
 
 version, generation, capacity, used, reserved :: Account -> Natural
 version = change
 generation = ownerEpoch
 capacity = maxRisk
-used = sum . fmap filled . orders
-reserved = sum . fmap leaves . orders
+used = booked
+reserved = outstanding
 
 available :: Account -> Integer
 available a = toInteger (capacity a) - toInteger (used a) - toInteger (reserved a)
@@ -114,11 +116,25 @@ consumed :: Text -> Account -> Bool
 consumed ident = M.member ident . issued
 
 positionDelta :: Scope -> Account -> Natural
-positionDelta owner a =
-  foldl' (\n o -> if scopeOf (offer o)==owner then n+filled o else n) 0 (orders a)
+positionDelta owner a = M.findWithDefault 0 owner (positions a)
 
+-- Sole writer of the order map and its projections. An existing immutable
+-- submission cannot change owner. Retain closed orders for late notices
+-- without traversing them on unrelated quotes. Each old contribution is
+-- already included in the account projection before it is removed.
 replace :: Order -> Account -> Account
-replace o a = a { orders=M.insert (orderId (offer o)) o (orders a), change=version a+1 }
+replace next a =
+  let ident = orderId (offer next)
+      owner = scopeOf (offer next)
+      previous = order ident a
+      old field = maybe 0 field previous
+      adjusted field total = total - old field + field next
+      position = adjusted filled (positionDelta owner a)
+      owners | old filled==filled next = positions a
+             | otherwise = M.insert owner position (positions a)
+  in a { orders=M.insert ident next (orders a), change=version a+1
+       , booked=adjusted filled (used a)
+       , outstanding=adjusted leaves (reserved a), positions=owners }
 
 handover :: Natural -> Account -> Either Text Account
 handover original a
