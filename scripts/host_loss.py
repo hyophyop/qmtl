@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 from time import perf_counter_ns
 
-from qmtl_runtime.dispatch import Journal, Location, command_record, recoverable
+from qmtl_runtime.dispatch import Authority, Journal, command_record, recoverable
 from qmtl_runtime.transport import decode, encode
 
 from .dispatch_cases import config, fact, prepared, record, request, send
@@ -129,7 +129,7 @@ def execute(root: Path, image, kernel):
             denied.outbound is None and denied.frame["reason"] == "recovery_required",
             "sender-local evidence escaped",
         )
-    with Journal(proof, kernel, cfg, create=True, location=Location.INDEPENDENT) as witness:
+    with Journal(proof, kernel, cfg, create=True, location=Authority.INDEPENDENT) as witness:
         record(witness, prepared(r))
         with disposable(image, trust, "send") as (guest, transmit, receive, name):
             begin = perf_counter_ns()
@@ -143,7 +143,7 @@ def execute(root: Path, image, kernel):
             docker("kill", "--signal", "KILL", name)
             ensure(docker("inspect", "-f", "{{.State.ExitCode}}", name) == "137", "sender survived")
     removed = perf_counter_ns()
-    with Journal(proof, kernel, cfg, location=Location.INDEPENDENT) as replacement:
+    with Journal(proof, kernel, cfg, location=Authority.INDEPENDENT) as replacement:
         prefix = replacement.read()
         original = prefix.frames[-1]
         recovered = command_record(original)

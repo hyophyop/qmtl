@@ -105,19 +105,48 @@ def report(meta):
     return result
 
 
+def comparison(meta):
+    """Require each contiguous pair to differ in synchronization alone."""
+    if meta["order"] != DATA["order"] or meta["runs"] != 2 * meta["comparison_cycles"]:
+        raise ValueError("invalid pair counts")
+    by_mode = {k: [] for k in DATA["sync"]}
+    samples = iter(meta["samples"])
+    end = 0
+    order = [(k, t) for k in DATA["paths"] for t in DATA["sinks"]]
+    for i in range(meta["comparison_cycles"]):
+        for name, sink in order if i % 2 == 0 else reversed(order):
+            for mode in DATA["order"]:
+                row = next(samples, None)
+                if not row or row[:3] != [mode, name, sink] or row[3] < end:
+                    raise ValueError(f"unpaired trial {i}/{mode}/{name}/{sink}")
+                end = row[-2]
+                by_mode[mode].append(row[1:])
+    if next(samples, None) is not None:
+        raise ValueError("extra sample")
+    return {mode: report({**meta, "samples": rows}) for mode, rows in by_mode.items()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("raw", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     meta = read(args.raw)
-    results = report(meta)
-    if meta["runs"] != DATA["runs_per_cell"]:
-        raise ValueError("different sample count")
-    print("sink class n p50_ns p99_ns max_ns missed")
-    for sink, group in results.items():
-        for key, r in group["populations"].items():
-            print(sink, key, *(r[k] for k in ("n", "p50", "p99", "max", "missed")))
+    if "comparison_cycles" in meta:
+        if meta["comparison_cycles"] != DATA["comparison_cycles"]:
+            raise ValueError("different comparison count")
+        results = comparison(meta)
+        groups = results
+    else:
+        if meta["runs"] != DATA["runs_per_cell"]:
+            raise ValueError("different sample count")
+        results = report(meta)
+        groups = {"full": results}
+    print("sync sink class n p50_ns p99_ns max_ns missed")
+    for label, sinks in groups.items():
+        for sink, group in sinks.items():
+            for key, r in group["populations"].items():
+                print(label, sink, key, *(r[k] for k in ("n", "p50", "p99", "max", "missed")))
     if args.out:
         data = {"sha256": digest(args.raw.read_bytes()), "results": results}
         with args.out.open("x") as out:

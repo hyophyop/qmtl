@@ -15,7 +15,7 @@ import tempfile
 from time import perf_counter_ns as clock
 
 from qmtl_runtime.artifact import artifact
-from qmtl_runtime.dispatch import Journal, command_record
+from qmtl_runtime.dispatch import Authority, Journal, command_record
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import encode
 
@@ -60,13 +60,15 @@ def prepare(kernel, trial):
     return rows, payloads
 
 
-def sample(path, trial, sink, expected):
+def sample(path, trial, sink, expected, authority=Authority.SENDER):
     frames, payloads = expected
     begin = clock()
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         with (
-            Journal(root / "account.db", path, trial.config, create=True) as journal,
+            Journal(
+                root / "account.db", path, trial.config, create=True, location=authority
+            ) as journal,
             boundary(root / "sink", sink) as (write, receive),
         ):
             prepared = clock()
@@ -102,7 +104,7 @@ def sample(path, trial, sink, expected):
     return [trial.name, sink, begin, prepared, stamps, finish, digest(actual)]
 
 
-def collect(path, repeats):
+def collect(path, repeats, *, paired=False):
     def read(*command):
         return subprocess.check_output(command, text=True).strip()
 
@@ -135,9 +137,17 @@ def collect(path, repeats):
                 bytes={k: len(v) for k, v in payloads.items()},
             )
     order = [(t, s) for t in trials for s in DATA["sinks"]]
+    if paired:
+        result.update(runs=2 * repeats, comparison_cycles=repeats, order=DATA["order"])
+        result["columns"].insert(0, "sync")
     for i in range(repeats):
         for trial, sink in order if i % 2 == 0 else reversed(order):
-            result["samples"].append(sample(path, trial, sink, proofs[trial.name]))
+            if paired:
+                for label in DATA["order"]:
+                    sample_row = sample(path, trial, sink, proofs[trial.name], Authority(label))
+                    result["samples"].append([label, *sample_row])
+            else:
+                result["samples"].append(sample(path, trial, sink, proofs[trial.name]))
         if (i + 1) % 8 == 0:
             print(i + 1, len(result["samples"]), flush=True)
     if result["artifact"] != artifact(path):
@@ -149,10 +159,15 @@ def collect(path, repeats):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--paired", action="store_true")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("choose a new output")
-    report = collect(kernel_path(), DATA["runs_per_cell"])
+    report = collect(
+        kernel_path(),
+        DATA["comparison_cycles"] if args.paired else DATA["runs_per_cell"],
+        paired=args.paired,
+    )
     data = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
     with args.output.open("xb") as target:
         target.write(gzip.compress(data, mtime=0))

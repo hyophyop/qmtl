@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from qmtl_runtime.dispatch import Journal, recoverable
+from qmtl_runtime.dispatch import Authority, Journal, recoverable
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import Failure
 from scripts.dispatch_cases import (
@@ -42,9 +42,10 @@ def test_delayed_record_preconditions(tmp_path, kernel_path):
 
 
 @pytest.mark.parametrize("point", case("dispatch_recovery")[0]["interruptions"])
-def test_process_killed_after_consume(tmp_path, kernel_path, point):
+@pytest.mark.parametrize("authority", [Authority.SENDER, Authority.PROCESS_WAL])
+def test_process_killed_after_consume(tmp_path, kernel_path, point, authority):
     _, expected = case("dispatch_recovery")
-    result = crash_trial(tmp_path, kernel_path, point)
+    result = crash_trial(tmp_path, kernel_path, point, authority)
     for key, value in expected["after_loss"].items():
         assert result["restored"].get(key, result.get(key)) == value
     assert result["consumption"]["consumed"]
@@ -364,3 +365,26 @@ def test_sealed_failure_scope():
         assert entry["restored"]["pending"] == after["pending"]
         assert entry["elapsed_ns"] == sorted(entry["elapsed_ns"])
     assert host["elapsed_ns"] == sorted(host["elapsed_ns"])
+
+
+@pytest.mark.parametrize("mode", [Authority.SENDER, Authority.PROCESS_WAL])
+def test_scope_cannot_change_after_creation(tmp_path, kernel_path, mode):
+    data, expected = case("account_actions")
+    assert [mode.coverage == k for k in data["failure_scope"]] == expected["process_wal_eligible"]
+    proof = tmp_path / "proof"
+    r = request()
+    with Journal(proof, kernel_path, config(), location=mode, create=True) as j:
+        record(j, prepared(r))
+        assert j.apply("attempt", send(r)).outbound
+    for different in set(Authority) - {mode}:
+        with pytest.raises(Failure, match=expected["wrong_sync_reopen"]):
+            Journal(proof, kernel_path, config(), location=different)
+    with Journal(proof, kernel_path, config(), location=mode) as j:
+        assert j.apply("attempt", send(r)).outbound is None
+    with Journal(
+        tmp_path / "strict", kernel_path, config(required="host"), location=mode, create=True
+    ) as j:
+        assert record(j, prepared(r))[-1].frame["reserved"] == 10
+        effect = j.apply("attempt", send(r))
+        assert effect.outbound is None
+        assert effect.frame.get("reason") == "recovery_required"

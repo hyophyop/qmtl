@@ -16,7 +16,7 @@ import tempfile
 from threading import Event
 from time import perf_counter_ns
 
-from qmtl_runtime.dispatch import Journal, command_record, recoverable
+from qmtl_runtime.dispatch import Authority, Journal, command_record, recoverable
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import decode, encode
 
@@ -101,9 +101,12 @@ def read_all(receiver):
     return b"".join(iter(lambda: receiver.recv(4096), b""))
 
 
-def child(kernel_path, db, fd, point):
+def child(kernel_path, db, fd, point, authority):
     # Killed by the controlling process while blocked on a separate pipe.
-    with socket.socket(fileno=fd) as sender, Journal(db, kernel_path, config()) as journal:
+    with (
+        socket.socket(fileno=fd) as sender,
+        Journal(db, kernel_path, config(), location=authority) as journal,
+    ):
         result = journal.apply("open", send(request()))
         if not result.outbound:
             raise RuntimeError("open must be new")
@@ -129,10 +132,10 @@ def _pair():
         yield sender, receiver
 
 
-def crash_trial(root, kernel_path, point):
-    db = root / f"{point}.db"
+def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
+    db = root / f"{authority.value}-{point}.db"
     r = request()
-    with Journal(db, kernel_path, config(), create=True) as journal:
+    with Journal(db, kernel_path, config(), create=True, location=authority) as journal:
         record(journal, prepared(r))
     with _pair() as (sender, receiver):
         cmd = [
@@ -141,6 +144,8 @@ def crash_trial(root, kernel_path, point):
             "scripts.dispatch_trial",
             "--sender",
             str(sender.fileno()),
+            "--sync",
+            authority.value,
             "--point",
             point,
             "--database",
@@ -181,7 +186,7 @@ def crash_trial(root, kernel_path, point):
             if proc.returncode != -9 or read_all(receiver):
                 raise RuntimeError("incorrect interruption")
     terminated = perf_counter_ns()
-    with Journal(db, kernel_path, config()) as restored:
+    with Journal(db, kernel_path, config(), location=authority) as restored:
         prefix = restored.read()
         recovered = recoverable(prefix.frames[-1])
         original = command_record(prefix.frames[-1])
@@ -221,9 +226,10 @@ if __name__ == "__main__":
     parser.add_argument("--kernel", required=True, type=Path)
     parser.add_argument("--sender", type=int)
     parser.add_argument("--point")
+    parser.add_argument("--sync", choices=["full", "process_wal"], default="full")
     parser.add_argument("--database", type=Path)
     args = parser.parse_args()
     if args.sender is not None:
-        child(args.kernel, args.database, args.sender, args.point)
+        child(args.kernel, args.database, args.sender, args.point, Authority(args.sync))
     else:
         print(json.dumps(experiment(args.kernel), indent=2))

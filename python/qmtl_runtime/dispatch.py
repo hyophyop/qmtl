@@ -19,9 +19,20 @@ from .recording import fingerprint
 from .transport import Failure, decode, encode, identifier
 
 
-class Location(Enum):
-    SENDER = "process"
+class Authority(Enum):
+    # Scope and synchronization are one choice. An independent witness
+    # has no option to trade durability for caller-side timing.
+    SENDER = "full"
+    PROCESS_WAL = "process_wal"
     INDEPENDENT = "host"
+
+    @property
+    def coverage(self) -> str:
+        return "host" if self is Authority.INDEPENDENT else "process"
+
+    @property
+    def synchronous(self) -> int:
+        return 1 if self is Authority.PROCESS_WAL else 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +85,7 @@ def require(condition: bool):
         raise Failure("recovery_required", stage="dispatch")
 
 
-def evidence_for(event: dict, location: Location) -> dict:
+def evidence_for(event: dict, location: Authority) -> dict:
     """Recovery scope is a property of the authority, never of caller data."""
     if not isinstance(event, dict):
         raise Failure("invalid_input")
@@ -83,7 +94,7 @@ def evidence_for(event: dict, location: Location) -> dict:
     cut = event["cut"]
     if not isinstance(cut, dict) or "recorded" in cut:
         raise Failure("invalid_input")
-    return {**event, "cut": {**cut, "recorded": location.value}}
+    return {**event, "cut": {**cut, "recorded": location.coverage}}
 
 
 def chain(digest: str, key: str, event: dict, frame: dict):
@@ -115,11 +126,12 @@ class Journal:
         config: dict,
         *,
         create: bool = False,
-        location: Location = Location.SENDER,
+        location: Authority = Authority.SENDER,
     ):
         self._config = decode(encode(config))
+        require(isinstance(location, Authority))
         self._location = location
-        self._origin = fingerprint([1, self._config, location.value, artifact(kernel_path)])
+        self._origin = fingerprint([2, self._config, location.value, artifact(kernel_path)])
         if create:
             # Never replace an absent recovery authority on a resume attempt.
             path.touch(mode=0o600, exist_ok=False)
@@ -127,8 +139,9 @@ class Journal:
             raise Failure("missing_journal", stage="dispatch")
         self._db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=rw", uri=True, timeout=2)
         try:
-            self._db.execute("pragma journal_mode=wal")
-            self._db.execute("pragma synchronous=full")
+            require(self._db.execute("pragma journal_mode=wal").fetchone() == ("wal",))
+            self._db.execute(f"pragma synchronous={location.synchronous}")
+            require(self._db.execute("pragma synchronous").fetchone() == (location.synchronous,))
             self._db.execute("pragma fullfsync=on")
             self._kernel = Kernel(kernel_path)
             try:

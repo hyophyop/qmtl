@@ -6,7 +6,7 @@ import pytest
 
 from qmtl_runtime.kernel import Kernel
 from scripts.action_cases import DATA, EXPECTED
-from scripts.action_report import read, report
+from scripts.action_report import comparison, read, report
 from scripts.action_trial import collect
 from scripts.dispatch_cases import reference
 from scripts.latency_io import digest
@@ -49,3 +49,13 @@ def test_archive_commands_and_budgets(kernel_path):
         for name, case in meta["cases"].items():
             inputs = [e for _, e in case["events"]]
             assert reference(kernel, case["config"], inputs) == case["frames"], name
+
+
+def test_compare_only_ordered_pairs(kernel_path):
+    archive = collect(kernel_path, 1, paired=True)
+    for by_sink in comparison(archive).values():
+        for results in by_sink.values():
+            assert results["commands"] == 26
+    archive["samples"][1][0] = "full"
+    with pytest.raises(ValueError, match="unpaired trial"):
+        comparison(archive)
