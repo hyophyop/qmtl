@@ -1,0 +1,37 @@
+{
+  "concepts": ["CAP-RUNTIME-MODES", "CONTRACT-FIRST-RUN"],
+  "input": {
+    "limits_ms": {"questdb": 45000, "gateway": 15000, "launcher": 120000},
+    "observations": [
+      ["questdb", 44999, "ready", false],
+      ["questdb", 45000, "ready", false],
+      ["questdb", 46000, "ready", false],
+      ["questdb", 44999, "waiting", false],
+      ["questdb", 45000, "waiting", false],
+      ["questdb", 100, "exited", false],
+      ["questdb", 45000, "exited", false],
+      ["gateway", 14999, "ready", false],
+      ["gateway", 15000, "ready", false],
+      ["gateway", 15001, "waiting", false],
+      ["gateway", 14999, "ready", true],
+      ["gateway", 15000, "exited", true],
+      ["launcher", 119999, "waiting", false],
+      ["launcher", 120000, "waiting", false],
+      ["launcher", 120000, "ready", false]
+    ],
+    "first_probe_ms": 44000,
+    "reply_ms": [44999, 45000, 46000],
+    "before_start": ["address_in_use", "spawn_failed"],
+    "projects": ["retained", "fresh"]
+  },
+  "expected": {
+    "decisions": [
+      "ready", "startup_timeout", "startup_timeout", "waiting", "startup_timeout",
+      "startup_exited", "startup_exited", "ready", "startup_timeout", "startup_timeout",
+      "cancelled", "cancelled", "waiting", "startup_timeout", "startup_timeout"
+    ],
+    "after_reply": ["ready", "startup_timeout", "startup_timeout"],
+    "before_start": ["address_in_use", "startup_failed"],
+    "restart": {"new_runs": 0, "external_orders": 0, "foreign_stops": 0}
+  }
+}
