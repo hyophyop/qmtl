@@ -8,6 +8,7 @@ import Control.Monad (unless)
 import Protocol (respond)
 import System.Environment (getArgs)
 import qualified Probe
+import qualified Probe.Budget as Budget
 
 -- One input line, one result. A refusal does not poison the next request.
 main :: IO ()
@@ -15,6 +16,7 @@ main = getArgs >>= dispatch
   where
     dispatch [] = serve
     dispatch ("--probe":rest) = Probe.main rest
+    dispatch ("--budget":rest) = Budget.main rest
     dispatch _ = fail "unknown kernel mode"
 
 serve :: IO ()

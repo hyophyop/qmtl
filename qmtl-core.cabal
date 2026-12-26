@@ -34,7 +34,7 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, SubscriptionWire, StrategyWire, ReplayWire, DispatchWire, PlacementWire, Probe, Probe.Channel, Probe.Execution
+  other-modules: Protocol, SubscriptionWire, StrategyWire, ReplayWire, DispatchWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   build-depends: stm, unix, array
   ghc-options: -rtsopts -threaded
