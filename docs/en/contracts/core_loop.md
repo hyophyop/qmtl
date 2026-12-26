@@ -14,6 +14,14 @@ On a read or retry of a committed receipt, check the original evidence. Missing 
 
 Submit the [first data-only DAGs](first_run.md) through the same interface. Each DAG uses its own request ID. Retries must not add a duplicate publisher or subscriber. The world permits only approved data actions. Progress distinguishes service readiness, acceptance, read and publication grants, history readiness and the first valid result, with reasons and next steps for waits and rejections. Strategy promotion and order stages below apply only to trading requests.
 
+### Project read access
+
+The world owns the [read decision and revision](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/read_permission.json) per subject in a project. This research environment starts at allowed revision 1. Repeating a setting preserves the revision. Each change increments it once and commits the current setting and the decision together. Preserve valid settings and revisions on the first opening of an older journal. Reconcile its retained evidence before migration.
+
+If either the setting or latest decision is missing or inconsistent, withhold reads, changes, submissions and resumes for that subject with `recovery_required` at `policy`. Roll back an incomplete change. Restore the original records and look up the same ID. Losing all evidence together may be indistinguishable from initial use and requires a separate backup.
+
+Deny access with `read_revoked` while revoked. Even if read access has returned by response time, return `permission_changed` at `policy` when the revisions observed during the request differ. Preserve confirmed receipts and obligations. A new revision allows reading results again. An approval from an earlier revision cannot authorize new recording commands.
+
 ## Evidence at each stage
 
 Concept ID: `CONTRACT-WORLD-LIFECYCLE`

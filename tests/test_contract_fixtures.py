@@ -984,3 +984,24 @@ def test_service_readiness_includes_waiting_for_the_complete_response():
     ]
     assert want["before_start"] == ["address_in_use", "startup_failed"]
     assert all(count == 0 for count in want["restart"].values())
+
+
+def test_policy_revisions_count_changes_and_guard_current_results():
+    data, want = case("read_permission")
+    assert data["subject"] != data["other"]
+    assert want["initial"] == [True, 1]
+    values = [want["initial"][0], *data["change"]]
+    assert all(type(read) is bool for read in values)
+    changed = [a != b for a, b in zip(values[:-1], values[1:], strict=True)]
+    assert want["after_change"] == [
+        [read, 1 + sum(changed[:i])] for i, read in enumerate(data["change"], start=1)
+    ]
+    assert want["observed"] == [
+        "current" if len(set(revisions)) == 1 else "permission_changed"
+        for revisions in data["observed"]
+    ]
+    allowed, first = want["initial"]
+    restored, final = want["after_change"][-1]
+    assert restored and allowed and final > first
+    assert want["older_approval"] is (first == final)
+    assert all(value == 0 for value in want["after_restore"].values())
