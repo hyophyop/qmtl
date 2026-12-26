@@ -132,6 +132,8 @@ class CampaignAuthority:
             if old is not None:
                 return old
             original = store.require(self.db, run)
+            if action[0] not in ("stop", "notice"):
+                store.stop_groups(self.db, original)
             if original.proof != proof:
                 raise Failure("different_lineage", stage="review")
             if original.version != version:

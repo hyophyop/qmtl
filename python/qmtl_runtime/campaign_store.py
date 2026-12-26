@@ -19,6 +19,7 @@ create table if not exists reviews(
  run text not null references campaigns(run),revision integer not null,
  cause text not null,event blob not null,seal text not null,primary key(run,revision)
 );
+create index if not exists reviews_by_cause on reviews(cause);
 create table if not exists campaign_receipts(
  id text primary key,body blob not null,outcome blob not null,at_ns integer not null
 );
@@ -112,7 +113,7 @@ def load(db: sqlite3.Connection, run: str) -> File | None:
     row = db.execute("select * from campaigns where run=?", (run,)).fetchone()
     if not row:
         return None
-    evidence = decode(row["evidence"])
+    evidence = _read(row["evidence"])
     head = fingerprint([run, row["subject"], row["custody"], row["digest"], evidence])
     retained(head == row["seal"])
     retained(
@@ -121,7 +122,7 @@ def load(db: sqlite3.Connection, run: str) -> File | None:
     history = []
     causes = []
     for event in db.execute("select * from reviews where run=? order by revision", (run,)):
-        entry = decode(event["event"])
+        entry = _read(event["event"])
         retained(entry["revision"] == len(history) + 1 and event["revision"] == len(history) + 2)
         head = fingerprint([head, event["cause"], entry])
         retained(head == event["seal"])
@@ -161,34 +162,57 @@ def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
 
 
 @dataclass(frozen=True, slots=True)
-class StopScope:
+class Operation:
+    """A receipt can cover several runs, including ones already stopped."""
+
     cause: str
+    action: str
     members: tuple[str, ...]
     seal: str
 
     @classmethod
-    def parse(cls, key: str, request: dict, result: dict) -> StopScope:
+    def parse(cls, key: str, request: dict, result: dict) -> Operation:
         try:
+            action = request["action"]
             rows = result["decisions"]
             members = tuple(row["run"] for row in rows)
-            retained(request["action"] == result["action"] == "stop")
-            retained(request["id"] == result["id"] == key)
+            retained(action == result["action"] and result["actor"] == "operator")
+            retained(request["id"] == result["id"] == key and result["trade"] is False)
             retained(request["run"] == result["run"] in members)
             retained(all(isinstance(run, str) for run in members) and len(set(members)) == len(members))
-            retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
+            if action == "stop":
+                retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
+            else:
+                retained(action in ("approve", "activate", "recheck", "notice") and len(rows) == 1)
         except (KeyError, TypeError):
             raise Failure("recovery_required", stage="campaign_journal") from None
-        return cls(key, members, fingerprint([fingerprint(request), fingerprint(result)]))
+        return cls(key, action, members, fingerprint([fingerprint(request), fingerprint(result)]))
 
     def entries(self):
         return [(run, self.cause, self.seal) for run in self.members]
 
-    def index(self, db: sqlite3.Connection):
-        db.executemany("insert into stop_members(run,cause,seal) values(?,?,?)", self.entries())
+    def index(self, db: sqlite3.Connection, targets: bool, stops: bool):
+        if targets:
+            db.executemany("insert into operator_targets values(?,?,?)", self.entries())
+        if stops and self.action == "stop":
+            db.executemany("insert into stop_members(run,cause,seal) values(?,?,?)", self.entries())
 
     def verify(self, db: sqlite3.Connection):
-        rows = db.execute("select run,cause,seal from stop_members where cause=?", (self.cause,))
-        retained({tuple(row) for row in rows} == set(self.entries()))
+        expected = set(self.entries())
+        rows = db.execute("select run,cause,seal from operator_targets where cause=?", (self.cause,))
+        retained({tuple(row) for row in rows} == expected)
+        if self.action == "stop":
+            rows = db.execute("select run,cause,seal from stop_members where cause=?", (self.cause,))
+            retained({tuple(row) for row in rows} == expected)
+
+    def check_transition(self, file: File, decision: dict):
+        # A repeated stop still points to the first withdrawal. A late fill
+        # belongs to that stopped order and creates no authority transition.
+        stop = self.action in ("stop", "notice")
+        version = decision.get("target_version" if stop else "revision")
+        retained(type(version) is int and 2 <= version <= file.version)
+        retained(file.history[version - 2]["action"][0] == ("stop" if stop else self.action))
+        retained(stop or file.causes[version - 2] == self.cause)
 
 
 def _read(raw: bytes) -> dict:
@@ -203,67 +227,80 @@ def _read(raw: bytes) -> dict:
 
 def initialize(db: sqlite3.Connection):
     db.executescript(DDL)
-    if db.execute("select 1 from sqlite_master where type='table' and name='stop_members'").fetchone():
+    tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
+    targets, stops = "operator_targets" not in tables, "stop_members" not in tables
+    if not (targets or stops):
         return
-    # Reconstruct an earlier journal from the original target snapshots.
-    # Make the table and the entire index visible at the same commit.
+    # Migrate an earlier journal once from the original target snapshots.
+    # Never patch missing rows in an existing index on restart.
     with db:
         db.execute("begin")
-        db.execute("""create table stop_members(
-            seq integer primary key,run text not null references campaigns(run),
-            cause text not null references campaign_receipts(id),seal text not null,
-            unique(run,cause))""")
-        db.execute("create index stop_members_by_cause on stop_members(cause)")
+        if stops:
+            db.execute("""create table stop_members(
+                seq integer primary key,run text not null references campaigns(run),
+                cause text not null references campaign_receipts(id),seal text not null,
+                unique(run,cause))""")
+            db.execute("create index stop_members_by_cause on stop_members(cause)")
+        if targets:
+            db.execute("""create table operator_targets(
+                run text not null references campaigns(run),
+                cause text not null references campaign_receipts(id),seal text not null,
+                primary key(cause,run))""")
+            db.execute("create index operator_targets_by_run on operator_targets(run)")
         for key, body, outcome in db.execute(
             "select id,body,outcome from campaign_receipts order by rowid"
         ):
-            request = _read(body)
-            if request.get("action") == "stop":
-                StopScope.parse(key, request, _read(outcome)).index(db)
+            Operation.parse(key, _read(body), _read(outcome)).index(db, targets, stops)
 
 
 def receipt(db: sqlite3.Connection, key: str, request: dict) -> dict | None:
-    prior = db.execute("select * from campaign_receipts where id=?", (key,)).fetchone()
+    prior = db.execute("select body,outcome from campaign_receipts where id=?", (key,)).fetchone()
     if not prior:
+        # Loss of the original bytes is never permission to reassign an ID.
+        retained(not db.execute("""select 1 from operator_targets where cause=?
+            union all select 1 from stop_members where cause=?
+            union all select 1 from reviews where cause=? limit 1""", (key, key, key)).fetchone())
         return None
+    result = _read(prior["outcome"])
+    operation = Operation.parse(key, _read(prior["body"]), result)
+    operation.verify(db)
+    for decision in result["decisions"]:
+        operation.check_transition(require(db, decision["run"]), decision)
     if prior["body"] != encode(request):
         raise Failure("request_conflict", stage="operator")
-    result = _read(prior["outcome"])
-    if request["action"] == "stop":
-        StopScope.parse(key, request, result).verify(db)
     return result
 
 
 def save(db: sqlite3.Connection, key: str, body: dict, result: dict):
-    db.execute(
+    operation = Operation.parse(key, body, result)
+    saved = db.execute(
         "insert into campaign_receipts values(?,?,?,?)",
         (key, encode(body), encode(result), time.time_ns()),
     )
-    if body["action"] == "stop":
-        StopScope.parse(key, body, result).index(db)
+    retained(saved.rowcount == 1)
+    operation.index(db, True, True)
+    retained(receipt(db, key, body) == result)
 
 
 def stop_groups(db: sqlite3.Connection, file: File) -> dict[str, list[str]]:
-    """Project the committed memberships, independently of delivery progress."""
-    first = next(
-        (
-            key
-            for key, event in zip(file.causes, file.history, strict=True)
-            if event["action"][0] == "stop"
-        ),
-        None,
-    )
-    if first is None:
-        return {}
+    """Verify this run's operator history, then project all its stop requests."""
+    needed = {key for key, event in zip(file.causes, file.history, strict=True)
+              if event["action"][0] not in ("apply", "reconcile")}
     groups: dict[str, list[str]] = {}
     for key, raw, answer in db.execute(
-        """select m.cause,r.body,r.outcome from stop_members m
-           left join campaign_receipts r on r.id=m.cause where m.run=? order by m.seq""",
+        """select t.cause,r.body,r.outcome from operator_targets t
+           left join campaign_receipts r on r.id=t.cause where t.run=? order by r.rowid""",
         (file.run,),
     ):
-        scope = StopScope.parse(key, _read(raw), _read(answer))
-        scope.verify(db)
-        for target in scope.members:
-            groups.setdefault(target, []).append(key)
-    retained(first in groups.get(file.run, ()))
+        result = _read(answer)
+        operation = Operation.parse(key, _read(raw), result)
+        operation.verify(db)
+        operation.check_transition(file, result["decisions"][operation.members.index(file.run)])
+        needed.discard(key)
+        if operation.action == "stop":
+            for target in operation.members:
+                groups.setdefault(target, []).append(key)
+    retained(not needed)
+    stops = {r[0] for r in db.execute("select cause from stop_members where run=?", (file.run,))}
+    retained(stops == set(groups.get(file.run, ())))
     return groups
