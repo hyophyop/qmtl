@@ -142,6 +142,13 @@ def test_institutional_approval_and_revocation_are_separate_checks() -> None:
         independent = request["approver"] not in (None, p["author"])
         in_scope = request["account"] in request["approved_accounts"]
         assert result == ("pass" if independent and in_scope else "block")
+    assert [reason is None for reason in expected["promotion_reason"]] == [
+        result == "pass" for result in expected["promotion_gate"]
+    ]
+    assert expected["diagnostic"]["written"] == 0 and not expected["diagnostic"]["authority"]
+    assert [reason is None for reason in expected["revocation_reason"]] == [
+        result == "pass" for result in expected["revocation_gate"]
+    ]
     assert (r["committed"], r["expires"]) == (3, 6)
     assert [sample["check"] for sample in r["cases"]] == [4, 6, 5, 4, 4, 4]
     for sample, result in zip(r["cases"], expected["revocation_gate"], strict=True):

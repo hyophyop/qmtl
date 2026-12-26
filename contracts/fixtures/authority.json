@@ -28,6 +28,9 @@
   },
   "expected": {
     "promotion_gate": ["block","block","pass","block"],
+    "promotion_reason": ["missing_approval","self_approval",null,"outside_approval"],
+    "revocation_reason":[null,"expired","revoked","revoked","unbounded_revocation","unbounded_revocation"],
+    "diagnostic":{"mode_count":2,"written":0,"trading":false,"authority":false},
     "revocation_gate": ["pass","block","block","block","hold","hold"]
   }
 }
