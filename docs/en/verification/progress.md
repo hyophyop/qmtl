@@ -72,4 +72,6 @@ Both guided pairs gave cut 13, duplicates 12 and 13, 20 spreads and 18 means. Me
 
 Both SDKs were cancelled during and after startup. Reopening one of two async sessions in each SDK preserved the other session and caller's loop. Python submitted to operator services and Rust reconnected to the same result with all five processes retained. The `--control` rehearsal endpoint opens only for an explicit local socket in an owner-only directory. Ordinary Gateway credentials cannot inject faults.
 
+An early Linux branch check failed the assumption that the Rust continuous cut was below 20. History readiness and host load vary. Record the natural cut and elapsed times. A separate trial delays only QuestDB writes after 6 and keeps publication running. Subscribe after at least 8 publications, verify history 1–6 and delivery 5–20, observe 20 published with 6 stored, then restore storage and verify cut 20 for a new reader.
+
 These results cover the sample and installation environment. They do not qualify strategy deadlines, host loss or live authority. M4 checks all four combinations in [#2110](https://github.com/hyophyop/qmtl/issues/2110), external connections, storage and ownership generations.
