@@ -22,6 +22,8 @@ HANDLERS = {"gateway": Gateway, "world": World, "events": Events, "dag": Runs}
 
 
 def request_handler(settings: Settings, owner, kernel: Kernel):
+    drop_response: str | None = None
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             # Never echo request targets, headers or user data.
@@ -34,6 +36,8 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             return values[0]
 
         def _request(self) -> dict:
+            nonlocal drop_response
+            self.discard = False
             if self.path != "/v1" or "Transfer-Encoding" in self.headers:
                 raise Failure("invalid_input", stage="http")
             length = self._one_header("Content-Length")
@@ -45,7 +49,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             if not isinstance(body, dict) or "op" not in body:
                 raise Failure("invalid_input")
             op = identifier(body["op"])
-            admin = op in ("permission", "interrupt", "inspect")
+            admin = op in ("permission", "interrupt", "inspect", "lose_response")
             peer = settings.authenticate(
                 self._one_header("X-Qmtl-Project"), self._one_header("Authorization"), admin
             )
@@ -73,11 +77,26 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                         peer, {"op": "status", "subject": identifier(body.get("subject"))}, False
                     ),
                 }
-            return owner.handle(peer, body, admin)
+            if settings.role == "gateway" and admin and op == "lose_response":
+                drop_response = identifier(body.get("request_id"))
+                return {"armed": True}
+            result = owner.handle(peer, body, admin)
+            if (
+                settings.role == "gateway"
+                and op == "submit"
+                and drop_response is not None
+                and body.get("request_id") == drop_response
+            ):
+                drop_response = None
+                self.discard = True
+            return result
 
         def do_POST(self):
             try:
                 output = encode({"ok": True, "value": self._request()})
+                if self.discard:
+                    self.close_connection = True
+                    return
                 status = 200
             except Failure as error:
                 output = encode(error.response())

@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -7,7 +8,10 @@ import pytest
 
 @pytest.fixture(scope="session")
 def kernel_path():
-    return Path(os.environ["QMTL_KERNEL"])
+    if "QMTL_KERNEL" in os.environ:
+        return Path(os.environ["QMTL_KERNEL"])
+    subprocess.run(["cabal", "build", "exe:qmtl-kernel"], check=True)
+    return Path(subprocess.check_output(["cabal", "list-bin", "exe:qmtl-kernel"], text=True).strip())
 
 
 @pytest.fixture(scope="session")

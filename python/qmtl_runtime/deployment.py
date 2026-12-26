@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 import os
@@ -100,6 +101,7 @@ class Deployment:
         feed: str = "guided",
         addresses: dict[str, Address] | None = None,
         diagnostics: bool = False,
+        cancelled: Callable[[], bool] = lambda: False,
     ):
         self.root = root.resolve()
         self.kernel = kernel.resolve()
@@ -109,6 +111,7 @@ class Deployment:
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
+        self.cancelled = cancelled
         self.children: dict[str, subprocess.Popen] = {}
         self._resources: ExitStack | None = None
         self.project: Project | None = None
@@ -131,7 +134,7 @@ class Deployment:
         return Channel(self.addresses[name], token, project.project)
 
     def operate(self, name: str, command: dict) -> dict:
-        if name != "world" and (name != "events" or not self.diagnostics):
+        if name != "world" and (name not in ("events", "gateway") or not self.diagnostics):
             raise Failure("forbidden", stage="operator")
         return self._channel(name, True).call(command)
 
@@ -150,7 +153,7 @@ class Deployment:
             "keys": {k: project.keys[k] for k in dependencies if k != "questdb"},
             "feed": self.feed,
         }
-        if role == "world" or (role == "events" and self.diagnostics):
+        if role == "world" or (role in ("events", "gateway") and self.diagnostics):
             cfg["operator"] = project.operator
         Settings.parse(cfg)
         return cfg
@@ -190,6 +193,8 @@ class Deployment:
             self.children[role] = child
             until = time.monotonic() + (45 if role == "questdb" else 15)
             while child.poll() is None and time.monotonic() < until:
+                if self.cancelled():
+                    raise Failure("cancelled", stage=role)
                 try:
                     if role == "questdb":
                         Quest(self.addresses[role]).prepare()
@@ -227,6 +232,8 @@ class Deployment:
             self._resources.enter_context(exclusive(self.root / "project.lock"))
             self.project = Project.open(self.root)
             for role in COMPONENTS:
+                if self.cancelled():
+                    raise Failure("cancelled", stage=role)
                 self._resources.callback(self.stop, role)
                 self.start(role)
             return self

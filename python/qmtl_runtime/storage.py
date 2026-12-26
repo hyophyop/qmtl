@@ -23,6 +23,9 @@ def java_command(home: Path, db: Address) -> list[str]:
     if db.scheme != "http" or db.host != "127.0.0.1":
         raise Failure("invalid_configuration", stage="questdb_bind")
     jar = os.environ.get("QMTL_QUESTDB_JAR")
+    module = Path(__file__).parent / "_bin" / "questdb.jar"
+    if not jar and module.is_file():
+        jar = str(module)
     if not jar:
         candidates = [
             Path(prefix) / "opt/questdb/libexec/questdb.jar"

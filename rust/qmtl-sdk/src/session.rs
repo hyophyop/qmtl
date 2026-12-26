@@ -1,0 +1,505 @@
+use crate::Dag;
+use reqwest::{Client, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
+use tokio::runtime::{Builder, Runtime};
+use tokio::task::spawn_blocking;
+
+const LIMIT: u64 = 2 * 1024 * 1024;
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Failure {
+    pub stage: String,
+    pub error: String,
+    pub next: String,
+}
+
+impl Failure {
+    pub fn at(stage: &str, error: &str, remedy: &str) -> Self {
+        Self {
+            stage: stage.into(),
+            error: error.into(),
+            next: remedy.into(),
+        }
+    }
+    pub fn invalid() -> Self {
+        Self::at(
+            "input",
+            "invalid_input",
+            "Check the request fields, identifiers and operation versions.",
+        )
+    }
+    fn settings() -> Self {
+        Self::at(
+            "profile",
+            "invalid_configuration",
+            "Check the private deployment profile.",
+        )
+    }
+    fn broken() -> Self {
+        Self::at(
+            "transport",
+            "invalid_response",
+            "Verify the version of the configured service.",
+        )
+    }
+    fn startup() -> Self {
+        Self::at(
+            "launcher",
+            "startup_failed",
+            "Check the installed qmtl-runtime command and project path.",
+        )
+    }
+    fn network(write: bool) -> Self {
+        if write {
+            Self::at(
+                "gateway",
+                "outcome_unknown",
+                "Look up the original request before retrying the same ID.",
+            )
+        } else {
+            Self::at(
+                "transport",
+                "connection_failed",
+                "Check the configured address and service readiness.",
+            )
+        }
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} / {}. {}", self.stage, self.error, self.next)
+    }
+}
+
+impl std::error::Error for Failure {}
+type Result<T> = std::result::Result<T, Failure>;
+
+fn identifier(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 80
+        && value.as_bytes()[0].is_ascii_alphanumeric()
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+}
+
+#[derive(Clone, Eq, PartialEq, Debug)]
+pub struct Id(String);
+
+impl Id {
+    pub fn parse(value: &str) -> Result<Self> {
+        if !identifier(value) {
+            return Err(Failure::invalid());
+        }
+        Ok(Self(value.to_owned()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Reference<'a> {
+    Request(&'a Id),
+    Run(&'a Id),
+}
+
+impl Reference<'_> {
+    fn wire(self, op: &str) -> Value {
+        match self {
+            Self::Request(id) => json!({"op":op,"request_id":id.as_str()}),
+            Self::Run(id) => json!({"op":op,"run":id.as_str()}),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    PseudoDistributed,
+    Distributed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Feed {
+    Guided,
+    Continuous,
+}
+
+impl Feed {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Guided => "guided",
+            Self::Continuous => "continuous",
+        }
+    }
+}
+
+// No Debug or Serialize implementation for a credential-bearing profile.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    project: String,
+    token: String,
+    gateway: String,
+    mode: Mode,
+}
+
+impl Profile {
+    fn endpoint(&self, expected: Mode) -> Result<Url> {
+        if self.mode != expected {
+            return Err(Failure::at(
+                "profile",
+                "configuration_mismatch",
+                "Use the matching deployment.",
+            ));
+        }
+        if !identifier(&self.project)
+            || !(24..=128).contains(&self.token.len())
+            || !self
+                .token
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        {
+            return Err(Failure::settings());
+        }
+        let mut url = Url::parse(&self.gateway).map_err(|_| Failure::settings())?;
+        let loopback = matches!(url.host_str(), Some("127.0.0.1" | "localhost"));
+        if !matches!(url.scheme(), "https" | "http")
+            || (url.scheme() == "http" && !loopback)
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.path() != "/"
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || url.host_str().is_none()
+            || !self
+                .gateway
+                .trim_end_matches('/')
+                .rsplit_once(':')
+                .is_some_and(|(_, port)| port.parse::<u16>().is_ok_and(|v| v > 0))
+        {
+            return Err(Failure::settings());
+        }
+        url.set_path("/v1");
+        Ok(url)
+    }
+}
+
+fn response(data: &[u8]) -> Result<Value> {
+    if data.len() as u64 > LIMIT {
+        return Err(Failure::broken());
+    }
+    let mut obj: Value = serde_json::from_slice(data).map_err(|_| Failure::broken())?;
+    match obj["ok"].as_bool() {
+        Some(true) if obj["value"].is_object() => Ok(obj["value"].take()),
+        Some(false) => Err(serde_json::from_value(obj).map_err(|_| Failure::broken())?),
+        _ => Err(Failure::broken()),
+    }
+}
+
+struct Owner(Child);
+
+impl Owner {
+    fn open(project: &Path, feed: Feed, control: Option<&Path>) -> Result<(Self, Profile)> {
+        let mut command = Command::new("qmtl-runtime");
+        command
+            .arg("local")
+            .arg("--project")
+            .arg(project)
+            .arg("--feed")
+            .arg(feed.name());
+        if let Some(socket) = control {
+            command.arg("--control").arg(socket);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        let mut owner = Self(
+            command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .map_err(|_| Failure::startup())?,
+        );
+        let pipe = owner.0.stdout.take().ok_or_else(Failure::startup)?;
+        let mut line = Vec::new();
+        BufReader::new(pipe)
+            .take(LIMIT + 1)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| Failure::startup())?;
+        if line.is_empty() {
+            return Err(Failure::startup());
+        }
+        let profile = serde_json::from_value(response(&line)?).map_err(|_| Failure::settings())?;
+        Ok((owner, profile))
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        // EOF tells only this supervisor to release its own children.
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum State {
+    Complete,
+    Publishing,
+    Following,
+    Held(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub request: Id,
+    pub run: Id,
+    pub state: State,
+    data: Value,
+}
+
+impl Run {
+    fn parse(data: Value, reference: Reference<'_>, project: &str) -> Result<Self> {
+        let receipt = &data["receipt"];
+        let progress = &data["progress"];
+        let request = Id::parse(receipt["request_id"].as_str().ok_or_else(Failure::broken)?)?;
+        let run = Id::parse(receipt["run"].as_str().ok_or_else(Failure::broken)?)?;
+        let matches = match reference {
+            Reference::Request(x) => &request == x,
+            Reference::Run(x) => &run == x,
+        };
+        if !matches
+            || receipt["project"] != project
+            || receipt["accepted"] != true
+            || receipt["world"] != "research"
+            || data["grant"]["trade"] != false
+        {
+            return Err(Failure::broken());
+        }
+        let state = match (progress["complete"].as_bool(), progress["state"].as_str()) {
+            (Some(true), Some("complete" | "history_ready")) => State::Complete,
+            (Some(false), Some("history_ready")) => State::Publishing,
+            (Some(false), Some("following")) => State::Following,
+            (Some(false), Some(reason)) if identifier(reason) && reason != "complete" => {
+                State::Held(reason.into())
+            }
+            _ => return Err(Failure::broken()),
+        };
+        Ok(Self {
+            request,
+            run,
+            state,
+            data,
+        })
+    }
+    pub fn value(&self) -> &Value {
+        &self.data
+    }
+    pub fn into_value(self) -> Value {
+        self.data
+    }
+}
+
+/// Reuses the caller's Tokio runtime. No implicit address, mode or credentials.
+pub struct AsyncSession {
+    target: Profile,
+    url: Url,
+    client: Client,
+    owner: Option<Owner>,
+}
+
+impl AsyncSession {
+    async fn open(target: Profile, mode: Mode, owner: Option<Owner>) -> Result<Self> {
+        let url = target.endpoint(mode)?;
+        let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(8))
+            .no_proxy()
+            .build()
+            .map_err(|_| Failure::settings())?;
+        let session = Self {
+            target,
+            url,
+            client,
+            owner,
+        };
+        let peer = session.message(&json!({"op":"health"})).await?;
+        if peer["project"] != session.target.project
+            || peer["service"] != "gateway"
+            || peer["mode"] != json!(mode)
+            || peer["kernel"] != true
+        {
+            return Err(Failure::at(
+                "gateway",
+                "configuration_mismatch",
+                "Verify the deployment and project.",
+            ));
+        }
+        Ok(session)
+    }
+    pub async fn local(project: impl AsRef<Path>, feed: Feed) -> Result<Self> {
+        Self::local_configured(project, feed, None).await
+    }
+    pub async fn local_configured(
+        project: impl AsRef<Path>,
+        feed: Feed,
+        control: Option<std::path::PathBuf>,
+    ) -> Result<Self> {
+        let root = project.as_ref().to_owned();
+        let (owner, target) = spawn_blocking(move || Owner::open(&root, feed, control.as_deref()))
+            .await
+            .map_err(|_| Failure::startup())??;
+        Self::open(target, Mode::PseudoDistributed, Some(owner)).await
+    }
+    pub async fn connect(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let metadata = path.symlink_metadata().map_err(|_| Failure::settings())?;
+        if !metadata.is_file() || metadata.len() > LIMIT {
+            return Err(Failure::settings());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o077 != 0 {
+                return Err(Failure::settings());
+            }
+        }
+        let bytes = std::fs::read(path).map_err(|_| Failure::settings())?;
+        let target = serde_json::from_slice(&bytes).map_err(|_| Failure::settings())?;
+        Self::open(target, Mode::Distributed, None).await
+    }
+    pub fn mode(&self) -> Mode {
+        self.target.mode
+    }
+    pub fn project(&self) -> &str {
+        &self.target.project
+    }
+    pub async fn message(&self, body: &Value) -> Result<Value> {
+        let write = matches!(body["op"].as_str(), Some("submit" | "resume"));
+        let mut resp = self
+            .client
+            .post(self.url.clone())
+            .header("X-Qmtl-Project", &self.target.project)
+            .bearer_auth(&self.target.token)
+            .json(body)
+            .send()
+            .await
+            .map_err(|_| Failure::network(write))?;
+        let status = resp.status();
+        let mut raw = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|_| Failure::network(write))? {
+            if (raw.len() + chunk.len()) as u64 > LIMIT {
+                return Err(Failure::broken());
+            }
+            raw.extend_from_slice(&chunk);
+        }
+        let value = response(&raw)?;
+        if !status.is_success() {
+            return Err(Failure::broken());
+        }
+        Ok(value)
+    }
+    pub async fn ready(&self) -> Result<Value> {
+        self.message(&json!({"op":"ready"})).await
+    }
+    pub async fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
+        self.submit_wire(id, &dag.wire(), "research").await
+    }
+    pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        let value = self
+            .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
+            .await?;
+        Run::parse(value, Reference::Request(id), self.project())
+    }
+    pub async fn lookup(&self, by: Reference<'_>) -> Result<Run> {
+        Run::parse(self.message(&by.wire("lookup")).await?, by, self.project())
+    }
+    pub async fn resume(&self, by: Reference<'_>) -> Result<Run> {
+        Run::parse(self.message(&by.wire("resume")).await?, by, self.project())
+    }
+    pub async fn wait(&self, id: &Id, timeout: Duration) -> Result<Run> {
+        let start = tokio::time::Instant::now();
+        loop {
+            let state = self.lookup(Reference::Request(id)).await?;
+            let pending = matches!(&state.state, State::Following | State::Publishing)
+                || matches!(&state.state,State::Held(reason) if matches!(reason.as_str(),"waiting_history"|"waiting_input"));
+            if !pending || start.elapsed() >= timeout {
+                return Ok(state);
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    }
+    pub async fn close(mut self) -> Result<()> {
+        if let Some(owner) = self.owner.take() {
+            spawn_blocking(move || drop(owner))
+                .await
+                .map_err(|_| Failure::startup())?;
+        }
+        Ok(())
+    }
+}
+
+pub struct Session {
+    client: AsyncSession,
+    runtime: Runtime,
+}
+
+impl Session {
+    fn runtime() -> Result<Runtime> {
+        if tokio::runtime::Handle::try_current().is_ok() {
+            return Err(Failure::at(
+                "session",
+                "async_required",
+                "Use AsyncSession inside a Tokio runtime.",
+            ));
+        }
+        Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| Failure::startup())
+    }
+    pub fn local(root: impl AsRef<Path>, feed: Feed) -> Result<Self> {
+        let runtime = Self::runtime()?;
+        let client = runtime.block_on(AsyncSession::local(root, feed))?;
+        Ok(Self { client, runtime })
+    }
+    pub fn connect(profile: impl AsRef<Path>) -> Result<Self> {
+        let runtime = Self::runtime()?;
+        let client = runtime.block_on(AsyncSession::connect(profile))?;
+        Ok(Self { client, runtime })
+    }
+    pub fn mode(&self) -> Mode {
+        self.client.mode()
+    }
+    pub fn project(&self) -> &str {
+        self.client.project()
+    }
+    pub fn ready(&self) -> Result<Value> {
+        self.runtime.block_on(self.client.ready())
+    }
+    pub fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
+        self.runtime.block_on(self.client.submit(id, dag))
+    }
+    pub fn lookup(&self, by: Reference<'_>) -> Result<Run> {
+        self.runtime.block_on(self.client.lookup(by))
+    }
+    pub fn resume(&self, by: Reference<'_>) -> Result<Run> {
+        self.runtime.block_on(self.client.resume(by))
+    }
+    pub fn wait(&self, id: &Id, timeout: Duration) -> Result<Run> {
+        self.runtime.block_on(self.client.wait(id, timeout))
+    }
+    pub fn close(self) -> Result<()> {
+        self.runtime.block_on(self.client.close())
+    }
+}
