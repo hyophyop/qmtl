@@ -958,3 +958,29 @@ def test_only_a_matching_receipt_can_start_a_run():
     assert want["new_execution_counts"] == want["new_receipt_counts"] == counts
     assert want["first_spreads"] == observed["spread_ticks"][:3]
     assert want["third_numerator"] == sum(want["first_spreads"]) == observed["mean_numerators"][2]
+
+
+
+def test_service_readiness_includes_waiting_for_the_complete_response():
+    data, want = case("startup")
+    observations = data["observations"]
+    limits = data["limits_ms"]
+    expected = []
+    for target, elapsed, state, cancelled in observations:
+        if cancelled:
+            expected.append("cancelled")
+        elif state == "exited":
+            expected.append("startup_exited")
+        elif elapsed >= limits[target]:
+            expected.append("startup_timeout")
+        else:
+            expected.append(state)
+    assert expected == want["decisions"]
+    start = data["first_probe_ms"]
+    assert start < min(data["reply_ms"]) < limits["questdb"]
+    remaining = limits["questdb"] - start
+    assert want["after_reply"] == [
+        "ready" if end - start < remaining else "startup_timeout" for end in data["reply_ms"]
+    ]
+    assert want["before_start"] == ["address_in_use", "startup_failed"]
+    assert all(count == 0 for count in want["restart"].values())

@@ -52,6 +52,10 @@ Complete cleanup of any owner already started even on repeated cancellation or d
 
 Connect unattended to explicit targets. Report process liveness separately from dependency readiness for each action. If local startup fails or the user cancels, release only temporary resources acquired by that attempt in reverse dependency order. Preserve resumable data. When concurrent starts cannot be isolated, identify the conflicting resource, failing stage and recovery steps without revealing secrets.
 
+Measure [startup](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/startup.json) with a monotonic clock after spawning each service. This configuration allows 45 seconds for QuestDB and 15 seconds for each other service. A local SDK waits up to 120 seconds for the owner's first response. Check before waiting and after receiving a complete reply. Apply cancellation first, then `startup_exited` if the service child has ended and `startup_timeout` if no time remains. Advance only with readiness evidence before the deadline. Cleanup time is separate.
+
+Report `address_in_use` for a port already in use and `startup_failed` for a process that cannot start. The stage names the affected service or the `launcher` waiting for the owner. Give the cause and next action. Never automatically redirect a failed attempt to another address or store. Reopen the same path using existing receipts.
+
 Storage and delivery paths identify owners, versions, retention scope and recovery positions. Write acceptance, durable storage, contiguous reads, delivery and application each require their own evidence. [Recovery trials](../verification/replay.md) distinguish a production configuration on one host from handoff across hosts.
 
 ## How an event reaches the next decision
