@@ -22,6 +22,31 @@ One market delivered 200 B1 quotes at 50ms spacing. Times in μs include the fir
 - Injecting a 65ms decision stall, an 80ms send stall and both on the same event gave respective maxima of 68.132, 81.211 and 149.740ms. A 150ms logging stall led to 151.578ms. For 2,000 recording inputs at 1ms intervals, new orders, amendments and cancellations missed 11, 10 and 10 of 500 each. A separate 500 limit refusals missed 17. The 499 intervals from cancellation through confirmation to a new order triggered by an independent quote are separate. Atomic replacement, post-fill hedge and reservation conflict latency on this basis remain unmeasured.
 - The `explicit` control forces selected values at stage boundaries. Default runs retain normal evaluation. Allocation uses worker counters. Copy metrics cover GC copies and input/output sizes. The memory estimate integrates the last reported RTS heap in use. Total copies and process residency are unmeasured. Logging and instrumentation ran during the trial. `flush` synchronizes the observation log before writes. Socket latency excludes [recovery record creation](progress.md), external effect, reply and fill.
 
+## Account actions with recovery records
+
+The [raw clocks and reports](https://github.com/hyophyop/qmtl/tree/next/verification/m5-actions) cover a separate serial trial on the same host. Four synthetic paths at `6b50afc6` ran 128 times each with file and local socket sinks. Each event in Python 3.11 checked the entire committed prefix against Haskell replay. The account transition, consumption and command committed to SQLite WAL before any write to the sink. Settings were `synchronous=FULL` and `fullfsync=on`. Values are ms from receipt to last required byte or final decision. The replacement budget was 8ms. Others used 5ms.
+
+| Action | Count per sink | File p50 / p99 | Misses | Socket p50 / p99 | Misses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 2,560 | 18.825 / 112.589 | 2,557 | 18.559 / 116.092 | 2,558 |
+| Required | 1,408 | 22.649 / 123.283 | 1,408 | 22.130 / 139.238 | 1,408 |
+| New | 512 | 22.712 / 83.878 | 512 | 22.650 / 104.442 | 512 |
+| None | 512 | 7.833 / 46.416 | 509 | 7.704 / 53.429 | 510 |
+| Cancel | 256 | 9.204 / 49.825 | 256 | 9.058 / 30.249 | 256 |
+| Amend | 256 | 17.263 / 82.040 | 256 | 16.939 / 97.007 | 256 |
+| Replace | 256 | 62.672 / 167.441 | 256 | 63.897 / 182.669 | 256 |
+| After final | 128 | 86.171 / 175.835 | 128 | 80.857 / 182.669 | 128 |
+| Overlap | 128 | 37.196 / 88.941 | 128 | 38.040 / 150.307 | 128 |
+| Hedge | 128 | 28.672 / 107.661 | 128 | 28.803 / 139.933 | 128 |
+| Reject | 640 | 18.325 / 89.652 | 640 | 17.899 / 87.420 | 640 |
+| Conflict | 512 | 8.119 / 44.938 | 512 | 7.903 / 45.134 | 512 |
+
+New, amend and replace start at their respective quotes. A standalone cancel starts at its request. A hedge starts at the X fill and ends on the Y order. Replacement includes both cancel and new. Limit six prevents reserving the new leg before final cancellation. Limit nine covers simultaneous obligations of nine. The conflict interval is nested in refusal after retry. A separate 128 revocations blocked an issue after the Y reservation. Per sink there were 1,408 required decisions and 1,664 commands, with zero missing or incomplete commands and zero additional effects on retry. All required decisions missed their deadlines. Samples below 10,000 have no p99.9.
+
+At `1970727a` an additional [predeclared comparison](replay.md) interleaved the default and `process_wal` with the same inputs and kernel. Socket misses over 704 required decisions changed from 704 to 373, p50 from 23.491 to 5.533ms, p99 from 168.459 to 147.274ms. File misses went from 704 to 373. Both socket conditions missed all 64 replacements after final cancellation. Three sender kill points produced no resends under either setting. The process-only option excludes system crashes, power and host loss. Each journal is bound to its setting and the default is retained.
+
+Both trials use synthetic venue ordering for effectiveness, responses and fills. Instrumentation, records and language crossings are included. These serial tests are distinct from scheduled arrivals. Atomic exchange replacement remains untested.
+
 ## Recorded arrivals at original spacing
 
 Replay used separate files for the same 10 seconds on 2026-12-01 UTC in the [channel study](replay.md). B started at its inventory ceiling and sent nothing. File order and collector intervals in μs were retained. Decision time uses ms while preserving order and sizes within each ms. Exchange sequences and actual application order across venues are unknown. Here 5ms is a comparison threshold.
@@ -66,6 +91,10 @@ uv run --locked python -m scripts.latency_report verification/m5-latency/synthet
 uv run --locked python -m scripts.latency_report verification/m5-latency/market-placement
 uv run --locked python -m scripts.latency_report verification/m5-latency/reverse
 out=$(mktemp -d)
+uv run --locked python -m scripts.action_report verification/m5-actions/raw.json.gz
+uv run --locked python -m scripts.action_report verification/m5-actions/paired.json.gz
+uv run --locked python -m scripts.action_trial "$out/actions.json.gz"
+uv run --locked python -m scripts.action_trial --paired "$out/paired.json.gz"
 uv run --locked python -m scripts.market_observations "$out/market" --fetch --capture 12 1796119551752000 1796119561752000 peak
 uv run --locked python -m scripts.latency_run "$out/first" --capture "$out/market"
 uv run --locked python -m scripts.latency_run "$out/reverse" --groups normal placement --reverse

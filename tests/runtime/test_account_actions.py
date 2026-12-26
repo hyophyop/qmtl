@@ -59,3 +59,22 @@ def test_compare_only_ordered_pairs(kernel_path):
     archive["samples"][1][0] = "full"
     with pytest.raises(ValueError, match="unpaired trial"):
         comparison(archive)
+
+
+def test_paired_seal_reuses_input_and_commands():
+    folder = Path("verification/m5-actions")
+    raw = folder / "paired.json.gz"
+    sealed = json.loads((folder / "paired.json").read_bytes())
+    assert digest(raw.read_bytes()) == sealed["sha256"]
+    meta = read(raw)
+    assert meta["comparison_cycles"] == DATA["comparison_cycles"]
+    original = read(folder / "raw.json.gz")
+    for k in ("cases", "clock", "budgets", "kernel", "platform"):
+        assert meta[k] == original[k]
+    assert comparison(meta) == sealed["results"]
+    for by_sink in sealed["results"].values():
+        for results in by_sink.values():
+            assert 2 * results["commands"] == EXPECTED["all_commands_per_sink"]
+            p = results["populations"]["required"]
+            assert p["denominator"] == p["n"] == 11 * meta["runs"]
+            assert p["unissued"] == p["pending"] == 0
