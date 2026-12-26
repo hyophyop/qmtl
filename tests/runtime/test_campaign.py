@@ -402,3 +402,31 @@ def test_second_commit_cannot_overallocate_and_stop_does_not_return_obligations(
         account = validate(call(query(b, "resume")))["account"]
         assert account["summary"] == WANT["normal"]
         assert account["allocation"]["by_slot"] == {"A": 2, "B": 6}
+
+
+def test_account_stop_survives_damage_outside_its_scope(tmp_path, kernel_path):
+    sample = DATA["scoped_damage"]
+    expected = WANT["scoped_stop"]
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        pause(owner, "first_record")
+        runs = {}
+        damaged = []
+        for slot, account, seal in sample["runs"]:
+            body = submission("run_" + slot, slot)
+            body["dag"]["account"] = account
+            run = call(query(permit(owner, call(body)), "resume"))
+            assert run["progress"]["allowed"] and not run["progress"]["complete"]
+            runs[slot] = run
+            if seal == "damaged":
+                damaged.append(run["receipt"]["run"])
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db, db:
+            db.executemany("update campaigns set seal='bad' where run=?", [(key,) for key in damaged])
+        result = act(owner, review(runs["A"], "stop", "scope_stop", scope="account"))
+        assert sorted(d["slot"] for d in result["decisions"]) == expected["committed"]
+        assert set(result["balances"]) == {sample["target"]}
+        for slot in expected["committed"]:
+            after = call(query(runs[slot], "resume"))["progress"]
+            assert not after["allowed"] and after["orders"] == runs[slot]["progress"]["orders"]
+        broken = call(query(runs["C"], "resume"))["progress"]
+        assert broken["state"] == expected["damaged"] and not broken["allowed"]

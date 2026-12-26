@@ -143,3 +143,26 @@ def test_operator_tool_reads_only_private_instructions(tmp_path, kernel_path, mo
             assert latest["unique"] == 15 and not latest["trade"]
             path.chmod(0o666)
             assert invoke(inspect_statement(), False)["error"] == "invalid_configuration"
+
+
+@pytest.mark.parametrize("name", ["held_fee", "reversal"])
+def test_import_repairs_preserve_obligations_across_restart(tmp_path, kernel_path, name):
+    source, expected = case("world_book")
+    batch = next(statement_requests())
+    batch["input"].update(source["repairs"][name])
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+
+        def run(req):
+            return owner.operate("world", req)
+
+        receipt = run(batch)
+        initial = run(inspect_statement())
+        ledger = initial["ledger"]
+        for key, value in expected["repairs"][name].items():
+            assert ledger[key] == value
+        assert ledger["differences"][-1]["delta"] == [0] * 5
+        assert not ledger["reconciled"] and not ledger["can_reserve"]
+        owner.stop("world", crash=True)
+        owner.start("world")
+        assert run(batch) == receipt
+        assert run(inspect_statement()) == initial

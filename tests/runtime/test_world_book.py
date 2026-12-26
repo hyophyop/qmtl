@@ -229,3 +229,54 @@ def test_missing_custody_of_one_position_is_not_charged_to_another_slot(kernel_p
         for assignment in ([], [["A", 2, False]], [["B", 4, False]], [["A", 5, False], ["A", 5, True]]):
             with pytest.raises(Failure, match="outside_approval"):
                 assess(assignment)
+
+
+def test_reversal_preserves_prior_settlement_and_reopens_only_reversed_lots(book):
+    data, expected = case("world_book")
+    sample = data["repairs"]["reversal"]
+    events = sample["events"]
+    fix = events[-2]
+    prior = events[:4]
+
+    def imported(rows):
+        return book(rows, cash=sample["cash"], domain="statement")["ledger"]
+
+    for key, value in expected["repairs"]["reversal"].items():
+        assert imported(events)[key] == value
+    assert imported(events + [fix]) == imported(events)
+    assert imported(events)["valuation"] == events[3][-1]
+    for bad in [fix[:-1] + [1], fix[:-2] + [-1, 0], ["fill", "H", "O", 0, 1000, 0]]:
+        with pytest.raises(Failure, match="invalid_fill"):
+            imported(prior + [bad])
+    with pytest.raises(Failure, match="unknown_fill"):
+        imported(events + [["settle", "S", "G"]])
+    with pytest.raises(Failure, match="correction_requires_reconciliation"):
+        imported(events + [["correct", "J2", *fix[2:]]])
+    # Only the earlier purchase can settle. The original order still has two open lots.
+    result = imported(
+        events
+        + [
+            ["settle", "S", "F"],
+            ["cancel", "C", "O", 1],
+            ["statement", "R", "exchange", 2025, 1, 10, 0, 0],
+        ]
+    )
+    assert result["reconciled"] and result["book"] == [2025, 1, 0, 0, 0, 0, 10, 0]
+    assert result["nav"] == 3035
+    external = [["external", "E", "buy", 3, 1000], ["external_fill", "G", "E", 2, 990, 20], fix]
+    assert imported(external)["outstanding"] == {"E": 3}
+    assert imported(external)["book"] == [3030, 0, 3, 0, 0, 0, 0, 0]
+
+
+def test_imported_fee_discloses_deficit_until_resolved(book):
+    source, expected = case("world_book")
+    sample = source["repairs"]["held_fee"]
+    ledger = book(domain="statement", **sample)["ledger"]
+    assert ledger["cash_available"] == expected["repairs"]["held_fee"]["cash_available"]
+    assert not ledger["can_reserve"] and not ledger["reconciled"]
+    with pytest.raises(Failure, match="insufficient_cash"):
+        book([["reserve", "E", "buy", [["A", 1]], 1000, 0], ["fee", "K", 10]], cash=1000)
+    over = [["fee", "K", 1001], ["statement", "R", "exchange", -1, 0, 1001, 0, 0]]
+    assert not book(over, domain="statement", cash=1000)["ledger"]["reconciled"]
+    funded = over + [["transfer", "D", 11], ["statement", "E", "exchange", 10, 0, 1001, 0, 0]]
+    assert book(funded, domain="statement", cash=1000)["ledger"]["reconciled"]

@@ -112,10 +112,13 @@ class CampaignAuthority:
     def _targets(self, file: store.File, scope: str) -> list[store.File]:
         if scope == "strategy":
             return [file]
-        files = [
-            store.require(self.db, r[0])
-            for r in self.db.execute("select run from campaigns order by run")
-        ]
+        # A broken seal outside the requested account must not veto its stop.
+        rows = (
+            self.db.execute("select run from campaigns where account=? order by run", (file.account,))
+            if scope == "account"
+            else self.db.execute("select run from campaigns order by run")
+        )
+        files = (store.require(self.db, r[0]) for r in rows)
         return [other for other in files if select(scope, file, other)]
 
     def operate(self, actor: str, request: dict) -> dict:

@@ -115,7 +115,7 @@ charges b limits = do
   where s=economy b
 
 ready :: Book -> Bool
-ready b = permitted b && (domain b==Recording || matched b)
+ready b = permitted b && cashAvailable b>=0 && (domain b==Recording || matched b)
 
 -- Imported books rebuild *past* reservations before the first external
 -- statement. They have no grant to originate new orders. Statements can
@@ -263,7 +263,9 @@ step b event = case event of
     unless (filled==cumulative) (Left "unreconciled")
     update s {orders=M.delete ident (orders s)}
   Common _ amount -> do
-    when (toInteger amount>cashAvailable b) (Left "insufficient_cash")
+    -- Actual expenses are facts, even when they consume reserved funds.
+    -- The deficit remains visible and prevents confirmation until resolved.
+    when (domain b==Recording && toInteger amount>cashAvailable b) (Left "insufficient_cash")
     let common=expense amount (M.findWithDefault flat "common" (positions s))
     update s {cash=cash s-toInteger amount,positions=M.insert "common" common (positions s)}
   Mark _ price -> do
@@ -279,8 +281,14 @@ step b event = case event of
     unless (validName who && validName reason) (Left "invalid_scope")
     case basis b of
       Just (Basis previous ident target external) | original==ident -> do
-        next <- execute (b {economy=previous {bid=bid s}}) external original target size price cost
-        pure next {matched=False}
+        let before=previous {bid=bid s}
+        if size==0
+          then do
+            -- A reversal restores this fill's basis, including earlier fills.
+            -- It no longer has a payable or a basis for further correction.
+            unless (cost==0 && price>=0) (Left "invalid_fill")
+            update before
+          else execute (b {economy=before}) external original target size price cost
       _ -> Left "correction_requires_reconciliation"
   where
     s=economy b
