@@ -206,7 +206,10 @@ difference (Snapshot a b c d e) (Snapshot u v w x y) = Snapshot (a-u) (b-v) (c-w
 step :: Book -> Event -> Either Text Book
 step b event = case event of
   Transfer _ change -> do
-    when (change==0 || cashAvailable b+change<0) (Left "insufficient_cash")
+    -- A reported transfer is already effective. Only simulated outflows
+    -- require permission to spend free funds. Neither changes profit.
+    let overdraft=domain b==Recording && change<0 && negate change>cashAvailable b
+    when (change==0 || overdraft) (Left "insufficient_cash")
     update s { cash=cash s+change, transferred=transferred s+change }
   Reserve ident side requested price unit -> do
     unless (permitted b) (Left "unreconciled")

@@ -280,3 +280,37 @@ def test_imported_fee_discloses_deficit_until_resolved(book):
     assert not book(over, domain="statement", cash=1000)["ledger"]["reconciled"]
     funded = over + [["transfer", "D", 11], ["statement", "E", "exchange", 10, 0, 1001, 0, 0]]
     assert book(funded, domain="statement", cash=1000)["ledger"]["reconciled"]
+
+
+def test_imported_flows_cross_zero_without_changing_profit_or_forgiving_holds(book):
+    source, expected = case("world_book")
+    for name in ("partial_funding", "withdrawal"):
+        sample = source["repairs"][name]
+        recorded = book(domain="statement", **sample)["ledger"]
+        for key, value in expected["repairs"][name].items():
+            assert recorded[key] == value
+        assert not recorded["can_reserve"] and not recorded["reconciled"]
+        assert recorded["world"][-1] == -recorded["book"][6]
+    locked = [["reserve", "H", "buy", [["A", 1]], 1000, 0], ["transfer", "W", -1]]
+    with pytest.raises(Failure, match="insufficient_cash"):
+        book(locked, cash=1000)
+    assert book(locked, domain="statement", cash=1000)["ledger"]["cash_available"] == -1
+    for domain in ("recording", "statement"):
+        with pytest.raises(Failure, match="insufficient_cash"):
+            book([["transfer", "Z", 0]], domain=domain)
+
+    steps = [
+        ["fee", "K", 1010],
+        ["transfer", "D", 5],
+        ["statement", "T", "exchange", -5, 0, 1010, 0, 0],
+    ]
+    partial = book(steps, domain="statement", cash=1000)["ledger"]
+    assert not partial["reconciled"] and partial["cash_available"] == -5
+    paid = steps + [["transfer", "D", 5], ["transfer", "D2", 5]]
+    assert not book(paid, domain="statement", cash=1000)["ledger"]["reconciled"]
+    final = book(
+        paid + [["statement", "T2", "exchange", 0, 0, 1010, 0, 0]], domain="statement", cash=1000
+    )["ledger"]
+    assert final["reconciled"] and final["cash_available"] == 0
+    assert final["nav"] == 0 and final["world"][-1] == -1010
+    assert final["book"][7] == 10

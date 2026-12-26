@@ -145,7 +145,7 @@ def test_operator_tool_reads_only_private_instructions(tmp_path, kernel_path, mo
             assert invoke(inspect_statement(), False)["error"] == "invalid_configuration"
 
 
-@pytest.mark.parametrize("name", ["held_fee", "reversal"])
+@pytest.mark.parametrize("name", ["held_fee", "reversal", "partial_funding", "withdrawal"])
 def test_import_repairs_preserve_obligations_across_restart(tmp_path, kernel_path, name):
     source, expected = case("world_book")
     batch = next(statement_requests())
@@ -155,6 +155,17 @@ def test_import_repairs_preserve_obligations_across_restart(tmp_path, kernel_pat
         def run(req):
             return owner.operate("world", req)
 
+        if name == "partial_funding":
+            # The deposit is new information after the first negative cut.
+            prior = {**batch, "input": {**batch["input"], **source["repairs"]["held_fee"]}}
+            run(prior)
+            assert run(inspect_statement())["ledger"]["cash_available"] == -10
+            batch = {
+                **batch,
+                "id": "partial",
+                "revision": 1,
+                "input": {**batch["input"], "events": batch["input"]["events"][3:]},
+            }
         receipt = run(batch)
         initial = run(inspect_statement())
         ledger = initial["ledger"]
