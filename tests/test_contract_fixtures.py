@@ -473,3 +473,17 @@ def test_account_action_orders_and_coexistence() -> None:
     assert full == want["all_commands_per_sink"]
     assert full - count*len(want["withdrawn"]["commands"]) == want["ordinary_commands_per_sink"]
     assert count == want["justified_hedge_blocks_per_sink"]
+
+
+def test_handoff_never_extends_prior_recording_authority() -> None:
+    data, want = case("recording_service")
+    change = data["relocation"]
+    outcomes = want["after_relocation"]
+    assert change["source_owner"] != change["target_owner"]
+    assert outcomes["commands"] == want["commands_at_stop"]
+    assert all(want["same_owner_retry"]) and not any(outcomes["allowed"])
+    for phase, state, qty in zip(data["stops"], outcomes["state"], outcomes["retained_at_withdrawal"], strict=True):
+        assert state == ("complete" if phase == "reconciled" else "authority_changed")
+        assert qty == int(phase == "first_record")
+    assert outcomes["additional_on_resume"] == 0 and outcomes["new_commands"] == 1
+    assert not outcomes["trade"]

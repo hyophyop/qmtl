@@ -69,6 +69,8 @@ Use the same strategy after successful evaluation and simulation. Missing approv
 
 Distinguish a strategy or world stop from an account-wide stop. Show enforcement times per target, unresponsive executors, outstanding orders, cancellations, remaining obligations, assigned operators and evidence for resumption. Acceptance of a stop request does not establish resolution. Operations requiring [parent limits and external reconciliation](../architecture/portfolio.md) need an environment with corresponding evidence.
 
+In the [recording handoff example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_service.json) simulation belongs to the owner generation at acceptance and world commitment. The same owner can resume after restart only with matching records and current permission. Restoring a backup to a new owner retains receipts, commands and pending reservations for inspection. Incomplete simulations of the old owner are held with `authority_changed`. Preserve completed records and clear current permission. Withdrawal and reconciliation remain available. A new simulation requires a new request and checks of current authority. No stage grants live trading rights.
+
 ## Read-only result examples
 
 These examples are hypothetical. Suppose B1 requires low latency and receives quotes every 50ms. The 50ms describes arrival spacing. Specify a deadline and acceptable miss rate separately.

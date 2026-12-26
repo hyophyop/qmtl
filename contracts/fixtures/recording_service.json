@@ -7,6 +7,7 @@
     "stops": ["accepted","committed","propagated","first_record","reconciled"],
     "withdrawal": {"request_id":"halt","delayed_version":1,"version":2},
     "invalid": [["artifact","other"],["schema",0],["latency","required"],["world","research"],["kind","order"]],
+    "relocation":{"source_owner":"a","target_owner":"b","try":["lookup","resume","resubmit","withdraw","new_request"]},
     "mixed_fill": {"target":8, "columns":["inventory_version","inventory","leaves_version","remaining"],
       "cuts":[[1,3,1,2],[1,3,2,1],[2,4,1,2],[2,4,2,1]]}
   },
@@ -17,6 +18,10 @@
     "commands_after_retry": [1,1,1,1,1],
     "withdrawal": {"stage":"reconciled","allowed":false,"version":2,"extra_commands":0},
     "invalid": ["artifact_mismatch","unsupported_state_version","unqualified","forbidden","forbidden"],
+    "same_owner_retry":[1,1,1,1,1],
+    "after_relocation":{"state":["authority_changed","authority_changed","authority_changed","authority_changed","complete"],
+      "commands":[0,0,0,1,1],"allowed":[false,false,false,false,false],"retained_at_withdrawal":[0,0,0,1,0],
+      "new_commands":1,"additional_on_resume":0,"trade":false},
     "additional": [3,"mixed_fill","mixed_fill",3],
     "trading": false
   }
