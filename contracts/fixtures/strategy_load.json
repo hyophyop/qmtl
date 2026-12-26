@@ -1,0 +1,22 @@
+{
+  "concepts": ["PLAN-COMPUTE-PLACEMENT", "TIME-OBSERVATION", "EXEC-RESERVATION", "CAP-EXECUTION-ADAPTERS"],
+  "input": {
+    "workload": "strategy/B1", "normal": {"period_us": 50000, "length": 200, "markets": 1},
+    "control": {"period_us": 1000000, "length": 20},
+    "burst": {"simultaneous": 80, "subsequent_normal": 60, "capacity": 64},
+    "stalls_us": {"slow_strategy": 65000, "dispatch": 80000, "consumer": 150000},
+    "internal_us": {"none": 5000, "new": 5000, "cancel": 5000, "amend": 5000, "replace": 8000, "hedge": 5000, "conflict": 5000, "reject": 5000},
+    "queue_wait_us": 5000, "recovery_us": 1000000, "max_miss_fraction": 0,
+    "min_p999": 10000,
+    "tail": {"count":100000, "ordinary_us":10, "required":500, "dispatch_us":80000, "dropped":3, "incomplete":2, "revoked":10},
+    "placement": {"windows":[4,16,64],"lower_fraction":[1,4],"units":"us","switch_cost":40,"samples":[120,125,0,124,140,150,131,142,124,112,135,128,141,145,119,130]}
+  },
+  "expected": {
+    "normal_quotes": 200, "control_quotes": 20, "burst_quotes": 140,
+    "loss": 0, "duplicate_effects": 0, "tail_p99_us": 10,
+    "required_p99_us": 80000, "late":500,
+    "missing_variant": {"denominator":500,"complete":495,"not_dispatched":3,"not_completed":2},
+    "blocked_variant": {"denominator":490,"blocked":10},
+    "min_savings_us":0, "lower_quartile_us":120
+  }
+}

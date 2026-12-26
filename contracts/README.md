@@ -46,3 +46,9 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 ## 저장과 생산권 인계
 
 [인계 사례](fixtures/storage_handoff.json)는 [원천별 증거와 인계 시험](../docs/ko/verification/services.md)의 독립 기대값이다. `writes`는 첫 실행의 호가 13개를 기록한 뒤 순서대로 적용한다. `append` 인자는 세대, 원천 번호, 원본 매도호가에 더할 틱 수다. `transfer`는 현재 세대를 지정한다. `recover`는 별도 실행이다. 시각 쌍은 같은 호스트에서 앞의 확인이 뒤보다 늦지 않아야 함을 뜻한다. 개별 행의 조회와 실시간 전달 사이에는 일괄 순서를 가정하지 않는다.
+
+## 전략과 부하
+
+[전략 표본](fixtures/strategy.json)의 정의·트리거와 등록 연산은 [SDK 계약](../docs/ko/architecture/sdk.md)을 따른다. `minimum_5.intents`의 처음 네 결과는 Q41, F8, 중복 F8, Q42다. `orders`는 `updates`의 0부터 시작하는 행 번호다. 각 변형은 같은 B1 선언에서 하나씩 바꾼다. `tie`는 유효기간 100ms인 Q41 한 건에 대한 별도 동시각 사례다. `signal_ticks`는 재고 1과 같은 호가에서 각각 독립적으로 확인한다.
+
+[합성 부하](fixtures/strategy_load.json)는 [재생 시험](../docs/ko/verification/replay.md)의 시간·큐·복구·배치 조건이다. 기한이나 분위수는 측정 결과를 보고 사후에 맞추지 않는다.

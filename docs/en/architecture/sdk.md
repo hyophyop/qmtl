@@ -78,6 +78,14 @@ M’s instance commits its trigger order, pinned X and Y positions and private s
 
 Rejection rules apply to both. Write each form once per SDK and reuse that submission for replay, restart and relocation. Track code, build and pass, fail or unverified status per capability. If tests cover only built-ins, disclose that scope. In the D2 follow-up compare required builds, call boundaries, rewrite counts and deadline compliance across SDKs. Exclude manual rewrites in another language from support evidence.
 
+### Strategy wire example and registered operation
+
+The [independent declarations and inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json) use strategy wire format `ir = 2`. In this example `version` is a wire alias of `ir`. Do not supply both. The first data DAG stays at `ir = 1`. Market order determines the two roles in M. Normalize ports and triggers by name. Each input lists a name, source field and type. `target@1` returns a position target, `quotes@1` returns the complete set for one slot and `cross@1` proposes a partial change for the first market. Each market executor retains ownership of its orders.
+
+The registered example adds a `signal ← observed.signal` tick input and `decision.filter` to B1. The author supplies a registered name, revision and pure integer tick expression. Its result is tested against the minimum spread. The grammar consists of `spread`, `signal` and `constant` atoms and binary `add`, `subtract`, `min` and `max`. The full expression contributes to the operation's meaning. Record an external signal separately with its observed time and application order. An absent input is unavailable. Unregistered callbacks cannot execute.
+
+Distinguish fill simulation from replay of observed events. The fixture's `on_order` supplies notices only when the simulation generated that order. Replay restores original notices for confirmed orders. Request reconciliation for an actual notice without a matching order. Observe intent, risk checks and reservation, recorded dispatch, response and fill separately.
+
 ## Submission and validation boundaries
 
 1. **Wire format** checks format version, required fields, lengths and data types. Resolve aliases and reject a repeated canonical field as `duplicate_field` even for equal values. Return `unsupported_schema` for unknown mandatory fields or versions.

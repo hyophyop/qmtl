@@ -298,3 +298,53 @@ def test_data_dag_independent_ports_and_availability() -> None:
         else:
             assert write == "ready"
             assert read == ("waiting_history" if state["contiguous"] < state["published"] else "ready")
+
+
+def test_strategy_expectations_are_consistent_before_implementation() -> None:
+    data, want = case("strategy")
+    base = data["replay"]
+    decision = data["definitions"]["B1"]["decision"]
+    quotes = base["last_seq"] - base["first_seq"] + 1
+    end = base["first_ms"] + (quotes - 1) * base["step_ms"] + decision["ttl_ms"]
+    assert [base["last_seq"], end] == want["minimum_5"]["timer"]
+    spread = base["ask"] - base["bid"]
+    assert decision["minimum"] == spread < base["changed_minimum"]
+    assert data["history"]["high"] - data["history"]["low"] == decision["maximum"]
+    for limit in (5, 6):
+        check = want[f"minimum_{limit}"]
+        fills = int(limit <= spread)
+        assert check["quotes"] == quotes
+        assert check["decisions_before_expiry"] == quotes + fills
+        assert check["inventory"] == base["inventory"] + fills
+        assert check["fills"] == len(check["commands"]) == fills
+    assert want["registered"] == [
+        "unavailable" if x is None else "bid" if spread - max(0, x) >= 5 else "empty"
+        for x in data["signal_ticks"]
+    ]
+    cross = data["cross"]
+    for order, expected in zip(cross["orders"], want["cross"]["proposals"], strict=True):
+        levels = {market: ask - bid for market, _, _, bid, ask in cross["seed"]}
+        count = 0
+        for event in order:
+            market, _, _, bid, ask = cross["updates"][event]
+            levels[market] = ask - bid
+            count += int(levels["X"] - levels["Y"] >= 2)
+        assert count == expected
+    assert len(data["variants"]) == len(want["errors"])
+
+
+def test_predeclared_load_and_missing_denominators() -> None:
+    data, want = case("strategy_load")
+    tail = data["tail"]
+    assert 99 * tail["count"] <= 100 * (tail["count"] - tail["required"])
+    assert want["tail_p99_us"] == tail["ordinary_us"]
+    assert want["required_p99_us"] == tail["dispatch_us"] > data["normal"]["period_us"]
+    missing = want["missing_variant"]
+    assert missing["denominator"] == tail["required"]
+    assert missing["complete"] + tail["dropped"] + tail["incomplete"] == tail["required"]
+    assert want["blocked_variant"]["denominator"] + tail["revoked"] == tail["required"]
+    plan = data["placement"]
+    a, b = plan["lower_fraction"]
+    rows = sorted(plan["samples"])
+    assert rows[0] == want["min_savings_us"]
+    assert rows[(len(rows) * a + b - 1) // b - 1] == want["lower_quartile_us"]
