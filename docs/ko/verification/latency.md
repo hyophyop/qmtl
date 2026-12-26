@@ -77,6 +77,21 @@
 
 `45b94d39`는 확정 주문 이력을 매번 합산하던 비용을 없앴다. 수정 전·후·후·전의 같은 2,000건에서 마지막 500건 처리시간 중앙값은 243·90·71·218μs, 할당량 중앙값은 약 248·74·74·248KB다. 네 기록의 출력 지문이 일치한다. 이후 빌드의 기한은 다시 확인해야 한다.
 
+## 계정 한도 공유
+
+[입력과 기준](replay.md)에 따라 `8df9da19`의 [3,072회](https://github.com/hyophyop/qmtl/tree/next/verification/m5-budget)를 검산했다. 두 Haskell 프로세스에 각각 `+RTS -N1`, 같은 호스트의 소켓 한 쌍과 단조 시계를 사용했다. 네 입력·세 방식·두 도착 순서에 각각 128회다. 표는 조건마다 두 시장의 예약 또는 거절 512건을 합친 p50 / p99(μs)다. 최소 관측 간격은 1μs다. 독립 계정은 시장당 5, 중앙과 위임은 합계 5다.
+
+| 사전 배분 → 요청 | 독립 | 중앙 | 위임 | 위임의 추가 요청 / 성공 | 유휴량 합계 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3,2 → 3,2 | 1 / 4 | 188 / 4,078 | 1 / 6 | 0 / 0 | 0 |
+| 3,1 → 4,1 | 1 / 4 | 182 / 15,767 | 35 / 906 | 256 / 256 | 0 |
+| 3,2 → 5,5 | 1 / 4 | 172 / 2,676 | 116 / 1,103 | 512 / 0 | 1,280 |
+| 5,0 → 5,5 | 1 / 4 | 161 / 6,813 | 35 / 1,373 | 256 / 0 | 0 |
+
+중앙 원장은 두 요청을 같은 버전에서 시작한다. 충돌한 둘째 요청 1,024건 모두 재검사했다. 첫 행에서 왕복 p50 128μs, 쓰기 완료 뒤 수신까지 29μs, 소유자 처리 5μs, 재시도 왕복 111μs다. 수신까지는 소켓 전달과 대기가 모두 포함된다. 같은 행의 준비·반환은 중앙 144·105μs, 위임 152·113μs다. 둘째 행 위임의 추가 요청은 p50 117μs, p99 1,040μs다. 셋째 행의 위임은 매번 5를 남겼다. 넷째 행에서 중앙은 먼저 도착한 시장이, 위임은 미리 5를 받은 시장이 성공했다. 두 경로의 초과 사용은 0회다.
+
+모의 예약만 수행한 뒤 미전송을 확인하고 모든 한도를 반환했다. 원장 영속화·전송·체결·물리 장비 간 지연은 포함하지 않는다. `test/Budget.hs`가 별도로 756개 조합, 추가 체결과 중복, 취소 확정, 기한·세대·다른 원장의 반환 거부를 시험한다. 상위 한도 10에서 계정 둘이 6씩 요청하면 어느 순서든 하나만 가능하다. 위임액 5로 4를 예약하고 1을 체결한 경우 취소 확정과 반환 전 상위 가용량은 0, 완료 후에는 4다.
+
 ## 재현
 
 [환경 준비](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) 뒤 저장한 결과는 `test_latency_archive.py`에서 검산한다. 새 측정은 새 폴더에 저장한다. 외부 수집 파일은 지문과 원본 위치로 확인한다.
@@ -91,6 +106,8 @@ uv run --locked python -m scripts.latency_report verification/m5-latency/synthet
 uv run --locked python -m scripts.latency_report verification/m5-latency/market-placement
 uv run --locked python -m scripts.latency_report verification/m5-latency/reverse
 out=$(mktemp -d)
+uv run --locked python -m scripts.budget_trial verification/m5-budget
+uv run --locked python -m scripts.budget_trial --run "$out/capacity"
 uv run --locked python -m scripts.action_report verification/m5-actions/raw.json.gz
 uv run --locked python -m scripts.action_report verification/m5-actions/paired.json.gz
 uv run --locked python -m scripts.action_trial "$out/actions.json.gz"

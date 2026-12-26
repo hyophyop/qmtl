@@ -77,6 +77,21 @@ With minimum and lower 20th percentile, 0, 1 or 2 cost spikes, different window 
 
 `45b94d39` removed repeated summation over closed orders. Testing before, after, after and before the change on identical 2,000-event recordings yielded median processing time over the last 500 rows of 243, 90, 71 and 218μs. Median allocations were approximately 248, 74, 74 and 248KB. All four output fingerprints matched. Later builds require new timing evidence.
 
+## Shared account capacity
+
+The [declared cases](replay.md) ran [3,072 times](https://github.com/hyophyop/qmtl/tree/next/verification/m5-budget) at `8df9da19`. Two native Haskell processes used `+RTS -N1` each with a local socket pair and a shared monotonic clock. Each combination of four loads, three paths and two arrival orders ran 128 times. Cells are p50 / p99 (μs) across 512 reservation or refusal decisions. The smallest observed increment was 1μs. Independent accounts have five units each. The central and delegated paths share five units in total.
+
+| Initial lines → requests | Independent | Central | Delegated | Additional requests / successful | Sum of idle units |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3,2 → 3,2 | 1 / 4 | 188 / 4,078 | 1 / 6 | 0 / 0 | 0 |
+| 3,1 → 4,1 | 1 / 4 | 182 / 15,767 | 35 / 906 | 256 / 256 | 0 |
+| 3,2 → 5,5 | 1 / 4 | 172 / 2,676 | 116 / 1,103 | 512 / 0 | 1,280 |
+| 5,0 → 5,5 | 1 / 4 | 161 / 6,813 | 35 / 1,373 | 256 / 0 | 0 |
+
+Both central requests start at the same version. All 1,024 second-request conflicts were rechecked. In the first row the median round trip was 128μs, write completion to read 29μs, owner processing 5μs and retry round trip 111μs. Read time includes socket delivery and queuing. Setup and return medians were 144 and 105μs centrally, 152 and 113μs under delegation. Row two's extension took 117μs at p50 and 1,040μs at p99. Row three left all five units idle on every delegated trial. In row four the first arrival won centrally while the holder of the five-unit line won under delegation. Both paths had zero overdrafts.
+
+The trial proved non-transmission and reclaimed all lines after synthetic reservation. It excludes persistence, dispatch, fills and cross-machine latency. `test/Budget.hs` separately exercises 756 combinations, late and duplicate fills, confirmed cancellation, expiration, generations and a return from another parent. With a desk limit of ten only one of two requests for six can succeed in either order. If four are held and one fills within a five-unit line, the parent has zero available until confirmed cancellation and return, then four.
+
 ## Reproduction
 
 After [environment setup](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md), `test_latency_archive.py` checks the retained results. Write new runs to a fresh directory. Verify external files by digest and original location.
@@ -91,6 +106,8 @@ uv run --locked python -m scripts.latency_report verification/m5-latency/synthet
 uv run --locked python -m scripts.latency_report verification/m5-latency/market-placement
 uv run --locked python -m scripts.latency_report verification/m5-latency/reverse
 out=$(mktemp -d)
+uv run --locked python -m scripts.budget_trial verification/m5-budget
+uv run --locked python -m scripts.budget_trial --run "$out/capacity"
 uv run --locked python -m scripts.action_report verification/m5-actions/raw.json.gz
 uv run --locked python -m scripts.action_report verification/m5-actions/paired.json.gz
 uv run --locked python -m scripts.action_trial "$out/actions.json.gz"
