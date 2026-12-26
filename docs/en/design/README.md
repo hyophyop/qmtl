@@ -1,6 +1,6 @@
 # Decisions and open questions
 
-**Phase 2 complete · design revision `v2.0`** — The product owner approved D1–D5 on 2026-12-13. The tag `next-design-v1` identifies this revision. We compared the [design map](../index.md) against both epics, covering 25 issues and 137 acceptance criteria in 23 children. The count excludes epic links to children.
+**Phase 2 complete · design revision `v2.0`** — The product owner approved D1–D5 on 2026-12-13. The tag `next-design-v1` marks that baseline. The [design map](../index.md) review then covered 25 issues across two epics and 137 acceptance criteria in 23 children. Counts exclude epic links and subsequent refinements.
 
 - **Final retirement** — The [previous full Rust port](https://github.com/hyophyop/qmtl/issues/2018) is discontinued. The Rust SDK and language comparisons continue.
 - **Existing direction** — Both modes use the same real services and submission path. Python and Rust remain the provisional choices for the first public SDKs.
@@ -33,6 +33,8 @@ D1 and D2 define the first research run and initial operations. D3 applies to ex
 | **D5 Revocation boundary** [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2128](https://github.com/hyophyop/qmtl/issues/2128) | Use [time-bounded grants](../architecture/execution.md). Executors must block new exposure when they apply revocation or the grant expires, whichever comes first. Require specific evidence for policies demanding immediate blocking at world commit. | This can avoid a remote check per order but allows sends between commit and application. Hold new live exposure when the permitted gap is unspecified or cannot be bounded. |
 
 **Set budgets separately.** Roughly 50 ms is the interarrival interval for one Predict quote stream. Before qualification the operator specifies required events, market count and load, decision and send deadlines, allowed miss rates, overload recovery time and the permitted revocation gap. Measurements identify where those requirements hold. Trials without targets remain exploratory.
+
+**Low-latency refinement after approval** — D1–D5 stand. Both modes require evidence of [ownership and waits](../architecture/placement.md), [recovery before dispatch and delayed amendments](../architecture/execution.md), and [action deadlines and failure trials](../verification/replay.md) for qualification. Start with local direct calls as the control. Queue, IPC and storage choices, process count and latency targets remain open. Quote sample checks alone cannot establish [live readiness](../contracts/core_loop.md).
 
 ## Domain contracts independent of environment
 

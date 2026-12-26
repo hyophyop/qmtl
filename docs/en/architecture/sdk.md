@@ -98,7 +98,7 @@ Rejections identify the stage and first offending port. Check whether both SDKs 
 
 ## Preparation and per-event costs
 
-Parse, discover and backfill inputs, group operations, select or transform builds and warm up at submission. The first low-latency candidate invokes validated operations in one executor. For distributed candidates of the same graph, report copies, serialization, network transfers, waits and cross-language calls at each boundary. No per-quote call to an SDK process or policy server is required.
+Parse, discover and backfill inputs, select or transform builds and warm up at submission. Bind triggers to the state slots they update in each [execution region](placement.md). For each candidate of the same graph, report copies, serialization, network transfers, waits and cross-language calls at each boundary. No per-quote call to an SDK process or policy server is required.
 
 Check purity, state ownership and recovery for registered user operations. In [execution trials](../verification/replay.md), separate setup, invocation and allocation for locally transformed builds, conversion and copying for in-process language boundaries, and queueing, serialization, transfer and return for separate workers. Do not assume automatic translation of arbitrary functions. Return unsupported if no artifact preserves their semantics. If a worker or other path is executable but lacks evidence for the required latency, return `unqualified` and available alternatives. Never silently relax user requirements.
 

@@ -12,6 +12,7 @@
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
+| [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
 
 ## 읽는 법
 
@@ -22,6 +23,7 @@
 - 봉의 0은 10시 정각이다. 각 `cut`은 독립된 관측 상태이고 마지막 행은 미확정 변형이다. `null`은 선택할 봉이 없다는 뜻이다. Q41과 Q42의 스프레드는 같으므로 원천 번호도 비교한다.
 - 기관 승인과 철회는 다른 전제가 충족된 독립 사례다. `pass`는 해당 검사 통과만 뜻한다. 철회 시각은 오차가 없는 합성 시계다. 적용과 검사가 동시이면 이 표본에서는 적용이 먼저다. `max_gap`이 0인 사례는 즉시 차단을 보장한다.
 - 공유 계정은 추가 비용이 없다. 모든 주문 사건은 W1의 O에 속한다. `contender_fits`는 W2의 요청을 수용할 잔액만 검사한다. `after_final`의 각 시도와 각 경합은 최종 대사 직후부터 독립적으로 시작한다. 시장마다 같은 수량을 요청하고, 경합 순서는 원장에 도달한 순서다.
+- 저지연 표본의 네 사례는 독립적이다. 호가 세 건은 모두 판단 대상이다. 외부 예산의 `null`은 미측정이다. 전송 검사는 다른 전제가 모두 유효하고 철회 적용이 같은 시각의 검사보다 앞선다. 소비 후 중단은 미전송 증거가 없는 세 경우 모두 `uncertain`을 적용한다. 정정은 수량을 유지하며 단위당 한도 1을 쓴다. 두 체결 통지는 같은 사건이며 잔량 취소가 최종 확인될 때까지 기존 주문은 유효하다.
 
 다음 명령은 Python 바이트코드와 pytest 캐시를 남기지 않고 표본의 산술과 경계 조건을 검산한다.
 

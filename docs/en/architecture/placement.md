@@ -23,6 +23,18 @@ The plan chooses **where to produce pure results and how to deliver them to each
 
 The planner returns one of three choices. Keep the current plan, prepare a specified replacement, or hold with reasons. Approval scope and applied state are separate inputs. Record a selected replacement as current only after the runtime commits the handoff.
 
+### Execution regions and synchronization
+
+An execution region groups work one owner can process in a defined order. In [both modes](architecture.md), record the following at submission. Avoid a queue per node. Adjacent pure operations without a required wait may share one region using direct calls.
+
+| Question | Plan evidence |
+| --- | --- |
+| What runs where? | Host, process, call mechanism, pure operations and affected dependencies per trigger, input positions to freeze |
+| Who orders updates? | Writer and generation for each mutable state, conflicting resources, application order and reasons to require confirmation from another owner |
+| What must wait? | Prerequisites and deadlines per consumer, queue capacity, wait bound and saturation action at handoffs, completion position, recovery source and covered failure scope |
+
+The first candidate normalizes market input and checks order, then freezes inputs, updates affected dependencies and evaluates the strategy through direct calls in one executor. Conflicting account resources still require [reservation and dispatch checks](execution.md). Measure even same-host interprocess transfers separately. Avoid global ordering across unrelated accounts or markets.
+
 ## Which computations can be compared?
 
 A publication selected by [TagQuery](computation.md) is a plan input. Exclude independent recomputation when the consumer lacks access to the source or authority to reconstruct the same version. If a producer must keep running regardless of a new subscriber, include it in both plans. Separate incremental delivery, retention and recovery costs from total cost. Recheck affected candidates when subscriber membership or resolution version changes.
@@ -40,7 +52,10 @@ Two consumers reading the same 60 bar versions every 50ms for 60 seconds evaluat
 
 Take the spread and the price range over 60 bars from the [SDK example](sdk.md). If independent, in-process shared and remote shared execution are feasible for each, the two operations yield nine combinations. Exclude operations that depend on strategy-specific inventory. When pruning larger graphs, keep the permitted control and current plan in the comparison record and mark untested combinations as unverified. The choice is scoped to the plans actually compared.
 
-The producer tracks each consumer’s read position and wait limit. If slow B exceeds its limit, first block new exposure for B. Preserve replay coverage after B’s last acknowledged position and check other paths for eligibility. If A’s deadline or continuity is also at risk, stop all affected paths. Never discard required events to bound queue size.
+**Separate waiting for results from reusing buffer slots.** Slow B can pin a shared buffer even if A never waits for B’s results. Track each reader’s position and wait limit.
+
+- If B exceeds its limit, block new exposure for B. Isolate delivery only if recovery is possible past its last acknowledgement. Isolation grants no new source access.
+- Never overwrite required input. Apply upstream backpressure when space runs low. If continuity cannot be guaranteed, block affected new exposure and follow [gap recovery](time.md). Block A too if its deadline or continuity cannot be assured.
 
 Without measurements, begin isolated replay with a permitted local control or a direct subscription to the required publication. If low latency is required and no candidate has valid evidence, return `unqualified` with reasons. Local execution needs evidence too.
 

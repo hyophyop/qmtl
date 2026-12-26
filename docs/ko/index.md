@@ -43,4 +43,4 @@
 | 5. 구현 | 한 번 작성한 전략을 어디에서 실행하는가? | [SDK와 실행 아티팩트](architecture/sdk.md) · [로컬 계산과 공유 선택](architecture/placement.md) |
 | 6. 검증 | 어떤 근거로 채택하고 지원 범위를 정하는가? | [설계 결정과 미결 사항](design/README.md) · [명세와 증명](verification/assurance.md) · [재생과 부하 시험](verification/replay.md) |
 
-첫 성능 검증은 Predict 호가를 약 50ms 간격으로 받는 조건을 다룬다. 필수 이벤트 보존, 지속 처리와 과부하 회복, 수신부터 기록 인수와 로컬 소켓 쓰기 완료까지의 지연을 각각 판정한다. 기한과 허용 초과율은 소비자별로 별도 지정한다.
+저지연 검증은 Predict 호가의 약 50ms 간격과 동시각 집중 입력을 구분한다. [실행 구간과 대기 이유](architecture/placement.md) → [전송 전 복구와 정정](architecture/execution.md) → [행동별 예산과 부하 시험](verification/replay.md) → [지원 범위](contracts/core_loop.md) 순으로 확인한다.

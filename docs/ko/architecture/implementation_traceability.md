@@ -20,6 +20,7 @@ spec_version: v2.0
 | [제품](../contracts/core_loop.md) · [실행](execution.md) | `EXEC-RESERVATION` · `CTRL-LIVE-PROMOTION-GOVERNANCE` — B 철회 뒤 분리·감축·전체 취소의 미확정 의무를 대조한다. 두 월드의 [복구 시험](../verification/replay.md)에서는 잔량 취소 확정 전후의 가용량과 현재 권한을 확인한다. |
 | [성과](portfolio.md) | `CTRL-REBALANCING-SCHEMA-HANDSHAKE` · `PORTFOLIO-CONTRIBUTION` — (2, 1, 2) 반례와 고정 순서의 수량 보존을 검산했다. 실원장 귀속과 제외 재생은 미검증이다. |
 | [실행 시험](../verification/replay.md) | `CAP-EXECUTION-ADAPTERS` · `CONTRACT-CORE-LOOP-GOLDEN-PATH` — B1의 전체·증분 실행, GC와 전송 경계별 비용을 잰다. 전체 p99가 가린 500건과 미발행 변형을 검출한다. |
+| [저지연 검산](../verification/replay.md) | `TIME-OBSERVATION` · `PLAN-COMPUTE-PLACEMENT` · `EXEC-RESERVATION` — `latency_path.json`으로 동시각 입력, 행동 예산, 전송 중단과 정정 중 체결을 대조한다. 소비자 정지·프로세스 중단·호스트 유실의 실제 복구와 기한 충족은 미검증이다. |
 
 [명세 검증](../verification/assurance.md)은 함수와 전제에 대한 근거를, [실행 시험](../verification/replay.md)은 특정 계획과 부하의 근거를 제공한다. [결정 기록](../design/README.md)에는 검증하지 않은 범위도 남긴다.
 

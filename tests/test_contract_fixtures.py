@@ -186,3 +186,55 @@ def test_recheck_and_competition_for_last_five_units() -> None:
     assert expected["race_winners"] == [order[0] for order in final["race_orders"]]
     assert expected["after_winner"] == {"used": 1, "reserved": last, "available": 0}
     assert sum(expected["after_winner"].values()) == data["capacity"]
+
+
+def test_tied_quotes_retain_size_and_price_changes() -> None:
+    data, expected = case("latency_path")
+    quotes = data["quotes"]
+    assert data["columns"] == ["seq", "received_us", "bid_ticks", "ask_ticks", "ask_size"]
+    assert {time for _, time, *_ in quotes} == {0}
+    assert [row[0] for row in quotes] == expected["decisions"] == [101, 102, 103]
+    sizes = [qty for _, _, bid, ask, qty in quotes if ask - bid == 5]
+    assert sizes == expected["size_at_spread_five"] == [3, 1]
+
+
+def test_remaining_budget_distinguishes_unknown_and_infeasible() -> None:
+    data, expected = case("latency_path")
+    budget = data["budget"]
+    assert budget["external_us"] == [3000, 4000, 4500, None]
+    for external, result in zip(budget["external_us"], expected["internal_us"], strict=True):
+        if external is None:
+            assert result == "unmeasured"
+        else:
+            remaining = budget["remaining_us"] - budget["margin_us"] - external
+            assert result == (remaining if remaining > 0 else "infeasible")
+
+
+def test_recheck_after_record_wait_and_uncertain_dispatch() -> None:
+    data, expected = case("latency_path")
+    attempt, result = data["dispatch"], expected["dispatch"]
+    allowed = [
+        int(row["check_us"] < min(row["revocation_applied_us"], attempt["expires_us"]))
+        for row in attempt["after_wait"]
+    ]
+    assert result["sent"] == result["consumed"] == allowed == [1, 0, 0]
+    assert attempt["interrupt_after_consumption"] == [
+        "before_first_byte", "partial_write", "accepted_reply_lost"
+    ]
+    assert result["uncertain"] == {"reserved": attempt["reserved"], "resends": 0, "action": "reconcile"}
+
+
+def test_rejected_amendment_retains_original_leaves_until_cancellation() -> None:
+    data, expected = case("latency_path")
+    order, balances = data["amendment"], expected["amendment"]
+    first, duplicate = order["fills"]
+    assert first == duplicate and first["size"] == 4
+    assert order["events"] == [
+        "requested", "acknowledged", "fill", "fill", "rejected", "cancel_requested", "cancel_final"
+    ]
+    assert balances["inventory"] == [0, 0] + [first["size"]] * 5
+    for event, held, reserved, released in zip(
+        order["events"], balances["inventory"], balances["reserved"], balances["released"], strict=True
+    ):
+        assert held + reserved + released == order["open"] == 10
+        assert released == (6 if event == "cancel_final" else 0)

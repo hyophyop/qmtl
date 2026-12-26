@@ -29,7 +29,7 @@ The strategy instance checks fill and correction IDs affecting the same order an
 
 1. Apply events in [input order](time.md). A pure function of prior state and event returns the next state, action and reasoning. Time and authority are explicit inputs.
 2. For a position target the planner computes the difference after holdings and outstanding quantities. For quote refreshes it keeps orders with unchanged price, remaining size and conditions. An intervening partial fill requires a fresh plan.
-3. Check action prerequisites. New exposure, including the new leg of a replacement, requires a current quote, continuous inputs, ledger revision, owner generation, policy, deadline and reservation. Record reasons for unsupported capabilities and missing inputs.
+3. Check action prerequisites. New exposure requires a current quote, continuous inputs, ledger revision, owner generation, policy, deadline and reservation. This includes the new leg of a replacement and exposure-increasing amendments. Record reasons for unsupported capabilities and missing inputs.
 4. When a new reservation is required, the account ledger commits the limit check and reservation for conflicting resources in one transition. Requests carry a command ID, content fingerprint and expected ledger revision. Retries with identical ID and content return the original result. Reject conflicting content.
 5. Immediately before sending, the executor rechecks the applicable policy, owner generation and deadlines. For new exposure, also recheck the **post-reservation revision**, reservation validity and latest quote. Require `now < expiry`. The adapter sends only a command that has consumed its single-use authorization. Reverse this reservation immediately only with evidence that nothing was sent.
 6. If transmission is uncertain, retain the reservation and query order and fill records by the same command ID. Acknowledgement and execution are separate. A fill transfers its part of the reservation to actual usage or unsettled obligations. Never issue a fresh order to resolve uncertainty.
@@ -42,7 +42,19 @@ Distinguish commit, publication, application per executor, consumption of single
 
 **Canceling an existing order.** When a quote expires in [B1](sdk.md) or an operator requests a stop, quote expiry alone must not block an allowed cancellation with valid separate risk-reduction authority, target ID, owner generation and order channel. Do not implicitly approve policy-restricted cancellations such as removal of a hedge. A simultaneous timer and stop must not duplicate a pending cancellation for the same slot. Apply intervening fills and retain the remaining reservation until cancellation is confirmed. Unclear authority, target or channel requires permitted inquiries and operator escalation.
 
-**Recovery boundary.** Before an external send is possible, ensure the command ID, content digest, order and reservation linkage and authorization consumption state are recoverable. If a crash just before sending is indistinguishable from a lost response just after external acceptance, reconcile both as uncertain. Unavailable ID lookup does not justify resending or releasing a reservation.
+### Recovery before transmission
+
+**Before an external send is possible**, the command ID, content fingerprint, order and reservation linkage and authorization consumption state must be recoverable. Distinguish process failure from host loss. Host-loss coverage requires evidence outside the lost host. Do not transmit on a path that cannot provide the required recovery.
+
+- After any wait for encoding or record preparation following reservation, perform step 5 including [unapplied events](time.md). Order final validation and single-use consumption as one transition. Restore its order relative to revocation, handoff and reservation changes. Exclude paths that allow transmission before recovery is assured or restore a consumed grant after failure.
+- If a crash after consumption before the first byte, a partial write and a lost reply after acceptance are indistinguishable, reconcile all as uncertain. Missing ID lookup does not justify resending or releasing a reservation. Preserve capacity for simple cancellations and queries while respecting preceding fills, revocations and action checks on that order.
+- History replication may run asynchronously within the recovery range of the original and consumer positions. Apply [saturation handling](placement.md) before replication falls outside retention. Only optional telemetry may be sampled under policy, with omission counts. Kafka acceptance or a local socket write alone cannot establish recoverability.
+
+### Orders still active during amendment
+
+For each venue, product, API and effective rule version, the adapter specifies activation delay and exceptions, cancellation and amendment windows, whether the old order remains active, total versus remaining quantity and evidence of effect. Hold the change if prerequisites are unknown. Match batch replies by command ID regardless of array order and reconcile against order and fill notices.
+
+In a synthetic case, request a price amendment on an active buy for 10. After acknowledgement the old order remains active, fills 4 and the amendment is rejected. Inventory increases by 4 and 6 remain open. Duplicate notices have no further effect. Reserve all possible concurrent obligations if old and replacement orders can coexist. If cancellation is restricted while pending, retain withdrawal intent and recheck current leaves and authority when permitted. Request or acknowledgement alone must never release reservations.
 
 ## Limits and cancellation races
 

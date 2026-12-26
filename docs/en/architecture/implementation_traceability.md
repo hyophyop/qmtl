@@ -20,6 +20,7 @@ These **independent expectations** guide verification of [approved design revisi
 | [Product](../contracts/core_loop.md) · [Execution](execution.md) | `EXEC-RESERVATION` · `CTRL-LIVE-PROMOTION-GOVERNANCE` — Compare outstanding obligations for separate orders, reduction and full cancellation after B revocation. In the two-world [recovery trial](../verification/replay.md), check availability and current authority before and after final cancellation. |
 | [Contribution](portfolio.md) | `CTRL-REBALANCING-SCHEMA-HANDSHAKE` · `PORTFOLIO-CONTRIBUTION` — Checked the (2, 1, 2) counterexample and quantity conservation under a fixed sequence. Actual ledger attribution and exclusion replay remain unverified. |
 | [Execution trials](../verification/replay.md) | `CAP-EXECUTION-ADAPTERS` · `CONTRACT-CORE-LOOP-GOLDEN-PATH` — Measure full and incremental B1 execution, GC and dispatch costs by endpoint. Detect the 500 cases hidden by overall p99 and the omission variant. |
+| [Latency checks](../verification/replay.md) | `TIME-OBSERVATION` · `PLAN-COMPUTE-PLACEMENT` · `EXEC-RESERVATION` — Use `latency_path.json` to check tied arrivals, action budgets, interrupted dispatch and fills during amendment. Actual recovery and deadlines under stalled consumers, process crashes and host loss remain unverified. |
 
 [Specification checks](../verification/assurance.md) cover functions and assumptions. [Execution trials](../verification/replay.md) cover a particular plan and load. Include untested scope in the [decision record](../design/README.md).
 

@@ -74,9 +74,12 @@ sequenceDiagram
         opt New exposure candidate
             E->>L: Reserve
             L-->>E: Result and revision
-            opt Reservation and final checks passed
-                E->>A: Single-use command
-                A-->>E: Later external notices
+            opt Reservation committed
+                E->>E: Prepare records and recheck current conditions
+                opt Single-use authorization consumed and recovery assured
+                    E->>A: Authorized command
+                    A-->>E: Later external notices
+                end
             end
         end
     else Awaiting confirmation

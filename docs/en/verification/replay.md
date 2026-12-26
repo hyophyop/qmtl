@@ -57,6 +57,19 @@ This example checks input order and decisions. Immediate recording of O8 is a te
 - Register required events, permitted aggregation, deadline start and end, allowed miss rate, queue wait limit, normal load range and recovery limit per consumer. When a budget is missing, report measurements and defer the support decision.
 - Freeze [independent expectations](assurance.md) first. Test a recording adapter and an isolated local socket receiver separately. Send no external orders. Inject responses and fills as separate inputs.
 
+### Time budgets by action
+
+| Action | Internal start | External outcome to check separately |
+| --- | --- | --- |
+| New | Trigger receipt | Arrival, activation and fill |
+| Cancel | Receipt of withdrawal trigger or scheduled timer expiry | Further fills and time exposed until effective cancellation |
+| Amend or replace | Receipt of the event requiring change | Remaining risk on the old order and when new terms take effect |
+| Hedge after a fill | Receipt of fill notice | Original fill to notification, unhedged quantity and duration |
+
+From each start, measure recorder acceptance and local socket write completion of the last required command separately. Given an external effect deadline, cap internal time at **time remaining at the start − outstanding outbound and venue budgets − safety margin**. Never subtract elapsed stages twice. A synthetic 5ms remaining with 3ms external and 1ms margin leaves 1ms inside. Exclude that placement under those conditions if the cap is zero or negative. With no external evidence, report internal measurements only. Check strategy deadlines and [authorization expiry](../architecture/execution.md) independently.
+
+Vary input, queue, computation, outbound, venue and fill notification delays individually, then replay combinations observed for the same events. Do not sum stage p99s to estimate end-to-end p99. Record clock conversion evidence and error bounds. Keep unknown external effect times unmeasured even when a reply was received.
+
 ## Execution path for a single B1 submission
 
 Use the same submission of [stateful strategy B1](../architecture/sdk.md) in every comparison. Quotes, fills and timers may trigger different decision counts. Fix independent expectations for application and whether a decision should occur for each event.
@@ -66,7 +79,7 @@ Use the same submission of [stateful strategy B1](../architecture/sdk.md) in eve
 | Submission and preparation | Check named ports, pin operation order per trigger, affected operations, state slots and artifacts. Populate 60 bars and restore last quote, timer and ledger before warmup. | Time and memory for parsing, transformation, build, backfill, restoration and warmup. Separate cold starts and reuse. |
 | Receipt and application | Venue executors check quote and fill order and duplicates. The strategy instance verifies ledger and order updates and freezes authorized views and input positions in trigger order including timers. | Positions, times and bytes copied at receipt, enqueue, dequeue, application and input freeze |
 | Decision | Evaluate intent and renew the timer on every new quote, even at unchanged prices. Reuse the bar range only while all 60 versions match. Fills update inventory dependents. Expiry updates quote validity and withdrawal decisions. | Calls and waits for shared results, actual value completion, state revision, decision completion and deadline |
-| Proposal and dispatch | Match open orders and leaves, reserve where required by the action, recheck current conditions, serialize and send only authorized outputs. Associate each new order, cancellation and replacement with commands and preconditions. | Reservation request, commit, conflict and recomputation, final checks, encoding, issuance and send completion |
+| Proposal and dispatch | Link commands and prerequisites for new orders, cancellations, amendments and replacements to the [dispatch sequence](../architecture/execution.md). | Reservation request, commit, conflict and recomputation, encoding and recovery record wait, final check and consumption, recovery guarantee, first byte and send completion |
 
 Compare a full graph evaluation on every trigger with incremental evaluation of affected dependencies, using identical inputs and builds. Inject corrected bars, restored state and simultaneous timers and fills. Compare selected versions, private state, decisions and rejection reasons. Use the [observation contract](../architecture/time.md) for Q41. Under delayed computation distinguish changed inputs from a missed deadline alone.
 
@@ -102,6 +115,20 @@ Use the regular ingress path under the [time and ordering rules](../architecture
 
 50 ms is the interarrival time of one stream. The 20-event case is a short preservation check. Measure capacity under sustained normal load, recorded arrivals retaining their intervals, short bursts followed by normal traffic and concurrent markets and strategies. If recordings are unavailable, limit conclusions to synthetic loads.
 
+### Direct best quotes versus depth
+
+Inject both channels separately for the same markets and period at recorded spacing. Preserve file fingerprints, collector clock, precision, sequence availability, tie order and row counts per fixed UTC 1ms bin. On the [per-event path](../architecture/time.md), check every tied price or size change. If cross-market ordering is unavailable, use [M’s two application orders](../architecture/sdk.md) only as synthetic controls.
+
+**Aggregation sensitivity** — The [Tardis](https://docs.tardis.dev/downloadable-csv-files/data-types) Binance Futures and Bybit BTCUSDT sample for 2026-12-01 UTC reached 460 Binance `book_ticker` rows in one 1ms bin. For spread analysis, select one row per venue at each collector timestamp. Count uninterrupted intervals by direction with both ages below 100ms, relevant sizes of at least 0.01 BTC on both legs and `sell_bid / buy_ask > 1.0005`. Count survival when duration exceeds the delay.
+
+| Channel and representative row | Survived 1ms | Survived 5ms |
+| --- | ---: | ---: |
+| `quotes` last | 87/91 | 73/91 |
+| `book_ticker` last | 150/246 | 80/246 |
+| `book_ticker` first | 157/245 | 83/245 |
+
+Denominators differ by row. On July 1 with the same last-row `book_ticker` rule, including the two intervals ending at exactly 50μs yields 388/485 and excluding them gives 386/485. Distinguish continuous survival, reappearance of both starting prices or better after a break, fills and net performance. This sample establishes neither an engine deadline nor performance.
+
 ## Locating the first divergence
 
 For each input identifier and consumer, connect scheduling → injection → receipt → application → decision → command → recording completion. If two consumers receive one shared computation, trace both deliveries. If one decision emits multiple commands, retain each command’s cause and order.
@@ -118,6 +145,12 @@ Two worlds share the [execution and reservation](../architecture/execution.md) e
 - Only external confirmation of a cumulative fill of 1 and final cancellation of the rest makes 5 available. Recheck W2's current grant and deadline. Do not issue in the expired variant.
 - If confirmation fails, preserve the obligation and hand it to an operator. Trace the author, approver, operator, applied generation, unresolved orders and grounds for resumption using per-world run IDs and the shared account’s order and fill IDs in [approval and suspension records](../contracts/core_loop.md) and [account reconciliation](../architecture/portfolio.md).
 
+### Failures at the send boundary
+
+- Stall recovery preparation after reservation. Inject quote invalidation, applied revocation, expiry and owner handoff separately. Expect zero sends and zero authorization consumption after resumption. The unchanged control sends once.
+- Interrupt after consumption before the first byte, after a partial write and after simulated acceptance before reply. Without proof of non-transmission, the recovering owner must keep the reservation and avoid reissue until reconciliation by the same ID. Inject process crash and host loss separately. For host loss, recover without the lost host’s records.
+- Inject duplicate fills, reversed batch replies and cancellation restrictions into the [pending amendment case](../architecture/execution.md). Check 4 filled and 6 remaining after rejection and release of the remaining reservation after final cancellation. Test coexistence of old and new orders separately.
+
 ## Measuring cost and latency by placement
 
 | Path | Comparison |
@@ -127,13 +160,19 @@ Two worlds share the [execution and reservation](../architecture/execution.md) e
 | Independent computation per consumer after SDK submission | Establish the baseline for running the strategy as authored without manual reimplementation. |
 | Shared computation on one host and shared computation across hosts | Separate compute savings from delivery and coordination costs. Inject producer replacement and subscriber departure. |
 
-For each shared candidate inject a slow subscriber and producer failure separately. After applying through 41, deliver 43 from the new generation before 42, then old-generation 42 and new-generation 42. Check that each consumer applies 41, 42, 43 in order. If recovery is impossible, record the last contiguous position and when new exposure was blocked.
+Vary one factor per comparison. Match build and computation scope across direct and SDK paths first. Only at necessary handoffs compare a bounded STM queue and a single-producer ring (Disruptor style). Add same-host IPC and remote delivery when isolation requires them. No queue or transport has been selected.
+
+Record target GHC, runtime, CPU affinity and architecture including ARM. For rings, verify publication after slot writes, reuse after readers finish, saturation across wraparound and interruption by asynchronous exceptions.
+
+Test [consumer isolation](../architecture/placement.md) by stalling one required subscriber and optional telemetry separately. Compare read positions, blocking scope, progress of cancellations and queries and gaps after restart.
+
+Test producer failure separately. After applying through 41, deliver new-generation 43, old-generation 42 and new-generation 42 in that order. Each consumer must apply 41, 42, 43 exactly once in sequence. If recovery is impossible, record the last contiguous position and when new exposure was blocked.
 
 Match windows and inputs. Sum CPU time, transmitted bytes, memory integrated over time (byte-seconds) and storage bytes read and written across all roles. Include serialization, copies, coordination, storage and delivery to each consumer. Isolate the **extra cost** of checkpoint restoration and overlapping execution during placement changes in the same units and count it once. Supply [placement selection](../architecture/placement.md) with production counts, per-consumer comparisons of results, availability and omissions, and costs.
 
 Include operational logging and instrumentation overhead. Delay log consumption and check order stalls and missing required records separately. If a reduced-instrumentation control exists, report the difference and base qualification on the operational configuration.
 
-On one monotonic clock, measure stages and end-to-end latency from receipt through queue wait, state application, strategy decision, final checks and reservation, serialization and recording completion. Observe distributed endpoints in the same clock domain. Never subtract monotonic timestamps from different hosts. External responses and fills have their own timestamps.
+Use one monotonic clock for each B1 stage and end-to-end timing. Include queue wait from the action’s start. Observe distributed endpoints in one clock domain. Never subtract monotonic timestamps across hosts. A socket trial omitting recovery costs for the requested failure scope cannot qualify that scope.
 
 - For each consumer report sample count, p50, p95, p99, maximum, added latency over the reference, fraction finishing after the next quote and deadline miss rate. Time no-order decisions until decision completion. Separate unfinished cases from latency samples and count required cases unfinished by their deadline as failures.
 - Record arrivals and completions per interval, queue depth, age of the oldest waiting input, backlog and memory usage. After a burst, time the return to the registered range under continuing normal traffic. If the backlog drains only after arrivals stop, recovery fails.
@@ -142,7 +181,7 @@ On one monotonic clock, measure stages and end-to-end latency from receipt throu
 
 Use the `ceil(p × N)`th sorted sample for quantiles. Of 100,000 synthetic decisions, 99,500 no-order cases finish in 10μs and 500 required sends each finish in 80ms. Overall rank 99,000 is **10μs**. The send population has p99 **80ms**. All 500 finish after the next quote if it arrives 50ms later. In this arithmetic example 50ms is an arrival interval. Evaluate deadlines separately.
 
-Report count, incomplete cases, p50, p95, p99, maximum and miss rate for all decisions, no order, new, cancel, replace, reservation conflict and rejection. Time no-order and rejection outcomes through finalization. If replacement requires cancellation and a new command, report per-command latency and replacement latency through its last required stage. Tag conflicts and retries by cause without counting a decision twice in the overall population.
+Report the metrics above and unfinished counts for all decisions, no order, new, cancel, amend, replace, hedge, reservation conflict and rejection. Include p99.9 only for sufficient samples and mark insufficient evidence below a preregistered minimum. Measure rejection through its confirmation. For multi-command actions record each command and completion of the last required step. Hedge purpose, conflicts and retries are labels on decisions and must not inflate totals.
 
 | Control | Independent expectation | What the trace should reveal |
 | --- | --- | --- |

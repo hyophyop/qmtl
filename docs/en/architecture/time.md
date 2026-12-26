@@ -49,12 +49,16 @@ Separate trials varying only completion delay on identical inputs. Count unavail
 Identify an event by source, stream, session and sequence. Sources without contiguous numbers must declare equivalent evidence for duplicate and gap detection.
 Preserve distinct events even with identical timestamps. Quote intervals alone cannot establish a gap.
 
+Keep direct best quotes and best quotes derived from depth on separate channels. Selecting the first or last row at a common collector timestamp is a separate aggregation. With no source sequence, file order and row numbers can verify [load replay](../verification/replay.md) after capture. They cannot prove lossless capture or actual cross-market application order.
+
 | Input contract | Application rule | Overload or gap |
 | --- | --- | --- |
 | Every event | Apply each valid new event once and record a decision. No order is a valid outcome. | Record pending positions. Block new exposure in the [executor](execution.md) if the delay limit is exceeded. |
 | Latest full snapshot | Coalesce only independent snapshots explicitly permitted by the strategy. Record the skipped range and retained ID. | Check order first and distinguish coalescing from actual loss. |
 | Quote deltas, fills, cancellations and authority | Preserve order and individual effects. Arbitrary merging is forbidden. | Hold deltas beyond a gap. Restore from a verified snapshot and subsequent sequence or replay the missing events. |
 | Bar aggregation | Assign raw inputs to specified intervals and check closure and confirmation. | Distinguish intervals with no events from missing input. Create a new version for corrections. |
+
+Apply slower external features locally as update events. Preserve reference time, availability, applied position, version, lineage and validity interval. A decision can read only valid values inside its frozen cut. If none qualifies, report unavailable without waiting to insert the next update. Apply a fallback only when explicitly specified.
 
 ### Controls at the receipt boundary
 
