@@ -1,0 +1,25 @@
+{
+  "concepts": ["EXEC-RESERVATION", "CAP-EXECUTION-ADAPTERS", "TIME-OBSERVATION"],
+  "input": {
+    "prepared": ["quote", "grant", "reserve"],
+    "order": "O8", "limit": 10, "quantity": 10,
+    "steps": ["abort_consumption", "commit_same_request", "repeat", "reopen_repeat"],
+    "changed": ["event", "response", "dispatch", "digest", "tail", "missing"],
+    "paired": {
+      "cycles": 8,
+      "order": ["base", "candidate", "candidate", "base"],
+      "paths": ["after_final", "overlap", "hedge", "withdrawn"],
+      "sinks": ["record", "socket"],
+      "sync": "full"
+    }
+  },
+  "expected": {
+    "committed_rows": [3, 4, 4, 4],
+    "commands": [0, 1, 0, 0],
+    "reserved": [10, 10, 10, 10],
+    "duplicate": [null, false, true, true],
+    "on_damage": "recovery_required",
+    "commands_on_damage": 0,
+    "paired": {"episodes_per_build": 128, "commands_per_build": 416, "required_per_build": 352}
+  }
+}
