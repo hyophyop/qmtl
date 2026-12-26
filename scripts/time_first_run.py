@@ -56,6 +56,7 @@ def trial(sdk: str, root: Path, wheel: Path):
         )
     installed = elapsed(start)
     with launch(Installed(root, env, tools), sdk, "first") as client:
+        ready = client.call("ready")
         first = client.submit("publish")
         assert first["progress"]["contiguous"] == 13
         client.submit("analyze")
@@ -69,6 +70,8 @@ def trial(sdk: str, root: Path, wheel: Path):
     emit(
         sdk=sdk,
         stage="installation_clock",
+        artifact=ready["artifact"],
+        diagnosis=[denied["stage"], denied["error"]],
         installed_ms=installed,
         first_mean_ms=mean,
         first_diagnosis_ms=diagnosis,

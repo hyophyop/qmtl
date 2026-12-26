@@ -1,4 +1,4 @@
-"""M4 and M5 service upgrade rehearsal. Requires the complete repository history."""
+"""M4–M6 service upgrade rehearsal. Requires the complete repository history."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from time import monotonic, monotonic_ns, sleep
 BASELINES = {
     "M4": ("31d0532a3ed8647a9562b51bcfce3cab38d46f32", 2),
     "M5": ("276cfb1a03346feee1f628afe948bfa2067c6011", 3),
+    "M6": ("b69f8f60875bac2e01b169100a133881ac3c5920", 4),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,7 +67,31 @@ def seed_obligations(owner, schema):
     status = recording["progress"]
     assert len(status["orders"]) == status["rows"][-1]["reserved"] == 1 and not status["complete"]
     assert status["snapshot"] is None
-    return {"simulation": recording}
+    if schema == 3:
+        return {"simulation": recording}
+    from scripts.campaign_cases import query, review, submission
+    from scripts.portfolio_cases import inspect_statement, statement_requests
+    from time import time_ns
+
+    candidate = call(submission("desk_a"))
+    owner.operate(
+        "world",
+        review(
+            candidate,
+            "approve",
+            "approve_A",
+            account="desk",
+            maximum=2,
+            expires=time_ns() + 600_000_000_000,
+        ),
+    )
+    owner.operate("world", review(call(query(candidate)), "activate", "activate_A"))
+    campaign = call(query(candidate, "resume"))
+    assert campaign["progress"]["account"]["summary"][:3] == [1, 0, 1]
+    assert campaign["progress"]["allowed"] and not campaign["progress"]["complete"]
+    owner.operate("world", next(statement_requests()))
+    statement = owner.operate("world", inspect_statement())
+    return dict(simulation=recording, campaign=campaign, statement=statement)
 
 
 def verify_obligations(owner, originals):
@@ -100,6 +125,53 @@ def verify_obligations(owner, originals):
             extra_commands=0,
         )
     }
+    if "campaign" not in originals:
+        return results
+    from scripts.campaign_cases import query, review
+    from scripts.portfolio_cases import inspect_statement, statement_requests
+
+    previous = originals["campaign"]
+    for op in ("trace", "resume", "resume"):
+        candidate = call(query(previous, op))
+        state = candidate["progress"]
+        assert candidate["receipt"] == previous["receipt"]
+        assert state["proof"] == previous["progress"]["proof"] and not state["allowed"]
+        assert state["state"] == "artifact_mismatch", state["state"]
+        assert state["account"]["summary"][:3] == [1, 0, 1]
+    request = review(candidate, "stop", "stop_A", scope="account")
+    ack = owner.operate("world", request)
+    assert ack == owner.operate("world", request)
+    stopped = call(query(previous, "resume"))
+    assert stopped["progress"]["state"] == "withdrawn" and stopped["progress"]["complete"]
+    assert stopped["progress"]["account"]["summary"][:3] == [1, 0, 1]
+    late = review(stopped, "notice", "late_A", notice="F8")
+    recorded = owner.operate("world", late)
+    assert owner.operate("world", late) == recorded
+    final = call(query(previous, "trace"))["progress"]
+    assert final["account"]["summary"][:3] == [1, 1, 0] and not final["allowed"]
+    original = owner.operate("world", inspect_statement())
+    assert original == originals["statement"]
+    initial, correction = statement_requests()
+    assert owner.operate("world", initial)["receipt"] == original["receipt"]
+    owner.operate("world", correction)
+    latest = owner.operate("world", inspect_statement())
+    assert latest["receipt"]["previous"] == original["head"]
+    assert latest["ledger"]["differences"][-1]["delta"] == [0] * 5
+    assert latest["ledger"]["outstanding"] == {"U0": 1} and not latest["ledger"]["can_reserve"]
+    results["campaign"] = dict(
+        receipt_matching=True,
+        proof_matching=True,
+        initial=state["state"],
+        after_stop=stopped["progress"]["account"]["summary"],
+        after_late_notice=final["account"]["summary"],
+        extra_commands=0,
+    )
+    results["statement"] = dict(
+        first_batch_matching=True,
+        revision=latest["receipt"]["revision"],
+        unassigned=latest["ledger"]["outstanding"],
+        can_reserve=False,
+    )
     return results
 
 

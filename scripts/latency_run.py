@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 import gzip
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -91,6 +92,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--capture", type=Path)
+    parser.add_argument("--installed", type=Path, help="Strategy programs from the product review")
     parser.add_argument("--groups", nargs="+", default=["normal", "stress", "market", "placement"])
     parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()
@@ -99,12 +101,13 @@ def main():
     root = args.directory
     root.mkdir(parents=True, exist_ok=False)
     kernel = kernel_path()
-    sdks = declarations()
+    sdks = declarations(args.installed)
 
     def read(*cmd):
         return subprocess.check_output(cmd, text=True).strip()
 
     metadata = {
+        "load_average": list(os.getloadavg()),
         "utc": datetime.now(timezone.utc).isoformat(),
         "revision": read("git", "rev-parse", "HEAD"),
         **compiler_metadata(kernel),

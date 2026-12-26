@@ -21,12 +21,21 @@ def main():
         raise RuntimeError("Do not disable the contract assertions")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("--campaign-only", type=Path)
+    reports = parser.add_mutually_exclusive_group()
+    reports.add_argument("--campaign-only", type=Path)
+    reports.add_argument("--product-raw", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--retain-packages", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.retain_packages and not args.product_raw:
+        parser.error("Retain packages only for a product review.")
     install_env = install(args.root.resolve())
     if args.campaign_only:
         capture(install_env, args.campaign_only.resolve())
         return
+    if args.product_raw:
+        from .product_trial import acquire, freeze
+
+        initial = freeze(install_env, args.retain_packages)
     matrix(install_env)
     for sdk in ("qmtl", "qmtl-rs"):
         for during in (True, False):
@@ -36,6 +45,8 @@ def main():
     documented_commands(install_env)
     profile_isolation(install_env)
     emit(stage="passed")
+    if args.product_raw:
+        acquire(install_env, args.product_raw.resolve(), initial)
 
 
 if __name__ == "__main__":
