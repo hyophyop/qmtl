@@ -104,6 +104,10 @@ def settled(call, run):
 
 def exercise(client, control, project):
     call = client.call
+    # A local SDK starts its owner asynchronously. Wait for the service reply
+    # before opening its journals, just as we do on the normal two-DAG path.
+    ready = call("ready")
+    assert ready["actions"]["publish"] == "ready" and not ready["trading"]
     path = project / "gateway/state.sqlite"
     errors = {}
     receipts = {}
