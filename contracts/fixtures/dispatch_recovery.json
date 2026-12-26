@@ -1,0 +1,24 @@
+{
+  "concepts":["EXEC-RESERVATION","CAP-EXECUTION-ADAPTERS","TIME-OBSERVATION"],
+  "input": {
+    "scope":["W1","B1","cash","X"], "id":"O8","ticks":4,"size":10,"limit":10,"intent_version":0,
+    "rule":{"product":"spot","api":"recording","version":1,"delay_us":20,"exception":"post_only","cancel_after_us":10,"existing":"live","amend_quantity":"total"},
+    "check_us":4,"deadline_us":10,"expires_us":6,"max_gap_us":3,"committed_us":3,
+    "changes":["unchanged","price","gap","revoke","expire","ownership","limit","pending","unbounded","skew","wrong_record","no_channel"],
+    "interruptions":["before_first_byte","partial_write","accepted_reply_lost"],
+    "host":{"required":"host","coverage":["process","host"]},
+    "activation":{"received_us":100,"check_us":[109,110,119,120]},
+    "cancel":{"wait_for_us":10,"applied_fill":4,"total":10,"requested_remaining":6},
+    "batches":[["O8","O9"],["O9","O8"]]
+  },
+  "expected": {
+    "consumed":[1,0,0,0,0,0,0,0,0,0,0,0],
+    "declined":[null,"stale_quote","gap","revoked","expired","ownership_lost","reservation_conflict","pending_input","unbounded_revocation","unbounded_revocation","recovery_required","channel_unavailable"],
+    "after_loss":{"used":0,"reserved":10,"available":0,"action":"reconcile","resends":0},
+    "host_eligible":[false,true],
+    "active":[false,false,false,true],"exception_active":[true,true,true,true],"cancellable":[false,true,true,true],
+    "amend_total":10,"amend_leaves":6,
+    "cancel_after_stop":{"sent":1,"reserved_before":6,"used_after":4,"reserved_after":0},
+    "budget":{"remaining_us":5000,"margin_us":1000,"external_us":[3000,4000,4500,null],"internal_us":[1000,"infeasible","infeasible","unmeasured"]}
+  }
+}

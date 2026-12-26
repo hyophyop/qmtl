@@ -365,3 +365,23 @@ def test_recording_service_reconciliation_and_fill_cuts() -> None:
     assert expected["commands_after_retry"] == [issued] * len(data["stops"])
     assert data["withdrawal"]["delayed_version"] < expected["withdrawal"]["version"]
     assert not expected["withdrawal"]["allowed"] and not expected["trading"]
+
+
+def test_dispatch_commit_and_channel_controls() -> None:
+    request, expected = case("dispatch_recovery")
+    assert [int(x is None) for x in expected["declined"]] == expected["consumed"]
+    assert len(request["changes"]) == len(expected["consumed"])
+    times = request["activation"]
+    offsets = [t-times["received_us"] for t in times["check_us"]]
+    assert expected["active"] == [t >= request["rule"]["delay_us"] for t in offsets]
+    assert expected["cancellable"] == [t >= request["rule"]["cancel_after_us"] for t in offsets]
+    assert expected["after_loss"]["reserved"] == request["limit"]
+    assert expected["amend_leaves"] + request["cancel"]["applied_fill"] == expected["amend_total"]
+    market, rows = case("market_channels")
+    assert len(set(market["sha256"].values())) == 8
+    assert sum(sum(pair) for pair in rows["rows"].values()) == 114612189
+    assert rows["07.book_ticker.last"]["inclusive_50us"]-rows["07.book_ticker.last"]["strict_50us"] == 2
+    for name in ["12.book_ticker.first", "12.book_ticker.last", "12.quotes.last"]:
+        total, short, long, price, reappeared = rows[name]
+        assert 0 <= long <= short <= total
+        assert 0 <= reappeared <= price <= total

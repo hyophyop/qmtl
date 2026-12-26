@@ -1,0 +1,28 @@
+{
+  "concepts":["TIME-OBSERVATION","TIME-HISTORY-HANDOFF","CAP-EXECUTION-ADAPTERS"],
+  "input":{
+    "provider":"Tardis","venue":["binance-futures","bybit"],"symbol":"BTCUSDT",
+    "days":["2026-07-01","2026-12-01"],"channels":["book_ticker","quotes"],
+    "age_exclusive_us":100000,"minimum_milli_btc":10,"ratio":[10005,10000],
+    "delay_us":[50,500,1000,2000,5000,10000,20000,50000],
+    "sha256":{
+      "07.binance-futures.book_ticker.gz":"36370289c61b5b520d6676e5c5716a75e461c9d12317ce45e2f582e6cdc7da35",
+      "07.binance-futures.quotes.gz":"ff66c4ced54ac9c0a3bfcf79ca941717323bcc0f7c50a452bf9c3b45e8e36ed2",
+      "07.bybit.book_ticker.gz":"33ffb973a3ca7e92f70dfa8dcce207978efdce697f946812c99961e3ca28b101",
+      "07.bybit.quotes.gz":"b7094d4a447a2bb99e4a747e4f650d047030304e832d4ac5dab5e95dccf5bfc1",
+      "12.binance-futures.book_ticker.gz":"e8c51ac9c74a2a0e6dea91db48141b7cf981374aeaa594220169f4384f31a0af",
+      "12.binance-futures.quotes.gz":"9daa8ca446b88f44c0abc7483c318b505c5aa33217b64386e339b27bebb62d93",
+      "12.bybit.book_ticker.gz":"90647bed0c5739d7a669a57574f283f656387c8325baa4250b883d8fea2ec1a3",
+      "12.bybit.quotes.gz":"c8a37d9591a059bcf00a78c79f30517686e12ace09f9a2a735a90af51b442dff"
+    }
+  },
+  "expected":{
+    "rows":{"07.book_ticker":[40459753,2181109],"12.book_ticker":[61157069,2828800],"07.quotes":[1914534,1617066],"12.quotes":[2418973,2034885]},
+    "peak_utc_ms":{"07.book_ticker":[996,15],"12.book_ticker":[460,10],"07.quotes":[17,11],"12.quotes":[4,9]},
+    "columns":["windows","continuous_1ms","continuous_5ms","end_price_5ms","return_after_break_5ms"],
+    "12.quotes.last":[91,87,73,70,0],
+    "12.book_ticker.last":[246,150,80,65,11],
+    "12.book_ticker.first":[245,157,83,71,17],
+    "07.book_ticker.last":{"windows":485,"strict_50us":386,"inclusive_50us":388,"reappeared_50us":27}
+  }
+}
