@@ -31,6 +31,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M4 | [#2135](https://github.com/hyophyop/qmtl/pull/2135) | [31d0532a](https://github.com/hyophyop/qmtl/commit/31d0532a3ed8647a9562b51bcfce3cab38d46f32) | [Storage and failover](services.md) |
 | M5 | [#2136](https://github.com/hyophyop/qmtl/pull/2136) | [276cfb1a](https://github.com/hyophyop/qmtl/commit/276cfb1a03346feee1f628afe948bfa2067c6011) | [Deadlines and placement](latency.md) |
 | M6 | [#2138](https://github.com/hyophyop/qmtl/pull/2138) | [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | [World ledger and six hypotheses](campaign.md) |
+| M7 | [#2151](https://github.com/hyophyop/qmtl/pull/2151) | [fc497900](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac) | [Installation and reconciliation](product.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -207,3 +208,7 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 - [Two transfer experiments](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098437957) ruled out buffering. [Removing the server version header](https://github.com/hyophyop/qmtl/commit/3e14758d) preserves request logging, content type, length and date. [Additional comparisons](https://github.com/hyophyop/qmtl/commit/c4da3415) retain the first observations and pool only fresh intervals on both builds.
 - [#2150](https://github.com/hyophyop/qmtl/issues/2150) reproduced [lost evidence](https://github.com/hyophyop/qmtl/issues/2150#issuecomment-8099061220) and [a locally consistent replacement](https://github.com/hyophyop/qmtl/issues/2150#issuecomment-8099524643). The [lineage check](https://github.com/hyophyop/qmtl/commit/0e8caeb6) and [order of decisions](https://github.com/hyophyop/qmtl/commit/2a6bd65b) hold new requests and existing reads until prior records agree. See [recovery with the same IDs](forecast.md).
 - [Separate read trials](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099593270) reduced the body of [confirmed successes](https://github.com/hyophyop/qmtl/commit/4dd12adf) and reused [one connection](https://github.com/hyophyop/qmtl/commit/4651ce11). The [product review](product.md) covers [HTTP traffic in both directions](https://github.com/hyophyop/qmtl/commit/e037e119) and [32 additional pairs](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099675371).
+
+## M8 · Valuation and recovery
+
+[Upgrade and comparative trials](consistency.md) preserve independent expectations and both performance captures. Check the M8 merge and outstanding items in the query above before continuing the [M9](../roadmap.md#m9) dispatch study.

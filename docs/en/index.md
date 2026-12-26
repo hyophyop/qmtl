@@ -12,6 +12,8 @@ Try the local sample and recovery using the [installation and run commands](gett
 
 The [product review](verification/product.md) covers both SDK installations, [training and decisions](verification/forecast.md), [B1 approval and reconciliation](verification/campaign.md), deadlines by load and recovery boundaries. Research samples and recording runs are available. Live orders are unsupported.
 
+See the [M8 verification](verification/consistency.md) for account valuation, analysis completion, repeat stops and upgrade results.
+
 ## Start with two DAG submissions
 
 The [first-run design](contracts/first_run.md) publishes quotes, records them in QuestDB and uses TagQuery to compute across history and new quotes. [Both modes](architecture/architecture.md) use the same service path. Explicit subscription and automatic elimination of duplicate work are separate capabilities. The strategy example below adds decisions and account responsibilities.

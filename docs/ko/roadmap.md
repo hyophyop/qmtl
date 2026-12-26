@@ -85,6 +85,8 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 [기록 실습](contracts/core_loop.md)에서 마지막 수신과 실제 적용, 계정이 평가에 사용한 시세를 구분한다. 전략별 재개 순서를 바꿔 중단·늦은 체결 뒤의 평가와 귀속을 대조한다. 겹치는 중단과 승인 영수증, [첫 분석](contracts/first_run.md)의 적용 결과가 일부 사라질 때 잘못된 완료와 권한 확대를 막고 같은 요청을 복구한다. [구버전 저널](verification/services.md)의 전환을 중단하고 재개해도 신규 권한과 중복 주문이 생기지 않는지 확인한다.
 
+[검증 결과와 재현](verification/consistency.md)에서 이전 전후의 승인 근거와 두 모드의 비용을 확인한다.
+
 ## M9
 
 **[전송 지연 조사와 개선](https://github.com/hyophyop/qmtl/milestone/14)** · [#2152](https://github.com/hyophyop/qmtl/issues/2152) · [#2157](https://github.com/hyophyop/qmtl/issues/2157)

@@ -41,6 +41,8 @@ def measures(samples, name, workload):
     times, drain, sizes = [], [], set()
     for sample in samples:
         rows = sample["batches"][label]
+        if times and rows[0][1] < previous:
+            raise ValueError("replayed or overlapping sample")
         if [row[0] for row in rows] != actions:
             raise ValueError("unexpected request sequence")
         previous = rows[0][1]
@@ -61,14 +63,19 @@ def measures(samples, name, workload):
 def summarize(rows):
     _, expected = case("campaign_consistency")
     _, applied = case("application_checkpoint")
+    if set(rows["modes"]) != set(MODES):
+        raise ValueError("expected both deployment modes")
     summaries = {}
     order = [k for group in ORDER for k in group]
     for mode in MODES:
         table = rows["modes"][mode]
         if [entry["build"] for entry in table["samples"]] != order:
             raise ValueError("missing or reordered blocks")
+        versions = table["versions"]
+        if set(versions) != set(order) or len({v["revision"] for v in versions.values()}) != 3:
+            raise ValueError("expected three distinct builds")
         summaries[mode] = {}
-        for key, version in table["versions"].items():
+        for key, version in versions.items():
             if key in SOURCES and version["revision"] != SOURCES[key]:
                 raise ValueError("wrong comparison source")
             probe = version["volume"]
@@ -78,6 +85,8 @@ def summarize(rows):
                 or [probe["applied"], probe["ack"]] != applied["successful_retry"]
                 or len(probe["checkpoint"]) != (0 if key == "m7" else 2)
                 or len(probe["shares"]) != (1 if key == "candidate" else 2)
+                or any(len(pair) != 2 or min(pair) <= 0 for pair in probe["shares"])
+                or any(size <= 0 for size in probe["checkpoint"])
             ):
                 raise ValueError("different work")
             samples = [s for s in table["samples"] if s["build"] == key]

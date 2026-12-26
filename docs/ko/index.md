@@ -12,6 +12,8 @@
 
 [제품 검토](verification/product.md)에서 두 SDK의 설치 결과와 [학습·판단](verification/forecast.md), [B1 승인·대사](verification/campaign.md), 부하별 기한과 복구 범위를 확인한다. 연구용 표본과 기록 전용 실행을 지원한다. 실계정 주문은 지원하지 않는다.
 
+[M8 검증](verification/consistency.md)에서 계정 평가, 분석 완료, 중단 재시도와 이전 결과를 확인한다.
+
 ## 처음에는 두 DAG를 제출한다
 
 [첫 실행 설계](contracts/first_run.md)에서 호가를 발행해 QuestDB에 저장한 뒤 TagQuery로 찾아 이력과 새 호가를 이어 계산한다. [두 실행 모드](architecture/architecture.md)는 같은 서비스 경로를 쓴다. 명시한 구독을 제공하는 일과 중복 연산을 자동으로 줄이는 일은 구분한다. 이 데이터 예제 다음에 전략의 판단과 계정 책임을 살펴본다.
