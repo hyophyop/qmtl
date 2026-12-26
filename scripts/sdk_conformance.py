@@ -380,6 +380,69 @@ def recover(client: Client, mode: str):
     return pub["receipt"], original["receipt"]
 
 
+def continuous_cases(client, mode):
+    """Measure an uncontrolled crossover, then require a real delayed-storage cut."""
+    client.call("ready")
+    started = now()
+    first = client.submit("publish")
+    assert first["progress"]["profile"] == "continuous"
+    initial = first["progress"]["published"]
+    first_ms = elapsed(started)
+    notice = client.until("publish", lambda row: row.get("contiguous", 0) >= 4)
+    seen_ms = elapsed(started)
+    client.submit("analyze")
+    final = client.call("wait", request_id="analyze")["progress"]
+    assert 1 <= final["boundary"] <= 20
+    check_output(final, guided=False)
+    emit(
+        sdk=client.sdk,
+        stage="continuous",
+        mode=mode,
+        boundary=final["boundary"],
+        initially_published=initial,
+        before_analysis=notice["published"],
+        first_ms=first_ms,
+        prefix_ms=seen_ms,
+        complete_ms=elapsed(started),
+        applied=final["contiguous"],
+    )
+    # A late reader is allowed to find the entire feed already archived.
+    # Independently exercise a real history-to-event handoff even on slow hosts:
+    # only delay QuestDB writes above the cut. Production may never wait for us.
+    cut = 6
+    client.operate("interrupt", fault={"lag_after": cut})
+    try:
+        tags = ["lagged-storage"]
+        publish = client.call("submit", request_id="flow", dag=graph("publish", tags))
+        advanced = client.until(
+            "flow", lambda row: row.get("contiguous") == cut and row["published"] >= 8
+        )
+        client.call("submit", request_id="reader", dag=graph("analyze", tags))
+        progress = client.call("wait", request_id="reader")["progress"]
+        assert progress["binding"]["stream"] == publish["receipt"]["run"]
+        assert progress["boundary"] == cut
+        check_output(progress, guided=False)
+        backlog = client.until("flow", lambda row: row.get("published") == 20)
+        assert backlog["contiguous"] == cut
+    finally:
+        client.operate("interrupt", fault={})
+    client.until("flow", lambda row: row.get("contiguous") == 20)
+    late = client.call("submit", request_id="late", dag=graph("analyze", tags))["progress"]
+    assert late["boundary"] == 20
+    check_output(late, guided=False)
+    emit(
+        sdk=client.sdk,
+        stage="continuous_storage",
+        mode=mode,
+        published_before=advanced["published"],
+        published_after=backlog["published"],
+        boundary=cut,
+        late=late["boundary"],
+        stored_after=20,
+    )
+    return final["boundary"]
+
+
 def installed_examples(install: Installed):
     shutil.copy2(ROOT / "examples/python/async_sessions.py", install.root / "async_sessions.py")
     checks = [

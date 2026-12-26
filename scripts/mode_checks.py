@@ -25,6 +25,7 @@ from .sdk_conformance import (
     recover,
     single,
     control,
+    continuous_cases,
 )
 
 TRIAL = json.loads((FIXTURES / "storage_handoff.json").read_bytes())
@@ -188,20 +189,6 @@ def interrupted(client: Client):
     return latency
 
 
-def continuous(client: Client):
-    client.call("ready")
-    first = client.submit("publish")
-    assert first["progress"]["profile"] == "continuous"
-    initial = first["progress"]["published"]
-    notice = client.until("publish", lambda row: row.get("contiguous", 0) >= max(4, initial + 1))
-    assert notice["published"] > initial
-    client.submit("analyze")
-    final = client.call("wait", request_id="analyze")["progress"]
-    assert 1 <= final["boundary"] < 20
-    check_output(final, guided=False)
-    return final["boundary"]
-
-
 def matrix(install: Installed):
     trust = issuer(install.root / "certs")
     alternate = issuer(install.root / "bad-ca")
@@ -284,7 +271,9 @@ def matrix(install: Installed):
                 check_trace(c, pub["run"], mode)
                 assert len(c.operate("inspect")["bindings"]) == 2
             with run_client(install, sdk, label + "-stream", mode, trust, "continuous") as c:
-                boundary = continuous(c)
+                boundary = continuous_cases(c, mode)
+                assert trace(c, "flow", complete=True)["contiguous"] == 20
+                assert trace(c, "reader", complete=True)["ack"] == 20
                 publish = c.call("lookup", request_id="publish")["receipt"]["run"]
                 check_trace(c, publish, mode)
             emit(
