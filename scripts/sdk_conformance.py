@@ -138,7 +138,11 @@ def install(root: Path) -> Installed:
             "--examples",
         ]
     )
-    for name, path in (("qmtl-rs", "qmtl-rs"), ("qmtl-sync", "examples/first_run")):
+    for name, path in (
+        ("qmtl-rs", "qmtl-rs"),
+        ("qmtl-sync", "examples/first_run"),
+        ("qmtl-async", "examples/async_sessions"),
+    ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)
     shutil.copy2(ROOT / "examples/python/first_run.py", root / "first_run.py")
@@ -282,6 +286,8 @@ def single(client: Client, mode: str):
         duplicate=final["progress"]["duplicates"],
         averages=sum(r[2] is not None for r in final["progress"]["results"]),
     )
+    check_client_input(client)
+    check_ports(client, final["receipt"])
     return first["receipt"], final["receipt"]
 
 
@@ -414,6 +420,7 @@ def installed_examples(install: Installed):
     checks = [
         ("python-sync", [install.tools / "python", "first_run.py", "sync"]),
         ("rust-sync", [install.tools / "qmtl-sync", "rust-sync"]),
+        ("rust-async", [install.tools / "qmtl-async", "rust-async"]),
         ("python-async", [install.tools / "python", "async_sessions.py", "async"]),
     ]
     for name, cmd in checks:
@@ -469,6 +476,68 @@ def profile_isolation(install: Installed):
     emit(stage="external_ownership", same_application=True, unchanged_processes=True)
 
 
+def documented_commands(install: Installed):
+    """Compare the two guides, then invoke a fixed list without evaluating the Markdown."""
+    import re
+
+    def snippets(language):
+        text = (ROOT / "docs" / language / "getting_started.md").read_text()
+        return re.findall(r"```sh\n(.*?)```", text, re.S)
+
+    ko = snippets("ko")
+    assert ko and ko == snippets("en")
+    for sdk, rel in [("qmtl", ".qmtl/python"), ("qmtl-rs", ".qmtl/rust")]:
+
+        def invoke(cmd, *args):
+            argv = [sdk, cmd, "--project", rel, *args]
+            assert " ".join(argv) + "\n" in "".join(ko)
+            reply = install.invoke(argv)
+            assert reply["ok"]
+            return reply["value"]
+
+        result = invoke("demo")
+        check_first(result)
+        receipt = result["analyze"]["receipt"]
+        for cmd in ("lookup", "resume"):
+            after = invoke(cmd, "--id", "analyze")
+            assert after["receipt"] == receipt
+            check_output(after["progress"])
+        emit(stage="guide", sdk=sdk, operations=["demo", "lookup", "resume"], languages=["ko", "en"])
+
+
+def check_client_input(client):
+    # Use raw lines since a dict would silently erase the duplicate key.
+    for bad in [
+        b'{"op":"lookup","op":"ready"}',
+        b'{"op":"submit","request_id":"bag","dag":{"ir":3,"ir":1}}',
+        b'{"op":"ready","extra":3e0}',
+    ]:
+        client.process.stdin.write(bad + b"\n")
+        client.process.stdin.flush()
+        reply = read_json(client.process)
+        assert not reply["ok"] and reply["error"] == "invalid_input" and reply["next"], reply
+
+
+def check_ports(client, receipt):
+    for i, ports in enumerate(DAGS["input"]["ports"]):
+        dag = deepcopy(DAGS["input"]["analyze"])
+        dag["output"]["spread"]["ports"] = ports
+        same = DAGS["expected"]["same_graph"][i]
+        if same is None:
+            client.call("submit", request_id="invalid", dag=dag, expect=DAGS["expected"]["ports"][i])
+        elif same:
+            assert client.call("submit", request_id="analyze", dag=dag)["receipt"] == receipt
+        else:
+            client.call("submit", request_id="analyze", dag=dag, expect="request_conflict")
+            separate = client.call("submit", request_id="reversed", dag=dag)["receipt"]
+            assert separate["graph"] != receipt["graph"]
+            result = client.call("wait", request_id="reversed")["progress"]
+            assert [row[1] for row in result["results"]] == [-x for x in D1["spread_ticks"]]
+            assert [row[2] for row in result["results"]] == [
+                None if x is None else -x for x in D1["mean_numerators"]
+            ]
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Do not disable the contract assertions")
@@ -481,6 +550,7 @@ def main():
             cancelled(install_env, sdk, read_json, control, during_start=during)
         emit(sdk=sdk, stage="cancel", during_start=True, after_ready=True)
     installed_examples(install_env)
+    documented_commands(install_env)
     profile_isolation(install_env)
     emit(stage="passed")
 

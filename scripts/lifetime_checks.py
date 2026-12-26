@@ -8,6 +8,19 @@ import subprocess
 import time
 
 
+def _lineage(pid):
+    """Capture only descendant PIDs. Do not read command lines or signal external processes."""
+    table = subprocess.check_output(["ps", "-axo", "pid=,ppid="], text=True)
+    children = {}
+    for line in table.splitlines():
+        child, parent = map(int, line.split())
+        children.setdefault(parent, []).append(child)
+    queue = [pid]
+    for parent in queue:
+        queue.extend(children.get(parent, []))
+    return dict(enumerate(queue[1:]))
+
+
 def _alive(pid):
     try:
         os.kill(pid, 0)
@@ -47,7 +60,12 @@ def cancelled(install, sdk, read_json, control, *, during_start: bool):
                 assert time.monotonic() < deadline and proc.poll() is None
                 time.sleep(0.005)
             assert path.exists()
-            status = {"children": {}, "ports": {}}
+            descendants = _lineage(proc.pid)
+            while len(descendants) < 2:
+                assert time.monotonic() < deadline and proc.poll() is None
+                time.sleep(0.01)
+                descendants = _lineage(proc.pid)
+            status = {"children": descendants, "ports": {}}
         else:
             assert read_json(proc)["ok"]
             status = control(path, "status")
