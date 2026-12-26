@@ -13,7 +13,7 @@ library
   import: settings
   default-extensions: Safe
   hs-source-dirs: core
-  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation
+  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery
   other-modules: Qmtl.Bar.Eligibility
 
 test-suite contracts
@@ -21,5 +21,13 @@ test-suite contracts
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
-  other-modules: Time, Support
+  other-modules: Time, Support, Plan
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring, QuickCheck >= 2.15 && < 2.20
+
+executable qmtl-kernel
+  import: settings
+  hs-source-dirs: app
+  main-is: Kernel.hs
+  other-modules: Protocol
+  build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
+  ghc-options: -rtsopts

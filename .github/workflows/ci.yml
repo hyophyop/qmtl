@@ -35,4 +35,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y z3
           bash scripts/install_proof_tools.sh
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install pinned QuestDB module
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/install_questdb.sh "$RUNNER_TEMP/qmtl-questdb"
+          echo "QMTL_QUESTDB_JAR=$RUNNER_TEMP/qmtl-questdb/questdb.jar" >> "$GITHUB_ENV"
       - run: bash scripts/run_ci_local.sh
