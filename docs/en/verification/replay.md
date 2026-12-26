@@ -65,6 +65,8 @@ Synthetic internal limits are 5ms for a single decision, new order, cancellation
 
 The separate synthetic [account action control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_actions.json) includes the process recovery record. Replay each of four paths serially 128 times per recording file and local socket. Replacement starts at receipt of the changed quote and ends at completion of the new command. Limit 6 requires final cancellation before issuance. Limit 9 covers both obligations at once. Report one additional fill twice. Measure the hedge from fill notice until the complementary Y order completes its write. In the withdrawal case, revoke after reserving Y, refuse its write and release only a proven unsent reservation. External time is synthetic. Keep the existing per-action budgets. A version conflict and its current-version recheck are two stages of one decision.
 
+Retain the original full-durability trial. In an additional comparison only the [SQLite synchronization setting](https://www.sqlite.org/pragma.html#pragma_synchronous) changes. Repeat the forward and reverse pairs for 32 cycles. The explicit `process_wal` option applies solely to interruption of the sender process on a surviving host. It excludes OS crashes, power loss and host loss. The default remains `full`. The owner must reject a different setting when reopening a journal and must not automatically reduce required fault coverage. Each path must independently meet the record, duplicate prevention and timing conditions.
+
 ### Time budgets by action
 
 | Action | Internal start | External outcome to check separately |
