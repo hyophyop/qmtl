@@ -10,6 +10,7 @@
     "stop_scopes":["strategy","account","world"],
     "actors":[["A","paper",1050],["B","paper",1050],["C","replay",50]],
     "unit":100,"fee":10,"cash":100000,"account_limit":12,
+    "activation_limits":[7,6],
     "opening_lots_per_slot":1,"mark_ticks":4,
     "incident":{"late_actor":"B","delay_ms":51,"before_dispatch":"stop","actor":"B"}
   },
@@ -22,6 +23,8 @@
     "columns":["recorded","fills","reserved","cash","inventory","fees","net","nav"],
     "normal":[2,2,0,99180,4,20,-20,100780],"incident":[1,1,0,99590,3,10,-10,100790],
     "partial":{"commands":1,"fills":0,"reserved":1,"stopped_reserve":1,"after_late_fill":0,"new_after_stop":0},
+    "limit_columns":["charged","available"],
+    "limit_path":[[7,5],[7,5],[7,5],[2,10],[8,4],[8,4]],"limit_rejection":"insufficient_capacity",
     "source_positions":[41,60],"reissued":0,"trade":false
   }
 }
