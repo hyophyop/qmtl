@@ -92,6 +92,22 @@ Both central requests start at the same version. All 1,024 second-request confli
 
 The trial proved non-transmission and reclaimed all lines after synthetic reservation. It excludes persistence, dispatch, fills and cross-machine latency. `test/Budget.hs` separately exercises 756 combinations, late and duplicate fills, confirmed cancellation, expiration, generations and a return from another parent. With a desk limit of ten only one of two requests for six can succeed in either order. If four are held and one fills within a five-unit line, the parent has zero available until confirmed cancellation and return, then four.
 
+## One registered operation
+
+At `9d4ca4c9` run Python, Rust, Rust and Python, alternating the order of built-in B1 and registered `netEdge@1` within each pair. Each [recorded run](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency/operation) includes one nonjudging prefix and 200 quotes 50ms apart. The baseline has a restore marker. The extension receives signal zero, valid through the final quote. Both produce the same decisions and orders at five ticks. Compare all quote frames excluding only signal position. One process per SDK declared all examples, including startup, serialization and exit. Python took 398.321ms and Rust 13.471ms. Quote processing makes zero SDK calls.
+
+| Path | Freeze to decision p50 / p99 (µs) | Receipt to decision p50 / p99 (µs) | Receipt to log completion p50 / p99 (µs) | Decisions over 5ms | Required sends completed |
+| --- | --- | --- | --- | --- | --- |
+| Built-in | 14 / 58 | 141 / 7,504 | 268 / 9,454 | 13/800 | 4/4 |
+| Registered | 15 / 228 | 143 / 6,252 | 271 / 6,457 | 9/800 | 4/4 |
+
+Runs used the same M1 Max with `+RTS -T -N2` and a recording file while builds and checks ran on the host. Logs contained 342,952 and 340,692 bytes respectively. Each arm sent 232 bytes. Both had late decisions. The 5ms threshold for the extension is comparative. Four pairs cannot establish causal cost or deadlines for arbitrary user code.
+
+```sh
+uv run --locked python -m scripts.latency_run /tmp/qmtl-operations --groups operation
+uv run --locked python -m scripts.latency_report /tmp/qmtl-operations
+```
+
 ## Reproduction
 
 After [environment setup](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md), `test_latency_archive.py` checks the retained results. Write new runs to a fresh directory. Verify external files by digest and original location.

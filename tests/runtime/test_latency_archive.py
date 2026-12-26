@@ -100,3 +100,43 @@ def test_account_projections_used_the_same_order_trace():
             chunk = rows[k * 500 : (k + 1) * 500]
             assert distribution(x["end"] - x["decode"] for x in chunk) == window["after_decode_ns"]
             assert distribution(x["alloc"] for x in chunk) == window["worker_allocated"]
+
+
+def test_registered_cost_denominators(kernel_path):
+    from scripts.latency_inputs import operation
+    from scripts.latency_io import invoke
+    from scripts.latency_check import compare
+    from scripts.strategy_cases import DEFINITIONS, registered
+
+    d = BASE / "operation"
+    manifest = load(d / "manifest.json")
+    historical = report(d)["cases"]
+    assert len(historical) == 8
+    witnesses = []
+    for variant, reference in (
+        ("builtin", (14, 58, 141, 7504, 13)),
+        ("registered", (15, 228, 143, 6252, 9)),
+    ):
+        names = [key for key in historical if key.endswith(variant)]
+        assert len(names) == 4
+        records = manifest["cases"]
+        assert [records[n]["sdk"] for n in names] == ["python", "rust", "rust", "python"]
+        assert len({records[n]["proof"] for n in names}) == 1
+        raw = [unpack(d, n, records[n]) for n in names]
+        assert all(len(r["samples"]) == 201 and len(r["commands"]) == 1 for r in raw)
+        times = [(s["receipt"], s["consumers"][0]) for r in raw for s in r["samples"][1:]]
+        assert len(times) == 800
+        cycle = distribution(c["decision"] - c["frozen"] for _, c in times)
+        end = distribution(c["decision"] - received for received, c in times)
+        missed = sum(historical[k]["by_role"]["A"]["decide"]["missed"] for k in names)
+        assert (
+            tuple(t[k] // 1000 for t in (cycle, end) for k in ("p50", "p99")) + (missed,) == reference
+        )
+        tape = operation(variant == "registered")
+        spec = tape.spec({**DEFINITIONS, "registered": registered()}, speed=100)
+        replay = invoke(kernel_path, spec)
+        assert compare(tape, spec, replay) is None
+        frames = [p["frames"][0] for p in replay.proof[1:]]
+        assert all(f["signal"] == (1 if variant == "registered" else None) for f in frames)
+        witnesses.append([{k: v for k, v in f.items() if k != "signal"} for f in frames])
+    assert witnesses[0] == witnesses[1]
