@@ -1,0 +1,75 @@
+{
+  "concepts": ["SDK-STRATEGY-IR", "DEC-QUOTE-INTENT", "DEC-POSITION-TARGET", "TIME-OBSERVATION", "EXEC-RESERVATION", "CAP-EXECUTION-ADAPTERS"],
+  "input": {
+    "definitions": {
+      "A": {
+        "ir": 2, "markets": ["X"], "triggers": ["bar"],
+        "ports": [["close", "bar.close", "ticks"]],
+        "decision": {"op": "target@1", "threshold": 9, "lots": 8}
+      },
+      "B": {
+        "ir": 2, "markets": ["X"], "triggers": ["quote"],
+        "ports": [["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"], ["bars", "closed.minute", "bars"], ["owned", "self.inventory", "lots"]],
+        "decision": {"op": "quotes@1", "spread": "subtractTicks@1", "width": "rangeTicks@1", "minimum": 5, "maximum": 12, "ceiling": 2, "lots": 1}
+      },
+      "B1": {
+        "ir": 2, "markets": ["X"], "triggers": ["quote", "fill", "timer"],
+        "ports": [["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"], ["bars", "closed.minute", "bars"], ["owned", "self.inventory", "lots"]],
+        "decision": {"op": "quotes@1", "spread": "subtractTicks@1", "width": "rangeTicks@1", "minimum": 5, "maximum": 12, "ceiling": 2, "lots": 1, "ttl_ms": 100}
+      },
+      "M": {
+        "ir": 2, "markets": ["X", "Y"], "triggers": ["quote"],
+        "ports": [["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"]],
+        "decision": {"op": "cross@1", "spread": "subtractTicks@1", "minimum": 2, "lots": 1, "ttl_ms": 100}
+      }
+    },
+    "registered": {
+      "name": "netEdge", "revision": 1,
+      "ticks": ["subtract", ["spread"], ["max", ["signal"], ["constant", 0]]]
+    },
+    "bar": {
+      "columns": ["end_ms", "revision", "final", "close_ticks"],
+      "events": [[0,1,false,9], [0,1,true,9], [0,1,true,9], [0,2,true,8], [60000,1,true,10]]
+    },
+    "history": {"length": 60, "last_end_ms": 0, "interval_ms": 60000, "high": 15, "low": 3, "revision": 1},
+    "replay": {
+      "inventory": 1, "capacity": 6, "first_seq": 41, "last_seq": 60, "first_ms": 0,
+      "step_ms": 50, "bid": 4, "ask": 9, "order": "O8", "expiry_ms": 1050,
+      "fill": {"id": "F8", "on_order": "O8", "lots": 1, "notices_ms": [10,15]},
+      "changed_minimum": 6, "missing_end_ms": -60000, "restart_after_seq": 53
+    },
+    "tie": [["fill","timer"], ["timer","fill"]],
+    "resume_ms": [80,120],
+    "cross": {
+      "columns": ["market","seq","at_ms","bid","ask"],
+      "seed": [["X",41,0,4,8], ["Y",101,0,4,7]],
+      "updates": [["X",42,50,4,9], ["Y",102,50,4,8]],
+      "orders": [[0,1],[1,0]], "late": ["X",43,151,4,9]
+    },
+    "variants": [
+      ["duplicate_alias","version",2], ["schema","ir",3], ["unknown","scope","test"],
+      ["input","lhs","quote.close"], ["unit","owned","ticks"], ["input","lhs","label.close"],
+      ["input","owned","other.inventory"], ["operator","spread","subtractTicks@2"],
+      ["operator","op","command@1"], ["trigger","quote","trade"], ["implementation","filter","callback"],
+      ["bind","artifact","other"], ["state","schema",0]
+    ],
+    "signal_ticks": [null,0,1,-1]
+  },
+  "expected": {
+    "bar": ["unconfirmed",8,"duplicate",0,8],
+    "minimum_5": {
+      "quotes": 20, "fills": 1, "decisions_before_expiry": 21, "inventory": 2,
+      "commands": [["O8","new","X",4,1]], "duplicate_notice": 1, "expired": 1,
+      "intents": ["bid","empty","duplicate","empty"], "timer": [60,1050]
+    },
+    "minimum_6": {"quotes": 20, "fills": 0, "decisions_before_expiry": 20, "inventory": 1, "commands": [], "expired": 1, "first_difference": 41},
+    "missing_bar": ["unavailable",-60000],
+    "B": {"intents": ["bid","no_trigger","duplicate","empty"], "inventory": 2},
+    "tie": [["empty","withdraw"], ["withdraw","unavailable"]],
+    "resume": [{"remaining_ms":20,"fired":0}, {"remaining_ms":0,"fired":1}],
+    "cross": {"updates": [["bid","unchanged"], ["unchanged","unchanged"]], "proposals": [1,0], "late":"unavailable"},
+    "registered": ["unavailable","bid","empty","bid"],
+    "binding": {"order_reversed": [true,5], "values_swapped": [false,-5]},
+    "errors": ["duplicate_field","unsupported_schema","unsupported_schema","invalid_port","type_mismatch","noncausal_input","foreign_state","unsupported_operation","unauthorized_effect","unsupported_trigger","no_artifact","artifact_mismatch","unsupported_state_version"]
+  }
+}

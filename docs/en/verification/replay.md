@@ -57,6 +57,12 @@ This example checks input order and decisions. Immediate recording of O8 is a te
 - Register required events, permitted aggregation, deadline start and end, allowed miss rate, queue wait limit, normal load range and recovery limit per consumer. When a budget is missing, report measurements and defer the support decision.
 - Freeze [independent expectations](assurance.md) first. Test a recording adapter and an isolated local socket receiver separately. Send no external orders. Inject responses and fills as separate inputs.
 
+### Fixed synthetic workload
+
+The [load and predeclared criteria](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_load.json) apply to the B1 experiment. Run 200 regular arrivals at 50ms, a separate control of 20 at one second and 80 simultaneous inputs followed by 60 regular arrivals. Preserve initial receipt times under backlog. When the capacity of 64 is reached, resume without loss from the original position or hold the affected operation. Check whether pending required inputs drain within one second of the return to normal arrivals.
+
+Synthetic internal limits are 5ms for a single decision, new order, cancellation, amendment, hedge, conflict or rejection, 8ms for replacement and 5ms for queue residence. No misses are allowed. Keep stage deadlines separate. These numbers provide no evidence about external effect deadlines. Show p99.9 starting at 10,000 completions per class. Report delay injection and regular load separately. Fix the lower quantile for placement to the rank obtained by rounding one quarter of the observation count up. Record switching cost and the realized result after switching.
+
 ### Time budgets by action
 
 | Action | Internal start | External outcome to check separately |
