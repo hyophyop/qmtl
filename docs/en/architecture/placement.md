@@ -118,6 +118,12 @@ Compare the minimum with the prespecified lower 20th percentile of savings, rank
 
 Under matched load vary `K`, spike count and timing of consumer departure. Each policy sets `H` using only evidence available at decision time. In separate subsequent windows compare realized duration, selections, switch count, per-consumer violations and realized net savings. Subtract actual selected path cost and incremental search and switch costs once each from the matched control. Exclude the decision margin from actual spending. Reassess immediately if departure changes the load envelope. Adoption of either estimator awaits these trials.
 
+### Independent inputs and observation scope
+
+The [placement controls](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/placement.json) compare independent, in-process shared and remotely shared spread and 60-bar range. When required consumer B stops at 2, positions 3 through 6 occupy four slots. Check recoverability from 3 before receiving 7. Where only optional observation stops, record overwritten positions. Slow feature columns are revision, reference time, observation time, application position, expiry and value. Include the application position and exclude expiry. Only the explicit fallback control uses 9.
+
+Keep the arithmetic cost table separate from measurements. The lower quartile in the [load control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_load.json) checks a separate 16-window example. Use the lower 20th percentile above for switching comparisons. A simulated remote boundary cannot qualify a remote deployment.
+
 ## Apply each decision once during handoff
 
 1. Warm up the new plan without send authority. Compare values, readiness and reasons at identical input positions. On failure, discard the new plan and recheck the existing plan's eligibility.

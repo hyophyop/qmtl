@@ -385,3 +385,24 @@ def test_dispatch_commit_and_channel_controls() -> None:
         total, short, long, price, reappeared = rows[name]
         assert 0 <= long <= short <= total
         assert 0 <= reappeared <= price <= total
+
+
+def test_placement_and_attribution_examples() -> None:
+    raw, expected = case("placement")
+    all_costs = {
+        first + second: raw["cost"][i][j]
+        for i, first in enumerate(raw["placements"])
+        for j, second in enumerate(raw["placements"])
+    }
+    allowed = {name: cost for name, cost in all_costs.items() if name not in raw["late"]}
+    assert min(allowed, key=allowed.get) == expected["exhaustive"]["chosen"]
+    single = expected["single"]
+    assert sorted(set(allowed) - set(single["tested"])) == single["missed"]
+    assert min(allowed[k] for k in single["tested"]) - min(allowed.values()) == single["gap"]
+    data, controls = case("joint_order")
+    for path in data["paths"] + ["common"]:
+        for row in controls[path]:
+            assert sum(row) == data["limit"]
+            assert all(n >= 0 for n in row)
+            assert row[0]+row[2] <= 8 and row[1]+row[3] <= 4
+    assert [controls["slots"].count(actor) for actor, _ in data["orders"]] == [8,4]

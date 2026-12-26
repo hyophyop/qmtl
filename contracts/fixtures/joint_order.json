@@ -1,0 +1,22 @@
+{
+  "concepts":["EXEC-RESERVATION","CTRL-REBALANCING-SCHEMA-HANDSHAKE","PORTFOLIO-CONTRIBUTION"],
+  "input":{
+    "orders":[["A",8],["B",4]],"unit":1,"cost":0,"limit":12,"rule":1,
+    "fills":[["F1",6],["F2",2]],"revoke":"B","initial_leaves":6,
+    "paths":["separate","reduce","cancel"],
+    "counterexample":[["A",2],["B",1],["D",2]],
+    "external_net":[8,-4],"internal_authorization":[false,true],
+    "columns":["A_filled","B_filled","A_reserved","B_reserved","available"]
+  },
+  "expected":{
+    "slots":"ABAABAABAABA","counterexample_slots":"ADBAD",
+    "common":[[4,2,4,2,0],[4,2,4,2,0]],
+    "separate":[[4,2,4,2,0],[5,3,3,1,0],[5,3,3,0,1]],
+    "reduce":[[4,2,4,2,0],[5,3,3,1,0],[5,3,3,1,0],[5,3,3,0,1]],
+    "cancel":[[4,2,4,2,0],[5,3,3,1,0],[5,3,0,0,4],[5,3,0,0,4],[5,3,3,0,1]],
+    "early_reduction":[4,2,4,0,2],"A_priority_lost":[false,false,true],
+    "actions":{"separate":["cancel_B"],"reduce":["reduce_6_to_4","reduce_4_to_3"],"cancel":["cancel_all","submit_A_3"]},
+    "lost_reply":{"release":0,"action":"reconcile"},
+    "internal":[null,4],"external_request":4,"external_filled_before_notice":0
+  }
+}
