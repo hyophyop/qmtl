@@ -101,3 +101,7 @@ uv run --locked python -m scripts.check_guest
 ```
 
 첫 명령은 설치한 두 SDK와 실제 서비스의 네 조합, 전용 볼륨과 장애 사례를 검사한다. 두 번째는 별도 Docker Desktop 시험이다. Linux 게스트는 클라이언트 휠과 Rust 패키지로 빌드하고 짧게 발급한 시험 프로필만 읽기 전용으로 연결한다. 게스트에서 `host.docker.internal`로 호스트 루프백에 도달해야 한다. 호스트의 개인 키와 프로젝트는 마운트하지 않는다. 접속 종료·재접속·응답 유실·중단 후 같은 접수와 결과를 대조한다. [검증 기록](progress.md)에 환경과 미검증 범위를 남긴다.
+
+## 두 모드의 정책 판정
+
+운영자의 격리 시험에서만 `policy_check`에 [봉과 기준 시점](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/d3_boundaries.json) 또는 [승인·철회](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authority.json) 한 건을 넣는다. WorldService는 각각 선택한 봉이나 미준비 사유, 기관 정책의 승인 범위 판정, 실행기 철회 시점 판정을 돌려준다. D3·D4·D5의 규칙은 [승인한 설계](../design/README.md)의 참조를 따른다. 모드·설치 언어별로 동일 입력을 독립 기대값과 대조한다. 이 조회는 결정 기록이나 실행 권한을 만들지 않으며 실제 계정에 접근하지 않는다. 일반 제출 경로와 운영자 진단의 접근 권한을 분리한다.

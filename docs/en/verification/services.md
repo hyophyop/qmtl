@@ -101,3 +101,7 @@ uv run --locked python -m scripts.check_guest
 ```
 
 The first command tests four combinations of installed SDKs and real services, dedicated volumes and faults. The second is a separate Docker Desktop trial. The Linux guest builds from the client wheel and Rust package, mounting only a short-lived read-only test profile. The guest must reach host loopback through `host.docker.internal`. The host private key and project stay on the host. Compare the same receipt and results across disconnects, reconnects, lost replies and interruptions. See the [verification record](progress.md) for the environment and untested scope.
+
+## Policy decisions in both modes
+
+Only in the isolated operator rehearsal, pass a [bar observation cut](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/d3_boundaries.json) or one [approval or revocation case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authority.json) to `policy_check`. WorldService reports a selected close or an unavailable reason, an institutional approval scope decision, or an executor revocation decision. D3, D4 and D5 follow the references in the [approved design](../design/README.md). Compare identical inputs with independent expectations for each mode and installed SDK. This inspection must not create a decision, confer execution rights or access a real account. Operator diagnostics are isolated from regular submissions.
