@@ -44,4 +44,8 @@ The initial eight builds totaled 0.0017s for the Python predicate, 8.42s for GHC
 
 The old NodeID formula and sorted dependencies cannot recover named ports and read authority. Old DAG and NodeID guides point to the [five identity criteria](../architecture/computation.md). Automation and workflow guides lead to the [product lifecycle](../contracts/core_loop.md). Drafts, archived paths and earlier completion flags provide no current support evidence. In the [two applications of one fill](../architecture/architecture.md), fee correction requires checking [ledger attribution](../architecture/portfolio.md). Changes to simultaneous cross-market order require checking observation, strategy transitions and [replay traces](replay.md).
 
-The next check is M2 service startup and submission. Source-specific inputs, sharing and the dispatch boundary in [#2124](https://github.com/hyophyop/qmtl/issues/2124) continue into later stages.
+## M2 · Data services in both modes
+
+The [service test and setup](services.md) start from independent inputs c621071d and implementation 624f32e1. [#2107](https://github.com/hyophyop/qmtl/issues/2107) and [#2109](https://github.com/hyophyop/qmtl/issues/2109) cover both modes on one host. Five service tests passed on macOS arm64, Python 3.11, JDK 26 and QuestDB 9.4.3. Delaying row 12 left publication at 13 and contiguous history at 11. Repair yielded cut 13, two overlaps, 20 spreads and 18 means. Closing before reading a response and forcing a Gateway restart recovered the same receipt and one subscription. Tests also covered denied access, event, world and storage outages and cleanup after startup failure.
+
+M3 verifies the path through both SDKs after clean installation. Shared results and the dispatch boundary in [#2124](https://github.com/hyophyop/qmtl/issues/2124) continue into M5.
