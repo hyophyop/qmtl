@@ -10,6 +10,7 @@ import platform
 from pathlib import Path
 import subprocess
 
+from .build_identity import compiler_metadata
 from .campaign_checks import digest, prepare, validate_campaign
 from .campaign_cases import WANT, body
 from .dispatch_cases import case
@@ -49,6 +50,8 @@ def version(install: Installed):
         install.root / "strategies.py",
         ROOT / "contracts/fixtures/campaign.json",
         ROOT / "contracts/fixtures/world_book.json",
+        ROOT / "contracts/fixtures/rebalancing.json",
+        ROOT / "contracts/fixtures/contribution.json",
     )
     return kernel, dict(
         commit=read("git", "rev-parse", "HEAD"),
@@ -70,7 +73,7 @@ def version(install: Installed):
         release=platform.release(),
         arch=platform.machine(),
         python=platform.python_version(),
-        ghc=read("ghc", "--numeric-version"),
+        **compiler_metadata(kernel),
         rust=read("rustc", "--version"),
         sha256={p.name: checksum(p) for p in names},
     )
@@ -132,6 +135,22 @@ def compare(trials, layouts):
             assert member["proof"] == output["reports"][member["slot"]]["proof"]
         for name, record in output["reports"].items():
             assert record["proof"] == digest(record["binding"])
+            assert record["observations"] == digest(record["rows"])
+            assert record["judgments"] == len(record["rows"])
+            timing = dict(output["timings"][name])
+            timing.pop("roundtrip_us")
+            assert timing.pop("sent_ns") <= timing["accepted_ns"]
+            assert timing == record["trace"]["timing"]
+            assert all(
+                timing[k] <= timing[v]
+                for k, v in (
+                    ("accepted_ns", "started_ns"),
+                    ("started_ns", "data_ready_ns"),
+                    ("data_ready_ns", "executable_ns"),
+                    ("executable_ns", "first_judgment_ns"),
+                    ("first_judgment_ns", "assessed_ns"),
+                )
+            )
             assert record["binding"]["run"] == record["run"]
             assert not record["decision"]["trade"]
             assert record["binding"]["slot"] == name
@@ -147,7 +166,13 @@ def compare(trials, layouts):
             if name != "C":
                 assert record["simulation"] == WANT["simulation"]
         assert historical["state"] == "replay_only" and historical["orders"] == []
-        assert output["divergence"] == (22 if incident else None)
+        differing = next(
+            (i for i, (x, y) in enumerate(zip(first["rows"], second["rows"]), 1) if x != y), None
+        )
+        assert differing == output["divergence"] == (22 if incident else None)
+        assert len(first["rows"]) == 23 and len(second["rows"]) == 23 + int(incident)
+        expected_difference = [first["rows"][21], second["rows"][21]] if incident else None
+        assert output["divergence_rows"] == expected_difference
         assert first["observations"] == layouts["LL"]["observations"] == layouts["II"]["observations"]
         if incident:
             assert second["orders"] == [] and second["state"] == "withdrawn"

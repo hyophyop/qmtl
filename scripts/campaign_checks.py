@@ -227,6 +227,7 @@ def exercise(lab: Lab, incident: bool):
             binding=p["binding"],
             proof=p["proof"],
             observations=digest(p["rows"]),
+            rows=p["rows"],
             judgments=len(p["rows"]),
             evaluation=p["evaluation"],
             state=p["state"],

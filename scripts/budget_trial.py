@@ -12,6 +12,7 @@ import socket
 import subprocess
 from time import monotonic_ns
 
+from .build_identity import compiler_metadata
 from .dispatch_cases import case
 from .latency_io import digest, kernel_path, records, wire
 from .latency_metrics import distribution
@@ -73,7 +74,7 @@ def execute(path: Path, runs: int):
         elapsed_ns=monotonic_ns() - begin,
         platform=platform.platform(),
         revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        ghc=subprocess.check_output(["ghc", "--numeric-version"], text=True).strip(),
+        **compiler_metadata(path),
         samples=list(records(client.stdout)),
     )
 

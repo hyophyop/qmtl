@@ -10,6 +10,7 @@ import pytest
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.snapshots import backup, relocate
 from qmtl_runtime.transport import Failure
+from examples.python.review_form import instruction
 from scripts.campaign_cases import DATA, WANT, query, review, submission, validate
 
 
@@ -51,6 +52,17 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         progress = candidate["progress"]
         assert progress["state"] == "candidate", progress
         assert validate(candidate)["simulation"] == WANT["simulation"]
+        options = dict(account="desk", maximum=2, expires=time.time_ns() + 60 * 10**9)
+        assert instruction(candidate, "event1", "approve", options) == review(
+            candidate, "approve", "event1", **options
+        )
+        for changed in (dict(proof="x"), dict(binding={**progress["binding"], "input": "other"})):
+            with pytest.raises(Failure, match="different_lineage"):
+                instruction(
+                    {**candidate, "progress": {**progress, **changed}}, "event1", "approve", options
+                )
+        with pytest.raises(Failure, match="outside_approval"):
+            instruction(candidate, "event1", "approve", {**options, "account": "other"})
         assert progress["account"]["members"] == [] and progress["orders"] == []
         assert progress["support"]["scope"]["observed"]["positions"] == WANT["source_positions"]
         assert progress["history"]["supplemented"] == [[DATA["backfill_ms"], 1]]
