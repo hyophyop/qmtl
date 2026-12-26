@@ -8,6 +8,7 @@ mod wire;
 pub use wire::decode_message;
 
 mod strategy;
+pub use strategy::campaign::{Backfill, Campaign, Execution, Load, Recovery};
 pub use strategy::{
     Expression, Placement, Primitive, Recording, Registration, Strategy, Trial, TrialKind,
 };

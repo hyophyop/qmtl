@@ -1,4 +1,4 @@
-use crate::{Dag, Trial, decode_message, wire::LIMIT};
+use crate::{Campaign, Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -259,6 +259,11 @@ pub enum State {
     Publishing,
     Following,
     Held(String),
+    Campaign {
+        status: String,
+        active: bool,
+        complete: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -267,6 +272,61 @@ pub struct Run {
     pub run: Id,
     pub state: State,
     data: Value,
+}
+
+fn campaign_status(progress: &Value, receipt: &Value) -> Result<State> {
+    let decision = &progress["decision"];
+    let binding = &progress["binding"];
+    let active = progress["allowed"].as_bool().ok_or_else(Failure::broken)?;
+    let complete = progress["complete"].as_bool().ok_or_else(Failure::broken)?;
+    let status = progress["state"]
+        .as_str()
+        .filter(|s| identifier(s))
+        .ok_or_else(Failure::broken)?;
+    if decision.is_null() {
+        if active
+            || complete
+            || progress["orders"]
+                .as_array()
+                .is_none_or(|xs| !xs.is_empty())
+        {
+            return Err(Failure::broken());
+        }
+    } else if progress["trade"] != false
+        || !progress["orders"].is_array()
+        || decision["trade"] != false
+        || !progress["proof"].as_str().is_some_and(identifier)
+        || !decision["active"].is_boolean()
+        || decision["revision"].as_u64().is_none_or(|v| v == 0)
+        || ["run", "graph", "world", "project", "artifact"]
+            .iter()
+            .any(|k| binding[*k] != receipt[*k] || !binding[*k].is_string())
+        || [
+            "account",
+            "slot",
+            "policy",
+            "placement",
+            "execution",
+            "load",
+        ]
+        .iter()
+        .any(|k| binding[*k] != receipt["plan"][*k] || binding[*k].is_null())
+        || (active
+            && (decision["active"] != true
+                || status != "reconciled"
+                || !decision["reason"].is_null()
+                || decision["goal"] != "record"
+                || decision["phase"] != "reconciled"
+                || binding["execution"] != "paper"))
+        || (complete && decision["phase"] != "reconciled")
+    {
+        return Err(Failure::broken());
+    }
+    Ok(State::Campaign {
+        status: status.to_owned(),
+        active,
+        complete,
+    })
 }
 
 impl Run {
@@ -283,7 +343,7 @@ impl Run {
         let action = receipt["action"].as_str().ok_or_else(Failure::broken)?;
         let (world, domain) = match action {
             "publish" | "analyze" => ("research", "research_data"),
-            "evaluate" | "simulate" | "withdraw"
+            "evaluate" | "simulate" | "withdraw" | "campaign"
                 if progress["trading"] == false
                     && progress["allowed"].is_boolean()
                     && receipt["artifact"].as_str().is_some_and(identifier)
@@ -307,6 +367,7 @@ impl Run {
             return Err(Failure::broken());
         }
         let state = match (progress["complete"].as_bool(), progress["state"].as_str()) {
+            _ if action == "campaign" => campaign_status(progress, receipt)?,
             (Some(true), Some("complete" | "history_ready")) => State::Complete,
             (Some(false), Some("history_ready")) => State::Publishing,
             (Some(false), Some("following")) => State::Following,
@@ -337,6 +398,7 @@ pub struct AsyncSession {
     client: Client,
     owner: Option<Owner>,
     paper: bool,
+    campaign: bool,
 }
 
 impl AsyncSession {
@@ -364,6 +426,7 @@ impl AsyncSession {
         let client = builder.build().map_err(|_| Failure::settings())?;
         let mut session = Self {
             paper: false,
+            campaign: false,
             target,
             url,
             client,
@@ -399,6 +462,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.campaign = features.iter().any(|x| x == "campaign@1");
         session.paper = ["strategy@2", "recording@1"]
             .iter()
             .all(|f| features.iter().any(|x| x == *f));
@@ -477,6 +541,9 @@ impl AsyncSession {
     pub async fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.submit_wire(id, &trial.wire(), "paper").await
     }
+    pub async fn submit_campaign(&self, id: &Id, campaign: &Campaign) -> Result<Run> {
+        self.submit_wire(id, &campaign.wire(), "paper").await
+    }
     pub async fn withdraw(&self, id: &Id, run: &Id) -> Result<Run> {
         self.submit_wire(
             id,
@@ -486,6 +553,13 @@ impl AsyncSession {
         .await
     }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        if dag["kind"] == "campaign" && !self.campaign {
+            return Err(Failure::at(
+                "campaign",
+                "unsupported_capability",
+                "Select a campaign-enabled Gateway.",
+            ));
+        }
         if world == "paper" && !self.paper {
             return Err(Failure::at(
                 "strategy",
@@ -592,6 +666,10 @@ impl Session {
     }
     pub fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.runtime.block_on(self.client.run_strategy(id, trial))
+    }
+    pub fn submit_campaign(&self, id: &Id, campaign: &Campaign) -> Result<Run> {
+        self.runtime
+            .block_on(self.client.submit_campaign(id, campaign))
     }
     pub fn withdraw(&self, id: &Id, run: &Id) -> Result<Run> {
         self.runtime.block_on(self.client.withdraw(id, run))

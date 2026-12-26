@@ -3,6 +3,8 @@ use crate::{Failure, Id, decode_message};
 use serde_json::{Value, json};
 use std::num::NonZeroU64;
 
+pub(crate) mod campaign;
+
 type Result<T> = std::result::Result<T, Failure>;
 
 fn lots(value: u64) -> Result<NonZeroU64> {
