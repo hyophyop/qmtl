@@ -4,6 +4,8 @@ Write a strategy once, reproduce its decisions in research and execution, and ex
 
 Work on [runtime environments #2106](https://github.com/hyophyop/qmtl/issues/2106) and [domain design #2121](https://github.com/hyophyop/qmtl/issues/2121) together. Preserve D1–D5 in the [decision record](design/README.md) and evaluate the six hypotheses through comparisons. Check [implementation coverage](architecture/implementation_traceability.md) for evidence of support.
 
+See the [verification record](verification/progress.md) for resume commands and results by stage.
+
 ## How to proceed
 
 [GitHub milestones](https://github.com/hyophyop/qmtl/milestones) indicate **when to verify all acceptance criteria for an issue**. Follow each stage title to see its assigned issues. The text links to work that starts earlier. For example, implement input selection for [#2124](https://github.com/hyophyop/qmtl/issues/2124) in M1 and finish the issue in M5 when shared results and the send boundary can be tested.

@@ -1,6 +1,6 @@
 # Verifying specification changes and pure rules
 
-Review three questions separately when the design changes. Is the requirement sufficient? Does the target function satisfy it? Does the execution path provide the same inputs and state? The first subject is closed-bar selection under the [time contract](../architecture/time.md). The bounded fill allocation check below is recorded separately. Equivalence, performance and formal proofs for the actual core remain unverified.
+Review three questions separately when the design changes. Is the requirement sufficient? Does the target function satisfy it? Does the execution path provide the same inputs and state? The first subject is closed-bar selection under the [time contract](../architecture/time.md). The bounded fill allocation check below is recorded separately. The [core verification record](progress.md) separates proofs on actual functions from execution tests.
 
 ## Connecting evidence for one rule
 
@@ -78,7 +78,7 @@ remaining cap used = cap - used
 
 With LiquidHaskell 0.9.14.1.2 and Z3 5.5.0 this function was `SAFE`. Changing only the final expression to `cap - used + 1` produced `UNSAFE`. For example, at a limit and usage of five the faulty implementation reports one unit left. We ran the plugin separately from Safe Haskell. The result covers only this function under its preconditions.
 
-**Proposed core check** — For each new pure transition, accept the valid implementation and fail the build separately for an injected external read and a missing explicit event case. Check [SDK effect declarations and input records](../architecture/sdk.md) separately. The actual core build, closed-bar and ledger proofs, event loss, backlog, recovery and deadlines under load remain unverified.
+**Proposed core check** — For each new pure transition, accept the valid implementation and fail the build separately for an injected external read and a missing explicit event case. Check [SDK effect declarations and input records](../architecture/sdk.md) separately. M1 checks the actual core build and eligibility and maximum functions for closed bars. Ledger and load checks require separate evidence.
 
 ## Properties for proof-driven development
 
