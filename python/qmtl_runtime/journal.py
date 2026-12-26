@@ -10,7 +10,8 @@ import sqlite3
 from .config import Settings
 from .transport import Failure
 
-SCHEMA = 2
+SCHEMA = 3
+READABLE_SCHEMAS = frozenset({1, 2, SCHEMA})
 
 
 @contextmanager
@@ -45,7 +46,9 @@ def journal(settings: Settings):
                     (settings.role, settings.project, SCHEMA),
                 )
                 saved = tuple(db.execute("select role,project,schema_no from identity").fetchone())
-                if saved == (settings.role, settings.project, 1):
+                if saved[:2] == (settings.role, settings.project) and saved[2] in READABLE_SCHEMAS - {
+                    SCHEMA
+                }:
                     # Forward-only, additive metadata. An old binary must not
                     # reopen this path and publish without checking ownership.
                     db.execute("update identity set schema_no=? where id=1", (SCHEMA,))

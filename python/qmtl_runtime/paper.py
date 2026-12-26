@@ -1,0 +1,280 @@
+"""DAG Manager journal for finite paper recordings.
+
+Only this service appends frames and commands. Recovery re-evaluates the
+immutable run from the beginning and checks the durable prefix first.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+
+from .config import Settings
+from .kernel import Kernel
+from .recording import (
+    Trial,
+    Withdrawal,
+    accepted,
+    commitments,
+    eligibility,
+    fingerprint,
+    parse,
+    placement_plan,
+    remaining_prefix,
+)
+from .transport import Failure, REMEDIES, decode, encode, fields, identifier
+
+DDL = """
+create table if not exists paper_jobs(
+ run text primary key, subject text not null, target text not null, digest text not null,
+ artifact text not null, decision integer, applied_ns integer,
+ prefix text not null, finalized blob, finished_ns integer
+);
+create table if not exists paper_frames(
+ run text references paper_jobs(run), n integer, frame blob not null,
+ primary key(run,n)
+);
+create table if not exists paper_commands(
+ run text not null, n integer not null, command_id text not null,
+ digest text not null, payload blob not null, ledger integer not null,
+ primary key(run,command_id), foreign key(run,n) references paper_frames(run,n)
+);
+"""
+
+
+def command_entry(run: str, n: int, row: dict) -> tuple:
+    payload, version = row["command"], row["consumed"]
+    return (run, n, identifier(payload[0]), fingerprint(payload), encode(payload), version)
+
+
+def hold(progress: dict, code: str) -> dict:
+    return {
+        **progress,
+        "complete": False,
+        "state": code,
+        "allowed": False,
+        "next": REMEDIES.get(code, "Reconcile records and resume the original request."),
+    }
+
+
+class Paper:
+    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
+        self.settings, self.db, self.kernel = settings, db, kernel
+        self.world = settings.channel("world")
+        self.pause: str | None = None
+        db.executescript(DDL)
+
+    def handle(self, request: dict) -> dict:
+        common = {"op", "operation", "world", "subject", "run", "plan", "artifact"}
+        inspect = request.get("operation") == "lookup"
+        fields(request, common if inspect else common | {"dag"})
+        if request["world"] != "paper" or request["operation"] not in ("lookup", "run"):
+            raise Failure("forbidden", stage="paper")
+        subject = identifier(request["subject"])
+        run = identifier(request["run"])
+        plan = request["plan"]
+        kind = identifier(plan["kind"])
+        target = identifier(plan.get("target", run))
+        build = identifier(request["artifact"])
+        digest = fingerprint([subject, run, build, plan])
+        key = {"subject": subject, "run": run, "target": target}
+        body = None
+        if not inspect:
+            body = parse(request["dag"], self.kernel)
+            if body.plan() != plan:
+                raise Failure("request_conflict", stage="paper")
+            if isinstance(body, Trial):
+                eligibility(body, build)
+        grant = self.world.call({"op": "inspect_paper", **key})
+        job = self._job(run, digest)
+        # Once complete, a retry is a read even under a different build.
+        if inspect or (job and job["finalized"]):
+            return self._status(job, plan, grant, run, build)
+        if build != self.settings.artifact:
+            return hold(self._status(job, plan, grant, run, build), "artifact_mismatch")
+        grant = self.world.call({"op": "commit_paper", **key, "kind": kind, "digest": digest})
+        decision = grant["decision"]
+        if self.pause == "committed":
+            return self._status(job, plan, grant, run, build)
+        if grant["current"] != decision["version"]:
+            return hold(self._status(job, plan, grant, run, build), "withdrawn")
+        if grant["read_version"] != decision["grant_revision"]:
+            return hold(self._status(job, plan, grant, run, build), "recovery_required")
+        if job is None:
+            with self.db:
+                self.db.execute(
+                    "insert into paper_jobs values(?,?,?,?,?,?,?,?,null,null)",
+                    (
+                        run,
+                        subject,
+                        target,
+                        digest,
+                        build,
+                        decision["version"],
+                        time.time_ns(),
+                        fingerprint([]),
+                    ),
+                )
+            job = self._job(run, digest)
+        if self.pause == "propagated":
+            return self._status(job, plan, grant, run, build)
+
+        if isinstance(body, Withdrawal):
+            original = self.db.execute(
+                "select * from paper_jobs where run=? and subject=?", (target, subject)
+            ).fetchone()
+            # Compare the recorded obligations without fabricating a cancel
+            # acknowledgement. The withdrawal owns no command slot of its own.
+            rows = self._frames(target, True)
+            last = rows[-1] if rows else {}
+            if original and original["finalized"]:
+                prior = decode(original["finalized"])
+                if prior["prefix"] != fingerprint(rows):
+                    return hold(self._status(job, plan, grant, run, build), "recovery_required")
+            self._finish(
+                run,
+                {
+                    "target": target,
+                    "reserved": last.get("reserved", 0),
+                    "used": last.get("used", 0),
+                    "working": last.get("working"),
+                },
+                [],
+            )
+        elif isinstance(body, Trial):
+            try:
+                self._execute(run, body, key, grant)
+            except Failure as error:
+                if error.code in ("read_revoked", "forbidden", "unauthorized"):
+                    raise
+                return hold(self._status(job, plan, grant, run, build), error.code)
+        return self._status(self._job(run, digest), plan, grant, run, build)
+
+    def _execute(self, run: str, body: Trial, key: dict, grant: dict):
+        def compute(kernel):
+            return kernel(
+                "strategyReplay",
+                strategy=body.strategy,
+                recording=body.recording,
+                evaluation="reference" if body.kind == "evaluate" else "incremental",
+            )
+
+        if body.placement == "local":
+            result = compute(self.kernel)
+        else:
+            with Kernel(self.settings.kernel) as isolated:
+                result = compute(isolated)
+        if result.get("logical") != body.strategy:
+            raise Failure("artifact_mismatch", stage="execution")
+        recording = body.kind == "simulate"
+        old = self._frames(run, recording)
+        rows = result["rows"]
+        suffix, paused = remaining_prefix(old, rows, self.pause == "first_record" and recording)
+        # All command effects here are local recording entries. The service
+        # serializes this run with all withdrawal deliveries to this executor.
+        current = self.world.call({"op": "inspect_paper", **key})
+        if current != grant:
+            raise Failure("recovery_required", stage="activation")
+        with self.db:
+            for n, row in enumerate(suffix, len(old) + 1):
+                self.db.execute("insert into paper_frames values(?,?,?)", (run, n, encode(row)))
+                if recording and row["command"]:
+                    self.db.execute(
+                        "insert into paper_commands values(?,?,?,?,?,?)", command_entry(run, n, row)
+                    )
+            self.db.execute(
+                "update paper_jobs set prefix=? where run=?", (fingerprint(old + suffix), run)
+            )
+        if not paused:
+            verified = self._frames(run, recording)
+            if rows != verified or result["state"]["applied"] != len(body.recording["events"]):
+                raise Failure("recovery_required", stage="reconciliation")
+            self._finish(run, result["state"], verified)
+
+    def _finish(self, run: str, final: dict, rows: list[dict]):
+        with self.db:
+            self.db.execute(
+                "update paper_jobs set finalized=?,finished_ns=? where run=? and finalized is null",
+                (encode({"state": final, "prefix": fingerprint(rows)}), time.time_ns(), run),
+            )
+
+    def _job(self, run: str, digest: str):
+        job = self.db.execute("select * from paper_jobs where run=?", (run,)).fetchone()
+        if job and job["digest"] != digest:
+            raise Failure("request_conflict", stage="paper")
+        return job
+
+    def _frames(self, run: str, recording: bool) -> list[dict]:
+        expected = []
+        frames = []
+        for n, row in self.db.execute(
+            "select n,frame from paper_frames where run=? order by n", (run,)
+        ):
+            if n != len(frames) + 1:
+                raise Failure("recovery_required", stage="recorded_prefix")
+            decoded = decode(row)
+            frames.append(decoded)
+            if recording and decoded["command"]:
+                expected.append(command_entry(run, n, decoded))
+        actual = [
+            tuple(row)
+            for row in self.db.execute("select * from paper_commands where run=? order by n", (run,))
+        ]
+        proof = self.db.execute("select prefix from paper_jobs where run=?", (run,)).fetchone()
+        if (proof and proof[0] != fingerprint(frames)) or (not proof and frames):
+            raise Failure("recovery_required", stage="recorded_prefix")
+        if expected != actual:
+            raise Failure("recovery_required", stage="commands")
+        return frames
+
+    def _status(self, job, plan: dict, grant: dict, run: str, build: str) -> dict:
+        decision = grant["decision"]
+        if not decision:
+            return hold(accepted(), "recovery_required") if job else accepted()
+        if job and (decision["digest"] != job["digest"] or decision["version"] != job["decision"]):
+            return hold(accepted(), "recovery_required")
+        kind = plan["kind"]
+        trace = {
+            "decision": decision,
+            "current": grant["current"],
+            "applied_ns": job["applied_ns"] if job else None,
+            "reconciled_ns": job["finished_ns"] if job else None,
+        }
+        final = decode(job["finalized"]) if job and job["finalized"] else None
+        phase = commitments(decision, job["decision"] if job else None, final is not None)
+        try:
+            rows = self._frames(run, kind == "simulate")
+        except Failure:
+            return hold({**accepted(), "stage": "propagated", "trace": trace}, "recovery_required")
+        if final and final["prefix"] != fingerprint(rows):
+            return hold({**accepted(), "stage": "propagated", "trace": trace}, "recovery_required")
+        commands = [row["command"] for row in rows if row["command"] is not None]
+        active = bool(grant["allowed"] and job and build == self.settings.artifact)
+        execution = (
+            placement_plan(plan["strategy"], plan, build, run, decision["version"])
+            if "strategy" in plan
+            else None
+        )
+        status = {
+            "stage": phase,
+            "state": "complete" if final else phase,
+            "complete": bool(final),
+            "allowed": active,
+            "trading": False,
+            "next": None if final else "Resume the original request to reconcile its journal.",
+            "trace": trace,
+            "execution": execution,
+            "rows": rows,
+            "orders": commands if kind == "simulate" else [],
+            "hypothetical": commands if kind == "evaluate" else [],
+            "snapshot": final["state"] if final else None,
+            "current_version": grant["current"],
+        }
+        if not final:
+            if build != self.settings.artifact:
+                return hold(status, "artifact_mismatch")
+            if decision["version"] != grant["current"]:
+                return hold(status, "withdrawn")
+            if grant["read_version"] != decision["grant_revision"]:
+                return hold(status, "recovery_required")
+        return status

@@ -126,6 +126,7 @@ class Deployment:
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
+        self._initialized = False
         self.cancelled = cancelled
         self.children: dict[str, subprocess.Popen] = {}
         self._resources: ExitStack | None = None
@@ -206,7 +207,7 @@ class Deployment:
         self._identity()
         if role not in COMPONENTS or role in self.children:
             raise Failure("invalid_configuration", stage="start")
-        if role in SERVICES and (self.root / "inventory.json").exists():
+        if role in SERVICES and self._initialized:
             verify_journal(
                 self.data / role / "state.sqlite", role, self._identity().project, schema=SCHEMA
             )
@@ -262,6 +263,7 @@ class Deployment:
             available_root(self.root)
             self.project = Project.open(self.root)
             placement = StorageLayout.open(self.root, self.project.project)
+            self._initialized = False
             self.data = placement.data
             self.kernel = placement.kernel(self.kernel_source)
             self.build = artifact(self.kernel)
@@ -271,6 +273,7 @@ class Deployment:
                 self._resources.callback(self.stop, role)
                 self.start(role)
             placement.retain(self.mode, self.feed, self.addresses, self.kernel, self.build)
+            self._initialized = True
             return self
         except BaseException:
             self.close()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from .activation import Authority
 from .config import Settings
 from .kernel import Kernel
 from .transport import Failure, fields, identifier
@@ -13,6 +14,7 @@ class World:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
         self.db = db
         self.kernel = kernel
+        self.paper = Authority(db)
         with db:
             db.execute(
                 "create table if not exists policy (subject text primary key, "
@@ -34,6 +36,9 @@ class World:
                     (subject, request["read"]),
                 )
             return self._grant(subject)
+        if request["op"] in ("commit_paper", "inspect_paper"):
+            subject = identifier(request.get("subject"))
+            return self.paper.handle(request, self._grant(subject))
         fields(request, {"op", "subject", "world", "action"})
         if request["op"] != "admit":
             raise Failure("unsupported_operation")
@@ -47,7 +52,7 @@ class World:
         return {
             **grant,
             "world": request["world"],
-            "domain": "research_data",
+            "domain": "recording" if request["world"] == "paper" else "research_data",
             "action": request["action"],
             "trade": False,
         }

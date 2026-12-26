@@ -7,6 +7,8 @@ import time
 
 from .config import Settings, validate_peer
 from .kernel import Kernel
+from .paper import Paper
+from .recording import stage_control
 from .evidence import Applications, reconcile
 from .transport import Failure, REMEDIES, decode, encode, fields, identifier
 
@@ -69,6 +71,7 @@ class Runs:
         self.last = 0.0
         db.executescript(DDL)
         self.apps = Applications(db)
+        self.paper = Paper(settings, db, kernel)
         self.pause_ack = False
 
     def _grant(self, job: sqlite3.Row, action: str) -> dict:
@@ -276,12 +279,17 @@ class Runs:
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
         if admin:
+            if request["op"] == "hold_stage":
+                self.paper.pause = stage_control(request, gateway=False)
+                return {"stage": self.paper.pause}
             fields(request, {"op", "paused"})
             if request["op"] != "pause_ack" or type(request["paused"]) is not bool:
                 raise Failure("forbidden")
             self.pause_ack = request["paused"]
             return {"paused": self.pause_ack}
         op = request["op"]
+        if op == "paper":
+            return self.paper.handle(request)
         if op == "status":
             fields(request, {"op", "subject"})
             return self._status(identifier(request["subject"]))

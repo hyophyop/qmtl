@@ -102,6 +102,9 @@ parseAction action = case action of
   "publish" -> pure Append
   "analyze" -> pure Analyze
   "lookup" -> pure Lookup
+  "evaluate" -> pure Evaluate
+  "simulate" -> pure Simulate
+  "withdraw" -> pure Withdraw
   "promote" -> pure Promote
   "order" -> pure Order
   _ -> fail "invalid_action"
