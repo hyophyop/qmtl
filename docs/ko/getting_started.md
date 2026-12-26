@@ -86,3 +86,7 @@ qmtl-rs ready --profile .qmtl/operator.json
 ```
 
 원격 호스트에서는 운영자가 발급한 TLS 프로필을 위 경로에 소유자 전용으로 배치한다. 주소와 CA, 프로젝트 및 권한을 확인한 후 위와 같은 `demo`·`trace`에 `--profile`을 사용한다. 원격 준비가 실패하면 프로필과 외부 서비스를 점검한다. [운영자 안내](verification/services.md)에 인증서 설정, 별도 저장 볼륨과 오프라인 이전 절차가 있다.
+
+## 전략 검토와 대사
+
+같은 연구용 휠로 [B1을 평가하고 승인·중단하기](verification/campaign.md)를 실행한다. 작성자와 운영자가 다른 요청을 사용하며 외부 주문은 전송하지 않는다.

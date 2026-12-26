@@ -18,7 +18,7 @@ spec_version: v2.0
 | [SDK](sdk.md) · [판단](decision_algebra.md) | `SDK-STRATEGY-IR` · `DEC-QUOTE-INTENT` — A·B·B1·M의 입력 연결, 체결 트리거, 동시각 타이머와 복구 후 상태를 양 SDK에서 확인한다. 체결이 절반만 반영된 판단과 대응 주문이 없는 변경 전략에 원래 체결을 주입한 모의 실행은 실패다. |
 | [재사용](computation.md) · [배치](placement.md) | `GRAPH-REUSE` · `PLAN-COMPUTE-PLACEMENT` — 전수 탐색 대비 적격 후보 누락과 선택 손실을 확인하고 비용 급등·생산자 교체 시 지연과 실제 순절감을 대조한다. |
 | [제품](../contracts/core_loop.md) · [실행](execution.md) | `EXEC-RESERVATION` · `CTRL-LIVE-PROMOTION-GOVERNANCE` — B 철회 뒤 분리·감축·전체 취소의 미확정 의무를 대조한다. 두 월드의 [복구 시험](../verification/replay.md)에서는 잔량 취소 확정 전후의 가용량과 현재 권한을 확인한다. |
-| [성과](portfolio.md) | `CTRL-REBALANCING-SCHEMA-HANDSHAKE` · `PORTFOLIO-CONTRIBUTION` — (2, 1, 2) 반례와 고정 순서의 수량 보존을 검산했다. 실원장 귀속과 제외 재생은 미검증이다. |
+| [성과](portfolio.md) | `CTRL-REBALANCING-SCHEMA-HANDSHAKE` · `PORTFOLIO-CONTRIBUTION` — (2, 1, 2) 반례와 고정 순서의 수량 보존을 검산했다. [기록 원장·합성 명세·제외 재생](../verification/campaign.md)을 구분해 검산했다. 거래소 실계정 대사는 미검증이다. |
 | [실행 시험](../verification/replay.md) | `CAP-EXECUTION-ADAPTERS` · `CONTRACT-CORE-LOOP-GOLDEN-PATH` — B1의 전체·증분 실행, GC와 전송 경계별 비용을 잰다. 전체 p99가 가린 500건과 미발행 변형을 검출한다. |
 | [저지연 검산](../verification/replay.md) | `TIME-OBSERVATION` · `PLAN-COMPUTE-PLACEMENT` · `EXEC-RESERVATION` — `latency_path.json`으로 동시각 입력, 행동 예산, 전송 중단과 정정 중 체결을 대조한다. [송신 중단과 게스트 유실](../verification/progress.md)은 별도 복구 시험으로 확인했다. 기한 충족 여부는 부하별로 판정한다. |
 

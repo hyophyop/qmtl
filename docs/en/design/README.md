@@ -16,7 +16,7 @@ Our provisional choices for the first implementation are **Haskell** for the cor
 
 In the [four-language experiments](../verification/assurance.md#haskell-rust-elixir-roc), Roc rejected hidden effects and missing revocation branches by default. Rust rejected a second move of a grant and, with additional type design, mixed cuts. In the Roc example both runtime cut IDs had the same type and required an explicit comparison. In Rust and Elixir, changing only an environment variable changed the decision for identical inputs.
 
-We chose Haskell because we can apply the three checks above to one transition function in stages. Making omitted branches a build error requires a separate compiler option. We have yet to measure the combined cost of the checks in the actual core.
+We chose Haskell because we can apply the three checks above to one transition function in stages. Making omitted branches a build error requires a separate compiler option. [Core verification](../verification/progress.md) measured D3 build, property trial and plugin recheck costs separately.
 
 Roc remains a candidate for user operations on frozen inputs and Elixir [OTP supervision trees](https://hexdocs.pm/elixir/Supervisor.html) a reference for isolating collector failures. Neither language is a dependency of the first implementation. Use additional faults detected and maintenance cost on D3 closed-bar selection to decide how far to extend proofs. Evaluate deadlines and recovery in [trials of the same strategy](../verification/replay.md).
 
@@ -92,7 +92,7 @@ First locate any divergence from independent expectations in [replay trials](../
 | --- | --- |
 | Adopted in the contract | Pure computation may finish after source inputs freeze. Check independent external availability, decision deadline and final dispatch authority separately. |
 | Rejected | Cumulative proportional floors with fixed-order remainders can reduce prior attribution on an additional fill. Overall decision p99 alone cannot establish required-send latency or omissions. |
-| Bounded check | A unit sequence fixed before dispatch respected monotonicity, caps and split invariance on small request vectors. Actual ledger and refinement checks remain outstanding. |
+| Bounded check | A unit sequence fixed before dispatch respected monotonicity, caps and split invariance on small request vectors. See the [verification record](../verification/progress.md) for conservation and refinement scope and the [paper exercise](../verification/campaign.md) for ledger attribution and open operational hypotheses. |
 | Control and holds | Test separate orders first. Hold joint orders pending evidence on partial revocation and priority, and internal netting pending evidence on paired transfers and recovery. |
 
 ## Tracing a decision through verification

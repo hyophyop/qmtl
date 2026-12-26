@@ -86,3 +86,7 @@ qmtl-rs ready --profile .qmtl/operator.json
 ```
 
 On a remote host, install the operator-issued TLS profile at that private path. After checking the address, CA, project and permission, use `--profile` with the same `demo` and `trace` commands. Check the profile and external services if readiness fails. The [operator guide](verification/services.md) covers certificates, dedicated volumes and offline relocation.
+
+## Strategy review and reconciliation
+
+Use the same research wheel to [evaluate, approve and stop B1](verification/campaign.md). Authors and operators use distinct requests and send no external orders.
