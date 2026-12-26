@@ -13,7 +13,7 @@ library
   import: settings
   default-extensions: Safe
   hs-source-dirs: core
-  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery
+  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication
   other-modules: Qmtl.Bar.Eligibility
 
 test-suite contracts

@@ -169,13 +169,13 @@ class Gateway:
         if op in ("order", "promote"):
             fields(request, {"op", "world"})
             return self._admit(subject, identifier(request["world"]), op)
-        if op not in ("lookup", "submit", "resume"):
+        if op not in ("lookup", "submit", "resume", "trace"):
             raise Failure("unsupported_operation")
         self._admit(subject, "research", "lookup")
         row = self._accept(subject, request) if op == "submit" else self._lookup(subject, request)
         identity = decode(row["identity"])
         grant = self._admit(
-            subject, identity["world"], "lookup" if op == "lookup" else identity["action"]
+            subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
         receipt = {
             "accepted": True,
@@ -187,12 +187,12 @@ class Gateway:
         }
         query = {"run": row["run"], "subject": subject, "world": identity["world"]}
         try:
-            if op == "lookup":
-                progress = self.dag.call({"op": "result", **query})
+            if op in ("lookup", "trace"):
+                progress = self.dag.call({"op": "trace" if op == "trace" else "result", **query})
             else:
                 progress = self.dag.call({"op": "run", **query, "dag": decode(row["dag"])})
         except Failure as error:
-            if error.code in ("read_revoked", "forbidden", "unauthorized"):
+            if op == "trace" or error.code in ("read_revoked", "forbidden", "unauthorized"):
                 raise
             progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
         self._admit(subject, identity["world"], "lookup")

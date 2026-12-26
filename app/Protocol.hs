@@ -12,6 +12,7 @@ import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import Qmtl.Discovery
 import Qmtl.Plan
+import qualified Qmtl.Publication as P
 import Qmtl.Stream
 
 -- The gateway rejects duplicate JSON object members before transport. The
@@ -33,7 +34,7 @@ publicErrors =
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
    "unknown_world","invalid_quote","conflict","wrong_session","buffer_limit","invalid_source",
    "invalid_checkpoint","invalid_observation","invalid_position","ambiguous","waiting_input",
-   "invalid_action","invalid_catalog"]
+   "invalid_action","invalid_catalog","ownership_lost","invalid_generation","gap"]
 
 only :: Object -> [Key] -> Parser ()
 only o allowed = unless (all (`elem` allowed) (KM.keys o)) (fail "unknown_field")
@@ -195,6 +196,26 @@ observe o = do
                 "new" .= map number fresh, "results" .= map row results,
                 "mean_denominator" .= (3::Int)])
 
+ownership :: Object -> Parser Value
+ownership o = do
+  only o ["op","active","offered"]
+  active <- o .: "active" >>= domain . P.generation
+  offered <- o .: "offered" >>= domain . P.generation
+  toJSON . P.serial <$> domain (P.transfer active offered)
+
+publication :: Object -> Parser Value
+publication o = do
+  only o ["op","source_key","active","offered","recorded","batch"]
+  src <- parseSource o
+  active <- o .: "active" >>= domain . P.generation
+  offered <- o .: "offered" >>= domain . P.generation
+  recorded <- o .: "recorded" >>= mapM (readRow src)
+  batch <- o .: "batch" >>= mapM (readRow src)
+  decision <- domain (P.decideAppend active offered src recorded batch)
+  pure $ toJSON $ case decision of
+    P.Duplicate -> []
+    P.Extend q rest -> map renderRow (q:rest)
+
 request :: Object -> Parser Value
 request o = do
   op <- o .: "op" :: Parser Text
@@ -207,6 +228,8 @@ request o = do
       action <- o .: "action" >>= parseAction
       domain (authorize world hasRead action)
       pure (Bool True)
+    "transfer" -> ownership o
+    "append" -> publication o
     "match" -> matchSource o
     "ready" -> ready o
     "sample" -> do

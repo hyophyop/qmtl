@@ -16,6 +16,7 @@ import time
 
 from .config import COMPONENTS, NEEDS, SERVICES, Settings, credential, mode_name, validate_peer
 from .journal import exclusive
+from .tls import Listener, client_context
 from .storage import Quest, start_questdb
 from .transport import Address, Channel, Failure, decode, encode, fields, identifier
 
@@ -101,6 +102,7 @@ class Deployment:
         feed: str = "guided",
         addresses: dict[str, Address] | None = None,
         diagnostics: bool = False,
+        tls: Listener | None = None,
         cancelled: Callable[[], bool] = lambda: False,
     ):
         self.root = root.resolve()
@@ -108,6 +110,14 @@ class Deployment:
         self.mode = mode_name(mode)
         self.feed = feed
         self.addresses = assign_addresses() if addresses is None else fields(addresses, set(COMPONENTS))
+        self.tls = tls
+        if tls:
+            if self.mode != "distributed":
+                raise Failure("invalid_configuration", stage="tls")
+            self.addresses = {
+                **self.addresses,
+                "gateway": Address("https", tls.listen, self.addresses["gateway"].port),
+            }
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
@@ -131,10 +141,11 @@ class Deployment:
     def _channel(self, name: str, operator: bool = False) -> Channel:
         project = self._identity()
         token = project.operator if operator else project.keys[name]
-        return Channel(self.addresses[name], token, project.project)
+        trust = client_context(self.tls.ca) if name == "gateway" and self.tls else None
+        return Channel(self.addresses[name], token, project.project, trust=trust)
 
     def operate(self, name: str, command: dict) -> dict:
-        if name != "world" and (name not in ("events", "gateway") or not self.diagnostics):
+        if name != "world" and (name not in ("events", "gateway", "dag") or not self.diagnostics):
             raise Failure("forbidden", stage="operator")
         return self._channel(name, True).call(command)
 
@@ -153,8 +164,10 @@ class Deployment:
             "keys": {k: project.keys[k] for k in dependencies if k != "questdb"},
             "feed": self.feed,
         }
-        if role == "world" or (role in ("events", "gateway") and self.diagnostics):
+        if role == "world" or (role in ("events", "gateway", "dag") and self.diagnostics):
             cfg["operator"] = project.operator
+        if role == "gateway" and self.tls:
+            cfg["tls"] = self.tls.certificate.wire()
         Settings.parse(cfg)
         return cfg
 

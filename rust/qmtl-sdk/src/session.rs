@@ -147,6 +147,9 @@ struct Profile {
     token: String,
     gateway: String,
     mode: Mode,
+    #[serde(default)]
+    requires: Vec<String>,
+    ca_pem: Option<String>,
 }
 
 impl Profile {
@@ -327,12 +330,26 @@ pub struct AsyncSession {
 impl AsyncSession {
     async fn open(target: Profile, mode: Mode, owner: Option<Owner>) -> Result<Self> {
         let url = target.endpoint(mode)?;
-        let client = Client::builder()
+        let mut builder = Client::builder()
+            .tls_version_min(reqwest::tls::Version::TLS_1_2)
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(8))
-            .no_proxy()
-            .build()
-            .map_err(|_| Failure::settings())?;
+            .no_proxy();
+        if let Some(pem) = target.ca_pem.as_ref() {
+            if url.scheme() != "https"
+                || pem.matches("-----BEGIN CERTIFICATE-----").count() != 1
+                || pem.contains("PRIVATE KEY")
+            {
+                return Err(Failure::settings());
+            }
+            let root =
+                reqwest::Certificate::from_pem(pem.as_bytes()).map_err(|_| Failure::settings())?;
+            builder = builder.tls_certs_only([root]);
+        }
+        if target.requires.iter().any(String::is_empty) {
+            return Err(Failure::settings());
+        }
+        let client = builder.build().map_err(|_| Failure::settings())?;
         let session = Self {
             target,
             url,
@@ -349,6 +366,24 @@ impl AsyncSession {
                 "gateway",
                 "configuration_mismatch",
                 "Verify the deployment and project.",
+            ));
+        }
+        if peer["protocol"] != 2 {
+            return Err(Failure::at(
+                "gateway",
+                "unsupported_protocol",
+                "Verify the deployment protocol version.",
+            ));
+        }
+        let features = peer["features"].as_array().ok_or_else(Failure::broken)?;
+        if !std::iter::once("d1@1")
+            .chain(session.target.requires.iter().map(String::as_str))
+            .all(|feature| features.iter().any(|v| v == feature))
+        {
+            return Err(Failure::at(
+                "gateway",
+                "unsupported_capability",
+                "Verify required features and deployment.",
             ));
         }
         Ok(session)
@@ -440,6 +475,14 @@ impl AsyncSession {
             true,
         )
     }
+    pub async fn trace(&self, by: Reference<'_>) -> Result<Run> {
+        Run::parse(
+            self.message(&by.wire("trace")).await?,
+            by,
+            self.project(),
+            true,
+        )
+    }
     pub async fn resume(&self, by: Reference<'_>) -> Result<Run> {
         Run::parse(
             self.message(&by.wire("resume")).await?,
@@ -513,6 +556,9 @@ impl Session {
     }
     pub fn lookup(&self, by: Reference<'_>) -> Result<Run> {
         self.runtime.block_on(self.client.lookup(by))
+    }
+    pub fn trace(&self, by: Reference<'_>) -> Result<Run> {
+        self.runtime.block_on(self.client.trace(by))
     }
     pub fn resume(&self, by: Reference<'_>) -> Result<Run> {
         self.runtime.block_on(self.client.resume(by))
