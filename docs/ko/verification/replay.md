@@ -125,6 +125,8 @@ SDK가 제출에만 참여하면 이벤트별 언어 호출은 0회여야 한다
 
 같은 시장·시간대의 두 채널을 각각 원래 간격으로 주입한다. 파일 지문·수집 시계·정밀도·시퀀스 유무·동시각 순서와 UTC 기준 고정 1ms 창별 행 수를 보존한다. [매 사건 경로](../architecture/time.md)는 같은 시각의 수량·가격 변경도 모두 대조한다. 시장 간 순서가 없으면 [M의 두 적용 순서](../architecture/sdk.md)는 합성 대조군으로만 쓴다.
 
+호가창 유래 `quotes`와 직접 `book_ticker`의 [원본 지문과 대조값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_channels.json)을 사용한다. 연속 구간과 별도로 지연 끝점에서 양쪽 최초 가격 또는 각각 더 유리한 가격을 다시 관측한 수, 그중 구간이 이미 끊긴 수를 센다. 표본에는 원천 순번이 없어 같은 거래소 안의 수집 파일 순서를 유지한다.
+
 **집계 민감도 대조** — [Tardis](https://docs.tardis.dev/downloadable-csv-files/data-types)의 Binance Futures·Bybit BTCUSDT 2026-12-01 UTC 표본에서 Binance `book_ticker`는 1ms 창에 최대 460행이 몰렸다. 거래소별 수신 시각이 같은 행을 하나로 묶어 가격차를 분석하면 다음과 같다. 양쪽 나이 100ms 미만, 양쪽 해당 수량 0.01 BTC 이상, `sell_bid / buy_ask > 1.0005`인 방향별 연속 구간 중 길이가 지연보다 긴 구간을 센다.
 
 | 채널과 대표 행 | 1ms 지속 | 5ms 지속 |

@@ -56,6 +56,12 @@ For each venue, product, API and effective rule version, the adapter specifies a
 
 In a synthetic case, request a price amendment on an active buy for 10. After acknowledgement the old order remains active, fills 4 and the amendment is rejected. Inventory increases by 4 and 6 remain open. Duplicate notices have no further effect. Reserve all possible concurrent obligations if old and replacement orders can coexist. If cancellation is restricted while pending, retain withdrawal intent and recheck current leaves and authority when permitted. Request or acknowledgement alone must never release reservations.
 
+### Recording dispatch boundary tests
+
+Rule 1 in the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/dispatch_recovery.json) models a synthetic spot market. Activation follows acceptance by 20μs with an immediate `post_only` exception. Cancellation is possible from 10μs after acceptance. The existing order remains effective during amendment. Total quantity includes prior fills. Convert separately for the control that accepts remaining quantity. Hold changes when the quantity interpretation or rule revision is unknown.
+
+Change one prerequisite at a time during record preparation and check consumption and transmission. On a sender process crash, recover the original record on that host. On sender host loss, exclude all its records and reconcile using another host's pre-dispatch commitment. A separate kernel on one machine establishes no claim for physical machine or regional failure tolerance.
+
 ## Limits and cancellation races
 
 Check cash, available inventory and risk limits in their respective units. For each resource, available capacity equals the limit less committed usage and maximum remaining obligations. Include fees and unsettled amounts once. If a reduced limit makes capacity negative, report the excess and block new use.

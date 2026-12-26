@@ -125,6 +125,8 @@ Use the regular ingress path under the [time and ordering rules](../architecture
 
 Inject both channels separately for the same markets and period at recorded spacing. Preserve file fingerprints, collector clock, precision, sequence availability, tie order and row counts per fixed UTC 1ms bin. On the [per-event path](../architecture/time.md), check every tied price or size change. If cross-market ordering is unavailable, use [M’s two application orders](../architecture/sdk.md) only as synthetic controls.
 
+[Original digests and controls](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_channels.json) cover book-derived `quotes` and direct `book_ticker`. Separately count endpoints displaying both initial or better prices and the subset after an interruption. Without source sequence numbers, preserve file order within each venue.
+
 **Aggregation sensitivity** — The [Tardis](https://docs.tardis.dev/downloadable-csv-files/data-types) Binance Futures and Bybit BTCUSDT sample for 2026-12-01 UTC reached 460 Binance `book_ticker` rows in one 1ms bin. For spread analysis, select one row per venue at each collector timestamp. Count uninterrupted intervals by direction with both ages below 100ms, relevant sizes of at least 0.01 BTC on both legs and `sell_bid / buy_ask > 1.0005`. Count survival when duration exceeds the delay.
 
 | Channel and representative row | Survived 1ms | Survived 5ms |
