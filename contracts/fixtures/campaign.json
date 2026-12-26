@@ -8,6 +8,10 @@
     "actions":["submit","approve","activate","apply","reconcile","stop","apply","reconcile"],
     "binding":["project","run","world","author","slot","account","graph","input","artifact","policy","placement","load","execution","assessment","revision"],
     "scoped_damage":{"target":"desk","runs":[["A","desk","valid"],["B","desk","valid"],["C","outside","damaged"]]},
+    "overlapping_stops":{
+      "runs":[["A","desk"],["B","desk"],["C","outside"]],
+      "requests":[["one","strategy","A"],["desk_halt","account","A"],["global","world","B"],["repeat","strategy","A"]]
+    },
     "stop_scopes":["strategy","account","world"],
     "actors":[["A","paper",1050],["B","paper",1050],["C","replay",50]],
     "unit":100,"fee":10,"cash":100000,"account_limit":12,
@@ -23,6 +27,13 @@
     "input_match":[true,false],"reuse_permission":[true,false],"world_members":["A","B"],
     "columns":["recorded","fills","reserved","cash","inventory","fees","net","nav"],
     "normal":[2,2,0,99180,4,20,-20,100780],"incident":[1,1,0,99590,3,10,-10,100790],
+    "overlapping_stops":{
+      "selected":[["A"],["A","B"],["A","B","C"],["A"]],
+      "acknowledged_before":[[],["A"],["A"],["A"]],
+      "pending_at_receipt":[["A"],["B"],["B","C"],[]],
+      "visible_from_A":[["A"],["A","B"],["A","B","C"],["A","B","C"]],
+      "deliveries_per_run":1
+    },
     "scoped_stop":{"committed":["A","B"],"damaged":"recovery_required"},
     "partial":{"commands":1,"fills":0,"reserved":1,"stopped_reserve":1,"after_late_fill":0,"new_after_stop":0},
     "limit_columns":["charged","available"],
