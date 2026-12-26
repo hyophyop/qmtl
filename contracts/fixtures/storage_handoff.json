@@ -18,9 +18,11 @@
       ["append", 3, 14, 0]
     ],
     "recover": {"stop_after_application_before_ack": 13, "last_ack": 0},
+    "startup":{"cancel_requests":2,"owners":1,"other_sessions":1,"interrupt_copy":true},
     "clock_unit": "ns"
   },
   "expected": {
+    "cleanup":{"closed":1,"retained":0,"responsive":true,"reopens":true,"published_on_failure":false,"wrong_digest":"configuration_mismatch"},
     "pairs": 4,
     "actions": ["duplicate", "conflict", "gap", "transferred", "ownership_lost", "ownership_lost", "restarted", "ownership_lost", "appended", "duplicate"],
     "generations": [1,1,1,2,2,2,3,3,3,3],

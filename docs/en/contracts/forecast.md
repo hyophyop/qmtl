@@ -1,0 +1,49 @@
+# Training, decisions and grading at their own observation times
+
+Concept ID: `CONTRACT-FORECAST-REPLAY`
+
+This `research` exercise links [immutable artifacts and delayed values](../architecture/semantic_types.md) to [decision rules](../architecture/decision_algebra.md). Authors supply frozen quotes. There is no order submission, approval, fill or change to balances. This exercise cannot verify actual feed arrival times or whether a model earns money.
+
+## Three independent submissions
+
+In the [sample and expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast.json), merge the common `series` fields with the fields of each stage. Add `model` to the second request and `prediction` to the third. Both are `{run, digest}` references returned by the previous stage. Use distinct request IDs. Under the [SDK wire rules](../architecture/sdk.md), reject unknown fields, operators, versions and floating-point input.
+
+| Request | Readable input | Result |
+| --- | --- | --- |
+| `fit` | Training history, feature, label rule, completion time | Delayed labels by origin, rises and sample count per feature, model fingerprint |
+| `forecast` | One permitted model, quote and account at the decision, policy | Feature and score, direction, target, intent, proposal after outstanding quantity or a reason |
+| `grade` | One frozen forecast, subsequent quote at the target | Forecast origin, target time, availability time, label and squared error |
+
+Pin project and reader, market, series and version, run and original build, input and parent fingerprints. Lookups and restarts preserve completed results. The same request ID with different inputs conflicts. Never overwrite an observed sequence within a revision. Train a correction under a new revision and reference the new run and fingerprint. Exclude results of another reader, stage, build or revision and damaged data from new computations. Check current read access for the original subject on every lookup.
+
+### Acceptance and completion
+
+- Use a session supporting `forecast@1`. Market and series names have 1–80 ASCII letters, digits, underscores or hyphens, beginning with a letter or digit. Numeric inputs are integers from 0 to 2⁶³−1 inclusive. Origin time plus horizon must also fit.
+- Reject invalid fields, expressions, times, prices and policies detectable within one request before acceptance. If checking against a predecessor or a source in the same revision fails after acceptance, `progress.complete` is false. Return the error code, stage and next action in `state`, `stage` and `next`. Use a new request ID for a corrected input.
+- On completion return the computation in `progress.result` and run ID and digest in `progress.reference`. Use `trace` to inspect the original input. Digests use SHA-256 over compact JSON with sorted keys. They bind identifiers, inputs and results for comparison. The service checks permissions separately. Validate predecessors when reading or reusing a result.
+- `fit`, `forecast` and `grade` freeze each quote by sequence within the same source market, series, version and reader. A decision can skip positions if event time advances by exactly 50ms per sequence. Receipt and application times cannot precede those of the prior step.
+
+## Training and decision boundaries
+
+The sample uses `ir` 1. Quote fields are sequence, event, receipt and application times in ms, bid and ask in integer ticks. Sequence and prices are positive and the ask exceeds the bid. Times are nondecreasing in that order. Training uses 2–256 contiguous quotes at 50ms event spacing. Receipt and application order cannot reverse. Market and series are named and the revision is a positive integer.
+
+- `bidRise@1` is true if the bid is higher 50ms later. The final quote closes the preceding label. Apply each origin before its target. Its label is available only after applying the subsequent quote. Last training application ≤ model completion ≤ decision. These are historical times supplied in the replay.
+- `spread@1` subtracts bid from ask. `ticks@1` is a nonnegative integer constant. `maximum@1` takes the greater of two values. `integer@1` and `stored@1` represent lineage through integer conversion and a storage round trip. Arrays start with the operation name followed by children or a constant. Maximum depth is eight. Any delayed `bidRise@1` within the expression gives `noncausal_input` at the feature port. Storage markers check dependencies and create no additional store.
+- Forecast on the same 50ms grid after the training window. Decide after application of the current quote and account and before the target time. Divide the number of rises by the sample count at the matching feature. Report `no_estimate` when the bucket is empty. Return the score as a reduced fraction from 0 to 1 with positive denominator, target, horizon and unit. Callers cannot override scores or model coefficients.
+- Grading requires the immediate successor sequence and exact target time. Read its label only after application. Square the difference between the score and 1 for a rise or 0 otherwise. Keep the label out of the original decision.
+
+## From score to proposal
+
+`threshold@1` uses three boundaries with `0 ≤ flatten_bps < decrease_bps < increase_bps ≤ 10000`. Multiply probability by 10,000 and compare without rounding. Flatten at or below the first threshold, decrease above it through the second, increase at or above the third, and hold otherwise.
+
+This exercise uses nonnegative holdings and targets. Flatten targets zero. Hold makes no change. Increase and decrease without `size` give `missing_size`. Move only in the selected direction towards `up_to` or `down_to` respectively. An attained target needs no additional order. Intent includes all required lots before accounting for open orders, side, a positive limit price and expiry after the decision. Reject unsupported order types.
+
+Different fill cursors for holdings and orders give `mixed_fill`. Deduct the outstanding quantity of a single live order with matching side, price and expiry. If it covers the full quantity, report `covered`. Opposite side, excessive quantity, uncertainty, unconfirmed expiry or conflicting terms require reconciliation. With three held and a target of eight, intent is to buy five. If one of the two outstanding lots fills, four held and one outstanding still leave a proposal for three.
+
+If `size` is present, require `down_to ≤ up_to`. Keep current holdings when already beyond the target in the requested direction. Omit `standing` if there is no open order. Status is `live` or `unknown` and side is `buy` or `sell`. Quantity and price are positive.
+
+`reason` explains an absent proposal. Check fill cursors first. A mismatch withholds target, intent and proposal. Hold, an attained target and missing sizing have no intent and give `hold`, `at_target` and `missing_size` respectively. Any standing quantity in these states takes precedence and gives `reconciliation_required`. Uncertain or incompatible standing terms with an intent also require reconciliation. The original intent remains visible for reconciliation and `covered`. A proposal has a `null` reason. All outcomes have `trading` false and empty `orders`.
+
+## Independent check
+
+Ten quotes yield nine labels. Two of three one-tick spreads precede a rise. Final application is at 575ms, completion at 600ms, decision at 610ms, target at 650ms and label availability at 655ms. Squared error for the observed rise is 1/9. Correcting the second quote in another version yields probability 1/3, a decrease and error 4/9. The original prediction and error stay fixed. This single observation checks timing and calculation. Model selection and predictive comparisons need separate validation.

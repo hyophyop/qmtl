@@ -110,6 +110,31 @@ def test_bar_selection_at_receipt_application_and_age_boundaries() -> None:
     assert expected["explicit_fallback"] == ["A", "A", None, None, "B", None]
 
 
+def test_delayed_consumer_expiry_and_owner_failure():
+    clocks, want = case("frozen_quote")
+    assert want["shared_valid"] == [
+        applied <= computed <= delivered <= done and applied <= frozen <= done
+        for applied, computed, frozen, delivered, done in clocks["shared_us"]
+    ]
+    data, expected = case("strategy")
+    source = data["boundaries"]
+    result = expected["boundaries"]
+    positions = source["positions"]
+    assert result["watermark"] == [max(positions[:i + 1]) for i in range(len(positions))]
+    assert positions[1] < positions[0] == positions[3] and positions[2] == positions[0] + 1
+    row = source["expired"]
+    due = row["received_ms"][0] + data["definitions"]["B1"]["decision"]["ttl_ms"]
+    assert row["timer"] == [row["positions"][0], due] and row["applied_ms"][1] == due
+    expiry = result["expiry"]
+    assert expiry["actions"].count("cancel") == 1 and expiry["cancelled"] == 0
+    assert expiry["held"] == [data["definitions"]["B1"]["decision"]["lots"]] * len(expiry["intent"])
+    startup, cleanup = case("storage_handoff")
+    assert startup["startup"]["cancel_requests"] > startup["startup"]["owners"]
+    assert cleanup["cleanup"]["closed"] == startup["startup"]["owners"]
+    assert cleanup["cleanup"]["retained"] == 0 and cleanup["cleanup"]["responsive"]
+    assert not cleanup["cleanup"]["published_on_failure"] and cleanup["cleanup"]["reopens"]
+
+
 def test_frozen_quote_and_late_external_input() -> None:
     data, expected = case("frozen_quote")
     first, second = data["applied"], data["next_received"]
@@ -721,3 +746,103 @@ def test_campaign_assignment_and_statement_provenance() -> None:
     assert all(r[2] == source["source"] for r in rows if r[0] == "statement")
     assert [r[3] for r in rows if r[0] == "correct"] == [imported["correction_author"]]
     assert imported["can_reserve"] is False
+
+
+def test_fit_forecast_grade_are_chronological_and_independently_derived():
+    from collections import defaultdict
+    from fractions import Fraction
+
+    data, expected = case("forecast")
+    fit = data["fit"]
+    prediction = data["forecast"]
+    grade = data["grade"]
+
+    def train(quotes):
+        buckets = defaultdict(list)
+        labels = []
+        for source, target in zip(quotes, quotes[1:]):
+            seq, event, received, applied, bid, ask = source
+            future, at, rx, available, price, _ = target
+            assert event <= received <= applied < at <= rx <= available <= fit["completed_ms"]
+            assert at == event + fit["horizon_ms"] and future == seq + 1
+            labels.append([seq, at, available, ask - bid, price > bid])
+            buckets[ask - bid].append(price > bid)
+        return (
+            labels,
+            {k: Fraction(sum(v), len(v)) for k, v in buckets.items()},
+            [[k, sum(v), len(v)] for k, v in sorted(buckets.items())],
+        )
+
+    labels, table, counts = train(fit["quotes"])
+    assert labels == expected["labels"]
+    assert counts == expected["buckets"]
+    assert max(row[2] for row in labels) == expected["last_available_ms"]
+    seq, event, received, applied, bid, ask = prediction["quote"]
+    future, at, rx, known, price, _ = grade["quote"]
+    assert fit["completed_ms"] <= prediction["cut_ms"]
+    assert event <= received <= applied <= prediction["cut_ms"] < at <= rx <= known <= grade["cut_ms"]
+    assert at == event + fit["horizon_ms"] and future == seq + 1
+
+    def exact(number):
+        return [number.numerator, number.denominator]
+
+    score = table[ask - bid]
+    assert expected["score"] == dict(
+        unit="probability", target=fit["method"], horizon_ms=at - event, rate=exact(score)
+    )
+    assert expected["grade"] == dict(
+        origin=seq,
+        target_ms=at,
+        available_ms=known,
+        rise=price > bid,
+        brier=exact((score - int(price > bid)) ** 2),
+    )
+
+    corrected = data["correction"]
+    assert corrected["version"] > data["series"]["version"]
+    second = [corrected["quote"] if row[0] == corrected["quote"][0] else row for row in fit["quotes"]]
+    _, revised, _ = train(second)
+    p = revised[ask - bid]
+    assert expected["corrected"]["rate"] == exact(p)
+    assert expected["corrected"]["brier"] == exact((p - int(price > bid)) ** 2)
+    assert table[ask - bid] != p
+
+    policy = prediction["policy"]
+    account = prediction["account"]
+    owned = account["position"]["lots"]
+    for ticks, value, direction, target, side, size in expected["by_spread_without_orders"]:
+        p = table[ticks]
+        assert exact(p) == value
+        assert {
+            "flatten": 0,
+            "decrease": policy["size"]["down_to"],
+            "hold": None,
+            "increase": policy["size"]["up_to"],
+        }[direction] == target
+        if direction == "increase":
+            assert p * 10_000 >= policy["increase_bps"]
+            assert side == "buy" and size == target - owned
+        elif direction in ("decrease", "flatten"):
+            assert p * 10_000 <= policy["decrease_bps"]
+            assert (direction == "flatten") == (p * 10_000 <= policy["flatten_bps"])
+            assert side == "sell" and size == owned - target
+        else:
+            assert policy["decrease_bps"] < p * 10_000 < policy["increase_bps"]
+            assert side is None and size == 0
+    wanted = expected["target"] - owned
+    assert expected["intent"] == dict(policy["order"], side="buy", lots=wanted)
+    standing = account["orders"]["standing"]
+    assert standing["status"] == "live" and standing["side"] == "buy"
+    assert expected["proposal"] == dict(expected["intent"], lots=wanted - standing["lots"])
+    assert account["orders"]["fills"] == account["position"]["fills"]
+    assert (owned + 1) + (standing["lots"] - 1) + expected["proposal"]["lots"] == expected["target"]
+    after = expected["after_one_fill"]
+    assert after["held"] == owned + 1 and after["remaining"] == standing["lots"] - 1
+    assert after["intent"] == expected["target"] - after["held"]
+    assert after["proposal"] == after["intent"] - after["remaining"] == expected["proposal"]["lots"]
+    half = 10_000 * table[3]
+    for flatten, decrease, increase, direction in data["threshold_ties"]:
+        assert 0 <= flatten < decrease < increase <= 10_000
+        assert {"increase": increase, "decrease": decrease, "flatten": flatten}[direction] == half
+    assert len(dict(expected["blocked"])) == len(expected["blocked"])
+    assert len(dict(expected["plans"])) == len(expected["plans"])

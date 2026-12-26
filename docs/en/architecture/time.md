@@ -31,6 +31,8 @@ Even at the same timestamp, a value applied beyond the fixed range can first ent
 
 On one monotonic clock, apply Q41 with ask 9 and bid 4 at `0μs` and freeze inputs at `1μs`. Q42 arrives at `2μs`. The spread from Q41 finishes at `3μs` with value 5 ticks and the decision completes at `8μs`. Requiring completion before the cut loses the valid spread. Rereading quotes during computation can mix in Q42.
 
+Test earlier production on the same source application clock too. Q41 applied at 0μs, computed at 1μs, frozen by the consumer at 2μs and delivered at 3μs is usable with identical input, lineage and value. A result already delivered is also usable. Production cannot precede application, delivery cannot precede production and the decision must wait for both delivery and the cut.
+
 Inject the following events on both independent and shared paths. Assume a baseline budget of 10μs from Q41 application. Include post-publication delivery and validation on the shared path.
 
 | Control | Expected result |

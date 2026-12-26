@@ -39,6 +39,10 @@
       "changed_minimum": 6, "missing_end_ms": -60000, "restart_after_seq": 53
     },
     "tie": [["fill","timer"], ["timer","fill"]],
+    "boundaries":{
+      "positions":[41,40,42,41],"bid":[4,7,5,4],
+      "expired":{"received_ms":[0,0],"applied_ms":[0,100],"positions":[41,42],"timer":[41,100]}
+    },
     "resume_ms": [80,120],
     "cross": {
       "columns": ["market","seq","at_ms","bid","ask"],
@@ -72,6 +76,10 @@
     "missing_bar": ["unavailable",-60000],
     "B": {"intents": ["bid","no_trigger","duplicate","empty"], "inventory": 2},
     "tie": [["empty","withdraw"], ["withdraw","unavailable"]],
+    "boundaries":{
+      "watermark":[41,41,42,42],"skipped":["outdated","duplicate"],
+      "expiry":{"intent":["bid","unavailable","withdraw","superseded"],"actions":["new","cancel"],"held":[1,1,1,1],"cancelled":0}
+    },
     "resume": [{"remaining_ms":20,"fired":0}, {"remaining_ms":0,"fired":1}],
     "standing":{
       "commands":[["O8","new","X",4,1]],
