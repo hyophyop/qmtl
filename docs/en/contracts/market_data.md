@@ -1,0 +1,73 @@
+# One market data stream from multiple WebSockets
+
+Concept ID: `CONTRACT-MARKET-DATA`
+
+**M10 design contract** · This page specifies the [Python and Rust SDKs](../architecture/sdk.md) and the market data receiver. The first target is the public Binance Spot best bid and offer. Live ingestion and latency gains remain outside [verified coverage](../architecture/implementation_traceability.md). The [executor and ledger](../architecture/execution.md) continue to reconcile private orders and fills.
+
+## Choosing the number of connections
+
+These examples show the planned Python and Rust interfaces for receiving the same subscription over four connections.
+
+```python
+quotes = Binance.book_ticker("BTCUSDT", connections=4)
+markets = Binance.book_ticker(["BTCUSDT", "ETHUSDT", "SOLUSDT"], connections=4, shards=3)
+```
+
+```rust
+let quotes = Binance::book_ticker("BTCUSDT").connections(4)?;
+let markets = Binance::book_ticker(["BTCUSDT", "ETHUSDT", "SOLUSDT"])
+    .connections(4)?.shards(3)?;
+```
+
+- `connections` sets the target number of connections carrying the same subscription per symbol group. It defaults to 1. `shards` sets the number of nonempty groups. The [planner](../architecture/placement.md) chooses it when omitted. Each symbol belongs to one group. The second example requests 12 physical connections before sharing, four paths per symbol.
+- Both settings take positive integers. Reject booleans and floats. Before opening connections, explain and reject requests for more groups than distinct symbols, unsupported combinations of channel and observation requirements, and plans exceeding venue or host limits. Never silently reduce a requested count.
+- Both SDKs submit the same logical source and a separate request for its reception plan. Source, channel, symbols and observation policy belong to the graph. Connection count and group placement belong to the execution plan. Reusing a request ID with changed settings is a conflict. Expose the plan version, group membership, requested and active counts and reasons for shortfalls. Changing only the count preserves graph identity. Recheck actual input lineage and timing.
+
+## First valid copy and application order
+
+```text
+N connections → validate and select copies → logical stream → freeze each consumer's inputs → decide
+```
+
+At the connection boundary, stamp receipt time, connection ID and generation and validate the message. One owner orders events per source, stream, symbol and source session. Reconnecting a socket preserves the source session. Selection is a pure transition from prior state and explicit input to the next state and a choice to deliver, ignore, hold or request recovery. The runtime handles sockets, clocks, recording and resubscription. Keep SDK and remote planner calls out of per-quote processing.
+
+**First** refers to the order in which the owner confirms valid copies. A later arrival may finish validation sooner. Record actual processing order even for tied timestamps. Record the rejection of a malformed message without reserving its ID. Do not wait for the remaining paths. If a predecessor is missing, retain the selected copy's receipt evidence and hold application.
+
+When event identity and normalized content match, keep the duplicate out of strategy queues. Compute [B1 expiry](../architecture/sdk.md) from the selected copy's receipt time. Duplicates neither trigger another decision nor extend expiry. Preserve distinct events with equal values. Quarantine differing content for the same ID. Preserve earlier decisions even when a conflict surfaces later. Identify the affected position and block new exposure depending on that input until reconciliation.
+
+### Channel guarantees
+
+The adapter declares identity, order and recovery evidence according to the [Binance Spot specification](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md). Verify the channels independently.
+
+| Channel | Selection and recovery |
+| --- | --- |
+| `bookTicker` | Compare book update ID `u` per symbol and both best prices and sizes. A jump in `u` alone cannot establish a missing quote. A late lower ID cannot roll back the current quote. |
+| `trade` | Match copies by trade ID `t` per symbol. Retain distinct trades with identical time, price and size. Verify continuity separately. |
+| Incremental `depth` | Join snapshot position to update ranges `[U,u]`. Skip ranges already applied. Extend only with a range covering the next position. Different batches across paths require more evidence than the final ID alone for deduplication. Resynchronize the book on an unresolved gap. |
+
+The [time contract](../architecture/time.md) requires evidence of order and gap detection for decisions on every required event. Reject requests to prove every change from `bookTicker`'s `u` alone. A consumer that only needs the latest best quote can explicitly permit coalescing independent snapshots. Record skipped ranges and the representative event. Increasing the connection count preserves this choice. The SDK examples declare the source alone. Check consumer requirements separately. Restoring current state from a snapshot cannot recover missed historical decisions.
+
+## Sharing and failure recovery
+
+Share a receiver only when [reuse conditions](../architecture/computation.md), subscription and reception settings, and each consumer's permissions, order and deadlines agree. Track application positions and queue bounds independently. A slow or revoked consumer cannot cause another consumer to miss required inputs or gain access. Release a shared subscription when its last consumer leaves. Keep unrelated markets off a global queue.
+
+| Event | Observable result |
+| --- | --- |
+| Partial disconnect | Report the shortfall. Continue if remaining paths meet continuity and freshness requirements. Reconnect within venue limits and switch when the new generation is ready. Discard messages from retired generations. |
+| Total disconnect, required gap, buffer overflow or changed source session | Hold from the affected position. Block new exposure and retain permitted risk reduction and reconciliation. Recover using verified history or a sufficient snapshot and subsequent sequence for the contract. |
+| Stop after selection or restart after application | Reconcile selection records, each consumer's committed position, content fingerprints, outstanding ranges and original expiry. Resume only unapplied inputs under the [history handoff](../architecture/time.md) rules. Return `recovery_required` and the affected range on insufficient evidence. |
+
+## Replay and latency evaluation
+
+For strategy replay, retain event identity and content, source time when available, selected connection and generation, receipt, selection and application times and positions, clock reference, plan and policy versions, gaps and recovery. Preserve each consumer's cut, timers, decision completion and dispatch checks. Replay recorded selections without racing the copies again. The [independent example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_data.json) uses a synthetic source with contiguous sequence numbers. Only two of eight copies reach application.
+
+| Event | Earliest receipt | Selected copy's receipt | Selection | Application |
+| --- | --- | --- | --- | --- |
+| Q41 | Path 1, 98μs | Path 2, 100μs | 101μs | 103μs |
+| Q42 | Path 3, 100μs | Path 3, 100μs | 102μs | 107μs |
+
+Path 1 only finishes validating Q41 at 105μs. Of the two copies validated at 101μs the owner processes path 2 first. Q42 triggers a separate decision despite matching prices and selected receipt times. Its 50μs lifetime expires at 150μs even after restart.
+
+1. **Receipt gain** · Capture raw messages per connection for comparisons. Preselect a reference connection and subsets of 1, 2, 4 and 8 paths on one host. For the same event subtract the earliest valid receipt and the selected copy's receipt separately from the reference receipt. For Q41 relative to path 1 the gains are 0μs and −2μs. Report the common event denominator, unmatched events, selection share by path and disconnects. This comparison alone cannot measure CPU cost by connection count.
+2. **Processing cost** · Repeat with the same strategy and captured inputs per path, varying the number of paths actually processed. Cover normal traffic, bursts and disconnections. Specify host, cores, symbol placement, input rate, window and run order. Isolate the effects of sharding, sharing and quality-based connection replacement.
+3. **Verdict** · Measure selection, application, decisions and recording dispatch from a common reference point as well as individual stage costs. Follow the [load evaluation](../verification/replay.md) for p50, p99 and p99.9 where sample sizes permit. Include logging and instrumentation, deadline misses, missing and duplicate required events, backlog, recovery, CPU and traffic. Publish regressions and untested conditions. Send no live orders.

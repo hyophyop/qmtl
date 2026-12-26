@@ -8,6 +8,8 @@ Concept ID: `SDK-STRATEGY-IR`
 
 The initial public SDKs are **Python and Rust**. The author chooses one. The SDK emits a language-neutral intermediate representation (IR) of operations, connections and required capabilities. The Haskell core checks semantics and binds operations to executable builds. The author does not rewrite the strategy in another language for execution.
 
+The [M10 market data contract](../contracts/market_data.md) shows how Python and Rust specify connection counts and pass settings to the execution plan.
+
 ## Common submission boundary for data DAGs and strategies
 
 **D2 · Initial operations** — Start with versioned built-ins for the [two submissions](../contracts/first_run.md). Both SDKs express sample quote collection and publication, QuestDB storage, a single fixed [TagQuery](computation.md) subscription, integer tick subtraction and the trailing three-event mean in the same IR. Declare tag matching, cardinality, fixed membership, ports, units and window rules. Once three events are available, emit the exact ratio of their sum divided by 3. Display rounding must not affect decisions.

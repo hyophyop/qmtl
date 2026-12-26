@@ -26,6 +26,7 @@ nav:
   - Data and computation:
       - architecture/semantic_types.md
       - architecture/time.md
+      - contracts/market_data.md
       - architecture/computation.md
   - Decisions and capital:
       - architecture/decision_algebra.md

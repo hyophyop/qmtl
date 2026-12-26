@@ -10,6 +10,7 @@
 | D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회, [구독의 윈도우와 생산권](fixtures/subscription.json) |
 | [학습·판단·사후 평가](../docs/ko/contracts/forecast.md) | [forecast.json](fixtures/forecast.json) | 모형 완성·라벨 이용 시각, 지연 의존성 전파, 정정 전후의 점수·방향, 미결 잔량과 정확한 제곱 오차 |
 | D3 [완료 봉](../docs/ko/architecture/time.md) | [bar_selection.json](fixtures/bar_selection.json) | [경계 검산](fixtures/d3_boundaries.json), 늦은 봉의 수신·적용·확정, 이전 봉을 허용한 경우의 나이 경계 |
+| [멀티 웹소켓 수신](../docs/ko/contracts/market_data.md) | [market_data.json](fixtures/market_data.json) | 연결 수와 그룹 배치, 최초 유효본·충돌·복구, 채널별 공백 판정과 구독 공유 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
@@ -29,6 +30,7 @@
 각 JSON 파일은 추적표의 `concepts`, 고정한 `input`, 독립적으로 적은 `expected`로 구성한다. 같은 위치의 입력과 출력을 대응시킨다. `variants`의 각 변형은 원본에서 단독으로 실행한다. 필드 이름의 `_ms`와 `_us`는 밀리초와 마이크로초다. 수량과 가격은 정수 단위다.
 
 - 호가는 `columns` 순서로 읽는다. `history`와 `live`는 같은 표본의 원천 번호를 가리킨다. 대조군은 첫 시각을 유지하고 간격만 바꾼다. 재시작은 13번까지 적용한 상태를 복원하고 구독 구간을 다시 받는다. 평균은 분자와 공통 분모로 비교하며 `null`은 미준비다. 50ms는 입력 간격이다.
+- 멀티 웹소켓의 `single`은 첫 종목, `grouped`와 `invalid`는 전체 종목에 적용한다. `race`는 한 단조 시계에서 소유자가 검증을 확인한 순서로 읽으며 행 번호는 1부터 센다. 선택 행의 수신 시각으로 만료를 계산한다. 이득은 기준 경로에서 비교 경로의 수신 시각을 뺀 값이다. `restart`의 두 확정 위치는 각각 별도 실행이다. `channels`의 증분 범위는 복구 스냅샷 뒤에도 보존한다.
 - 태그 목록은 집합으로 비교한다. `any`와 `all`은 복수 입력을 추종한다. `fixed_one`과 `following_one`은 각각 고정·변경 추종 방식으로 `all`의 단일 입력을 요구한다. 각 사건 직후, 재조회 전에 비교한다.
 - 봉의 0은 10시 정각이다. 각 `cut`은 독립된 관측 상태이고 마지막 행은 미확정 변형이다. `null`은 선택할 봉이 없다는 뜻이다. Q41과 Q42의 스프레드는 같으므로 원천 번호도 비교한다.
 - 기관 승인과 철회는 다른 전제가 충족된 독립 사례다. `pass`는 해당 검사 통과만 뜻한다. 철회 시각은 오차가 없는 합성 시계다. 적용과 검사가 동시이면 이 표본에서는 적용이 먼저다. `max_gap`이 0인 사례는 즉시 차단을 보장한다.

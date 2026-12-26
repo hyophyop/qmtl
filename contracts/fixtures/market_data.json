@@ -1,0 +1,69 @@
+{
+  "concepts": ["CONTRACT-MARKET-DATA", "CAP-OBSERVATION", "SDK-STRATEGY-IR", "TIME-OBSERVATION", "PLAN-COMPUTE-PLACEMENT"],
+  "input": {
+    "plans": {
+      "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+      "single": [{}, {"connections": 1}, {"connections": 4}],
+      "grouped": {"connections": 4, "shards": 3},
+      "invalid": [{"connections": 0}, {"connections": -1}, {"connections": true}, {"connections": 1.5}, {"shards": 0}, {"shards": 4}]
+    },
+    "race": {
+      "stream": "synthetic_contiguous_quotes",
+      "session": "S",
+      "last_applied": 40,
+      "policy": "each_event",
+      "ttl_us": 50,
+      "columns": ["connection", "generation", "seq", "bid", "ask", "received_us", "checked_us"],
+      "copies_in_owner_order": [
+        [2, 1, 41, 4, 9, 100, 101],
+        [3, 1, 41, 4, 9, 100, 101],
+        [3, 1, 42, 4, 9, 100, 102],
+        [1, 1, 41, 4, 9,  98, 105],
+        [4, 1, 41, 4, 9, 104, 106],
+        [2, 1, 42, 4, 9, 107, 108],
+        [4, 1, 42, 4, 9, 109, 110],
+        [1, 1, 42, 4, 9, 111, 112]
+      ],
+      "apply_us": [103, 107],
+      "reference_connection": 1,
+      "variants": {
+        "malformed_first": {"invalid_row": 1},
+        "gap": {"append": [[1, 1, 44, 5, 9, 114, 115], [3, 1, 43, 4, 8, 116, 117]]},
+        "conflict": {"append": [2, 1, 42, 4, 10, 113, 114]},
+        "restart": {"selected_through": 42, "committed_through": [41, 42], "resume_us": 125},
+        "reconnect": {"active_generation_for_2": 2, "append": [[2, 1, 43, 5, 9, 113, 114], [2, 2, 43, 5, 9, 116, 117]]}
+      }
+    },
+    "channels": {
+      "bookTicker": {"last_u": 40, "arriving_u": [44, 41], "policy": "latest_snapshot"},
+      "trade": {"ids": [41, 41, 42], "same_time_price_quantity": true},
+      "depth": {"snapshot": 40, "ranges": [[40, 42], [41, 42], [42, 44], [46, 47]], "recovery_snapshot": 46}
+    },
+    "sharing": {
+      "consumers": ["A", "B"], "connections": 4, "same_subscription_and_policy": true,
+      "events": ["subscribe_A", "subscribe_B", "revoke_A", "unsubscribe_B"]
+    }
+  },
+  "expected": {
+    "plans": {"single_connections": [1, 1, 4], "distinct_single_graphs": 1, "grouped_connections": 12, "per_symbol": 4, "invalid_opens": 0},
+    "race": {
+      "selected_rows": [1, 3], "connections": [2, 3], "duplicate_copies": 6,
+      "applied": [41, 42], "decisions": [41, 42], "expires_us": 150,
+      "earliest_valid_receipt_us": [98, 100], "selected_receipt_us": [100, 100],
+      "earliest_gain_us": [0, 11], "selected_gain_us": [-2, 11],
+      "variants": {
+        "malformed_first": {"selected_rows": [2, 3], "invalid": 1},
+        "gap": {"missing": 43, "additional_decisions_after_each": [[], [43, 44]]},
+        "conflict": {"conflict_at": 42, "additional_decisions": 0, "new_exposure_allowed": false},
+        "restart": {"apply_after_resume": [[42], []], "expires_us": [150, 150]},
+        "reconnect": {"additional_decisions": [43], "selected_generation": 2}
+      }
+    },
+    "channels": {
+      "bookTicker": {"current_u": 44, "proven_gaps": 0, "each_event_with_u_alone": "unsupported"},
+      "trade": {"applied": [41, 42]},
+      "depth": {"position_after_each": [42, 42, 44, 44], "missing": 45, "new_exposure_allowed_at_gap": false, "position_after_resync": 47}
+    },
+    "sharing": {"active_connections": [4, 4, 4, 0], "readers_after_revocation": ["B"]}
+  }
+}
