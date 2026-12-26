@@ -8,6 +8,7 @@ import time
 
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
+from .permissions import Access, admitted, require_current
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from . import forecast, recording
@@ -57,7 +58,7 @@ class Gateway:
     def _admit(self, subject: str, world: str, action: str) -> dict:
         return self.world.call({"op": "admit", "subject": subject, "world": world, "action": action})
 
-    def _ready(self, subject: str) -> dict:
+    def _ready(self, subject: str, previous: Access | None = None) -> dict:
         identity = self.settings.identity()
         health = {"gateway": True, "world": False, "dag": False, "events": False, "questdb": False}
         status = {"events": False, "storage": False, "positions": []}
@@ -73,11 +74,17 @@ class Gateway:
         services = health["world"] and health["dag"]
         if services:
             try:
-                self._admit(subject, "research", "lookup")
-                status = self.dag.call({"op": "status", "subject": subject})
+                before = previous or admitted(self._admit(subject, "research", "lookup"))
+                observed = self.dag.call({"op": "status", "subject": subject})
+                require_current(before, self._admit(subject, "research", "lookup"))
+                status = observed
                 health.update(events=status["events"], questdb=status["storage"])
             except Failure as error:
-                if error.code in ("read_revoked", "unauthorized", "configuration_mismatch"):
+                if error.stage == "policy" or error.code in (
+                    "read_revoked",
+                    "unauthorized",
+                    "configuration_mismatch",
+                ):
                     raise
                 services = False
                 reason = error.code
@@ -183,7 +190,7 @@ class Gateway:
             raise Failure("not_found", stage="receipt")
         return row
 
-    def _accept(self, subject: str, request: dict) -> Receipt:
+    def _accept(self, subject: str, request: dict, access: Access) -> Receipt:
         fields(request, {"op", "request_id", "world", "dag"})
         req = identifier(request["request_id"])
         world = identifier(request["world"])
@@ -193,7 +200,7 @@ class Gateway:
             if row.identity != identity:
                 raise Failure("request_conflict", stage="receipt")
             return row
-        self._admit(subject, world, plan["kind"])
+        require_current(access, self._admit(subject, world, plan["kind"]))
         if body is not None:
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
@@ -202,7 +209,7 @@ class Gateway:
                 if decode(target.identity)["action"] != "simulate":
                     raise Failure("wrong_scope", stage="activation")
         else:
-            ready = self._ready(subject)
+            ready = self._ready(subject, access)
             permission = ready["actions"][plan["kind"]]
             if permission not in ("ready", "waiting_history"):
                 raise Failure(permission, stage="readiness")
@@ -234,12 +241,17 @@ class Gateway:
             return self._admit(subject, identifier(request["world"]), op)
         if op not in ("lookup", "submit", "resume", "trace"):
             raise Failure("unsupported_operation")
-        self._admit(subject, "research", "lookup")
-        row = self._accept(subject, request) if op == "submit" else self._lookup(subject, request)
+        access = admitted(self._admit(subject, "research", "lookup"))
+        row = (
+            self._accept(subject, request, access)
+            if op == "submit"
+            else self._lookup(subject, request)
+        )
         identity = decode(row.identity)
         grant = self._admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
+        require_current(access, grant)
         paper = identity["world"] == "paper"
         study = identity["action"] in forecast.ACTIONS
         receipt = {
@@ -305,6 +317,8 @@ class Gateway:
             else:
                 progress = self.dag.call({"op": "run", **query, "dag": decode(row.dag)})
         except Failure as error:
+            if error.stage == "policy":
+                raise
             if study:
                 if error.code in forecast.UNAUTHORIZED:
                     raise
@@ -328,7 +342,7 @@ class Gateway:
                 progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
                 if paper:
                     progress = {**recording.accepted(), **progress, "phase": "accepted"}
-        self._admit(subject, identity["world"], "lookup")
+        require_current(access, self._admit(subject, identity["world"], "lookup"))
         if op == "trace":
             progress.setdefault("trace", {})["request"] = row.proof
             progress["trace"]["current_artifact"] = self.settings.artifact

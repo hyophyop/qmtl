@@ -1,9 +1,10 @@
-"""Service upgrade rehearsal from M4–M6 or the schema 5 preview. Requires the complete repository history."""
+"""Service upgrade rehearsal from M4–M6 or a preview journal. Requires the complete repository history."""
 
 from __future__ import annotations
 
 import argparse
 from contextlib import closing
+from dataclasses import replace
 from hashlib import sha256
 import json
 import os
@@ -20,6 +21,7 @@ BASELINES = {
     "M5": ("276cfb1a03346feee1f628afe948bfa2067c6011", 3),
     "M6": ("b69f8f60875bac2e01b169100a133881ac3c5920", 4),
     "V5": ("b2cfeedcb7efde355c6133b972e3efcc0f0e5c96", 5),
+    "V6": ("31697ff2b5304291f29f6c0d9687ea1fdc7da334", 6),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -233,7 +235,12 @@ def old_process(root, exe, op, expected):
         with Deployment(root, exe, mode="pseudo-distributed", diagnostics=SCHEMA >= 3) as owner:
             for key in ("publish", "analyze"):
                 owner.client().call(dict(op="submit", request_id=key, world="research", dag=dags[key]))
-            return {"data": trace(owner), "obligations": seed_obligations(owner, SCHEMA)}
+            revoked = owner.operate("world", dict(op="permission", subject="observer", read=False))
+            return {
+                "data": trace(owner),
+                "obligations": seed_obligations(owner, SCHEMA),
+                "revoked": revoked,
+            }
     try:
         with Deployment(root, exe, mode="pseudo-distributed"):
             raise AssertionError("rollback reopened a migrated journal")
@@ -266,6 +273,69 @@ def legacy(source, base):
         ["cabal", "build", "--offline", "exe:qmtl-kernel"], cwd=source, stdout=sys.stderr, check=True
     )
     return Path(read("cabal", "list-bin", "exe:qmtl-kernel", cwd=source))
+
+
+def verify_permission(active, revoked):
+    from qmtl_runtime.transport import Failure
+    from scripts.dispatch_cases import case
+
+    data, expected = case("read_permission")
+    subject = data["other"]
+    probe = dict(op="admit", subject=subject, action="lookup", world="research")
+    world = active._channel("world")
+    try:
+        world.call(probe)
+        raise AssertionError("revocation lost on upgrade")
+    except Failure as failure:
+        assert failure.code == expected["denied"]
+        denied = failure.code
+    command = dict(op="permission", subject=subject)
+    same = active.operate("world", dict(command, read=False))
+    assert same == revoked and [same["read"], same["version"]] == expected["after_change"][1]
+    restored = active.operate("world", dict(command, read=True))
+    granted = world.call(probe)
+    assert [granted["read"], granted["version"]] == expected["after_change"][-1]
+    assert restored == {key: granted[key] for key in restored} and not granted["trade"]
+    return dict(revoked=revoked, repeated=same, denied=denied, restored=restored)
+
+
+def verify_build(active, old, previous):
+    """Check the actual old runtime identity independently of binary reproducibility."""
+    from qmtl_runtime.artifact import artifact
+    from qmtl_runtime.transport import Failure
+
+    channel = active._channel("world")
+    assert previous != active.build
+    try:
+        replace(channel, artifact=previous).call({"op": "health"})
+        raise AssertionError("older runtime accepted")
+    except Failure as error:
+        assert (error.code, error.stage) == ("configuration_mismatch", "artifact")
+        mixed = {"code": error.code, "stage": error.stage}
+
+    # Rebuilding unchanged Haskell can give the same kernel across two
+    # different Python service generations. Test that as a positive control.
+    current = active.kernel
+    alternate = artifact(old)
+    active.stop("world")
+    active.kernel = old
+    if alternate == active.build:
+        assert old.read_bytes() == current.read_bytes()
+        active.start("world")
+        assert channel.call({"op": "health"})["artifact"] == active.build
+        active.stop("world")
+        outcome = "identical"
+    else:
+        try:
+            active.start("world")
+            raise AssertionError("mixed build accepted")
+        except Failure as error:
+            assert {"code": error.code, "stage": error.stage} == mixed
+        outcome = "refused"
+    active.kernel = current
+    active.start("world")
+    assert channel.call({"op": "health"})["artifact"] == active.build
+    return mixed, dict(artifact=alternate, result=outcome)
 
 
 def check(directory, path, stage="M4"):
@@ -340,17 +410,8 @@ def check(directory, path, stage="M4"):
         assert right["applied"] == right["ack"] == 20
         assert not active.client().call(dict(op="ready"))["trading"]
         holds = verify_obligations(active, baseline["obligations"])
-        current = active.kernel
-        active.stop("world")
-        active.kernel = old
-        try:
-            active.start("world")
-            raise AssertionError("mixed build accepted")
-        except Failure as error:
-            assert error.code == "configuration_mismatch"
-            mixed = {"code": error.code, "stage": error.stage}
-        active.kernel = current
-        active.start("world")
+        mixed, replacement = verify_build(active, old, left["current_artifact"])
+        permission = verify_permission(active, baseline["revoked"])
         assert trace(active)["receipt"] == initial["receipt"]
     final = schemas(project)
     assert set(final.values()) == {SCHEMA}
@@ -372,6 +433,8 @@ def check(directory, path, stage="M4"):
         partial_rollback=partial_rollback,
         rollback=rollback,
         mixed_build=mixed,
+        kernel_replacement=replacement,
+        permission=permission,
         receipt_matching=True,
         history_matching=True,
         applied=right["applied"],

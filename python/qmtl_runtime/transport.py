@@ -57,6 +57,7 @@ REMEDIES = {
     "withdrawn": "Confirm the withdrawal and remaining obligations. A new trial requires a new request.",
     "mixed_fill": "Reconcile fills against both orders and inventory before planning.",
     "unknown_world": "Select the research or paper world for this project.",
+    "permission_changed": "Read access changed. Look up the same ID under the current policy before resuming.",
     "read_revoked": "Ask the world owner to restore read access, then reconcile.",
     "request_conflict": "Use the original request or a new request ID.",
     "waiting_history": "Restore the missing rows and retry the original request.",
@@ -106,6 +107,8 @@ class Failure(Exception):
         self.stage = stage
         self.context = context or {}
         self.remedy = REMEDIES.get(code, "Check the reported stage and supported contract, then retry.")
+        if (stage, code) == ("policy", "recovery_required"):
+            self.remedy = "Restore the world's read decisions and current policy together. Look up the original ID."
         super().__init__(f"{stage} / {code}. {self.remedy}")
 
     def response(self) -> dict:

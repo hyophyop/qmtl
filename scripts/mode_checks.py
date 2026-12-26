@@ -13,6 +13,7 @@ from . import (
     forecast_checks,
     forecast_repair,
     forecast_windows,
+    permission_checks,
     receipt_checks,
     startup_checks,
 )
@@ -386,7 +387,9 @@ def matrix(install: Installed):
             startup["fresh"] = startup_checks.early_exit(install, sdk, mode, receiving, retained=False)
             startup_checks.verify(startup)
             with run_client(install, sdk, receiving, mode, trust) as c:
-                receipt_evidence = receipt_checks.exercise(c, c.operate, install.root / receiving)
+                receipt_project = install.root / receiving
+                receipt_evidence = receipt_checks.exercise(c, c.operate, receipt_project)
+                permissions = permission_checks.exercise(c, receipt_project)
             reviewed = validate_campaign(install, sdk, mode, trust)
             completed[sdk, mode]["campaign"] = {
                 "observations": {k: r["observations"] for k, r in reviewed["reports"].items()},
@@ -416,6 +419,7 @@ def matrix(install: Installed):
                 source_windows=windows,
                 confirmations=confirmations,
                 receipts=receipt_evidence,
+                permissions=permissions,
                 startup=startup,
                 skipped=[],
             )

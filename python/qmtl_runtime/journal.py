@@ -7,12 +7,14 @@ import fcntl
 from pathlib import Path
 import sqlite3
 
-from . import receipts
+from . import permissions, receipts
 from .config import Settings
 from .transport import Failure
 
-SCHEMA = 6
-READABLE_SCHEMAS = frozenset({1, 2, 3, 4, 5, SCHEMA})
+ACCEPTANCE_SCHEMA = 6
+PERMISSION_SCHEMA = 7
+SCHEMA = PERMISSION_SCHEMA
+READABLE_SCHEMAS = frozenset(range(1, SCHEMA + 1))
 
 
 @contextmanager
@@ -56,7 +58,9 @@ def journal(settings: Settings):
                 elif saved != (settings.role, settings.project, SCHEMA):
                     raise Failure("configuration_mismatch", stage="journal")
                 if settings.role == "gateway":
-                    receipts.initialize(db, settings.project, migrating=saved[2] != SCHEMA)
+                    receipts.initialize(db, settings.project, migrating=saved[2] < ACCEPTANCE_SCHEMA)
+                elif settings.role == "world":
+                    permissions.initialize(db, migrating=saved[2] < PERMISSION_SCHEMA)
             yield db
         finally:
             db.close()

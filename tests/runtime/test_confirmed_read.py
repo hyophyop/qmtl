@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import sqlite3
 import pytest
 
-from qmtl_runtime import forecast, gateway
+from qmtl_runtime import forecast, gateway, permissions
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import Failure
 from qmtl_runtime.world import World
@@ -16,6 +16,7 @@ from scripts.forecast_cases import training
 def test_authorize_reuses_only_the_same_live_rule_not_a_grant(kernel_path):
     settings = SimpleNamespace(diagnostics=False, custody="C")
     with closing(sqlite3.connect(":memory:")) as db, Kernel(kernel_path) as kernel:
+        permissions.initialize(db, migrating=False)
         owner = World(settings, db, kernel)
         call = dict(op="admit", subject="reader", world="research", action="lookup")
 
