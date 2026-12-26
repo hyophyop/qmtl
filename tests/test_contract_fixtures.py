@@ -1106,3 +1106,38 @@ def test_confirmations_use_only_one_idle_reader_and_keep_checks_per_message():
     ]
     assert want["operator"] == "served" and want["retries"] == 0
     assert want["interrupted"] == expected["reads"]
+
+
+def test_recording_prefix_preserves_command_and_deadline_denominators():
+    data, want = case("ready_dispatch")
+    actions, target = case(data["basis"])
+    loads, _ = case("strategy_load")
+    assert data["sinks"] == actions["sinks"]
+    assert list(data["paths"]) == list(actions["paths"])
+    assert [data["sync"], data["control"]] == actions["sync"]
+    assert set(data["paths"]) == set(want["events"]) == set(want["commits"])
+    for path, count in want["events"].items():
+        assert 0 < want["commits"][path] <= count
+    assert sum(len(target[k]["commands"]) for k in data["paths"]) == want["commands_per_sink"]
+    assert sum(want["required_per_sink"].values()) == 11
+    assert 11 + want["required_per_sink"]["replace"] == want["commands_per_sink"]
+    assert target["justified_hedge_blocks_per_sink"] == (
+        actions["runs_per_cell"] * want["blocked_hedges_per_sink"]
+    )
+    for action in want["required_per_sink"]:
+        assert loads["internal_us"][action] == (8000 if action == "replace" else 5000)
+    for offered, n in zip(data["ready"], want["taken"], strict=True):
+        assert 1 <= n <= min(3, len(offered))
+        assert "send" not in offered[: n - 1]
+        if n > 1:
+            assert offered[:n] in (
+                ["quote", "reserve"], ["quote", "send"], ["reserve", "send"],
+                ["quote", "reserve", "send"],
+            )
+    assert len(data["cuts"]) == len(want["new_entries"]) == len(want["retry_bytes"])
+    for rows, grant, reserved in zip(
+        want["new_entries"], want["retry_bytes"], want["reserved"], strict=True
+    ):
+        assert grant == (rows == 0) == (reserved == 0)
+        if rows:
+            assert rows == len(data["account"]) and reserved == actions["initial"][2]

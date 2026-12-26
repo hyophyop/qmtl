@@ -87,6 +87,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 
 [행동 기록](fixtures/account_actions.json)은 [행동별 시간 예산](../docs/ko/verification/replay.md)의 개별 계정 대조군이다. 배열 순서는 주문 ID·시장·수량·가격이다. 철회 변형을 제외한 세 경로와 전체 네 경로의 명령 수를 구분한다.
 
+[도착한 입력의 확정](fixtures/ready_dispatch.json)에서 `taken`은 입력 목록의 앞에서 이번 호출로 확정할 건수다. 중단 지점별 수치는 이미 알고 있는 앞부분을 제외한 신규 행 수, 같은 입력을 순서대로 다시 제시할 때 새 전송을 얻는지, 재개 직전 예약량이다. `paths`의 두 키는 동시에 준비된 묶음의 첫 키와 마지막 키(포함)다. `commits`는 각 묶음 안에서 허용된 연속 사건을 함께 확정한 횟수이고 전송 수와 구분한다. [기록 전송 경계](../docs/ko/architecture/execution.md)와 [부하 검증](../docs/ko/verification/latency.md)에서 적용 범위를 확인한다.
+
 [두 채널](fixtures/market_channels.json)은 [관측 구간 비교](../docs/ko/verification/replay.md)의 입력 지문과 독립 산출물을 고정한다. `rows`와 `peak_utc_ms` 쌍은 Binance Futures, Bybit 순이다. 표본 경로는 `https://datasets.tardis.dev/v1/{venue}/{channel}/2026/{month}/01/BTCUSDT.csv.gz`다. 원본은 외부에 두고 지문이 일치할 때만 검증한다. 관측 구간은 체결 성과를 뜻하지 않는다.
 
 ## 공유 경계와 철회

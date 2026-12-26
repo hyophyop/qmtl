@@ -136,3 +136,11 @@ uv run --locked python -m scripts.latency_run "$out/reverse" --groups normal pla
 uv run --locked python -m scripts.latency_report "$out/first" --summary "$out/readout.json"
 uv run --locked python -m scripts.placement_trial "$out/first" "$out/placement.json"
 ```
+
+## M9 전송 지연 대조
+
+[계정 행동](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_actions.json)과 [확정 경계](../architecture/execution.md)를 유지한다. [대조 입력](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/ready_dispatch.json)의 한 순환은 전송처별 필수 판단 11개와 명령 13개다. 철회된 헤지와 정상 거부는 별도다. 미발행·미완료도 필수 분모에 남긴다. 교체는 변경 호가부터 취소와 새 명령의 마지막 바이트까지 8ms, 나머지는 최초 입력부터 5ms다. 경계 시각은 허용한다.
+
+원래 건별 호출과 미리 준비한 합성 입력을 구분한다. 후자에서는 시작 묶음 뒤 첫 키가 `triggers`인 묶음마다 예정 시각을 정상 12ms, 집중 0ms 전진시킨다. 앞선 전송에 의존하는 묶음은 그 전송의 마지막 바이트보다 먼저 도착할 수 없다. 나머지 입력은 대기하면서 기한이 흐른다. 원천의 합성 사건 시각은 이 호스트의 경과 시각과 구분한다. 순서와 전송처를 바꿔가며 같은 입력에서 계측, 확정 단위와 동기화 조건을 각각 비교한다. 약한 내구 대조군은 채택 대상에서 제외한다.
+
+각 판단이 처음 늦어진 구간을 찾고 대기·계산과 권한 검사·기록·송신을 겹치지 않게 나눈다. 전송처 바이트와 커널 통신량, 적체 정점·해소와 마지막 입력 완료, 로그와 계측을 포함한 시간을 함께 보고한다. 스레드 CPU 시간에 잡히지 않는 경과만으로 장치 지연을 결정할 수 없다. SDK 조회는 주문 기한이 없는 별도 모집단이다.

@@ -1,0 +1,52 @@
+{
+  "concepts": ["EXEC-RESERVATION", "CAP-EXECUTION-ADAPTERS", "TIME-OBSERVATION", "PLAN-COMPUTE-PLACEMENT"],
+  "input": {
+    "basis": "account_actions",
+    "ready": [
+      ["quote","reserve","send","send"],
+      ["quote","send","trade"],
+      ["reserve","send","trade"],
+      ["quote","reserve"],
+      ["reserve","revoke","send"],
+      ["trade","reserve","send"],
+      ["quote","quote","reserve"],
+      ["reserve","reserve","send"],
+      ["grant","quote","reserve"],
+      ["send","quote"],
+      ["quote"]
+    ],
+    "cuts": ["insert","metadata","commit","after_commit","after_first","after_write"],
+    "command": "O",
+    "account": ["X","reserve","open"],
+    "paths": {
+      "after_final": [["admit","Y"],["X","open"],["accepted","retry"],["quoteM","amend"],["confirmM","confirmM"],["change","cancel"],["early","replace"]],
+      "overlap": [["admit","Y"],["X","open"],["accepted","retry"],["quoteM","amend"],["confirmM","confirmM"],["change","cancel"],["early","replace"],["fill","final"]],
+      "hedge": [["admit","Y"],["X","open"],["accepted","retry"],["fill","hedge"],["duplicate","duplicate"],["cancel","cancel"],["final","final"]],
+      "withdrawn": [["admit","Y"],["X","open"],["accepted","retry"],["fill","hedge"],["release","duplicate"],["cancel","cancel"],["final","final"]]
+    },
+    "triggers": ["X","quoteM","change","fill","cancel"],
+    "spacing_us": {"normal":12000,"burst":0},
+    "clock": "perf_counter_ns",
+    "cycles": 16,
+    "sinks": ["record","socket"],
+    "sync": "full",
+    "control": "process_wal",
+    "current": "8da5b6ddb6bf80d989112ecd56b6d981adc3c356"
+  },
+  "expected": {
+    "taken": [3,2,2,2,1,1,1,1,1,1,1],
+    "new_entries": [0,0,0,3,3,3],
+    "retry_bytes": [true,true,true,false,false,false],
+    "reserved": [0,0,0,4,4,4],
+    "on_damage": "recovery_required",
+    "granted_on_repeat": false,
+    "blocked_after_withdrawal": "revoked",
+    "events": {"after_final":22,"overlap":21,"hedge":17,"withdrawn":19},
+    "commits": {"after_final":17,"overlap":16,"hedge":14,"withdrawn":17},
+    "required_per_sink": {"new":4,"amend":2,"replace":2,"hedge":1,"cancel":2},
+    "commands_per_sink":13,
+    "blocked_hedges_per_sink":1,
+    "missed_if_absent":true,
+    "critical_commits": {"new":1,"amend":1,"overlap":2,"after_final":6,"hedge":2,"cancel":1}
+  }
+}

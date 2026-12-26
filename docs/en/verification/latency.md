@@ -136,3 +136,11 @@ uv run --locked python -m scripts.latency_run "$out/reverse" --groups normal pla
 uv run --locked python -m scripts.latency_report "$out/first" --summary "$out/readout.json"
 uv run --locked python -m scripts.placement_trial "$out/first" "$out/placement.json"
 ```
+
+## M9 dispatch latency controls
+
+Keep the [account actions](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_actions.json) and [commit boundary](../architecture/execution.md). One cycle of [control inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/ready_dispatch.json) requires 11 decisions and 13 commands per sink. Count the withdrawn hedge and legitimate refusals separately. Unissued and unfinished decisions must stay in the required denominator. Replacement has 8ms from the change quote through cancellation and the new command’s last byte. Other actions have 5ms from initial input. Completion exactly at the deadline qualifies.
+
+Distinguish original individual arrivals from prepared synthetic inputs. After the initial group, each group whose first key appears in `triggers` advances the schedule by 12ms for normal input or zero for a burst. A group dependent on an earlier send cannot arrive before that send’s last byte. Other waiting inputs age in the queue. Synthetic source times are separate from elapsed host time. Alternate order and sink and compare instrumentation, commit unit and synchronization one at a time on identical inputs. Exclude the weaker durability control from adoption.
+
+Find the first crossing for each decision with nonoverlapping waiting, calculation and authority checks, recording and writing intervals. Report sink bytes, kernel traffic, peak backlog, recovery, final input completion and elapsed times including logging and probes. Elapsed time outside thread CPU alone cannot establish device latency. SDK lookups form a separate population without order deadlines.
