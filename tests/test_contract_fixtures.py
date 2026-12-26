@@ -452,6 +452,9 @@ def test_account_action_orders_and_coexistence() -> None:
     _, fill, duplicates = data["fill"]
     assert duplicates == 2 and data["hedge"][2] == fill
     count = data["runs_per_cell"]
+    assert data["order"] == data["sync"] + data["sync"][::-1]
+    assert want["process_wal_eligible"] == [k=="process" for k in data["failure_scope"]]
+    assert data["comparison_cycles"]*len(data["order"]) == count
     for which, limit in data["paths"].items():
         expected = want[which]
         assert data["competitor"][2] > limit-old
