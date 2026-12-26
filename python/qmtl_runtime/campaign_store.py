@@ -160,13 +160,78 @@ def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
     retained(changed.rowcount == 1)
 
 
+@dataclass(frozen=True, slots=True)
+class StopScope:
+    cause: str
+    members: tuple[str, ...]
+    seal: str
+
+    @classmethod
+    def parse(cls, key: str, request: dict, result: dict) -> StopScope:
+        try:
+            rows = result["decisions"]
+            members = tuple(row["run"] for row in rows)
+            retained(request["action"] == result["action"] == "stop")
+            retained(request["id"] == result["id"] == key)
+            retained(request["run"] == result["run"] in members)
+            retained(all(isinstance(run, str) for run in members) and len(set(members)) == len(members))
+            retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
+        except (KeyError, TypeError):
+            raise Failure("recovery_required", stage="campaign_journal") from None
+        return cls(key, members, fingerprint([fingerprint(request), fingerprint(result)]))
+
+    def entries(self):
+        return [(run, self.cause, self.seal) for run in self.members]
+
+    def index(self, db: sqlite3.Connection):
+        db.executemany("insert into stop_members(run,cause,seal) values(?,?,?)", self.entries())
+
+    def verify(self, db: sqlite3.Connection):
+        rows = db.execute("select run,cause,seal from stop_members where cause=?", (self.cause,))
+        retained({tuple(row) for row in rows} == set(self.entries()))
+
+
+def _read(raw: bytes) -> dict:
+    try:
+        retained(isinstance(raw, bytes))
+        value = decode(raw)
+        retained(isinstance(value, dict))
+        return value
+    except Failure:
+        raise Failure("recovery_required", stage="campaign_journal") from None
+
+
+def initialize(db: sqlite3.Connection):
+    db.executescript(DDL)
+    if db.execute("select 1 from sqlite_master where type='table' and name='stop_members'").fetchone():
+        return
+    # Reconstruct an earlier journal from the original target snapshots.
+    # Make the table and the entire index visible at the same commit.
+    with db:
+        db.execute("begin")
+        db.execute("""create table stop_members(
+            seq integer primary key,run text not null references campaigns(run),
+            cause text not null references campaign_receipts(id),seal text not null,
+            unique(run,cause))""")
+        db.execute("create index stop_members_by_cause on stop_members(cause)")
+        for key, body, outcome in db.execute(
+            "select id,body,outcome from campaign_receipts order by rowid"
+        ):
+            request = _read(body)
+            if request.get("action") == "stop":
+                StopScope.parse(key, request, _read(outcome)).index(db)
+
+
 def receipt(db: sqlite3.Connection, key: str, request: dict) -> dict | None:
     prior = db.execute("select * from campaign_receipts where id=?", (key,)).fetchone()
     if not prior:
         return None
     if prior["body"] != encode(request):
         raise Failure("request_conflict", stage="operator")
-    return decode(prior["outcome"])
+    result = _read(prior["outcome"])
+    if request["action"] == "stop":
+        StopScope.parse(key, request, result).verify(db)
+    return result
 
 
 def save(db: sqlite3.Connection, key: str, body: dict, result: dict):
@@ -174,3 +239,31 @@ def save(db: sqlite3.Connection, key: str, body: dict, result: dict):
         "insert into campaign_receipts values(?,?,?,?)",
         (key, encode(body), encode(result), time.time_ns()),
     )
+    if body["action"] == "stop":
+        StopScope.parse(key, body, result).index(db)
+
+
+def stop_groups(db: sqlite3.Connection, file: File) -> dict[str, list[str]]:
+    """Project the committed memberships, independently of delivery progress."""
+    first = next(
+        (
+            key
+            for key, event in zip(file.causes, file.history, strict=True)
+            if event["action"][0] == "stop"
+        ),
+        None,
+    )
+    if first is None:
+        return {}
+    groups: dict[str, list[str]] = {}
+    for key, raw, answer in db.execute(
+        """select m.cause,r.body,r.outcome from stop_members m
+           left join campaign_receipts r on r.id=m.cause where m.run=? order by m.seq""",
+        (file.run,),
+    ):
+        scope = StopScope.parse(key, _read(raw), _read(answer))
+        scope.verify(db)
+        for target in scope.members:
+            groups.setdefault(target, []).append(key)
+    retained(first in groups.get(file.run, ()))
+    return groups

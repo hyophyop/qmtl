@@ -77,7 +77,7 @@ class CampaignAuthority:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, grant):
         self.settings, self.db, self.kernel, self.grant = settings, db, kernel, grant
         self.instance = secrets.token_hex(16)
-        db.executescript(store.DDL)
+        store.initialize(db)
 
     def _epoch(self, worker: str) -> str:
         return fingerprint([self.instance, worker])
@@ -147,9 +147,9 @@ class CampaignAuthority:
                     if current["goal"] != "stop":
                         raise Failure("pending_input", stage="notice")
                     notice_applied = book.late_notice(self.db, file, action[2])
-                elif action[0] == "stop" and current["goal"] == "stop":
-                    pass
-                else:
+                # Include every target in the receipt. Only a new withdrawal
+                # needs an authority transition and an executor delivery.
+                elif action[0] != "stop" or current["goal"] != "stop":
                     if action[0] in ("recheck", "activate") and file.checked != self._epoch(worker):
                         raise Failure("recheck_required", stage="review")
                     if action[0] == "recheck" and not current["reason"] == "recheck_required":
@@ -192,19 +192,11 @@ class CampaignAuthority:
         return result
 
     def _stops(self, file: store.File) -> list[dict]:
-        events = [
-            cause
-            for cause, event in zip(file.causes, file.history, strict=True)
-            if event["action"][0] == "stop"
-        ]
-        if not events:
-            return []
         details = []
-        for row in self.db.execute(
-            "select distinct run from reviews where cause=? order by run", (events[-1],)
-        ):
-            other = store.require(self.db, row[0])
+        for run, requests in sorted(store.stop_groups(self.db, file).items()):
+            other = file if run == file.run else store.require(self.db, run)
             d = self._decision(other, other.worker)
+            store.retained(d["goal"] == "stop")
             applied = next(
                 (
                     item["env"]["now"]
@@ -216,6 +208,7 @@ class CampaignAuthority:
             details.append(
                 dict(
                     run=other.run,
+                    requests=requests,
                     slot=other.slot,
                     account=other.account,
                     phase=d["phase"],

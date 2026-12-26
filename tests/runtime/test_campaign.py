@@ -430,3 +430,90 @@ def test_account_stop_survives_damage_outside_its_scope(tmp_path, kernel_path):
             assert not after["allowed"] and after["orders"] == runs[slot]["progress"]["orders"]
         broken = call(query(runs["C"], "resume"))["progress"]
         assert broken["state"] == expected["damaged"] and not broken["allowed"]
+
+
+def test_overlapping_stops_retain_cross_scope_acknowledgements(tmp_path, kernel_path):
+    sample = DATA["overlapping_stops"]
+    expected = WANT["overlapping_stops"]
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        runs = {}
+        pause(owner, "first_record")
+        for slot, account in sample["runs"]:
+            body = submission("open_" + slot, slot)
+            body["dag"]["account"] = account
+            runs[slot] = call(query(permit(owner, call(body)), "resume"))
+
+        def observe(slot, op="lookup"):
+            return call(query(runs[slot], op))
+
+        def pending(status):
+            return sorted(e["slot"] for e in status["stops"] if e["pending"])
+
+        slots = {r["receipt"]["run"]: slot for slot, r in runs.items()}
+        groups = []
+        deliveries = {}
+        for i, (key, scope, slot) in enumerate(sample["requests"]):
+            request = review(observe(slot), "stop", key, scope=scope)
+            response = act(owner, request)
+            groups.append((request, response))
+            assert sorted(d["slot"] for d in response["decisions"]) == expected["selected"][i]
+            assert (
+                sorted(slots[run] for run in response["pending"]) == expected["pending_at_receipt"][i]
+            )
+            seen = observe("A")["progress"]
+            assert sorted(e["slot"] for e in seen["stops"]) == expected["visible_from_A"][i]
+            if i == 0:
+                stopped = observe("A", "resume")["progress"]
+                original = stopped["trace"]["delivery"]
+                stopped_at = stopped["stops"][0]["applied_ns"]
+                released = stopped["account"]["allocation"]
+            else:
+                assert seen["trace"]["delivery"] == original
+                assert seen["account"]["allocation"] == released
+                assert pending(seen) == (["B"] if i == 1 else ["B", "C"])
+            for d in response["decisions"]:
+                assert d["goal"] == "stop" and not d["active"]
+                assert d["target_version"] == deliveries.setdefault(d["run"], d["target_version"])
+
+        owner.stop("world", crash=True)
+        # Exercise an older journal with only the committed receipts. Rebuild
+        # membership from their targets without changing delivery evidence.
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db, db:
+            assert db.execute("select count(*) from stop_members").fetchone()[0] == 7
+            db.execute("drop table stop_members")
+        owner.start("world")
+        owner.stop("dag", crash=True)
+        owner.start("dag")
+        for request, receipt in groups:
+            assert act(owner, request) == receipt
+        a = observe("A", "resume")["progress"]
+        assert a["trace"]["delivery"] == original and pending(a) == ["B", "C"]
+        assert a["account"]["summary"][:3] == [2, 0, 2]
+        assert {s["slot"]: s["requests"] for s in a["stops"]} == {
+            "A": ["one", "desk_halt", "global", "repeat"],
+            "B": ["desk_halt", "global"],
+            "C": ["global"],
+        }
+        for slot, left in (("B", ["C"]), ("C", [])):
+            stopped = observe(slot, "resume")["progress"]
+            assert stopped["complete"] and not stopped["allowed"]
+            assert stopped["orders"] == runs[slot]["progress"]["orders"]
+            assert pending(observe("A")["progress"]) == left
+        after = observe("A")["progress"]
+        assert all(s["applied_ns"] for s in after["stops"])
+        assert next(s["applied_ns"] for s in after["stops"] if s["slot"] == "A") == stopped_at
+        with closing(sqlite3.connect(tmp_path / "dag/state.sqlite")) as db:
+            actual = dict(
+                db.execute("select run,count(*) from deliveries where goal='stop' group by run")
+            )
+        assert actual == {run: expected["deliveries_per_run"] for run in slots}
+
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db, db:
+            db.execute("update stop_members set seal='bad' where cause='desk_halt'")
+        damaged = observe("B")["progress"]
+        assert damaged["state"] == "recovery_required" and not damaged["allowed"]
+        # C only shares the world stop. The damaged group did not include C.
+        assert observe("C")["progress"]["state"] == "withdrawn"
+        with pytest.raises(Failure, match="recovery_required"):
+            owner.operate("world", groups[1][0])
