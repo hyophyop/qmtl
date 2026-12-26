@@ -1,0 +1,336 @@
+"""One paper campaign across the installed services. No trading credentials."""
+
+from copy import deepcopy
+from contextlib import closing
+import sqlite3
+import time
+
+import pytest
+
+from qmtl_runtime.deployment import Deployment
+from qmtl_runtime.snapshots import backup, relocate
+from qmtl_runtime.transport import Failure
+from scripts.campaign_cases import DATA, WANT, query, review, submission, validate
+
+
+def act(owner, request):
+    response = owner.operate("world", request)
+    assert owner.operate("world", request) == response
+    assert response["trade"] is False
+    return response
+
+
+def approval(result, key, **overrides):
+    values = dict(
+        account=result["progress"]["binding"]["account"],
+        maximum=2,
+        expires=time.time_ns() + 300 * 10**9,
+    )
+    return review(result, "approve", key, **{**values, **overrides})
+
+
+def permit(owner, result):
+    call = owner.client().call
+    req = result["receipt"]["request_id"]
+    act(owner, approval(result, req + "_approve"))
+    approved = call(query(result))
+    act(owner, review(approved, "activate", req + "_activate"))
+    return call(query(approved))
+
+
+def pause(owner, where):
+    owner.operate("dag", dict(op="hold_stage", stage=where))
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_path, kernel_path, mode):
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        call = owner.client().call
+        assert call(dict(op="ready"))["campaign"]["available"]
+        candidate = call(submission("normal", placement="worker" if mode == "distributed" else "local"))
+        progress = candidate["progress"]
+        assert progress["state"] == "candidate", progress
+        assert validate(candidate)["simulation"] == WANT["simulation"]
+        assert progress["account"]["members"] == [] and progress["orders"] == []
+        assert progress["support"]["scope"]["observed"]["positions"] == WANT["source_positions"]
+        assert progress["history"]["supplemented"] == [[DATA["backfill_ms"], 1]]
+        assert call(query(candidate)) == {
+            **candidate,
+            "grant": {**candidate["grant"], "action": "lookup"},
+        }
+        lookup = query(candidate)
+        resume = query(candidate, "resume")
+        # A public credential cannot impersonate the operator even if both
+        # clients run on the same machine.
+        with pytest.raises(Failure, match="unauthorized"):
+            call(approval(candidate, "spoof"))
+        for attempt, why in [
+            (review(candidate, "activate", "too_early"), "missing_approval"),
+            (approval(candidate, "other", account="outside"), "outside_approval"),
+            (approval(candidate, "low", maximum=1), "outside_approval"),
+            (approval(candidate, "bad", expires=1), "expired"),
+            ({**approval(candidate, "fake"), "proof": "other"}, "different_lineage"),
+            ({**approval(candidate, "stale"), "revision": 2}, "version_conflict"),
+            ({**approval(candidate, "forged"), "actor": "researcher"}, "invalid_input"),
+        ]:
+            with pytest.raises(Failure, match=why):
+                owner.operate("world", attempt)
+        states = [candidate]
+        decision = approval(candidate, "ok")
+        first = act(owner, decision)
+        with pytest.raises(Failure, match="request_conflict"):
+            owner.operate("world", {**decision, "maximum": 3})
+        approved = call(lookup)
+        states.append(approved)
+        active = act(owner, review(approved, "activate", "start"))
+        assert active["pending"] == [lookup["run"]]
+        states.append(call(lookup))
+        pause(owner, "propagated")
+        states.append(call(resume))
+        assert call(lookup)["progress"] == states[-1]["progress"]
+        pause(owner, "first_record")
+        partial = call(resume)
+        states.append(partial)
+        assert call(resume) == partial
+        before = validate(partial)
+        assert before["orders"] == WANT["simulation"]["orders"]
+        assert before["account"]["summary"][:3] == [1, 0, 1]
+        assert not before["complete"] and before["allowed"]
+        assert not before["account"]["ledger"]["reconciled"]
+        stop = review(partial, "stop", "stop", scope="strategy")
+        decision = act(owner, stop)
+        assert decision["balances"]["desk"]["summary"][2] == WANT["partial"]["stopped_reserve"]
+        states.append(call(lookup))
+        assert states[-1]["progress"]["stops"][0]["pending"]
+        pause(owner, "propagated")
+        states.append(call(resume))
+        pause(owner, None)
+        stopped = call(resume)
+        states.append(stopped)
+        assert [s["progress"]["stage"] for s in states] == WANT["phases"]
+        assert [s["progress"]["allowed"] for s in states] == WANT["active"]
+        assert all(s["receipt"] == candidate["receipt"] for s in states)
+        assert not stopped["progress"]["stops"][0]["pending"]
+        assert stopped["progress"]["stops"][0]["applied_ns"]
+        assert call(resume) == stopped
+        assert stopped["progress"]["account"]["summary"][:3] == [1, 0, 1]
+        late = review(stopped, "notice", "late", notice="F8")
+        assert act(owner, late)["notice_applied"]
+        assert not act(owner, {**late, "id": "repeat"})["notice_applied"]
+        final = call(resume)
+        ledger = validate(final)["account"]
+        assert ledger["summary"] == [1, 1, 0, 99590, 2, 10, -10, 100390]
+        assert ledger["links"][-1]["late"]
+        assert ledger["ledger"]["reconciled"]
+        assert final["progress"]["orders"] == before["orders"] and not final["progress"]["allowed"]
+        assert final == call(
+            submission("normal", placement="worker" if mode == "distributed" else "local")
+        )
+        assert first["actor"] == "operator"
+        assert (
+            call(query(final, "trace"))["progress"]["trace"]["request"]["accepted_ns"]
+            == progress["trace"]["timing"]["accepted_ns"]
+        )
+        conflict = submission("normal")
+        conflict["dag"]["recording"]["events"][-2]["bid"] = 6
+        with pytest.raises(Failure, match="request_conflict"):
+            call(conflict)
+
+
+def test_holds_are_explainable_without_rewriting_the_request(tmp_path, kernel_path):
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+
+        def held(name, expected, **changes):
+            request = submission(name)
+            request["dag"].update(changes)
+            result = call(request)
+            state = validate(result)
+            assert state["state"] == expected, state
+            assert state["next"] and not state["orders"] and not state["allowed"]
+            assert state["account"]["summary"][:3] == [0, 0, 0]
+            assert call(query(result, "resume")) == result
+            with pytest.raises(Failure, match=expected):
+                owner.operate("world", approval(result, name + "_approve"))
+            return state
+
+        original = submission("x")["dag"]
+        partial = held("no_history", "missing_history", backfill=[])
+        assert partial["history"]["missing"] == [DATA["backfill_ms"]]
+        tape = deepcopy(original["recording"])
+        tape["events"] = tape["events"][:1]
+        assert held("fail", "evaluation_failed", recording=tape)["simulation"]["quotes"] == 1
+        tape = deepcopy(original["recording"])
+        del tape["events"][3]
+        held("broken", "gap", recording=tape)
+        held("previous", "artifact_mismatch", artifact="older")
+        held("wrong_rules", "unqualified", load={**original["load"], "rules": 2})
+        for fault in ("process", "host"):
+            requested = held(
+                fault,
+                "unqualified",
+                load={**original["load"], "failure": fault, "budget_us": 5000},
+                latency="required",
+            )
+            evidence = requested["support"]
+            assert evidence["current"]["external_effect"] is None
+            assert not evidence["current"]["qualified"] and not evidence["reference"]["matches_current"]
+            assert ("unverified_host" in evidence["reasons"]) == (fault == "host")
+            assert evidence["reference"]["batches"]["socket"]["required"][:4] == [1408, 1408, 0, 0]
+        assert held("replay", "replay_only", execution="replay")["simulation"] == WANT["simulation"]
+        one = call(submission("valid"))
+        assert one["progress"]["trace"]["timing"]["reused_kernel"]
+        assert call(query(one))["progress"] == one["progress"]
+
+
+@pytest.mark.parametrize("incident", [False, True])
+def test_three_consumers_separate_their_private_obligations(tmp_path, kernel_path, incident):
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        a = call(submission("one", "A"))
+        b = call(submission("two", "B", placement="worker", incident=incident))
+        c = call(submission("three", "C", past=True))
+        assert len({case["receipt"]["graph"] for case in (a, b, c)}) == 1
+        assert validate(c)["state"] == "replay_only"
+        assert c["progress"]["simulation"]["quotes"] == 2
+        assert c["progress"]["support"]["scope"]["observed"]["positions"] == [41, 42]
+        for start in (a, b):
+            assert validate(start)["simulation"] == WANT["simulation"]
+            assert start["progress"]["orders"] == []
+        a = permit(owner, a)
+        b = permit(owner, b)
+        # The dashboard is observing even if both commands use the same local id.
+        after = call(query(a, "resume"))
+        first = validate(after)
+        assert first["complete"] and first["account"]["summary"] == WANT["incident"]
+        assert first["account"]["ledger"]["by_owner"]["B"][0] == 1
+        # The second run can be stopped before the recording boundary.
+        if incident:
+            pause(owner, "reconciled")
+            partial = call(query(b, "resume"))
+            assert partial["progress"]["allowed"] and partial["progress"]["orders"] == []
+            act(owner, review(partial, "stop", "withdraw_B", scope="strategy"))
+            pause(owner, None)
+        result = call(query(b, "resume"))
+        expected = WANT["incident" if incident else "normal"]
+        ledger = result["progress"]["account"]
+        assert [m["slot"] for m in ledger["members"]] == WANT["world_members"]
+        assert ledger["summary"] == expected
+        assert result["progress"]["simulation"] == WANT["simulation"]
+        assert result["progress"]["support"]["scope"]["observed"]["automatic"] == int(incident)
+        assert len(ledger["links"]) == 2 * expected[0]
+        assert len({link["run"] for link in ledger["links"]}) == expected[0]
+        assert {link["reference"] for link in ledger["links"]} == {"O8", "F8"}
+        assert all(link["slot"] != "C" for link in ledger["links"])
+        assert call(query(c))["progress"]["account"] == ledger
+        assert call(query(a, "resume"))["progress"]["account"] == ledger
+        assert call(query(b, "resume"))["progress"]["account"] == ledger
+        if incident:
+            with pytest.raises(Failure, match="invalid_order"):
+                owner.operate("world", review(result, "notice", "no_basis", notice="F8"))
+
+
+def test_restart_requires_fresh_check_and_transferred_owner_receives_no_grant(tmp_path, kernel_path):
+    root = tmp_path / "before"
+    with Deployment(root, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        initial = permit(owner, call(submission("check")))
+        pause(owner, "first_record")
+        unknown = call(query(initial, "resume"))
+        prior = unknown["progress"]["orders"]
+        assert len(prior) == 1
+        for n, role in enumerate(("dag", "world")):
+            owner.stop(role, crash=True)
+            owner.start(role)
+            observed = call(query(initial))
+            assert not observed["progress"]["allowed"]
+            assert observed["progress"]["state"] == "recheck_required"
+            assert not observed["progress"]["verified"]
+            checked = call(query(initial, "resume"))
+            assert checked["progress"]["state"] == "recheck_required"
+            assert checked["progress"]["verified"]
+            assert checked["progress"]["orders"] == prior
+            assert checked["progress"]["account"]["summary"][1:3] == [0, 1]
+            act(owner, review(checked, "recheck", f"retry{n}"))
+            pause(owner, "first_record")
+            resuming = call(query(initial, "resume"))
+            assert resuming["progress"]["orders"] == prior
+            assert resuming["progress"]["allowed"]
+            assert (
+                resuming["progress"]["decision"]["expires"]
+                == unknown["progress"]["decision"]["expires"]
+            )
+        # The saved application can still be inspected after transfer, with no
+        # inherited right to append the rest of the recording.
+    backup(root, tmp_path / "image")
+    destination = tmp_path / "after"
+    relocate(root, tmp_path / "image", destination)
+    with Deployment(destination, kernel_path, mode="distributed", diagnostics=True) as replacement:
+        call = replacement.client().call
+        for op in ("lookup", "resume", "trace"):
+            archived = call(query(initial, op))
+            status = validate(archived)
+            assert status["state"] == "authority_changed"
+            assert not status["allowed"] and status["orders"] == prior
+            assert status["account"]["summary"][1:3] == [0, 1]
+        with pytest.raises(Failure, match="recheck_required|authority_changed"):
+            replacement.operate("world", review(archived, "recheck", "resurrect"))
+        act(replacement, review(archived, "stop", "fence", scope="account"))
+        stopped = call(query(initial, "resume"))
+        assert stopped["progress"]["state"] == "withdrawn" and stopped["progress"]["complete"]
+        act(replacement, review(stopped, "notice", "observed", notice="F8"))
+        assert call(query(initial))["progress"]["account"]["summary"][1:3] == [1, 0]
+
+
+def test_scoped_stops_and_unavailable_executor(tmp_path, kernel_path):
+    with Deployment(tmp_path, kernel_path, mode="distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        a = permit(owner, call(submission("s1", "A")))
+        b = permit(owner, call(submission("s2", "B")))
+        other = submission("s3", "C")
+        other["dag"]["account"] = "outside"
+        c = permit(owner, call(other))
+        pause(owner, "first_record")
+        a = call(query(a, "resume"))
+        b = call(query(b, "resume"))
+        c = call(query(c, "resume"))
+        owner.stop("dag", crash=True)
+        stopped = act(owner, review(a, "stop", "desk_halt", scope="account"))
+        assert set(stopped["pending"]) == {a["receipt"]["run"], b["receipt"]["run"]}
+        assert stopped["balances"]["desk"]["summary"][2] == 2
+        owner.start("dag")
+        a = call(query(a, "resume"))
+        status = validate(a)
+        assert not status["allowed"]
+        assert {e["slot"] for e in status["stops"] if e["pending"]} == {"B"}
+        assert call(query(c))["progress"]["state"] == "recheck_required"
+        b = call(query(b, "resume"))
+        assert not any(e["pending"] for e in b["progress"]["stops"])
+        assert b["progress"]["account"]["summary"][:3] == [2, 0, 2]
+        scope = act(owner, review(c, "stop", "global", scope="world"))
+        assert {d["account"] for d in scope["decisions"]} == {"desk", "outside"}
+        assert scope["pending"] == [c["receipt"]["run"]]
+        assert not call(query(c, "resume"))["progress"]["allowed"]
+
+
+def test_lost_record_never_allows_implicit_reissue(tmp_path, kernel_path):
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        candidate = call(submission("partial"))
+        committed = permit(owner, candidate)
+        pause(owner, "first_record")
+        partial = call(query(committed, "resume"))
+        assert len(partial["progress"]["orders"]) == 1
+        owner.stop("world", crash=True)
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db, db:
+            db.execute("delete from recording_log where n=1")
+        owner.start("world")
+        for op in ("lookup", "resume"):
+            status = call(query(partial, op))["progress"]
+            assert status["state"] == "recovery_required" and not status["allowed"]
+        assert (
+            act(owner, review(partial, "stop", "stop_torn", scope="world"))["balances"]["desk"]["state"]
+            == "recovery_required"
+        )
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db:
+            assert db.execute("select count(*) from recording_log").fetchone()[0] == 1

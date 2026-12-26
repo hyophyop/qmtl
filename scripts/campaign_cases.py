@@ -53,3 +53,30 @@ def submission(request_id, slot="A", **changes):
 def sample(**changes):
     data = body(**changes)
     return {k: data[k] for k in ("strategy", "recording", "backfill")}
+
+
+def review(result, action, key, **parameters):
+    progress = result["progress"]
+    return dict(
+        op="review",
+        action=action,
+        id=key,
+        proof=progress["proof"],
+        run=result["receipt"]["run"],
+        revision=progress["decision"]["revision"],
+        **parameters,
+    )
+
+
+def query(result, operation="lookup"):
+    return dict(op=operation, run=result["receipt"]["run"])
+
+
+def validate(result):
+    progress = result["progress"]
+    binding = progress["binding"]
+    assert set(binding) == set(DATA["binding"])
+    assert binding["graph"] == result["receipt"]["graph"]
+    assert binding["run"] == result["receipt"]["run"]
+    assert not result["grant"]["trade"] and not progress["trade"]
+    return progress

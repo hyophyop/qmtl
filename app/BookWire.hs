@@ -108,7 +108,7 @@ replay o = do
   limit <- o .: "capacity"
   prior <- o .: "opening"
   rows <- o .: "events"
-  when (length prior>32 || length rows>512) (fail "buffer_limit")
+  when (length prior>32 || length rows>2048) (fail "buffer_limit")
   parsed <- mapM event rows
   initial <- reason (start origin amount limit prior)
   (result,history) <- reason (steps initial parsed)

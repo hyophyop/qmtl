@@ -15,6 +15,8 @@ from .transport import Failure, decode, encode, fields, identifier
 
 
 def _request(owner: Deployment, body: dict) -> dict:
+    if isinstance(body, dict) and body.get("op") == "review":
+        return owner.operate("world", body)
     fields(
         body,
         {"op"},

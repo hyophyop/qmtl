@@ -7,7 +7,7 @@ import hashlib
 from typing import Literal
 
 from .kernel import Kernel
-from .transport import Failure, encode, fields, identifier
+from .transport import Failure, encode, fields, identifier, natural
 
 PAPER_ACTIONS = ("evaluate", "simulate", "withdraw")
 STOPS = ("accepted", "committed", "propagated", "first_record", "reconciled")
@@ -45,14 +45,83 @@ class Trial:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class Campaign:
+    trial: Trial
+    backfill: list
+    account: str
+    slot: str
+    execution: Literal["paper", "replay"]
+    policy: str
+    load: dict
+
+    def plan(self) -> dict:
+        return {
+            **self.trial.plan(),
+            "kind": "campaign",
+            "backfill": fingerprint(self.backfill),
+            "slot": self.slot,
+            "account": self.account,
+            "execution": self.execution,
+            "policy": self.policy,
+            "load": self.load,
+        }
+
+
+def _campaign(raw: dict, kernel: Kernel) -> Campaign:
+    extra = {"account", "slot", "execution", "policy", "load", "backfill"}
+    trial_fields = {"kind", "strategy", "recording", "placement", "latency", "artifact"}
+    fields(raw, extra | trial_fields)
+    trial = parse({**{k: raw[k] for k in trial_fields}, "kind": "simulate"}, kernel)
+    if not isinstance(trial, Trial):
+        raise Failure("invalid_input", stage="campaign")
+    if raw["execution"] not in ("paper", "replay") or raw["policy"] != "institutional@1":
+        raise Failure("unsupported_capability", stage="campaign")
+    load = fields(
+        raw["load"],
+        {"feed", "market", "sharing", "rules", "interval_ms", "burst", "failure", "budget_us"},
+    )
+    for name in ("feed", "market", "sharing"):
+        identifier(load[name])
+    if load["failure"] not in ("process", "host"):
+        raise Failure("unsupported_capability", stage="campaign")
+    for field in ("rules", "interval_ms", "burst"):
+        if not natural(load[field]):
+            raise Failure("invalid_input", stage="campaign")
+    if load["budget_us"] is not None and not natural(load["budget_us"]):
+        raise Failure("invalid_input", stage="campaign")
+    if (load["budget_us"] is None) != (trial.latency == "exploratory"):
+        raise Failure("invalid_input", stage="campaign")
+    slot = identifier(raw["slot"])
+    if slot in ("unassigned", "common"):
+        raise Failure("invalid_scope", stage="slot")
+    if not isinstance(raw["backfill"], list):
+        raise Failure("invalid_input", stage="history")
+    if (
+        len(trial.recording["events"]) > 64
+        or len(raw["backfill"]) + len(trial.recording["history"]) > 512
+        or len(encode(raw)) > 256 * 1024
+    ):
+        raise Failure("buffer_limit", stage="campaign")
+    return Campaign(
+        trial, raw["backfill"], identifier(raw["account"]), slot, raw["execution"], raw["policy"], load
+    )
+
+
 def paper_body(raw: dict) -> bool:
-    return isinstance(raw, dict) and isinstance(raw.get("kind"), str) and raw["kind"] in PAPER_ACTIONS
+    return (
+        isinstance(raw, dict)
+        and isinstance(raw.get("kind"), str)
+        and raw["kind"] in (*PAPER_ACTIONS, "campaign")
+    )
 
 
-def parse(raw: dict, kernel: Kernel) -> Trial | Withdrawal:
+def parse(raw: dict, kernel: Kernel) -> Trial | Withdrawal | Campaign:
     if not isinstance(raw, dict):
         raise Failure("invalid_input", stage="plan")
     kind = identifier(raw.get("kind"))
+    if kind == "campaign":
+        return _campaign(raw, kernel)
     if kind == "withdraw":
         fields(raw, {"kind", "target"})
         return Withdrawal(identifier(raw["target"]))
@@ -91,7 +160,9 @@ def eligibility(body: Trial, current: str) -> None:
 
 
 def graph(plan: dict) -> str:
-    return fingerprint(plan["strategy"] if plan["kind"] in ("evaluate", "simulate") else plan)
+    return fingerprint(
+        plan["strategy"] if plan["kind"] in ("evaluate", "simulate", "campaign") else plan
+    )
 
 
 def stage_control(request: dict, *, gateway: bool) -> str | None:

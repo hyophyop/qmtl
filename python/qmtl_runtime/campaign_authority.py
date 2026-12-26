@@ -1,0 +1,344 @@
+"""Single WorldService writer for approved recording and scoped reductions."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+import secrets
+import sqlite3
+import time
+
+from . import campaign_book as book
+from . import campaign_store as store
+from .config import Settings
+from .kernel import Kernel
+from .recording import fingerprint
+from .transport import Failure, fields, identifier, natural
+
+
+def proposal(file: store.File) -> dict:
+    evidence = file.evidence
+    simulation = evidence["report"].get("simulation")
+    demand = simulation["peak"] if simulation and not evidence["finding"] else 0
+    return dict(
+        author=file.subject,
+        account=file.account,
+        demand=demand,
+        ceiling=evidence["limit"],
+        hold=evidence["finding"],
+        proof=file.proof,
+    )
+
+
+def instruction(actor: str, body: dict) -> list:
+    action = identifier(body.get("action"))
+    expected = {"op", "action", "id", "run", "revision", "proof"}
+    if action == "approve":
+        fields(body, expected | {"account", "maximum", "expires"})
+        return [
+            action,
+            actor,
+            identifier(body["account"]),
+            natural(body["maximum"]),
+            natural(body["expires"]),
+        ]
+    if action in ("activate", "recheck"):
+        fields(body, expected)
+        return [action, actor]
+    if action == "stop":
+        fields(body, expected | {"scope"})
+        if body["scope"] not in ("strategy", "account", "world"):
+            raise Failure("invalid_scope", stage="review")
+        return [action, actor, body["scope"]]
+    if action == "notice":
+        fields(body, expected | {"notice"})
+        return [action, actor, identifier(body["notice"])]
+    raise Failure("unsupported_operation", stage="review")
+
+
+def select(scope: str, file: store.File, other: store.File) -> bool:
+    if file.run == other.run:
+        return True
+    return (scope == "world" or (scope == "account" and file.account == other.account)) and (
+        other.evidence["binding"]["execution"] == "paper"
+    )
+
+
+def append_indices(file: store.File, prior: list[dict], pause: bool) -> list[int]:
+    possible = book.prepared(file)
+    stop = len(possible)
+    if pause:
+        stop = next((n + 1 for n, r in enumerate(possible) if r[1] in ("new", "cancel")), stop)
+    store.retained([x["n"] for x in prior] == list(range(len(prior))))
+    return list(range(len(prior), stop))
+
+
+class CampaignAuthority:
+    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, grant):
+        self.settings, self.db, self.kernel, self.grant = settings, db, kernel, grant
+        self.instance = secrets.token_hex(16)
+        db.executescript(store.DDL)
+
+    def _epoch(self, worker: str) -> str:
+        return fingerprint([self.instance, worker])
+
+    def _environment(self, file: store.File, worker: str) -> dict:
+        binding = file.evidence["binding"]
+        access = self.grant(file.subject)
+        return dict(
+            now=time.time_ns(),
+            owner=file.custody == self.settings.custody,
+            build=binding["artifact"] == self.settings.artifact,
+            read=access["read"] and binding["revision"] == access["version"],
+            generation=self._epoch(worker),
+        )
+
+    def _decision(self, file: store.File, worker: str, *, event=None) -> dict:
+        return self.kernel(
+            "campaignGate",
+            proposal=proposal(file),
+            history=[*file.history, *([event] if event else [])],
+            env=self._environment(file, worker),
+        )
+
+    def _transition(self, file: store.File, worker: str, action: list, cause: str) -> store.File:
+        event = dict(
+            action=action, proof=file.proof, revision=file.version, env=self._environment(file, worker)
+        )
+        self._decision(file, worker, event=event)
+        store.append(self.db, file, cause, event)
+        return store.require(self.db, file.run)
+
+    def _targets(self, file: store.File, scope: str) -> list[store.File]:
+        if scope == "strategy":
+            return [file]
+        files = [
+            store.require(self.db, r[0])
+            for r in self.db.execute("select run from campaigns order by run")
+        ]
+        return [other for other in files if select(scope, file, other)]
+
+    def operate(self, actor: str, request: dict) -> dict:
+        if actor != "operator":
+            raise Failure("forbidden", stage="review")
+        action = instruction(actor, request)
+        run, key = identifier(request["run"]), identifier(request["id"])
+        version, proof = natural(request["revision"]), identifier(request["proof"])
+        with self.db:
+            old = store.receipt(self.db, key, request)
+            if old is not None:
+                return old
+            original = store.require(self.db, run)
+            if original.proof != proof:
+                raise Failure("different_lineage", stage="review")
+            if original.version != version:
+                raise Failure("version_conflict", stage="review")
+            scope = action[2] if action[0] == "stop" else "strategy"
+            targets = self._targets(original, scope)
+            decisions = []
+            notice_applied = None
+            for file in targets:
+                worker = file.worker
+                current = self._decision(file, worker)
+                if action[0] == "notice":
+                    if current["goal"] != "stop":
+                        raise Failure("pending_input", stage="notice")
+                    notice_applied = book.late_notice(self.db, file, action[2])
+                elif action[0] == "stop" and current["goal"] == "stop":
+                    pass
+                else:
+                    if action[0] in ("recheck", "activate") and file.checked != self._epoch(worker):
+                        raise Failure("recheck_required", stage="review")
+                    if action[0] == "recheck" and not current["reason"] == "recheck_required":
+                        raise Failure(current["reason"] or "request_conflict", stage="review")
+                    file = self._transition(file, worker, action, key)
+                    if action[0] == "activate":
+                        book.enroll(self.db, file)
+                decision = self._decision(file, worker)
+                decisions.append(
+                    {"run": file.run, "slot": file.slot, "account": file.account, **decision}
+                )
+            # Reductions are effective before executor acknowledgement. A
+            # damaged journal cannot veto a stop for otherwise healthy runs.
+            accounts = {f.account for f in targets}
+            balances = {}
+            for account in accounts:
+                try:
+                    state = book.reconcile(self.db, self.kernel, account)
+                    balances[account] = {
+                        "summary": state["summary"],
+                        "pending": state["ledger"]["outstanding"],
+                    }
+                except Failure as exc:
+                    if action[0] != "stop":
+                        raise
+                    balances[account] = {"state": "recovery_required", "reason": exc.code}
+            result = dict(
+                id=key,
+                run=run,
+                actor=actor,
+                action=action[0],
+                decisions=decisions,
+                balances=balances,
+                pending=[d["run"] for d in decisions if d["unacknowledged"]],
+                notice_applied=notice_applied,
+                trade=False,
+            )
+            store.save(self.db, key, request, result)
+        return result
+
+    def _stops(self, file: store.File) -> list[dict]:
+        events = [
+            cause
+            for cause, event in zip(file.causes, file.history, strict=True)
+            if event["action"][0] == "stop"
+        ]
+        if not events:
+            return []
+        details = []
+        for row in self.db.execute(
+            "select distinct run from reviews where cause=? order by run", (events[-1],)
+        ):
+            other = store.require(self.db, row[0])
+            d = self._decision(other, other.worker)
+            applied = next(
+                (
+                    item["env"]["now"]
+                    for item in reversed(other.history)
+                    if item["action"][0] == "apply" and item["revision"] >= d["target_version"]
+                ),
+                None,
+            )
+            details.append(
+                dict(
+                    run=other.run,
+                    slot=other.slot,
+                    account=other.account,
+                    phase=d["phase"],
+                    pending=d["unacknowledged"],
+                    applied_ns=applied,
+                )
+            )
+        return details
+
+    def _status(self, file: store.File, worker: str) -> dict:
+        authority = self._decision(file, worker)
+        history = book.journal(self.db, file)
+        ledger = book.reconcile(self.db, self.kernel, file.account)
+        commands = []
+        for row in history:
+            i, op, *_ = row["record"]
+            if op in ("new", "cancel"):
+                commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
+        return dict(
+            decision=authority,
+            checks=file.checked == self._epoch(worker),
+            recorded=len(history),
+            journal=[row["record"] for row in history],
+            orders=commands,
+            book=ledger,
+            stops=self._stops(file),
+            history=[dict(cause=k, **e) for k, e in zip(file.causes, file.history, strict=True)],
+            proof=file.proof,
+            head=file.head,
+            complete=bool(
+                authority["goal"] == "stop"
+                and authority["phase"] == "reconciled"
+                or authority["goal"] == "record"
+                and authority["phase"] == "reconciled"
+                and len(history) == len(book.prepared(file))
+            ),
+        )
+
+    def handle(self, request: dict) -> dict:
+        access = {"op", "run", "subject", "worker", "digest", "operation", "original_owner"}
+        op = identifier(request.get("operation"))
+        more = {
+            "inspect": set(),
+            "register": {"evidence"},
+            "verify": {"proof", "assessment"},
+            "apply": {"revision", "proof"},
+            "reconcile": {"revision", "proof"},
+            "record": {"revision", "proof", "result", "pause"},
+        }
+        if op not in more:
+            raise Failure("unsupported_operation", stage="campaign")
+        fields(request, access | more[op])
+        run, subject, worker, digest = (
+            identifier(request[name]) for name in ("run", "subject", "worker", "digest")
+        )
+        if type(request["original_owner"]) is not bool:
+            raise Failure("invalid_input")
+        access = self.grant(subject)
+        if not access["read"]:
+            raise Failure("read_revoked", stage="campaign")
+        with self.db:
+            file = store.load(self.db, run)
+            if op == "register" and file is None:
+                if not request["original_owner"]:
+                    raise Failure("authority_changed", stage="campaign")
+                evidence = request["evidence"]
+                binding = evidence["binding"]
+                if (
+                    binding["project"] != self.settings.project
+                    or binding["world"] != "paper"
+                    or binding["revision"] != access["version"]
+                    or binding["artifact"] != self.settings.artifact
+                ):
+                    raise Failure("recovery_required", stage="assessment")
+                store.register(
+                    self.db,
+                    run,
+                    subject,
+                    self.settings.custody,
+                    digest,
+                    evidence,
+                    worker,
+                    self._epoch(worker),
+                )
+                file = store.require(self.db, run)
+            if file is None:
+                if op == "inspect":
+                    return {"decision": None}
+                raise Failure("recovery_required", stage="campaign")
+            if file.subject != subject or file.digest != digest:
+                raise Failure("request_conflict", stage="campaign")
+            if op == "register" and file.evidence != request["evidence"]:
+                raise Failure("request_conflict", stage="assessment")
+            if op in ("inspect", "register"):
+                return self._status(file, worker)
+            if file.proof != identifier(request["proof"]):
+                raise Failure("different_lineage", stage="campaign")
+            decision = self._decision(file, worker)
+            if not request["original_owner"] and decision["goal"] != "stop":
+                raise Failure("authority_changed", stage="campaign")
+            if op == "verify":
+                if request["assessment"] != file.evidence["binding"]["assessment"]:
+                    raise Failure("different_result", stage="assessment")
+                if decision["reason"] not in (None, "missing_approval", "recheck_required"):
+                    raise Failure(decision["reason"], stage="assessment")
+                book.reconcile(self.db, self.kernel, file.account)
+                self.db.execute(
+                    "update campaigns set worker=?,checked=? where run=?",
+                    (worker, self._epoch(worker), run),
+                )
+                file = replace(file, worker=worker, checked=self._epoch(worker))
+            elif natural(request["revision"]) != file.version:
+                raise Failure("version_conflict", stage="delivery")
+            elif op in ("apply", "reconcile"):
+                file = self._transition(file, worker, [op], fingerprint([run, file.version, op]))
+            else:
+                if type(request["pause"]) is not bool:
+                    raise Failure("invalid_input")
+                if not decision["active"]:
+                    raise Failure(decision["reason"] or "pending_input", stage="recording")
+                if request["result"] != fingerprint(file.evidence["report"]["simulation"]["rows"]):
+                    raise Failure("different_result", stage="recording")
+                prior = book.journal(self.db, file)
+                indices = append_indices(file, prior, request["pause"])
+                # Re-read expiry at the recording boundary, after all replay
+                # and comparison work. A scoped stop uses this same writer.
+                current = self._decision(file, worker)
+                if not current["active"]:
+                    raise Failure(current["reason"] or "pending_input", stage="recording")
+                book.record(self.db, file, indices)
+            return self._status(file, worker)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from .activation import Authority
+from .campaign_authority import CampaignAuthority
 from .config import Settings
 from .kernel import Kernel
 from .transport import Failure, fields, identifier
@@ -16,6 +17,7 @@ class World:
         self.db = db
         self.kernel = kernel
         self.paper = Authority(db, settings.custody)
+        self.campaigns = CampaignAuthority(settings, db, kernel, self._grant)
         with db:
             db.execute(
                 "create table if not exists policy (subject text primary key, "
@@ -23,11 +25,17 @@ class World:
             )
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
+        if admin and request["op"] == "review":
+            return self.campaigns.operate(peer, request)
+        if not admin and request["op"] == "campaign_state":
+            return self.campaigns.handle(request)
         if admin and request["op"] == "policy_check":
             if not self.diagnostics:
                 raise Failure("forbidden", stage="operator")
             fields(request, {"op", "rule", "sample"})
-            return self.kernel("policyCheck", rule=identifier(request["rule"]), sample=request["sample"])
+            return self.kernel(
+                "policyCheck", rule=identifier(request["rule"]), sample=request["sample"]
+            )
         if admin:
             fields(request, {"op", "subject", "read"})
             if request["op"] != "permission" or type(request["read"]) is not bool:

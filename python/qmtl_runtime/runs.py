@@ -8,6 +8,7 @@ import time
 from .config import Settings, validate_peer
 from .kernel import Kernel
 from .paper import Paper
+from .campaign import Campaigns
 from .subscriptions import Subscriptions
 from .recording import stage_control
 from .evidence import Applications, reconcile
@@ -73,6 +74,7 @@ class Runs:
         db.executescript(DDL)
         self.apps = Applications(db)
         self.paper = Paper(settings, db, kernel)
+        self.campaigns = Campaigns(settings, db, kernel)
         self.subscriptions = Subscriptions(db, kernel)
         self.pause_ack = False
 
@@ -292,6 +294,8 @@ class Runs:
             self.pause_ack = request["paused"]
             return {"paused": self.pause_ack}
         op = request["op"]
+        if op == "campaign":
+            return self.campaigns.handle(request, self.paper.pause)
         if op == "paper":
             return self.paper.handle(request)
         if op == "status":
