@@ -62,3 +62,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [전송 중단](fixtures/dispatch_recovery.json)은 같은 예약 직후 기록 대기와 재검사 사이에 전제 하나를 변경한다. 각 조건은 독립적이다. 호스트 유실과 프로세스 중단은 필요 기록의 보존 위치가 다르다. [실행 계약](../docs/ko/architecture/execution.md)을 따른다.
 
 [두 채널](fixtures/market_channels.json)은 [관측 구간 비교](../docs/ko/verification/replay.md)의 입력 지문과 독립 산출물을 고정한다. `rows`와 `peak_utc_ms` 쌍은 Binance Futures, Bybit 순이다. 표본 경로는 `https://datasets.tardis.dev/v1/{venue}/{channel}/2026/{month}/01/BTCUSDT.csv.gz`다. 원본은 외부에 두고 지문이 일치할 때만 검증한다. 관측 구간은 체결 성과를 뜻하지 않는다.
+
+## 공유 경계와 철회
+
+[배치](fixtures/placement.json)는 적격 후보, 누락 후보, 전환 추정과 소비자별 복구를 [배치 제안](../docs/ko/architecture/placement.md)에 맞춰 검산한다. [공동 주문](fixtures/joint_order.json)은 [철회 경합](../docs/ko/architecture/execution.md)의 세 가지 시장 경로를 독립적으로 비교한다. 비용은 최소 단위 정수다.

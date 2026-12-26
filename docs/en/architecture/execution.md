@@ -106,6 +106,8 @@ Each branch starts from the two common rows. If reduction succeeds first with no
 
 Separate orders preserve A's standing order. Consider joint reduction only with evidence for conditional resizing and the attribution boundary. Record whether the venue preserves priority. Full cancellation loses A's priority and the new proposal may fail. Compare cancellation, amendment and resubmission counts, costs and A's quoting gap to separate orders. Hold joint orders if priority loss is unacceptable or no path preserves revocation, reduction authority, reservations and attribution. Consider internal netting separately only when both transfer legs can be reconciled.
 
+The [independent branch controls](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/joint_order.json) assume a synthetic reduction rule preserving A's priority upon confirmation. Hold aggregation without separate cancellation or reduction approval or verified priority and attribution boundaries. Report command counts and quoting gaps even with zero per-command cost.
+
 ## Suspension and recovery
 
 | Condition | Permitted actions and recovery |

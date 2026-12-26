@@ -1,0 +1,26 @@
+{
+  "concepts":["GRAPH-REUSE","GRAPH-TAGQUERY","PLAN-COMPUTE-PLACEMENT","TIME-OBSERVATION"],
+  "input":{
+    "two_operations":["spread","range60"],
+    "placements":["L","I","R"],"current":"LL",
+    "cost":[[170,163,150],[172,140,136],[210,200,180]],"late":{"IR":"B"},
+    "gain":{"horizon":10,"setup":50,"margin":30,"paired":[20,18,22],"exit_horizon":2},
+    "spikes":{"base":18,"low":-2,"fraction":[1,5],"windows":[[10,1],[5,1],[10,2]]},
+    "consumers":["A","B"],"normal":{"period_us":50000,"length":1200,"deadline_us":5000},
+    "key":["graph","artifact","world","domain","as_of","partition","schema","lineage","observed","grant","private_state"],
+    "buffer":{"capacity":4,"positions":[1,2,3,4,5,6,7,8],"last_B":2,"stopped":["mandatory","optional"],"recoverable":[[3,8],[4,8]]},
+    "snapshot":{"ids":[41,42,43],"types":["event","snapshot","delta","fill","cancel","authority"]},
+    "feature":{"name":"bias","versions":[[1,0,1,2,5,20],[2,3,6,8,11,30]],"cuts":[0,1,2,4,5,7,8,11],"fallback":9}
+  },
+  "expected":{
+    "exhaustive":{"count":9,"eligible":8,"chosen":"II","cost":140},
+    "single":{"tested":["LL","LI","LR","IL","RL"],"chosen":"LR","cost":150,"missed":["II","RI","RR"],"gap":10},
+    "gains":[100,-44],"minimum":[-100,-100,-100],"quantile":[100,-100,-100],
+    "computations":{"full":2400,"independent_cold":2,"shared_cold":1,"independent_warm":0,"shared_warm":0},
+    "decision_counts":[1200,1200],"private_states":2,"independent_when_subscription_only":0,
+    "isolate_on_change":[true,true,true,true,true,true,true,true,true,true,true],
+    "bounded":{"isolated":{"A":8,"B":2,"restore":[3,4,5,6,7,8]},"insufficient":{"A":6,"B":2,"next":7},"optional":{"A":8,"lost":[3,4,5,6]}},
+    "snapshot":[[41,42,43],[43],[41,42,43],[41,42,43],[41,42,43],[41,42,43]],
+    "feature":[null,null,20,20,null,null,30,null],"fallback":[9,9,20,20,9,9,30,9]
+  }
+}
