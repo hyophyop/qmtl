@@ -57,15 +57,21 @@ def missing_rows(
 @dataclass(frozen=True, slots=True)
 class Interruption:
     delay: int | None = None
+    lag_after: int | None = None
     omit: int | None = None
     conflict: int | None = None
 
     @classmethod
     def parse(cls, raw: dict) -> Interruption:
-        fields(raw, set(), {"delay", "omit", "conflict"})
+        fields(raw, set(), {"delay", "omit", "conflict", "lag_after"})
         if any(natural(n, upper=4096) == 0 for n in raw.values()):
             raise Failure("invalid_input")
         return cls(**raw)
+
+    def writable(self, missing: list[list[int]]) -> list[list[int]]:
+        if self.lag_after is None:
+            return missing
+        return [r for r in missing if r[0] <= self.lag_after]
 
     def delivery(self, rows: list[list[int]]) -> list[list[int]]:
         return [
@@ -137,13 +143,17 @@ class Events:
 
     def _sync(self, feed: str, *, wait: float) -> None:
         rows = self._rows(feed)
-        missing = missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
+        missing = self.interrupt.writable(
+            missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
+        )
         if missing:
             self.quest.append(feed, missing)
         deadline = time.monotonic() + wait
         while missing and time.monotonic() < deadline:
             time.sleep(0.01)
-            missing = missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
+            missing = self.interrupt.writable(
+                missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
+            )
         if not missing:
             self.dirty.discard(feed)
 

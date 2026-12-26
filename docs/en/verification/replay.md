@@ -1,6 +1,6 @@
 # Event replay and execution plan performance
 
-Submit the strategy as authored once in the [SDK](../architecture/sdk.md). **Does every required event lead to the right decision? Can the plan sustain the load? Does it meet each consumer’s deadline?** Judge each question separately. This is a test design. No operating range has been measured yet.
+Submit the strategy as authored once in the [SDK](../architecture/sdk.md). **Does every required event lead to the right decision? Can the plan sustain the load? Does it meet each consumer’s deadline?** Judge each question separately. Read this test design alongside the [measured scope by stage](progress.md).
 
 ## Two submissions and mode equivalence
 
@@ -12,7 +12,7 @@ Author the [D1 first-run fixture](../contracts/first_run.md) once per SDK in Pyt
 - Replace Y with Z carrying both tags. Both multi-input queries following membership now see X and Z. With `all` and `expect="one"`, a fixed subscription continues reading only the authorized X. A following subscription pauses on ambiguity. Restart just before and just after the transition to compare membership, positions and windows. In a separate trial revoke access to X and verify that even fixed delivery stops.
 - Give a consumer with read access only to a published feature a cached result from a different build. Even with source data present, expect zero independent computations if either source read or recomputation permission is missing. Continue from an authorized publication or hold with a reason. Compare independent computation only in the control with both permissions.
 
-**Limits of independent checks.** Injecting a multi-tag notification directly at the update handler after HTTP and gRPC lookup in the earlier Python implementation exposed Y to `all`. Full broker delivery was untested. A separate temporary QuestDB 9.4.3 SQL trial with a simulated in-memory subscription wrote 21 rows including an identical retry of 13 and read 20 rows. It checked the first-run contiguous positions, overlap and window counts. These independent trials leave end-to-end execution of the new SDKs and actual throughput unverified.
+**Limits of independent checks.** Injecting a multi-tag notification directly at the update handler after HTTP and gRPC lookup in the earlier Python implementation exposed Y to `all`. Full broker delivery was untested. A separate temporary QuestDB 9.4.3 SQL trial with a simulated in-memory subscription wrote 21 rows including an identical retry of 13 and read 20 rows. It checked the first-run contiguous positions, overlap and window counts. Assess subsequent end-to-end SDK tests and actual throughput separately from these independent trials.
 
 ### Distinguishing recovery scopes on the same service path
 

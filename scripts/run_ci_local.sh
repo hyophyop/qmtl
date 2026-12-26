@@ -18,3 +18,4 @@ cabal test all --test-show-details=direct
 bash scripts/check_language.sh
 uv run --locked python -m scripts.check_d3_impact
 uv run --locked python scripts/check_d3.py
+bash scripts/check_install.sh

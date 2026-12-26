@@ -26,6 +26,10 @@ LiquidHaskell과 Haskell Language Server의 호환성을 위해 [Cabal 프로젝
 
 [서비스 설정과 장애 진단](docs/ko/verification/services.md)에 따라 POSIX 환경에서 JDK 25 또는 26과 QuestDB 9.4.3을 준비합니다. CI는 공개 배포본을 내려받아 해시를 확인합니다. 기본 경로 외의 설치에서는 `QMTL_JAVA`와 `QMTL_QUESTDB_JAR`에 절대 경로를 지정합니다. 별도 QuestDB 서버나 주문 키는 필요하지 않습니다.
 
+## SDK 패키지
+
+Rust 2024 도구 모음과 `cargo fmt`, `cargo clippy`를 준비합니다. Linux는 native-tls용 OpenSSL 개발 헤더도 사용합니다. [설치 안내](docs/ko/getting_started.md)에 따라 독립 설치를 확인합니다. `bash scripts/check_install.sh`는 빌드한 휠과 Cargo 패키지를 저장소 밖의 임시 경로에서 검사합니다. Rust 의존성은 첫 컴파일 때 내려받고 패키지 시험은 별도 빌드 디렉터리에서 오프라인으로 실행합니다. 휠과 Rust 패키지는 현재 호스트에서 검사하는 용도이며 이 저장소는 공개 라이선스를 지정하지 않았습니다.
+
 ## 로컬 확인
 
 Python 3.11과 `uv`가 있는 새 체크아웃에서 아래 명령을 실행합니다. 첫 실행 시 [잠금 파일](uv.lock)에 기록된 검증 도구를 설치합니다.

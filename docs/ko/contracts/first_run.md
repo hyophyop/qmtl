@@ -2,7 +2,7 @@
 
 Concept ID: `CONTRACT-FIRST-RUN`
 
-**D1 · 첫 연구용 구현의 완료 기준** — [Python·Rust SDK](../architecture/sdk.md) 각각에서 실제 로컬 서비스로 아래 두 DAG를 제출하고 장애 후 같은 실행을 복구한다. 발행한 호가를 다른 DAG에서 발견하고 저장 이력부터 새 호가까지 이어서 계산한다. 아래 코드는 의사 코드이며 두 SDK의 API와 종단 실행은 미검증이다.
+**D1 · 첫 연구용 구현의 완료 기준** — [Python·Rust SDK](../architecture/sdk.md) 각각에서 실제 로컬 서비스로 아래 두 DAG를 제출하고 장애 후 같은 실행을 복구한다. 발행한 호가를 다른 DAG에서 발견하고 저장 이력부터 새 호가까지 이어서 계산한다. 아래는 공통 의사 코드다. [설치 안내](../getting_started.md)에 양 SDK의 실제 코드와 [종단 검증 결과](../verification/progress.md)가 있다.
 
 설치 후 기본 예제는 [pseudo-distributed 모드](../architecture/architecture.md)에서 서비스와 QuestDB를 자동으로 준비하고 표본 피드, 틱 단위, 스키마와 격리된 `research` 월드를 제공한다. 별도 관리 서비스, 실거래 키, 전략 재작성은 필요 없다. 예제 권한은 표본 읽기·발행·저장·분석으로 제한한다. 실제 주문과 실전 승격은 차단한다. 두 제출 모두 [공통 요청 규칙](core_loop.md)을 따른다.
 

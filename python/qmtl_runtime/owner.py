@@ -1,0 +1,128 @@
+"""Private process lifetime protocol shared by installed SDKs and the operator CLI."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import select
+import signal
+import stat
+import sys
+
+from .config import MODES
+from .rehearsal import listener, idle
+from .deployment import Deployment
+from .transport import Channel, Failure, encode
+
+
+def kernel_path() -> Path:
+    return Path(os.environ.get("QMTL_KERNEL", Path(__file__).parent / "_bin" / "qmtl-kernel"))
+
+
+def profile(channel: Channel, mode: str) -> dict:
+    return {
+        "gateway": channel.address.url(),
+        "project": channel.project,
+        "token": channel.token,
+        "mode": mode,
+    }
+
+
+def _emit(message: dict):
+    # Write directly so a cancelled caller never triggers a second flush to
+    # its closed pipe during interpreter shutdown.
+    pending = memoryview(encode(message) + b"\n")
+    while pending:
+        pending = pending[os.write(sys.stdout.fileno(), pending) :]
+
+
+def run(args: argparse.Namespace) -> None:
+    local = args.command == "local"
+    mode = MODES[0] if local else MODES[1]
+    cancelled = False
+
+    def stop(*_):
+        nonlocal cancelled
+        cancelled = True
+
+    def stopping() -> bool:
+        # The SDK keeps the write end open. EOF also covers abrupt client exit.
+        return cancelled or (local and bool(select.select([sys.stdin], [], [], 0)[0]))
+
+    if local and not all(
+        stat.S_ISFIFO(os.fstat(pipe.fileno()).st_mode) for pipe in (sys.stdin, sys.stdout)
+    ):
+        raise Failure("invalid_configuration", stage="private_pipe")
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    with (
+        listener(args.control) as server,
+        Deployment(
+            args.project,
+            kernel_path(),
+            mode=mode,
+            feed=args.feed,
+            cancelled=stopping,
+            diagnostics=args.control is not None,
+        ) as owner,
+    ):
+        descriptor = profile(owner.client(), mode)
+        if local:
+            _emit({"ok": True, "value": descriptor})
+            while not stopping():
+                idle(owner, server)
+            return
+        path = args.profile
+        # Exclusive creation avoids replacing a previous deployment's profile.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        identity = os.fstat(fd)
+        try:
+            with os.fdopen(fd, "wb") as out:
+                out.write(encode(descriptor))
+            _emit(
+                {
+                    "ok": True,
+                    "mode": mode,
+                    "project": owner.project.project,
+                    "gateway": owner.client().address.url(),
+                }
+            )
+            while not stopping():
+                idle(owner, server)
+        finally:
+            if path.exists() and os.path.samestat(identity, path.lstat()):
+                path.unlink()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="qmtl-runtime")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in ("local", "serve"):
+        sub = commands.add_parser(command)
+        sub.add_argument(
+            "--control",
+            type=Path,
+            help="optional local failure rehearsal socket in a private directory",
+        )
+        sub.add_argument("--project", type=Path, required=True)
+        sub.add_argument("--feed", choices=["guided", "continuous"], default="guided")
+        if command == "serve":
+            sub.add_argument("--profile", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        run(args)
+        return 0
+    except Failure as error:
+        reason = error
+    except OSError:
+        reason = Failure("startup_failed", stage="project")
+    try:
+        _emit(reason.response())
+    except BrokenPipeError:
+        pass
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

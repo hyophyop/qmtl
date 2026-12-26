@@ -1,0 +1,285 @@
+"""Isolated research sessions. Only a local session owns a child lifetime."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from selectors import DefaultSelector, EVENT_READ
+import subprocess
+import sys
+import time
+
+from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
+
+from .graph import DataDag, ObserveThree, PublishDemo
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Target:
+    channel: Channel
+    mode: str
+
+    @classmethod
+    def parse(cls, raw: dict, *, required: str) -> Target:
+        fields(raw, {"mode", "gateway", "token", "project"})
+        if raw["mode"] != required:
+            raise Failure("configuration_mismatch", stage="profile")
+        return cls(Channel(Address.parse(raw["gateway"]), raw["token"], raw["project"]), required)
+
+
+def _close_owner(owner: subprocess.Popen):
+    try:
+        owner.stdin.close()
+        try:
+            owner.wait(timeout=50)
+        except subprocess.TimeoutExpired:
+            owner.terminate()
+            owner.wait(timeout=50)
+    finally:
+        owner.stdout.close()
+
+
+def _open_local(root: Path, feed: str, control: Path | None) -> tuple[Target, subprocess.Popen]:
+    if feed not in ("guided", "continuous"):
+        raise Failure("invalid_configuration", stage="feed")
+    owner = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "qmtl_runtime.owner",
+            "local",
+            "--project",
+            str(root.resolve()),
+            "--feed",
+            feed,
+            *(["--control", str(control)] if control else []),
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+    )
+    try:
+        with DefaultSelector() as selector:
+            selector.register(owner.stdout, EVENT_READ)
+            if not selector.select(120):
+                raise Failure("startup_failed", stage="launcher")
+        line = owner.stdout.readline(LIMIT + 1)
+        if not line:
+            raise Failure("startup_failed", stage="launcher")
+        reply = decode(line)
+        if reply.get("ok") is not True:
+            raise Failure(identifier(reply["error"]), stage=identifier(reply["stage"]))
+        return Target.parse(reply["value"], required=MODES[0]), owner
+    except BaseException:
+        _close_owner(owner)
+        raise
+
+
+def _key(request_id: str | None, run: str | None) -> dict:
+    if (request_id is None) == (run is None):
+        raise Failure("invalid_input", stage="lookup")
+    return {"run": identifier(run)} if run is not None else {"request_id": identifier(request_id)}
+
+
+def _validated_run(value: dict, request: dict, project: str) -> dict:
+    """Reject an unrelated receipt or an inconsistent authorization before exposing progress."""
+    try:
+        receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
+        key = "request_id" if "request_id" in request else "run"
+        action = receipt["action"]
+        state, done = identifier(progress["state"]), progress["complete"]
+        identifier(receipt["request_id"])
+        identifier(receipt["run"])
+        valid = (
+            receipt["project"] == project
+            and receipt["accepted"] is True
+            and receipt[key] == request[key]
+            and receipt["world"] == request.get("world", "research") == grant["world"] == "research"
+            and action in ("publish", "analyze")
+            and grant["action"] == ("lookup" if request["op"] == "lookup" else action)
+            and grant["domain"] == "research_data"
+            and grant["trade"] is False
+            and grant["read"] is True
+            and type(grant["version"]) is int
+            and grant["version"] >= 1
+            and type(done) is bool
+            and (state in ("complete", "history_ready") if done else state != "complete")
+        )
+    except (TypeError, KeyError, Failure):
+        valid = False
+    if not valid:
+        raise Failure("invalid_response", stage="gateway")
+    return value
+
+
+class Session:
+    def __init__(self, target: Target, owner: subprocess.Popen | None):
+        self._target = target
+        self._owner = owner
+        self._closed = False
+        validate_peer(target.channel, "gateway", target.mode)
+
+    @classmethod
+    def local(
+        cls, project: str | Path, *, feed: str = "guided", control: Path | None = None
+    ) -> Session:
+        target, owner = _open_local(Path(project), feed, control)
+        try:
+            return cls(target, owner)
+        except BaseException:
+            _close_owner(owner)
+            raise
+
+    @classmethod
+    def connect(cls, profile: str | Path) -> Session:
+        path = Path(profile)
+        try:
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.stat().st_size > LIMIT
+                or path.stat().st_mode & 0o077
+            ):
+                raise Failure("invalid_configuration", stage="private_file")
+            raw = decode(path.read_bytes())
+        except OSError:
+            raise Failure("invalid_configuration", stage="profile") from None
+        return cls(Target.parse(raw, required=MODES[1]), None)
+
+    @property
+    def mode(self) -> str:
+        return self._target.mode
+
+    @property
+    def project(self) -> str:
+        return self._target.channel.project
+
+    def _call(self, body: dict) -> dict:
+        if self._closed:
+            raise Failure("session_closed", stage="session")
+        try:
+            response = self._target.channel.call(body)
+            if body["op"] in ("submit", "resume", "lookup"):
+                return _validated_run(response, body, self.project)
+            return response
+        except Failure as error:
+            if error.code == "connection_failed" and body["op"] in ("submit", "resume"):
+                raise Failure("outcome_unknown", stage="gateway", context=_request_ref(body)) from None
+            raise
+
+    def ready(self) -> dict:
+        return self._call({"op": "ready"})
+
+    def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
+        if not isinstance(dag, (PublishDemo, ObserveThree)):
+            raise Failure("invalid_input", stage="graph")
+        return self.submit_wire(dag.wire(), request_id=request_id, world=world)
+
+    def submit_wire(self, dag: dict, *, request_id: str, world: str = "research") -> dict:
+        return self._call(
+            {
+                "op": "submit",
+                "dag": dag,
+                "request_id": identifier(request_id),
+                "world": identifier(world),
+            }
+        )
+
+    def lookup(self, request_id: str | None = None, *, run: str | None = None) -> dict:
+        return self._call({"op": "lookup", **_key(request_id, run)})
+
+    def resume(self, request_id: str | None = None, *, run: str | None = None) -> dict:
+        return self._call({"op": "resume", **_key(request_id, run)})
+
+    def wait(self, request_id: str, *, timeout: float = 10) -> dict:
+        if (
+            type(timeout) not in (float, int)
+            or timeout < 0
+            or timeout > 2**53
+            or not math.isfinite(timeout)
+        ):
+            raise Failure("invalid_input", stage="timeout")
+        deadline = time.monotonic() + timeout
+        while True:
+            result = self.lookup(request_id)
+            report = result["progress"]
+            if report["complete"] or report["state"] not in {
+                "following",
+                "history_ready",
+                "waiting_history",
+                "waiting_input",
+            }:
+                return result
+            if time.monotonic() >= deadline:
+                return result
+            time.sleep(0.025)
+
+    def close(self):
+        if not self._closed:
+            self._closed = True
+            if self._owner is not None:
+                _close_owner(self._owner)
+
+    def __enter__(self):
+        if self._closed:
+            raise Failure("session_closed", stage="session")
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _request_ref(body: dict) -> dict:
+    return {k: body[k] for k in ("run", "request_id") if k in body}
+
+
+class AsyncSession:
+    """No process-global event loop. Cancellation of startup releases its owner."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    @classmethod
+    async def local(cls, project: str | Path, *, feed: str = "guided") -> AsyncSession:
+        pending = asyncio.create_task(asyncio.to_thread(Session.local, project, feed=feed))
+        try:
+            return cls(await asyncio.shield(pending))
+        except asyncio.CancelledError:
+            try:
+                started = await pending
+            except (Failure, OSError):
+                pass
+            else:
+                await asyncio.to_thread(started.close)
+            raise
+
+    @classmethod
+    async def connect(cls, profile: str | Path) -> AsyncSession:
+        return cls(await asyncio.to_thread(Session.connect, profile))
+
+    async def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
+        return await asyncio.to_thread(self.session.submit, dag, request_id=request_id, world=world)
+
+    async def lookup(self, request_id=None, *, run=None) -> dict:
+        return await asyncio.to_thread(self.session.lookup, request_id, run=run)
+
+    async def resume(self, request_id=None, *, run=None) -> dict:
+        return await asyncio.to_thread(self.session.resume, request_id, run=run)
+
+    async def ready(self) -> dict:
+        return await asyncio.to_thread(self.session.ready)
+
+    async def wait(self, request_id, *, timeout=10) -> dict:
+        return await asyncio.to_thread(self.session.wait, request_id, timeout=timeout)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.close()
+
+    async def close(self):
+        await asyncio.shield(asyncio.to_thread(self.session.close))

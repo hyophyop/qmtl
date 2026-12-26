@@ -15,6 +15,7 @@ theme:
 
 nav:
   - index.md
+  - getting_started.md
   - roadmap.md
   - Product and principles:
       - contracts/first_run.md

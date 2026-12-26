@@ -4,6 +4,8 @@
 
 **[한국어 설계 지도](docs/ko/index.md) · [English design map](docs/en/index.md)**
 
+[설치하고 첫 평균 확인하기](docs/ko/getting_started.md) · [Getting started](docs/en/getting_started.md)
+
 [구현과 검증 기록](docs/ko/verification/progress.md) · [구현 로드맵](docs/ko/roadmap.md) · [Implementation roadmap](docs/en/roadmap.md) · [GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)
 
 [설계 판본 `v2.0`](docs/ko/design/README.md)에서 D1~D5를 확정했습니다. 첫 구현은 Haskell 코어와 LiquidHaskell 검증을 주력으로 삼고, 첫 공개 SDK 언어를 Python과 Rust로 잠정 고정합니다. 구현과 부하 시험의 진행 상태는 [구현 추적표](docs/ko/architecture/implementation_traceability.md)에서 구분합니다.
