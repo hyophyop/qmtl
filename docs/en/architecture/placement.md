@@ -120,7 +120,7 @@ Under matched load vary `K`, spike count and timing of consumer departure. Each 
 
 ### Independent inputs and observation scope
 
-The [placement controls](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/placement.json) compare independent, in-process shared and remotely shared spread and 60-bar range. When required consumer B stops at 2, positions 3 through 6 occupy four slots. Check recoverability from 3 before receiving 7. Where only optional observation stops, record overwritten positions. Slow feature columns are revision, reference time, observation time, application position, expiry and value. Include the application position and exclude expiry. Only the explicit fallback control uses 9.
+The [placement controls](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/placement.json) compare independent, in-process shared and remotely shared spread and 60-bar range. When required consumer B stops at 2, positions 3 through 6 occupy four slots. Check recoverability from 3 before receiving 7. If only the optional observer stops, writing through 8 retains 5 through 8. Excluding acknowledged positions 1 and 2 leaves positions 3 and 4 lost. Slow feature columns are revision, reference time, observation time, application position, expiry and value. Include the application position and exclude expiry. Only the explicit fallback control uses 9.
 
 Keep the arithmetic cost table separate from measurements. The lower quartile in the [load control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_load.json) checks a separate 16-window example. Use the lower 20th percentile above for switching comparisons. A simulated remote boundary cannot qualify a remote deployment.
 

@@ -399,6 +399,11 @@ def test_placement_and_attribution_examples() -> None:
     single = expected["single"]
     assert sorted(set(allowed) - set(single["tested"])) == single["missed"]
     assert min(allowed[k] for k in single["tested"]) - min(allowed.values()) == single["gap"]
+    reader = raw["buffer"]
+    history, capacity = reader["positions"], reader["capacity"]
+    optional = expected["bounded"]["optional"]
+    assert optional["retained"] == history[-capacity:]
+    assert optional["lost"] == [i for i in history[:-capacity] if i > reader["last_B"]]
     data, controls = case("joint_order")
     for path in data["paths"] + ["common"]:
         for row in controls[path]:
