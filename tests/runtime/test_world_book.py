@@ -191,3 +191,41 @@ def test_atomic_offset_has_two_sides_and_only_external_remainder(book):
         book([["reserve", "V", "sell", [["B", 1]], 1100, 1], quote], **init)
     with pytest.raises(Failure, match="wrong_domain"):
         book([quote], domain="statement", **init)
+
+
+def test_fully_matched_import_is_still_a_read_only_statement(book):
+    events = [["statement", "S", "bank", 100000, 0, 0, 0, 0]]
+    result = book(events, domain="statement")
+    assert result["ledger"]["reconciled"] is True
+    assert result["ledger"]["can_reserve"] is False
+    assert result["trade"] is False
+
+
+def test_missing_custody_of_one_position_is_not_charged_to_another_slot(kernel_path):
+    data, _ = case("world_book")
+    with Kernel(kernel_path) as kernel:
+        args = {k: data[k] for k in ("scope", "cash", "capacity")}
+
+        def assess(limits):
+            return kernel(
+                "campaignBook",
+                **args,
+                domain="recording",
+                opening=[["A", 1, 100]],
+                events=[["reserve", "P", "buy", [["A", 2]], 100, 0], ["mark", "M", 100]],
+                assignments=limits,
+            )
+
+        assert assess([["A", 5, False]])["allocation"] == {
+            "by_slot": {"A": 5},
+            "charged": 5,
+            "available": 7,
+        }
+        assert assess([["A", 5, True]])["allocation"] == {
+            "by_slot": {"A": 3},
+            "charged": 3,
+            "available": 9,
+        }
+        for assignment in ([], [["A", 2, False]], [["B", 4, False]], [["A", 5, False], ["A", 5, True]]):
+            with pytest.raises(Failure, match="outside_approval"):
+                assess(assignment)

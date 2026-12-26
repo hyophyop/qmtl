@@ -6,6 +6,7 @@ import sqlite3
 
 from .activation import Authority
 from .campaign_authority import CampaignAuthority
+from .portfolio import Portfolio
 from .config import Settings
 from .kernel import Kernel
 from .transport import Failure, fields, identifier
@@ -16,6 +17,7 @@ class World:
         self.diagnostics = settings.diagnostics
         self.db = db
         self.kernel = kernel
+        self.portfolio = Portfolio(db, kernel)
         self.paper = Authority(db, settings.custody)
         self.campaigns = CampaignAuthority(settings, db, kernel, self._grant)
         with db:
@@ -25,6 +27,8 @@ class World:
             )
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
+        if admin and request["op"] == "portfolio":
+            return self.portfolio.operate(peer, request)
         if admin and request["op"] == "review":
             return self.campaigns.operate(peer, request)
         if not admin and request["op"] == "campaign_state":

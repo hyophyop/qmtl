@@ -55,6 +55,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             admin = op in (
                 "permission",
                 "review",
+                "portfolio",
                 "interrupt",
                 "inspect",
                 "lose_response",
