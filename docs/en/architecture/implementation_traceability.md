@@ -10,7 +10,7 @@ These **independent expectations** guide verification of [approved design revisi
 
 | Source of rules | Initial check and counterexample |
 | --- | --- |
-| [First two DAGs](../contracts/first_run.md) · [Both modes](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — Compare [session isolation and recovery](../verification/replay.md), duplicate submissions, lookup after revocation and external resource preservation across both SDKs and modes. Separate local results from remote handoff. Actual submissions and promotion blocking remain unverified. |
+| [First two DAGs](../contracts/first_run.md) · [Both modes](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — Compare [session isolation and recovery](../verification/replay.md), duplicate submissions, lookup after revocation and external resource preservation across both SDKs and modes. Separate local results from remote handoff. The [service test](../verification/services.md) covered real submissions and research promotion blocking on one host. |
 | [Discovery](computation.md) · [History handoff](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — Check mixed match modes, membership changes, the gap at 12 and history overlap against [independent cases](../verification/replay.md). |
 | [Language choice](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [Isolated examples in four languages](../verification/assurance.md#haskell-rust-elixir-roc) compared external reads, omitted revocation, duplicate grant use and mixed cuts. LiquidHaskell caught the capacity error. Rebuild valid and faulty transitions in the actual core and start verification with D3 closed-bar selection. |
 | [Principles](design_principles.md) · [Capabilities and owners](architecture.md) | Combining computations leaves reservation and dispatch ownership intact. |
@@ -33,9 +33,9 @@ These **independent expectations** guide verification of [approved design revisi
 
 ```yaml
 traceability:
-  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: planned}
-  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: planned}
-  - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: planned}
+  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json]}
+  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json]}
+  - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: partial, code: [core/Qmtl/Discovery.hs, python/qmtl_runtime/runs.py], tests: [test/Plan.hs, contracts/fixtures/tag_query.json]}
   - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs], tests: [test/Time.hs, contracts/fixtures/first_run.json]}
   - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Bar/Eligibility.hs], tests: [scripts/check_language.sh, test/compile]}
   - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
@@ -47,7 +47,7 @@ traceability:
   - {concept_id: CAP-EXECUTION-STATE, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-EXECUTION-ADAPTERS, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-RISK-POLICY, source_doc: architecture.md, status: planned}
-  - {concept_id: GRAPH-REUSE, source_doc: computation.md, status: planned}
+  - {concept_id: GRAPH-REUSE, source_doc: computation.md, status: partial, code: [core/Qmtl/Plan.hs, app/Protocol.hs], tests: [test/Plan.hs, tests/runtime/test_services.py]}
   - {concept_id: DEC-SCORE, source_doc: decision_algebra.md, status: planned}
   - {concept_id: DEC-DIRECTION, source_doc: decision_algebra.md, status: planned}
   - {concept_id: DEC-POSITION-TARGET, source_doc: decision_algebra.md, status: planned}
@@ -68,7 +68,7 @@ traceability:
   - {concept_id: CTRL-WORLD-ALLOCATION-TWO-STEP, source_doc: portfolio.md, status: planned}
   - {concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE, source_doc: portfolio.md, status: planned}
   - {concept_id: PORTFOLIO-CONTRIBUTION, source_doc: portfolio.md, status: planned}
-  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: planned}
+  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: partial, code: [app/Protocol.hs, core/Qmtl/Plan.hs], tests: [contracts/fixtures/data_dag.json, tests/runtime/test_services.py]}
   - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Stream.hs], tests: [test/Time.hs, test/compile/haskell/CoreMixed.hs, test/compile/haskell/CoreCoerce.hs]}
   - {concept_id: SEM-DELAYED-STREAM, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-IMMUTABLE-ARTIFACT, source_doc: semantic_types.md, status: planned}
@@ -76,7 +76,7 @@ traceability:
   - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, scripts/check_d3.py, scripts/replay_history.py, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
-  - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
+  - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: partial, code: [python/qmtl_runtime/gateway.py, python/qmtl_runtime/world.py], tests: [tests/runtime/test_services.py]}
   - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-LIVE-PROMOTION-GOVERNANCE, source_doc: core_loop.md, status: planned}

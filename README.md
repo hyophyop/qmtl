@@ -15,6 +15,6 @@
 
 ## 구현 시작점
 
-`next-implementation-baseline`에는 승인된 설계와 [언어 중립 검증 사례](contracts/README.md)가 있습니다. 현재 Haskell 코어의 시간·관측 모듈은 독립 기대값과 대조했습니다. SDK, 서비스와 성능의 검증 범위는 단계별 기록에서 확인합니다.
+`next-implementation-baseline`에는 승인된 설계와 [언어 중립 검증 사례](contracts/README.md)가 있습니다. Haskell 코어의 시간·관측 모듈과 [실제 서비스](docs/ko/verification/services.md)의 두 DAG를 독립 기대값과 대조했습니다. SDK, 서비스와 성능의 검증 범위는 단계별 기록에서 확인합니다.
 
 [빌드 도구](CONTRIBUTING.md)를 준비한 뒤 `bash scripts/run_ci_local.sh`로 기준선을 검사합니다. 이전 구현은 `legacy/python`과 `legacy-python-baseline`에서, 승인 당시 설계는 `next-design-v1`에서 확인할 수 있습니다.

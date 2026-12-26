@@ -44,4 +44,8 @@ bash scripts/run_ci_local.sh
 
 과거 NodeID 산식과 정렬한 의존성만으로 명명된 포트와 입력 권한을 복원할 수 없다. 기존 DAG·NodeID 안내는 [계산의 다섯 식별 기준](../architecture/computation.md)으로, 자동화와 워크플로 안내는 [제품 생애주기](../contracts/core_loop.md)로 연결한다. 초안·보관 경로와 이전 완료 표시를 지원 근거에서 제외한다. [체결의 두 반영 경로](../architecture/architecture.md)에서 수수료 정정은 [원장과 귀속](../architecture/portfolio.md)을, 시장 간 동시각 순서 변경은 관측과 전략 전이·[재생 추적](replay.md)을 다시 확인한다.
 
-다음 검증은 M2의 실제 서비스와 제출이다. [#2124](https://github.com/hyophyop/qmtl/issues/2124)의 원천별 입력·공유·전송 경계는 이후 단계까지 이어진다.
+## M2 · 데이터 서비스와 두 모드
+
+[서비스 시험과 설정](services.md)은 독립 입력 c621071d와 구현 624f32e1에서 출발한다. [#2107](https://github.com/hyophyop/qmtl/issues/2107)과 [#2109](https://github.com/hyophyop/qmtl/issues/2109)는 동일 호스트의 두 모드에서 검증했다. macOS arm64, Python 3.11, JDK 26, QuestDB 9.4.3에서 서비스 시험 5개가 통과했다. 저장 12번 지연 중 발행 13·연속 11, 보충 뒤 고정 이력 13, 중첩 2, 스프레드 20·평균 18을 관측했다. 응답을 읽지 않고 연결을 끊은 뒤 Gateway를 강제 재시작해 같은 접수와 구독 한 건을 확인했다. 접근 거부, 이벤트·월드·저장 중단, 기동 실패의 정리도 검사했다.
+
+M3은 새 설치와 양 SDK에서 같은 경로를 확인한다. [#2124](https://github.com/hyophyop/qmtl/issues/2124)의 공유 결과와 전송 경계는 M5까지 이어진다.

@@ -36,6 +36,7 @@ nav:
       - design/README.md
       - architecture/implementation_traceability.md
       - verification/progress.md
+      - verification/services.md
       - verification/assurance.md
       - verification/replay.md
 

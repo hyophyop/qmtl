@@ -10,7 +10,7 @@ spec_version: v2.0
 
 | 규칙의 출처 | 첫 검증과 반례 |
 | --- | --- |
-| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. 실제 제출과 승격 차단은 미검증이다. |
+| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. [서비스 시험](../verification/services.md)은 단일 호스트에서 실제 제출과 연구용 승격 차단을 확인했다. |
 | [입력 발견](computation.md) · [이력 연결](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — 매칭 방식의 혼입, 입력 교체, 12번 공백과 이력 중복을 [독립 사례](../verification/replay.md)로 대조한다. |
 | [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [네 언어의 독립 예제](../verification/assurance.md#haskell-rust-elixir-roc)에서 외부 읽기·철회 누락·권한 중복·시점 혼합을 비교하고 LiquidHaskell로 잔량 반례를 검출했다. 실제 코어에서는 정상 전이와 오류 변형을 다시 빌드하고 D3 완료 봉 선택부터 검증한다. |
 | [원칙](design_principles.md) · [기능과 소유자](architecture.md) | 계산을 합쳐도 예약과 전송 주체가 바뀌지 않는다. |
@@ -33,9 +33,9 @@ spec_version: v2.0
 
 ```yaml
 traceability:
-  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: planned}
-  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: planned}
-  - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: planned}
+  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json]}
+  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json]}
+  - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: partial, code: [core/Qmtl/Discovery.hs, python/qmtl_runtime/runs.py], tests: [test/Plan.hs, contracts/fixtures/tag_query.json]}
   - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs], tests: [test/Time.hs, contracts/fixtures/first_run.json]}
   - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Bar/Eligibility.hs], tests: [scripts/check_language.sh, test/compile]}
   - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
@@ -47,7 +47,7 @@ traceability:
   - {concept_id: CAP-EXECUTION-STATE, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-EXECUTION-ADAPTERS, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-RISK-POLICY, source_doc: architecture.md, status: planned}
-  - {concept_id: GRAPH-REUSE, source_doc: computation.md, status: planned}
+  - {concept_id: GRAPH-REUSE, source_doc: computation.md, status: partial, code: [core/Qmtl/Plan.hs, app/Protocol.hs], tests: [test/Plan.hs, tests/runtime/test_services.py]}
   - {concept_id: DEC-SCORE, source_doc: decision_algebra.md, status: planned}
   - {concept_id: DEC-DIRECTION, source_doc: decision_algebra.md, status: planned}
   - {concept_id: DEC-POSITION-TARGET, source_doc: decision_algebra.md, status: planned}
@@ -68,7 +68,7 @@ traceability:
   - {concept_id: CTRL-WORLD-ALLOCATION-TWO-STEP, source_doc: portfolio.md, status: planned}
   - {concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE, source_doc: portfolio.md, status: planned}
   - {concept_id: PORTFOLIO-CONTRIBUTION, source_doc: portfolio.md, status: planned}
-  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: planned}
+  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: partial, code: [app/Protocol.hs, core/Qmtl/Plan.hs], tests: [contracts/fixtures/data_dag.json, tests/runtime/test_services.py]}
   - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Stream.hs], tests: [test/Time.hs, test/compile/haskell/CoreMixed.hs, test/compile/haskell/CoreCoerce.hs]}
   - {concept_id: SEM-DELAYED-STREAM, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-IMMUTABLE-ARTIFACT, source_doc: semantic_types.md, status: planned}
@@ -76,7 +76,7 @@ traceability:
   - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, scripts/check_d3.py, scripts/replay_history.py, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
-  - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
+  - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: partial, code: [python/qmtl_runtime/gateway.py, python/qmtl_runtime/world.py], tests: [tests/runtime/test_services.py]}
   - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-LIVE-PROMOTION-GOVERNANCE, source_doc: core_loop.md, status: planned}
