@@ -37,6 +37,8 @@ Read both files as JSON and compare `receipt.run`, `receipt.artifact`, `progress
 - After acceptance, look up the original ID. If `progress.complete` is false, read `state`, `stage` and `next`. Check inputs and access before selecting another model. For `recovery_required`, preserve the records and check the [journals and their owner](services.md).
 - Correct source data under a new version and request IDs. Use the new model and forecast references in sequence. Overwriting one version fails with `source_conflict`. The original reader can inspect an earlier build’s completed results. New calculations require references issued by the current build.
 
+When [source recovery](../contracts/forecast.md) is required, stop writes and compare the preserved original with its checks from the same project. Refilling missing quotes arbitrarily loses the evidence needed to verify the revision. Restore the original evidence, look up the same run and resume incomplete requests with their existing IDs. The [installation test](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_repair.py) reproduces missing checks, changed checks and a lost result in disposable projects.
+
 Use these commands to compare the [independent expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast.json) and [installation checks in both modes](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_checks.py). The first checks pure calculations. The second checks installation, restart and the results before and after correction.
 
 ```sh

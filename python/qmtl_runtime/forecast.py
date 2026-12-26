@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum, auto
 import sqlite3
+from typing import NamedTuple
 
 from .config import Settings
 from .kernel import Kernel
@@ -94,6 +96,34 @@ def complete(binding: dict, result: dict) -> dict:
     )
 
 
+class QuoteKey(NamedTuple):
+    subject: str
+    market: str
+    series: str
+    version: int
+    seq: int
+
+
+class Integrity(Enum):
+    VERIFIED = auto()
+    NEW = auto()
+    CONFLICT = auto()
+    DAMAGED = auto()
+
+
+def compare_quote(
+    proposed: str, check: str | None, originals: frozenset[str], *, committed: bool
+) -> Integrity:
+    """A missing check can only mean a new row if no completed run claims it."""
+    if not originals and check is None and not committed:
+        return Integrity.NEW
+    if check is None or originals != {check}:
+        return Integrity.DAMAGED
+    if proposed == check:
+        return Integrity.VERIFIED
+    return Integrity.DAMAGED if committed else Integrity.CONFLICT
+
+
 @dataclass(frozen=True, slots=True)
 class Record:
     binding: dict
@@ -111,14 +141,13 @@ class Record:
             fingerprint([self.binding, self.dag, self.outcome]),
         )
 
-    @property
-    def scope(self) -> tuple:
+    def quotes(self):
         plan = self.binding["plan"]
-        return self.binding["subject"], plan["market"], plan["series"], plan["version"]
-
-    def rows(self):
         for row in self.dag["quotes"] if self.dag["kind"] == "fit" else (self.dag["quote"],):
-            yield (*self.scope, row[0], fingerprint(row))
+            key = QuoteKey(
+                self.binding["subject"], plan["market"], plan["series"], plan["version"], row[0]
+            )
+            yield key, fingerprint(row)
 
     @classmethod
     def restore(cls, row: sqlite3.Row, project: str) -> Record:
@@ -144,6 +173,41 @@ class Record:
             raise recovery() from None
 
 
+class Originals:
+    """Index sealed runs independently of the per-sequence checks.
+
+    Materialize on first research use. The DAG service owns all writes and
+    publishes new witnesses only after commit. Reopen or external repair
+    discards the derived index. No additional journal or write lock is needed.
+    """
+
+    def __init__(self, db: sqlite3.Connection, project: str):
+        self.db = db
+        self.project = project
+        self.version: int | None = None
+        self.claims: dict[QuoteKey, frozenset[str]] = {}
+
+    def remember(self, record: Record):
+        if record.outcome["complete"]:
+            for key, digest in record.quotes():
+                self.claims[key] = self.claims.get(key, frozenset()) | {digest}
+
+    def refresh(self):
+        version = self.db.execute("pragma data_version").fetchone()[0]
+        if self.version == version:
+            return
+        self.claims.clear()
+        for row in self.db.execute("select run,subject,binding,dag,outcome,seal from research_runs"):
+            try:
+                record = Record.restore(row, self.project)
+            except Failure:
+                # An invalid run cannot vouch for a quote. Its surviving
+                # checks alone cannot authorize a replacement, either.
+                continue
+            self.remember(record)
+        self.version = version
+
+
 class Studies:
     """One journal owner. No market, order or account effects are reachable."""
 
@@ -153,6 +217,7 @@ class Studies:
         self.db = db
         self.kernel = kernel
         db.executescript(DDL)
+        self.originals = Originals(db, self.project)
 
     def _load(self, run: str, subject: str) -> Record | None:
         row = self.db.execute(
@@ -162,18 +227,25 @@ class Studies:
         return Record.restore(row, self.project) if row else None
 
     def _check_rows(self, record: Record, *, committed: bool):
-        for *key, digest in record.rows():
+        self.originals.refresh()
+        conflict = False
+        for key, digest in record.quotes():
             saved = self.db.execute(
                 "select digest from research_rows where subject=? and market=? and series=? "
                 "and version=? and seq=?",
                 key,
             ).fetchone()
-            if not saved and committed:
+            decision = compare_quote(
+                digest,
+                saved[0] if saved else None,
+                self.originals.claims.get(key, frozenset()),
+                committed=committed,
+            )
+            if decision is Integrity.DAMAGED:
                 raise recovery()
-            if saved and digest != saved[0]:
-                if committed:
-                    raise recovery()
-                raise Failure("source_conflict", stage="research_rows")
+            conflict |= decision is Integrity.CONFLICT
+        if conflict:
+            raise Failure("source_conflict", stage="research_rows")
 
     def _ancestors(self, binding: dict) -> list[dict]:
         plan = binding["plan"]
@@ -229,8 +301,9 @@ class Studies:
                 self.db.executemany(
                     "insert into research_rows values(?,?,?,?,?,?) "
                     "on conflict(subject,market,series,version,seq) do nothing",
-                    record.rows(),
+                    ((*key, digest) for key, digest in record.quotes()),
                 )
+        self.originals.remember(record)
 
     def handle(self, request: dict) -> dict:
         fields(request, {"op", "operation", "subject", "world", "run", "artifact", "plan", "dag"})

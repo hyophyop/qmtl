@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from itertools import product
 
-from . import forecast_checks
+from . import forecast_checks, forecast_repair
 from .campaign_cases import WANT
 from .campaign_trial import SDKS, MODES
 from .latency_metrics import distribution
@@ -99,6 +99,7 @@ def pair(rows, artifact, sdk, mode):
     assert recovery["restarted"] == ["gateway", "dag", "events"]
     flow = get("continuous")
     info = get("matrix")
+    forecast_repair.verify(info["source_recovery"])
     assert info["skipped"] == [] and info["ownership"] == EXPECTED["actions"]
     assert 0 <= flow["initially_published"] <= flow["before_analysis"] <= flow["applied"] == 20
     assert 1 <= flow["boundary"] == info["continuous_boundary"] <= 20
@@ -116,6 +117,7 @@ def pair(rows, artifact, sdk, mode):
         boundary=flow["boundary"],
         disk=sequence["disk"],
         series=timeline(sequence),
+        source_recovery=info["source_recovery"],
     )
 
 

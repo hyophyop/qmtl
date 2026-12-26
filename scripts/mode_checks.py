@@ -8,7 +8,7 @@ import socket
 import subprocess
 import time
 
-from . import forecast_checks
+from . import forecast_checks, forecast_repair
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
@@ -364,6 +364,11 @@ def matrix(install: Installed):
                 assert check_trace(c, first["run"], mode) == rows
                 reboot = elapsed(start)
                 functional["forecast"] = forecast_checks.restarted(c, mode, ready["artifact"], study)
+                repairs = [
+                    forecast_repair.exercise(c, c.operate, install.root / label, fault)
+                    for fault in forecast_repair.DAMAGE["faults"]
+                ]
+                forecast_repair.verify(repairs)
                 choices = handoff(c)
                 recovery = interrupted(c)
             reviewed = validate_campaign(install, sdk, mode, trust)
@@ -391,6 +396,7 @@ def matrix(install: Installed):
                 ack_recovery_ms=recovery,
                 continuous_boundary=boundary,
                 ownership=choices,
+                source_recovery=repairs,
                 skipped=[],
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))

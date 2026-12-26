@@ -272,3 +272,46 @@ def test_two_readers_have_independent_source_and_result_ownership(tmp_path, kern
         assert first.submit("study-fit", training()) == model
         assert first.submit("overwrite", revised)["state"] == "source_conflict"
         assert second.submit("original", training())["state"] == "source_conflict"
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_missing_or_inconsistent_sequence_cannot_be_reopened_by_a_new_id(tmp_path, kernel_path, mode):
+    from scripts import forecast_repair
+
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        client = ResearchClient(owner)
+
+        def control(op, service):
+            if op == "crash":
+                owner.stop(service, crash=True)
+            else:
+                assert op == "start"
+                owner.start(service)
+
+        observed = [
+            forecast_repair.exercise(client, control, owner.data, kind)
+            for kind in forecast_repair.DAMAGE["faults"]
+        ]
+        forecast_repair.verify(observed)
+
+
+def test_check_and_original_are_independent_prerequisites_for_reuse():
+    from qmtl_runtime.forecast import Integrity, compare_quote
+
+    def verdict(source, check, *, committed=False):
+        return compare_quote("one", check, frozenset(source), committed=committed)
+
+    assert verdict([], None) is Integrity.NEW
+    assert verdict([], None, committed=True) is Integrity.DAMAGED
+    for commit in (False, True):
+        assert verdict(["one"], "one", committed=commit) is Integrity.VERIFIED
+        for source, check in [
+            ([], "one"),
+            (["one"], None),
+            (["one"], "two"),
+            (["two"], "one"),
+            (["one", "two"], "one"),
+        ]:
+            assert verdict(source, check, committed=commit) is Integrity.DAMAGED
+    assert verdict(["two"], "two") is Integrity.CONFLICT
+    assert verdict(["two"], "two", committed=True) is Integrity.DAMAGED

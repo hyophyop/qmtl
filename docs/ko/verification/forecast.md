@@ -37,6 +37,8 @@ qmtl-rs trace --project "$root/project" --id example-grade
 - 접수 뒤에는 원래 ID로 조회한다. `progress.complete`가 거짓이면 `state`, `stage`, `next`를 읽는다. 입력과 권한을 확인하지 않고 새 모형으로 대체하지 않는다. `recovery_required`면 기존 자료를 보존하고 [저널과 소유자](services.md)를 대조한다.
 - 원천을 정정할 때는 판본과 요청 ID를 바꾸고 새 모형·예측 참조를 순서대로 사용한다. 같은 판본을 덮어쓰면 `source_conflict`다. 이전 빌드의 완료 결과는 원래 권한으로 조회하며 새 계산에는 현재 빌드에서 받은 참조가 필요하다.
 
+[원천 복구](../contracts/forecast.md)가 필요한 경우 쓰기를 멈추고 같은 프로젝트의 보존한 원본과 검증 기록을 대조한다. 임의로 호가를 다시 채우면 원래 판본을 확인할 수 없다. 원래 근거를 복구한 뒤 같은 실행을 조회하고, 미완료 요청은 기존 ID로 재개한다. [설치 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_repair.py)은 임시 프로젝트에서 기록 누락·변경과 산출물 유실을 각각 재현한다.
+
 아래 명령으로 [독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast.json)과 [두 모드의 설치 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_checks.py)을 대조한다. 첫 명령은 순수 계산을, 두 번째는 설치·재시작과 정정 전후의 결과를 확인한다.
 
 ```sh

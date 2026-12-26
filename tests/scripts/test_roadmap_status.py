@@ -10,7 +10,7 @@ def test_both_maps_assign_issues_once_and_distinguish_dependencies():
     owners = {n: stage.label for stage in stages for n in stage.issues}
     assert owners[2124] == "M5"  # work starts at M1
     assert owners[2110] == "M4"  # used in several other stages
-    assert owners[2131] == owners[2137] == owners[2139] == "M7"
+    assert owners[2131] == owners[2137] == owners[2139] == owners[2140] == "M7"
     assert all(k in {s.label for s in stages} for k in ("M1", "M2", "M3", "M4", "M5", "M6", "M7"))
 
 
