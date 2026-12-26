@@ -15,6 +15,7 @@ import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
 import qualified StrategyWire as SW
+import qualified SubscriptionWire as Sub
 import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
 import ReplayWire (replayRequest)
@@ -227,6 +228,7 @@ request :: Object -> Parser Value
 request o = do
   op <- o .: "op" :: Parser Text
   case op of
+    "subscriptions" -> Sub.run o
     "strategyPlan" -> SW.compileRequest o
     "comparePair" -> PW.comparePair o
     "selectPlan" -> PW.selectPlan o

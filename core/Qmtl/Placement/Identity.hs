@@ -4,6 +4,7 @@
 module Qmtl.Placement.Identity
   ( Context, context, Work(..), SourceVersion, sourceVersion, Snapshot, snapshot
   , Rights(..), Access(..), Eligibility, reuse, recompute, deliver, subscribers
+  , Accounted(..), compareSubscription
   ) where
 
 import Control.Monad (unless)
@@ -38,7 +39,11 @@ snapshot c@(Context _ _ _ _ asOf _ _) inputs observed order work = do
   -- The order within the resolved observation vector is significant.
   pure (Snapshot c inputs observed order work)
 
-data Rights = NoAccess | PublicationOnly | SourceOnly | Both deriving (Eq,Show)
+-- Reading a published value, reading a raw source and permission to run
+-- the executable are independent. No missing capability can be inferred.
+data Rights = NoAccess | PublicationOnly | SourceOnly | ComputeOnly
+            | PublicationAndSource | PublicationAndCompute | SourceAndCompute | Both
+  deriving (Eq,Show)
 data Access = Access !Text !Rights !Snapshot deriving (Eq,Show)
 data Eligibility = Eligible !Snapshot ![Text] deriving (Eq,Show)
 
@@ -48,7 +53,7 @@ subscribers (Eligible _ readers) = readers
 recompute :: Access -> Either Text ()
 recompute (Access _ _ (Snapshot _ _ _ _ PrivateState)) = Left "private_state"
 recompute (Access _ rights _)
-  | rights==Both || rights==SourceOnly = Right ()
+  | rights==Both || rights==SourceAndCompute = Right ()
   | otherwise = Left "recompute_forbidden"
 
 reuse :: Access -> [Access] -> Either Text Eligibility
@@ -63,6 +68,16 @@ reuse producer@(Access _ _ snap) readers = do
 
 deliver :: Eligibility -> Access -> Either Text ()
 deliver (Eligible original members) (Access name rights resolved)
-  | name `notElem` members || rights `notElem` [PublicationOnly,Both] = Left "read_revoked"
+  | name `notElem` members || rights `notElem` [PublicationOnly,PublicationAndSource,PublicationAndCompute,Both] = Left "read_revoked"
   | resolved/=original = Left "different_lineage"
   | otherwise = Right ()
+
+-- The producer exists independently of this decision. Include its cost in
+-- both alternatives and keep the one-reader marginal spend visible.
+data Accounted = Accounted !Natural !Natural deriving (Eq,Show)
+
+compareSubscription :: Eligibility -> Access -> Natural -> Natural -> Natural -> Natural
+         -> (Either Text Accounted, Either Text Accounted)
+compareSubscription group reader producerCost delivery storage local =
+  (cost (delivery+storage) <$ deliver group reader, cost local <$ recompute reader)
+  where cost incremental = Accounted incremental (producerCost+incremental)

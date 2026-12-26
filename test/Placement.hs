@@ -44,6 +44,27 @@ identity = do
   expect "read projected only" (Right ()) (deliver group subscription)
   expect "no source after cache loss" (Left "recompute_forbidden") (recompute subscription)
   expect "independent if allowed" (Right ()) (recompute follower)
+  (sub,proof) <- fixture "subscription"
+  pricing <- field sub "subscription_cost"
+  ownerCost <- field pricing "existing"
+  ingress <- field pricing "delivery"
+  store <- field pricing "store"
+  single <- field pricing "independent"
+  amounts <- field proof "cost"
+  shared <- field amounts "subscribe"
+  local <- field amounts "independent"
+  let project (Accounted a b) = [a,b]
+      compareCost who = let (a,b) = compareSubscription group who ownerCost ingress store single
+                        in (project <$> a, project <$> b)
+  expect "marginal versus total" (Right shared, Right local) (compareCost follower)
+  forM_ [PublicationOnly,PublicationAndSource,PublicationAndCompute] $ \rights ->
+    expect "no independent candidate without both source and computation"
+      (Right shared,Left "recompute_forbidden") (compareCost (Access "B" rights original))
+  expect "authorized independent only" (Left "read_revoked",Right local)
+    (compareCost (Access "B" SourceAndCompute original))
+  forM_ [NoAccess,SourceOnly,ComputeOnly] $ \rights ->
+    expect "neither local nor published" (Left "read_revoked",Left "recompute_forbidden")
+      (compareCost (Access "B" rights original))
   expect "duplicate consumer" (Left "invalid_identity") (reuse producer [follower,follower])
 
 consumers :: IO ()

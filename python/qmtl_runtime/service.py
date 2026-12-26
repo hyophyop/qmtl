@@ -60,6 +60,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 "append",
                 "transfer",
                 "pause_ack",
+                "subscription",
                 "hold_stage",
             )
             peer = settings.authenticate(
