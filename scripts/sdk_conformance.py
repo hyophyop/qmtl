@@ -534,11 +534,21 @@ def documented_commands(install: Installed):
         result = invoke("demo")
         check_first(result)
         receipt = result["analyze"]["receipt"]
-        for cmd in ("lookup", "resume"):
+        for cmd in ("lookup", "resume", "trace"):
             after = invoke(cmd, "--id", "analyze")
             assert after["receipt"] == receipt
-            check_output(after["progress"])
-        emit(stage="guide", sdk=sdk, operations=["demo", "lookup", "resume"], languages=["ko", "en"])
+            if cmd == "trace":
+                trace = after["progress"]["trace"]
+                assert trace["complete_evidence"] and trace["applied"] == trace["ack"] == 20
+                assert trace["request"]["run"] == receipt["run"]
+            else:
+                check_output(after["progress"])
+        emit(
+            stage="guide",
+            sdk=sdk,
+            operations=["demo", "lookup", "resume", "trace"],
+            languages=["ko", "en"],
+        )
 
 
 def check_client_input(client):
