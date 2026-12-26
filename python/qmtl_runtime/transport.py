@@ -174,12 +174,20 @@ class Channel:
     project: str
     timeout: float = 8.0
     trust: ssl.SSLContext | None = None
+    artifact: str | None = None
 
     def __post_init__(self):
         identifier(self.project)
         if (
             not isinstance(self.token, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{24,128}", self.token)
+            or (
+                self.artifact is not None
+                and (
+                    not isinstance(self.artifact, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", self.artifact)
+                )
+            )
             or not math.isfinite(self.timeout)
             or self.timeout <= 0
         ):
@@ -196,6 +204,7 @@ class Channel:
                     "Authorization": "Bearer " + self.token,
                     "X-Qmtl-Project": self.project,
                     "Content-Type": "application/json",
+                    **({"X-Qmtl-Artifact": self.artifact} if self.artifact else {}),
                 },
             )
             reply = connection.getresponse()

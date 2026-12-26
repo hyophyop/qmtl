@@ -70,6 +70,12 @@ def test_application_survives_interrupted_ack(tmp_path, kernel_path, examples):
         owner.operate("events", {"op": "interrupt", "fault": {"delay": 12}})
         submit(peer, "publish", dag["input"]["publish"])
         pub = trace(peer, "publish")
+        assert pub["request"]["artifact"] == pub["current_artifact"]
+        assert (
+            pub["request"]["accepted_ns"]
+            <= pub["request"]["durable_ns"]
+            <= pub["events"][0]["accepted_ns"]
+        )
         delayed = EXPECTED["delayed"]
         assert pub["timestamps"]["query_ns"] == delayed["stored_count"]
         assert pub["events"][11]["query_ns"] is None and pub["events"][12]["query_ns"]

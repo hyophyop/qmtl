@@ -127,10 +127,15 @@ class StorageLayout:
         moved = root / "origin.json"
         if moved.exists() and read_private(moved, {"from", "to", "snapshot"})["to"] != str(root):
             raise Failure("ownership_lost", stage="volume")
+        # The first launcher did not have inventory.json. If a Gateway has
+        # accepted work, its original dependencies must all be present.
+        initialized = bool(saved or moved.exists() or (data / "gateway/state.sqlite").exists())
         for role in SERVICES:
             journal = data / role / "state.sqlite"
-            if saved or moved.exists() or journal.exists():
-                verify_journal(journal, role, project)
+            if initialized or journal.exists():
+                verify_journal(
+                    journal, role, project, schema=SCHEMA if saved or moved.exists() else None
+                )
         return cls(root, data, identifier(project))
 
     def kernel(self, source: Path) -> Path:

@@ -46,7 +46,39 @@ class Publications:
         existing = [Lease(*row) for row in db.execute("select feed,generation from feeds")]
         with db:
             for lease in existing:
+                self._verify(lease)
                 self._replace(lease, "restart")
+
+    def _verify(self, active: Lease) -> None:
+        feed = active.feed
+        recorded = self.rows(feed)
+        sample = self.kernel("sample", source_key=self.source(feed))
+        transfers = self.db.execute(
+            "select count(*),min(generation),max(generation) from handoffs where feed=?", (feed,)
+        ).fetchone()
+        expected = (
+            (0, None, None) if active.generation == 1 else (active.generation - 1, 2, active.generation)
+        )
+        if recorded != sample[: len(recorded)] or tuple(transfers) != expected:
+            raise Failure("invalid_checkpoint", stage="source")
+        stamps = self.db.execute(
+            "select n,generation from publication where feed=? order by n", (feed,)
+        )
+        last_n, previous = None, 1
+        for n, generation in stamps:
+            if (
+                last_n is not None and n != last_n + 1
+            ) or not previous <= generation <= active.generation:
+                raise Failure("invalid_checkpoint", stage="generation")
+            last_n, previous = n, generation
+        # A migrated v1 prefix has no publication stamps.
+        if last_n is not None and last_n != len(recorded):
+            raise Failure("invalid_checkpoint", stage="publication")
+        for boundary, ack in self.db.execute(
+            "select boundary,ack from subscriptions where feed=?", (feed,)
+        ):
+            if not 0 < boundary <= len(recorded) or not 0 <= ack <= len(recorded):
+                raise Failure("invalid_checkpoint", stage="subscription")
 
     def source(self, feed: str) -> list:
         return ["demo", feed, 1, self.project]

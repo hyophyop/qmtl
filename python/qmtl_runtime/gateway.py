@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import sqlite3
+import time
 
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
@@ -15,6 +16,9 @@ DDL = """
 create table if not exists receipts (
  subject text, request_id text, run text unique, identity blob not null, dag blob not null,
  primary key(subject,request_id)
+);
+create table if not exists acceptance (
+ run text primary key references receipts(run),artifact text not null, accepted_ns integer not null,durable_ns integer
 );
 """
 
@@ -152,11 +156,18 @@ class Gateway:
         permission = ready["actions"][plan["kind"]]
         if permission not in ("ready", "waiting_history"):
             raise Failure(permission, stage="readiness")
+        run = secrets.token_hex(16)
+        accepted = time.time_ns()
         with self.db:
             self.db.execute(
                 "insert into receipts values(?,?,?,?,?)",
-                (subject, req, secrets.token_hex(16), identity, encode(request["dag"])),
+                (subject, req, run, identity, encode(request["dag"])),
             )
+            self.db.execute(
+                "insert into acceptance values(?,?,?,null)", (run, self.settings.artifact, accepted)
+            )
+        with self.db:
+            self.db.execute("update acceptance set durable_ns=? where run=?", (time.time_ns(), run))
         return self._lookup(subject, {"op": "lookup", "request_id": req})
 
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
@@ -196,6 +207,10 @@ class Gateway:
                 raise
             progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
         self._admit(subject, identity["world"], "lookup")
+        if op == "trace":
+            proof = self.db.execute("select * from acceptance where run=?", (row["run"],)).fetchone()
+            progress["trace"]["request"] = dict(proof) if proof else None
+            progress["trace"]["current_artifact"] = self.settings.artifact
         return {"receipt": receipt, "grant": grant, "progress": progress}
 
     def tick(self) -> None:

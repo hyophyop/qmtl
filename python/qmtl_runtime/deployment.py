@@ -14,8 +14,9 @@ import subprocess
 import sys
 import time
 
+from .artifact import artifact
 from .config import COMPONENTS, NEEDS, SERVICES, Settings, credential, mode_name, validate_peer
-from .journal import exclusive
+from .journal import SCHEMA, exclusive
 from .layout import StorageLayout, available_root, persist, verify_journal
 from .tls import Listener, client_context
 from .storage import Quest, start_questdb
@@ -114,6 +115,7 @@ class Deployment:
         self.feed = feed
         self.addresses = assign_addresses() if addresses is None else fields(addresses, set(COMPONENTS))
         self.tls = tls
+        self.build: str | None = None
         if tls:
             if self.mode != "distributed":
                 raise Failure("invalid_configuration", stage="tls")
@@ -145,7 +147,13 @@ class Deployment:
         project = self._identity()
         token = project.operator if operator else project.keys[name]
         trust = client_context(self.tls.ca) if name == "gateway" and self.tls else None
-        return Channel(self.addresses[name], token, project.project, trust=trust)
+        return Channel(
+            self.addresses[name],
+            token,
+            project.project,
+            trust=trust,
+            artifact=self.build if name != "gateway" else None,
+        )
 
     def operate(self, name: str, command: dict) -> dict:
         if name != "world" and (name not in ("events", "gateway", "dag") or not self.diagnostics):
@@ -199,7 +207,9 @@ class Deployment:
         if role not in COMPONENTS or role in self.children:
             raise Failure("invalid_configuration", stage="start")
         if role in SERVICES and (self.root / "inventory.json").exists():
-            verify_journal(self.data / role / "state.sqlite", role, self._identity().project)
+            verify_journal(
+                self.data / role / "state.sqlite", role, self._identity().project, schema=SCHEMA
+            )
         try:
             # Reject an already occupied address before sending a credential or
             # initializing a database. The child still has to bind successfully.
@@ -216,8 +226,8 @@ class Deployment:
                 try:
                     if role == "questdb":
                         Quest(self.addresses[role]).prepare()
-                    elif not validate_peer(self._channel(role), role, self.mode)["kernel"]:
-                        raise Failure("kernel_unavailable", stage=role)
+                    elif validate_peer(self._channel(role), role, self.mode)["artifact"] != self.build:
+                        raise Failure("configuration_mismatch", stage="artifact")
                     if child.poll() is None:
                         return
                 except Failure as error:
@@ -254,13 +264,13 @@ class Deployment:
             placement = StorageLayout.open(self.root, self.project.project)
             self.data = placement.data
             self.kernel = placement.kernel(self.kernel_source)
+            self.build = artifact(self.kernel)
             for role in COMPONENTS:
                 if self.cancelled():
                     raise Failure("cancelled", stage=role)
                 self._resources.callback(self.stop, role)
                 self.start(role)
-            identity = validate_peer(self.client(), "gateway", self.mode)
-            placement.retain(self.mode, self.feed, self.addresses, self.kernel, identity["artifact"])
+            placement.retain(self.mode, self.feed, self.addresses, self.kernel, self.build)
             return self
         except BaseException:
             self.close()

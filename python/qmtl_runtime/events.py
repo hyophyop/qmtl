@@ -137,19 +137,18 @@ class Events:
         self.log.append(Lease(feed, source["generation"]), new)
         self.dirty.add(feed)
 
-    def _compared(self, feed: str, rows: list[list[int]]) -> list[list[int]]:
+    def _compared(self, feed: str, rows: list[list[int]]) -> tuple[list[list[int]], list[list[int]]]:
         stored = self.quest.history(feed)
-        missing_rows(rows, stored, self.interrupt.delay)
+        missing = missing_rows(rows, stored, self.interrupt.delay)
         self.log.visible(feed, stored)
-        return stored
+        return stored, missing
 
     def _sync(self, feed: str, *, wait: float) -> None:
         rows = self._rows(feed)
 
         def remaining():
-            return self.interrupt.writable(
-                missing_rows(rows, self._compared(feed, rows), self.interrupt.delay)
-            )
+            _, pending = self._compared(feed, rows)
+            return self.interrupt.writable(pending)
 
         missing = remaining()
         if missing:
@@ -173,7 +172,7 @@ class Events:
             "generation": src["generation"],
         }
         try:
-            stored = self._compared(feed, rows)
+            stored, _ = self._compared(feed, rows)
         except Failure as error:
             if error.code != "storage_unavailable":
                 raise

@@ -120,6 +120,10 @@ def test_deployment(tmp_path, kernel_path, examples, mode):
                 {"op": "ready", **({"subject": "researcher"} if role == "dag" else {})}
             )
             assert cap["service"] == role
+        with pytest.raises(Failure, match="configuration_mismatch"):
+            replace(deploy._channel("events"), artifact="f" * 64).call(
+                {"op": "publish", "feed": "mixed", "owner": "researcher"}
+            )
         capabilities = channel.call({"op": "ready"})
         assert capabilities["mode"] == mode
         assert capabilities["world"] == dags["world"]

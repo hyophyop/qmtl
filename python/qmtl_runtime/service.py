@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
-import hashlib
 import ssl
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -12,6 +11,7 @@ import signal
 import sqlite3
 import sys
 
+from .artifact import artifact
 from .config import Settings
 from .events import Events
 from .gateway import Gateway
@@ -64,6 +64,8 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             peer = settings.authenticate(
                 self._one_header("X-Qmtl-Project"), self._one_header("Authorization"), admin
             )
+            if settings.role != "gateway" and self._one_header("X-Qmtl-Artifact") != settings.artifact:
+                raise Failure("configuration_mismatch", stage="artifact")
             if op == "health":
                 return {
                     **settings.identity(),
@@ -147,17 +149,6 @@ class Server(HTTPServer):
 
     def handle_error(self, request, client_address):
         print("request processing failed", file=sys.stderr, flush=True)
-
-
-def artifact(kernel: Path) -> str:
-    """Fingerprint only executable inputs. Never include runtime credentials."""
-    digest = hashlib.sha256()
-    digest.update(sys.version.encode())
-    for file in [kernel, *sorted(Path(__file__).parent.glob("*.py"))]:
-        digest.update(file.name.encode() + b"\0")
-        with file.open("rb") as data:
-            digest.update(hashlib.file_digest(data, "sha256").digest())
-    return digest.hexdigest()
 
 
 def serve(settings: Settings):

@@ -101,7 +101,9 @@ class Settings:
         )
 
     def channel(self, role: str) -> Channel:
-        return Channel(self.dependencies[role], self.keys[role], self.project, timeout=5)
+        return Channel(
+            self.dependencies[role], self.keys[role], self.project, timeout=5, artifact=self.artifact
+        )
 
     def authenticate(self, project: str, auth: str, admin: bool) -> str:
         if project == self.project:
