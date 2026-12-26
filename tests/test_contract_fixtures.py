@@ -944,3 +944,17 @@ def test_confirmation_depends_on_the_responsible_owner():
         results = [already_committed] + [1] * (n - 1)
         assert check[owner]["results"] == results
         assert check[owner]["points"] == [len(quotes) * count for count in results]
+
+
+def test_only_a_matching_receipt_can_start_a_run():
+    data, want = case("receipt_confirmation")
+    dags, service = case(data["source"])
+    _, observed = case(data["prices"])
+    assert dict(dags["analyze"]["output"]["spread"]["ports"]) == dict(dags["ports"][0])
+    assert data["reversed"] == dags["ports"][1]
+    assert service["same_graph"][1] is False
+    assert service["submit_retry"][1:] == [want["reordered_tags"], want["reordered_ports"]]
+    counts = [0] + [1] * (len(data["steps"]) - 1)
+    assert want["new_execution_counts"] == want["new_receipt_counts"] == counts
+    assert want["first_spreads"] == observed["spread_ticks"][:3]
+    assert want["third_numerator"] == sum(want["first_spreads"]) == observed["mean_numerators"][2]

@@ -8,6 +8,10 @@ The result contains a request ID, DAG or strategy version, world, acceptance sta
 
 Scope the request ID to the authenticated principal and project. The same canonical request, including world, action and target version, returns the original receipt and the same run reference across reconnects. Reject changed content under that ID. Neither session nor calling convention enters the key. Check current read permission on lookup. Distinguish the original receipt from current progress and revocation status. If the outcome of the original effect is uncertain, hold reissue until the owner's records reconcile.
 
+The Gateway commits the request key and run, canonical plan and executable definition, accepting build and time, and any required custody generation together. If the first write omits or changes any of these, roll back the entire acceptance as in the [receipt cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/receipt_confirmation.json). Do not acknowledge the receipt or request DAG execution before commit. Record the time observable only after commit separately and leave it unmeasured if lost.
+
+On a read or retry of a committed receipt, check the original evidence. Missing or inconsistent parts block progress with `recovery_required` at `receipt`. Reconcile the originals before reusing the request. A lost reply preserves the confirmed run. A retry can reorder the same set of tags. A request with swapped bid and ask ports cannot reuse the key. If the original custody generation can no longer be confirmed after acceptance, retain the read and reduction scope in the handoff rules below.
+
 Submit the [first data-only DAGs](first_run.md) through the same interface. Each DAG uses its own request ID. Retries must not add a duplicate publisher or subscriber. The world permits only approved data actions. Progress distinguishes service readiness, acceptance, read and publication grants, history readiness and the first valid result, with reasons and next steps for waits and rejections. Strategy promotion and order stages below apply only to trading requests.
 
 ## Evidence at each stage
