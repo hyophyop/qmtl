@@ -39,6 +39,8 @@ qmtl-rs trace --project "$root/project" --id example-grade
 
 [원천 복구](../contracts/forecast.md)가 필요한 경우 쓰기를 멈추고 같은 프로젝트의 보존한 원본과 검증 기록을 대조한다. 임의로 호가를 다시 채우면 원래 판본을 확인할 수 없다. 원래 근거를 복구한 뒤 같은 실행을 조회하고, 미완료 요청은 기존 ID로 재개한다. [설치 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_repair.py)은 임시 프로젝트에서 기록 누락·변경과 산출물 유실을 각각 재현한다.
 
+[구간 제출 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_windows.py)은 10번을 550ms에 고정한 뒤 서비스를 다시 시작한다. 11번을 650ms로 제출할 때는 `source_conflict`의 단계가 `research_time`인지 확인한다. 올바른 600ms 자료로 다시 제출하면 점수 2/3과 사후 오차 1/9를 얻는다. `recovery_required`가 나온 경우 [구간 양쪽의 원본과 검증 기록](../contracts/forecast.md)을 먼저 확인한다. 순번 자체를 읽을 수 없어 손상 범위를 정할 수 없으면 해당 판본 전체를 보류한다. 다른 시계열과 판본은 별도로 조회한다.
+
 아래 명령으로 [독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast.json)과 [두 모드의 설치 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_checks.py)을 대조한다. 첫 명령은 순수 계산을, 두 번째는 설치·재시작과 정정 전후의 결과를 확인한다.
 
 ```sh

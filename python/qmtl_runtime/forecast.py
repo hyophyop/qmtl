@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
-from enum import Enum, auto
 import sqlite3
 from typing import NamedTuple
 
 from .config import Settings
+from .forecast_history import Admission, History, Inconsistent, Observation, Refusal, evaluate, restore
 from .kernel import Kernel
 from .recording import fingerprint
 from .transport import Channel, Failure, decode, encode, fields, identifier
@@ -96,32 +97,11 @@ def complete(binding: dict, result: dict) -> dict:
     )
 
 
-class QuoteKey(NamedTuple):
+class Source(NamedTuple):
     subject: str
     market: str
     series: str
     version: int
-    seq: int
-
-
-class Integrity(Enum):
-    VERIFIED = auto()
-    NEW = auto()
-    CONFLICT = auto()
-    DAMAGED = auto()
-
-
-def compare_quote(
-    proposed: str, check: str | None, originals: frozenset[str], *, committed: bool
-) -> Integrity:
-    """A missing check can only mean a new row if no completed run claims it."""
-    if not originals and check is None and not committed:
-        return Integrity.NEW
-    if check is None or originals != {check}:
-        return Integrity.DAMAGED
-    if proposed == check:
-        return Integrity.VERIFIED
-    return Integrity.DAMAGED if committed else Integrity.CONFLICT
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,13 +121,14 @@ class Record:
             fingerprint([self.binding, self.dag, self.outcome]),
         )
 
-    def quotes(self):
+    @property
+    def source(self) -> Source:
         plan = self.binding["plan"]
-        for row in self.dag["quotes"] if self.dag["kind"] == "fit" else (self.dag["quote"],):
-            key = QuoteKey(
-                self.binding["subject"], plan["market"], plan["series"], plan["version"], row[0]
-            )
-            yield key, fingerprint(row)
+        return Source(self.binding["subject"], plan["market"], plan["series"], plan["version"])
+
+    def observations(self) -> tuple[Observation, ...]:
+        rows = self.dag["quotes"] if self.dag["kind"] == "fit" else (self.dag["quote"],)
+        return tuple(Observation(*row[:4], fingerprint(row)) for row in rows)
 
     @classmethod
     def restore(cls, row: sqlite3.Row, project: str) -> Record:
@@ -174,38 +155,74 @@ class Record:
 
 
 class Originals:
-    """Index sealed runs independently of the per-sequence checks.
+    """Rebuild the derived time index on reopen or external repair.
 
-    Materialize on first research use. The DAG service owns all writes and
-    publishes new witnesses only after commit. Reopen or external repair
-    discards the derived index. No additional journal or write lock is needed.
+    The DAG owner publishes a new history only after its journal transaction.
+    It reuses the same snapshot for reads, including repeated parent checks.
     """
 
     def __init__(self, db: sqlite3.Connection, project: str):
         self.db = db
         self.project = project
         self.version: int | None = None
-        self.claims: dict[QuoteKey, frozenset[str]] = {}
+        self.histories: dict[Source, History] = {}
 
-    def remember(self, record: Record):
-        if record.outcome["complete"]:
-            for key, digest in record.quotes():
-                self.claims[key] = self.claims.get(key, frozenset()) | {digest}
-
-    def refresh(self):
+    def get(self, source: Source) -> History:
         version = self.db.execute("pragma data_version").fetchone()[0]
-        if self.version == version:
-            return
-        self.claims.clear()
+        if self.version != version:
+            self.histories = self._restore()
+            self.version = version
+        return self.histories.get(source, ())
+
+    def _restore(self) -> dict[Source, History]:
+        claims: dict[Source, list[Observation]] = defaultdict(list)
+        checks: dict[Source, dict[int, str]] = defaultdict(dict)
         for row in self.db.execute("select run,subject,binding,dag,outcome,seal from research_runs"):
             try:
-                record = Record.restore(row, self.project)
-            except Failure:
-                # An invalid run cannot vouch for a quote. Its surviving
-                # checks alone cannot authorize a replacement, either.
+                prior = Record.restore(row, self.project)
+                if prior.outcome["complete"]:
+                    claims[prior.source].extend(prior.observations())
+            except (Failure, ValueError, TypeError, KeyError):
+                # An invalid record cannot vouch for a quote. The surviving
+                # per-sequence checks still fence off the affected positions.
                 continue
-            self.remember(record)
-        self.version = version
+        invalid = set()
+        for row in self.db.execute(
+            "select subject,market,series,version,seq,digest from research_rows"
+        ):
+            scope = Source(*row[:4])
+            if type(row["seq"]) is not int or row["seq"] < 1:
+                # SQLite INTEGER affinity allows other values. An unlocatable
+                # check cannot be ordered or allowed to affect another source.
+                invalid.add(scope)
+            else:
+                checks[scope][row["seq"]] = row["digest"]
+        return {
+            key: Inconsistent() if key in invalid else restore(claims[key], checks[key])
+            for key in claims.keys() | checks.keys() | invalid
+        }
+
+    def inspect(self, record: Record, *, committed: bool) -> Admission:
+        decision = evaluate(self.get(record.source), record.observations(), committed=committed)
+        match decision:
+            case Refusal.DAMAGED:
+                raise recovery()
+            case Refusal.CONTENT:
+                raise Failure("source_conflict", stage="research_rows")
+            case Refusal.TIME:
+                raise Failure("source_conflict", stage="research_time")
+            case Admission():
+                return decision
+
+
+@dataclass(frozen=True, slots=True)
+class Commitment:
+    record: Record
+    admission: Admission | None
+
+    def __post_init__(self):
+        if self.record.outcome["complete"] != (self.admission is not None):
+            raise ValueError("only a verified source may produce a completed result")
 
 
 class Studies:
@@ -225,27 +242,6 @@ class Studies:
             (run, subject),
         ).fetchone()
         return Record.restore(row, self.project) if row else None
-
-    def _check_rows(self, record: Record, *, committed: bool):
-        self.originals.refresh()
-        conflict = False
-        for key, digest in record.quotes():
-            saved = self.db.execute(
-                "select digest from research_rows where subject=? and market=? and series=? "
-                "and version=? and seq=?",
-                key,
-            ).fetchone()
-            decision = compare_quote(
-                digest,
-                saved[0] if saved else None,
-                self.originals.claims.get(key, frozenset()),
-                committed=committed,
-            )
-            if decision is Integrity.DAMAGED:
-                raise recovery()
-            conflict |= decision is Integrity.CONFLICT
-        if conflict:
-            raise Failure("source_conflict", stage="research_rows")
 
     def _ancestors(self, binding: dict) -> list[dict]:
         plan = binding["plan"]
@@ -271,12 +267,12 @@ class Studies:
         # A missing ancestor of a committed prediction indicates damage.
         # Never turn that into a new permission to fit a replacement model.
         try:
-            self._check_rows(stored, committed=True)
+            self.originals.inspect(stored, committed=True)
             return self._ancestors(stored.binding)
         except Failure:
             raise recovery() from None
 
-    def _evaluate(self, binding: dict, dag: dict) -> Record:
+    def _evaluate(self, binding: dict, dag: dict) -> Commitment:
         if binding["artifact"] != self.artifact:
             raise Failure("artifact_mismatch", stage="research_build")
         if encode(prepare(self.kernel, dag)) != encode(binding["plan"]):
@@ -285,25 +281,24 @@ class Studies:
             parents = self._ancestors(binding)
             result = self.kernel("researchRun", dag=dag, parents=parents)
             outcome = Record(binding, dag, complete(binding, result))
-            self._check_rows(outcome, committed=False)
-            return outcome
+            return Commitment(outcome, self.originals.inspect(outcome, committed=False))
         except Failure as error:
             if error.code in (*TRANSIENT, *UNAUTHORIZED, "recovery_required"):
                 raise
-            return Record(binding, dag, blocked(error))
+            return Commitment(Record(binding, dag, blocked(error)), None)
 
-    def _commit(self, record: Record):
-        # The service is the only writer. Inspect every row before reserving
-        # any, then commit the source and the decision in the same transaction.
+    def _commit(self, pending: Commitment) -> Record:
+        record, admission = pending.record, pending.admission
         with self.db:
             self.db.execute("insert into research_runs values(?,?,?,?,?,?)", record.identity)
-            if record.outcome["complete"]:
+            if admission and admission.additions:
                 self.db.executemany(
-                    "insert into research_rows values(?,?,?,?,?,?) "
-                    "on conflict(subject,market,series,version,seq) do nothing",
-                    ((*key, digest) for key, digest in record.quotes()),
+                    "insert into research_rows values(?,?,?,?,?,?)",
+                    ((*record.source, point.seq, point.digest) for point in admission.additions),
                 )
-        self.originals.remember(record)
+        if admission and admission.additions:
+            self.originals.histories[record.source] = admission.history
+        return record
 
     def handle(self, request: dict) -> dict:
         fields(request, {"op", "operation", "subject", "world", "run", "artifact", "plan", "dag"})
@@ -323,8 +318,7 @@ class Studies:
             if stored.outcome["complete"]:
                 self._verified_inputs(stored)
         elif request["operation"] == "run":
-            stored = self._evaluate(binding, dag)
-            self._commit(stored)
+            stored = self._commit(self._evaluate(binding, dag))
         else:
             return blocked(Failure("accepted", stage="accepted"))
         if request["operation"] == "trace":

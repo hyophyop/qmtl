@@ -8,7 +8,7 @@ import socket
 import subprocess
 import time
 
-from . import forecast_checks, forecast_repair
+from . import forecast_checks, forecast_repair, forecast_windows
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
@@ -369,6 +369,8 @@ def matrix(install: Installed):
                     for fault in forecast_repair.DAMAGE["faults"]
                 ]
                 forecast_repair.verify(repairs)
+                windows = forecast_windows.exercise(c, c.operate, install.root / label)
+                forecast_windows.verify(windows)
                 choices = handoff(c)
                 recovery = interrupted(c)
             reviewed = validate_campaign(install, sdk, mode, trust)
@@ -397,6 +399,7 @@ def matrix(install: Installed):
                 continuous_boundary=boundary,
                 ownership=choices,
                 source_recovery=repairs,
+                source_windows=windows,
                 skipped=[],
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))

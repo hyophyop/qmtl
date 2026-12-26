@@ -18,7 +18,15 @@ from scripts.forecast_cases import WANT, decision, grading, training
 
 class ResearchClient:
     def __init__(self, owner):
+        self.owner = owner
         self.gateway = owner.client().call
+
+    def control(self, op, service):
+        if op == "crash":
+            self.owner.stop(service, crash=True)
+        else:
+            assert op == "start"
+            self.owner.start(service)
 
     def call(self, op, *, expect=None, **params):
         if op == "submit":
@@ -281,37 +289,176 @@ def test_missing_or_inconsistent_sequence_cannot_be_reopened_by_a_new_id(tmp_pat
     with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
         client = ResearchClient(owner)
 
-        def control(op, service):
-            if op == "crash":
-                owner.stop(service, crash=True)
-            else:
-                assert op == "start"
-                owner.start(service)
-
         observed = [
-            forecast_repair.exercise(client, control, owner.data, kind)
+            forecast_repair.exercise(client, client.control, owner.data, kind)
             for kind in forecast_repair.DAMAGE["faults"]
         ]
         forecast_repair.verify(observed)
 
 
 def test_check_and_original_are_independent_prerequisites_for_reuse():
-    from qmtl_runtime.forecast import Integrity, compare_quote
+    from qmtl_runtime.forecast_history import Admission, Observation, Refusal, evaluate, restore
+
+    def point(digest):
+        return Observation(11, 600, 602, 604, digest)
+
+    sample = point("one")
 
     def verdict(source, check, *, committed=False):
-        return compare_quote("one", check, frozenset(source), committed=committed)
+        prior = restore([point(x) for x in source], {11: check} if check else {})
+        return evaluate(prior, (sample,), committed=committed)
 
-    assert verdict([], None) is Integrity.NEW
-    assert verdict([], None, committed=True) is Integrity.DAMAGED
+    assert verdict([], None) == Admission((sample,), (sample,))
+    assert verdict([], None, committed=True) is Refusal.DAMAGED
     for commit in (False, True):
-        assert verdict(["one"], "one", committed=commit) is Integrity.VERIFIED
+        assert verdict(["one"], "one", committed=commit) == Admission((sample,), ())
         for source, check in [
             ([], "one"),
             (["one"], None),
             (["one"], "two"),
             (["two"], "one"),
             (["one", "two"], "one"),
+            (["two", "one"], "one"),
         ]:
-            assert verdict(source, check, committed=commit) is Integrity.DAMAGED
-    assert verdict(["two"], "two") is Integrity.CONFLICT
-    assert verdict(["two"], "two", committed=True) is Integrity.DAMAGED
+            assert verdict(source, check, committed=commit) is Refusal.DAMAGED
+    assert verdict(["two"], "two") is Refusal.CONTENT
+    assert verdict(["two"], "two", committed=True) is Refusal.DAMAGED
+
+
+def test_insert_in_any_order_matches_whole_history_on_either_side_of_a_gap():
+    from itertools import combinations, product
+    from qmtl_runtime.forecast_history import Admission, Observation, Refusal, evaluate, restore
+
+    points = tuple(Observation(n, 50 * n, 80 * n, 90 * n, str(n)) for n in range(1, 7))
+    for length in range(len(points)):
+        for taken in combinations(points, length):
+            checks = {q.seq: q.digest for q in taken}
+            history = restore(reversed(taken), checks)
+            assert history == taken
+            for base in points:
+                if base in taken:
+                    continue
+                for shift, receive, apply in product([-1, 0, 1], [0, 80, 81], [0, 90, 91]):
+                    q = replace(
+                        base,
+                        event=base.event + shift,
+                        received=base.received + receive,
+                        applied=max(base.received + receive, base.applied + apply),
+                    )
+                    joined = tuple(sorted((*taken, q), key=lambda r: r.seq))
+                    aligned = len({r.event - 50 * r.seq for r in joined}) == 1
+                    ordered = all(
+                        list(values) == sorted(values)
+                        for values in ([r.received for r in joined], [r.applied for r in joined])
+                    )
+                    want = Admission(joined, (q,)) if aligned and ordered else Refusal.TIME
+                    assert evaluate(history, (q,), committed=False) == want
+                    assert evaluate(history, (q,), committed=True) is Refusal.DAMAGED
+
+
+def restart_dag(owner, operation=None):
+    owner.stop("dag", crash=True)
+    if operation:
+        with closing(sqlite3.connect(owner.data / "dag/state.sqlite")) as db, db:
+            operation(db)
+    owner.start("dag")
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_disjoint_windows_match_before_and_after_restart(tmp_path, kernel_path, mode):
+    from scripts import forecast_windows
+
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        result = forecast_windows.exercise(client, client.control, owner.data)
+        forecast_windows.verify(result)
+
+
+def test_unknown_neighbour_cannot_admit_a_new_window_until_repaired(tmp_path, kernel_path):
+    from scripts.forecast_windows import window, CHECKS
+
+    with Deployment(tmp_path, kernel_path, mode="distributed", diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        for kind in ("missing_check", "missing_result", "unreadable_seq"):
+            first = client.call("submit", request_id=kind, dag=window(kind, "left"))
+            run = first["receipt"]["run"]
+            original = first["progress"]["reference"]
+            independent = client.submit(kind + "-right", window(kind, "right"))
+            saved = []
+            if kind != "missing_result":
+                table, cond, args = "research_rows", "series=? and seq=10", (kind,)
+            else:
+                table, cond, args = "research_runs", "run=?", (run,)
+
+            def lose(db):
+                saved.append(db.execute(f"select * from {table} where {cond}", args).fetchone())
+                if kind == "unreadable_seq":
+                    db.execute(f"update {table} set seq='unreadable' where {cond}", args)
+                else:
+                    assert db.execute(f"delete from {table} where {cond}", args).rowcount == 1
+
+            restart_dag(owner, lose)
+            waiting = client.call("submit", request_id=kind + "-middle", dag=window(kind, "middle"))
+            withheld = waiting["progress"]
+            assert withheld["state"] == CHECKS["missing_neighbour"] and not withheld["orders"]
+            assert "reference" not in withheld and not withheld["complete"]
+            comparison = client.call("lookup", request_id=kind + "-right")["progress"]
+            if kind == "unreadable_seq":
+                assert comparison["state"] == "recovery_required"
+                assert client.submit("other-clock", window("unrelated", "middle"))["complete"]
+            else:
+                assert comparison == independent
+            other = {**window(kind, "middle"), "version": 2}
+            assert client.submit(kind + "-v2", other)["complete"]
+
+            def recover(db):
+                count = db.execute(
+                    "select count(*) from research_rows where series=? and version=1 and seq in (11,12)",
+                    (kind,),
+                ).fetchone()[0]
+                assert count == 0
+                if kind == "unreadable_seq":
+                    db.execute("delete from research_rows where series=? and seq='unreadable'", args)
+                db.execute(f"insert into {table} values(?,?,?,?,?,?)", saved[0])
+
+            restart_dag(owner, recover)
+            assert client.call("lookup", run=run)["progress"]["reference"] == original
+            again = client.call("resume", run=waiting["receipt"]["run"])
+            assert again["progress"]["complete"] and again["receipt"] == waiting["receipt"]
+
+
+def test_two_already_completed_inconsistent_windows_are_quarantined_as_one_revision(
+    tmp_path, kernel_path
+):
+    """Recreate two genuine independent commitments from the previous service behavior."""
+    from scripts.forecast_windows import CHECKS, window
+
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        left = client.call("submit", request_id="early", dag=window("legacy", "left"))
+        saved = {}
+
+        def isolate(db):
+            for table in ("research_runs", "research_rows"):
+                saved[table] = db.execute(f"select * from {table}").fetchall()
+                db.execute(f"delete from {table}")
+
+        restart_dag(owner, isolate)
+        later = client.call("submit", request_id="late", dag=window("legacy", "shifted"))
+        assert left["progress"]["complete"] and later["progress"]["complete"]
+
+        def combine(db):
+            for table, rows in saved.items():
+                db.executemany(f"insert into {table} values(?,?,?,?,?,?)", rows)
+
+        restart_dag(owner, combine)
+        for previous in [left, later]:
+            for method in ("trace", "lookup", "resume"):
+                value = client.call(method, run=previous["receipt"]["run"])
+                assert value["receipt"] == previous["receipt"]
+                progress = value["progress"]
+                assert progress["state"] == CHECKS["inconsistent_edition"]
+                assert not progress["complete"] and "result" not in progress
+        assert client.submit("insert", window("legacy", "right"))["state"] == "recovery_required"
+        assert client.submit("other", window("separate", "left"))["complete"]
+        assert client.submit("new", {**window("legacy", "left"), "version": 2})["complete"]
