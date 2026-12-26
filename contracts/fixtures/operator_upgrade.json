@@ -1,0 +1,27 @@
+{
+  "concepts": ["CONTRACT-CORE-LOOP-GOLDEN-PATH", "CTRL-LIVE-PROMOTION-GOVERNANCE", "CAP-RUNTIME-MODES", "CONTRACT-FIRST-RUN"],
+  "input": {
+    "from": "M7",
+    "base": "fc497900a21e7e6b2b736f8ee44f324ef6ab45ac",
+    "schema": 7,
+    "roles": ["world", "events", "dag", "gateway"],
+    "stop_before": "dag",
+    "active": ["desk_a", "A", "O8"],
+    "withdrawn": ["desk_b", "B", "O8"],
+    "late": "F8"
+  },
+  "expected": {
+    "partial": [8, 8, 7, 7],
+    "final": [8, 8, 8, 8],
+    "on_error": 7,
+    "rollback": "configuration_mismatch",
+    "authorization": false,
+    "old_receipts": ["approve_A", "stop_B"],
+    "position": [41, 0, 4],
+    "events": [20, 20],
+    "new_orders": 0,
+    "outstanding": [2, 2, 1],
+    "final_balance": [2, 1, 1, 99590, 3, 10, -10, 100790],
+    "trade": false
+  }
+}
