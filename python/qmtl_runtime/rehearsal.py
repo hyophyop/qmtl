@@ -28,6 +28,8 @@ def _request(owner: Deployment, body: dict) -> dict:
             "offset",
             "generation",
             "paused",
+            "rule",
+            "sample",
             "stage",
         },
     )
@@ -51,6 +53,9 @@ def _request(owner: Deployment, body: dict) -> dict:
     if op == "lose_response":
         fields(body, {"op", "request_id"})
         return owner.operate("gateway", body)
+    if op == "policy_check":
+        fields(body, {"op", "rule", "sample"})
+        return owner.operate("world", body)
     if op == "permission":
         fields(body, {"op", "read"})
         return owner.operate("world", {**body, "subject": "researcher"})

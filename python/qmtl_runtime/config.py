@@ -47,6 +47,7 @@ class Settings:
     custody: str
     tls: ServerCertificate | None = None
     artifact: str | None = None
+    diagnostics: bool = False
 
     @classmethod
     def parse(cls, raw: dict) -> Settings:
@@ -65,8 +66,11 @@ class Settings:
                 "keys",
                 "feed",
             },
-            {"operator", "tls"},
+            {"operator", "tls", "diagnostics"},
         )
+        diagnostics = raw.get("diagnostics", False)
+        if type(diagnostics) is not bool or (diagnostics and "operator" not in raw):
+            raise Failure("invalid_configuration", stage="diagnostics")
         role = identifier(raw["role"])
         if role not in SERVICES or raw["feed"] not in ("guided", "continuous"):
             raise Failure("invalid_configuration", stage="service")
@@ -101,6 +105,7 @@ class Settings:
             operator,
             identifier(raw["custody"]),
             tls,
+            diagnostics=diagnostics,
         )
 
     def channel(self, role: str) -> Channel:

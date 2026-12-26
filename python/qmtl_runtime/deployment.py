@@ -183,6 +183,8 @@ class Deployment:
         }
         if role == "world" or (role in ("events", "gateway", "dag") and self.diagnostics):
             cfg["operator"] = project.operator
+            if role == "world" and self.diagnostics:
+                cfg["diagnostics"] = True
         if role == "gateway" and self.tls:
             cfg["tls"] = self.tls.certificate.wire()
         Settings.parse(cfg)

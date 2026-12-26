@@ -19,7 +19,7 @@ library
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
-                   Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget
+                   Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget, Qmtl.Control.Review
   other-modules: Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity
 
 test-suite contracts
@@ -34,7 +34,7 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, SubscriptionWire, StrategyWire, ReplayWire, DispatchWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
+  other-modules: Protocol, PolicyWire, SubscriptionWire, StrategyWire, ReplayWire, DispatchWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   build-depends: stm, unix, array
   ghc-options: -rtsopts -threaded

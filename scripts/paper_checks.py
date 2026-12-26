@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 
 from .sdk_conformance import emit
+from .policy_cases import exercise
 from .strategy_cases import (
     DATA,
     DEFINITIONS,
@@ -53,6 +54,8 @@ def typed_client(install, sdk, mode, target):
 
 
 def verify_paper(install, c, mode):
+    counts = exercise(c.operate)
+    emit(sdk=c.sdk, mode=mode, stage="operator_checks", cases=counts)
     # Obtain the definitions from the installed native example in each language.
     # They receive no fixture. Compare declarations before giving them recordings.
     decl = install.invoke([*command(install, c.sdk), "declare"])

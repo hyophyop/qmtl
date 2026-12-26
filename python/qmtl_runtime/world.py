@@ -12,6 +12,7 @@ from .transport import Failure, fields, identifier
 
 class World:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
+        self.diagnostics = settings.diagnostics
         self.db = db
         self.kernel = kernel
         self.paper = Authority(db, settings.custody)
@@ -22,6 +23,11 @@ class World:
             )
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
+        if admin and request["op"] == "policy_check":
+            if not self.diagnostics:
+                raise Failure("forbidden", stage="operator")
+            fields(request, {"op", "rule", "sample"})
+            return self.kernel("policyCheck", rule=identifier(request["rule"]), sample=request["sample"])
         if admin:
             fields(request, {"op", "subject", "read"})
             if request["op"] != "permission" or type(request["read"]) is not bool:

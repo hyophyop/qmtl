@@ -61,6 +61,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 "transfer",
                 "pause_ack",
                 "subscription",
+                "policy_check",
                 "hold_stage",
             )
             peer = settings.authenticate(

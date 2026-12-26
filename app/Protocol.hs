@@ -19,6 +19,7 @@ import qualified SubscriptionWire as Sub
 import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
 import ReplayWire (replayRequest)
+import PolicyWire (policy)
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -234,6 +235,7 @@ request o = do
     "selectPlan" -> PW.selectPlan o
     "accountReplay" -> dispatchRequest o
     "strategyReplay" -> replayRequest o
+    "policyCheck" -> policy o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]
