@@ -5,7 +5,7 @@ volume or a mismatched project must not turn into an empty replacement store.
 """
 
 from __future__ import annotations
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 import hashlib
 import os
@@ -13,6 +13,7 @@ from pathlib import Path
 import secrets
 import shutil
 import sqlite3
+import stat
 
 from .config import COMPONENTS, SERVICES
 from .journal import READABLE_SCHEMAS, SCHEMA, exclusive
@@ -24,21 +25,68 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def persist(path: Path, value: dict):
-    tmp = path.with_name(path.name + "-" + secrets.token_hex(8))
+def _sync_folder(folder: Path):
+    fd = os.open(folder, os.O_RDONLY)
     try:
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-            out.write(encode(value))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+@contextmanager
+def _staged(path: Path, permissions: int):
+    """Finish bytes and permissions before publishing either kind of file."""
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(8)}.partial")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            yield tmp, out
             out.flush()
+            os.fchmod(out.fileno(), permissions)
             os.fsync(out.fileno())
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def persist(path: Path, value: dict):
+    with _staged(path, 0o600) as (tmp, out):
+        out.write(encode(value))
+    try:
         os.replace(tmp, path)
-        fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        _sync_folder(path.parent)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _retain_binary(source: Path, dest: Path, fingerprint: str):
+    # The project lease covers provisioning and startup. A previous owner
+    # killed during the copy may have left a private, unpublished sibling.
+    for pending in dest.parent.glob(f".{dest.name}." + "[0-9a-f]" * 16 + ".partial"):
+        if pending.is_file() and not pending.is_symlink():
+            pending.unlink()
+    if not dest.exists() and not dest.is_symlink():
+        with source.open("rb") as src, _staged(dest, 0o500) as (tmp, out):
+            shutil.copyfileobj(src, out)
+        try:
+            if digest(tmp) != fingerprint:
+                raise Failure("configuration_mismatch", stage="artifact")
+            # Unlike mutable metadata a retained executable is immutable.
+            # Link into an absent slot and validate a concurrent publication.
+            try:
+                os.link(tmp, dest)
+            except FileExistsError:
+                pass
+        finally:
+            tmp.unlink(missing_ok=True)
+        _sync_folder(dest.parent)
+    if (
+        dest.is_symlink()
+        or not dest.is_file()
+        or stat.S_IMODE(dest.stat().st_mode) != 0o500
+        or digest(dest) != fingerprint
+    ):
+        raise Failure("configuration_mismatch", stage="artifact")
 
 
 def read_private(path: Path, keys: set[str]) -> dict:
@@ -149,16 +197,12 @@ class StorageLayout:
         if self.root == self.data:
             return source
         fingerprint = digest(source)
-        dest = self.data / "artifacts" / fingerprint / "qmtl-kernel"
-        dest.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-        if not dest.exists():
-            with source.open("rb") as src, dest.open("xb") as output:
-                shutil.copyfileobj(src, output)
-                output.flush()
-                os.fsync(output.fileno())
-            dest.chmod(0o500)
-        if dest.is_symlink() or digest(dest) != fingerprint:
+        artifacts = self.data / "artifacts"
+        dest = artifacts / fingerprint / "qmtl-kernel"
+        if artifacts.is_symlink() or dest.parent.is_symlink():
             raise Failure("configuration_mismatch", stage="artifact")
+        dest.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        _retain_binary(source, dest, fingerprint)
         return dest
 
     def retain(self, mode, feed, addresses, kernel, artifact):

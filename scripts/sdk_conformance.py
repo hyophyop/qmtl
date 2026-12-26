@@ -141,6 +141,7 @@ def install(root: Path) -> Installed:
         ("qmtl-rs", "qmtl-rs"),
         ("qmtl-sync", "examples/first_run"),
         ("qmtl-async", "examples/async_sessions"),
+        ("qmtl-cleanup", "examples/owner_cleanup"),
         ("qmtl-strategies", "examples/strategies"),
         ("qmtl-campaign", "examples/campaign"),
     ):
@@ -449,6 +450,15 @@ def continuous_cases(client, mode):
 
 def installed_examples(install: Installed):
     shutil.copy2(ROOT / "examples/python/async_sessions.py", install.root / "async_sessions.py")
+    shutil.copy2(ROOT / "scripts/installed_async.py", install.root / "installed_async.py")
+    for sdk, cmd in (
+        ("qmtl", [install.tools / "python", "installed_async.py"]),
+        ("qmtl-rs", [install.tools / "qmtl-cleanup"]),
+    ):
+        result = install.invoke([*cmd, install.root / (sdk + "-lifetime")], timeout=360)
+        assert result["cancellations"] == (2 if sdk == "qmtl" else 1)
+        assert result["implicit"] and result["reopened"] and result["trade"] is False
+        emit(stage="async_cleanup", sdk=sdk, **result)
     checks = [
         ("python-sync", [install.tools / "python", "first_run.py", "sync"]),
         ("rust-sync", [install.tools / "qmtl-sync", "rust-sync"]),

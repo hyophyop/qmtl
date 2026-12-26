@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
+from contextvars import copy_context
+from functools import partial
 import math
 from importlib.util import find_spec
 from dataclasses import dataclass
@@ -11,6 +14,8 @@ from selectors import DefaultSelector, EVENT_READ
 import subprocess
 import sys
 import time
+from typing import TypeVar
+import weakref
 
 from qmtl_runtime.config import MODES, validate_peer
 from qmtl_runtime.tls import client_context
@@ -50,7 +55,8 @@ class Target:
 
 def _close_owner(owner: subprocess.Popen):
     try:
-        owner.stdin.close()
+        with suppress(BrokenPipeError):
+            owner.stdin.close()
         try:
             owner.wait(timeout=50)
         except subprocess.TimeoutExpired:
@@ -58,6 +64,16 @@ def _close_owner(owner: subprocess.Popen):
             owner.wait(timeout=50)
     finally:
         owner.stdout.close()
+
+
+def _release_abandoned(owner: subprocess.Popen) -> None:
+    # A local session can become unreachable on a running event loop. Closing
+    # this private pipe and waiting for the child must not stall other sessions.
+    try:
+        loop = asyncio.get_running_loop()
+        loop.run_in_executor(None, _close_owner, owner)
+    except RuntimeError:  # No loop, or its executor has already shut down.
+        _close_owner(owner)
 
 
 def _open_local(root: Path, feed: str, control: Path | None) -> tuple[Target, subprocess.Popen]:
@@ -153,7 +169,6 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
 class Session:
     def __init__(self, target: Target, owner: subprocess.Popen | None):
         self._target = target
-        self._owner = owner
         self._closed = False
         peer = validate_peer(target.channel, "gateway", target.mode)
         supported = peer.get("features")
@@ -161,6 +176,9 @@ class Session:
             raise Failure("unsupported_capability", stage="gateway")
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
+        # Register only after validation. On failure the local factory retains ownership.
+        self._owner = owner
+        self._release = weakref.finalize(self, _release_abandoned, owner) if owner is not None else None
 
     @classmethod
     def local(
@@ -282,7 +300,7 @@ class Session:
     def close(self):
         if not self._closed:
             self._closed = True
-            if self._owner is not None:
+            if self._release is not None and self._release.detach() is not None:
                 _close_owner(self._owner)
 
     def __enter__(self):
@@ -298,28 +316,47 @@ def _request_ref(body: dict) -> dict:
     return {k: body[k] for k in ("run", "request_id") if k in body}
 
 
+_T = TypeVar("_T")
+
+
+def _in_executor(operation, *args, **kwargs):
+    # A raw executor future is not a separately cancellable asyncio task.
+    return asyncio.get_running_loop().run_in_executor(
+        None, copy_context().run, partial(operation, *args, **kwargs)
+    )
+
+
+async def _settle(pending: asyncio.Future[_T]) -> _T:
+    """Drain an owned effect even if cancellation is requested again."""
+    while not pending.done():
+        try:
+            return await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            continue
+    return pending.result()
+
+
 class AsyncSession:
     """No process-global event loop. Cancellation of startup releases its owner."""
 
     def __init__(self, session: Session):
         self.session = session
+        self._closing: asyncio.Future[None] | None = None
 
     @classmethod
     async def local(
         cls, project: str | Path, *, feed: str = "guided", control: Path | None = None
     ) -> AsyncSession:
-        pending = asyncio.create_task(
-            asyncio.to_thread(Session.local, project, feed=feed, control=control)
-        )
+        pending = _in_executor(Session.local, project, feed=feed, control=control)
         try:
             return cls(await asyncio.shield(pending))
         except asyncio.CancelledError:
             try:
-                started = await pending
+                started = await _settle(pending)
             except (Failure, OSError):
                 pass
             else:
-                await asyncio.to_thread(started.close)
+                await _settle(_in_executor(started.close))
             raise
 
     @classmethod
@@ -360,4 +397,10 @@ class AsyncSession:
         await self.close()
 
     async def close(self):
-        await asyncio.shield(asyncio.to_thread(self.session.close))
+        if self._closing is None:
+            self._closing = _in_executor(self.session.close)
+        try:
+            await asyncio.shield(self._closing)
+        except asyncio.CancelledError:
+            await _settle(self._closing)
+            raise

@@ -19,6 +19,7 @@ from scripts.strategy_cases import (
     standing_case,
     fill,
     main_case,
+    quote,
     quotes,
     recording,
     registered,
@@ -221,3 +222,64 @@ def test_cross_carries_independent_working_balances_and_one_risk_limit(replay):
     case["events"][0]["order"] = "O8"
     with pytest.raises(Failure, match="invalid_order"):
         replay("M", case)
+
+
+def test_old_unseen_quote_cannot_replace_the_book_or_move_its_source_backwards(replay):
+    source = DATA["boundaries"]
+    expected = EXPECTED["boundaries"]
+    events = [
+        quote("X", seq, 0, bid, bid + 5)
+        for seq, bid in zip(source["positions"], source["bid"], strict=True)
+    ]
+    for i, event in enumerate(events):
+        event["at"][2] = 10 * i
+    first = replay("B1", recording(events[:1]))
+    prior = replay("B1", recording(events[:2]))
+    assert prior["state"]["positions"] == first["state"]["positions"]
+    assert prior["state"]["quotes"] == first["state"]["quotes"]
+    assert prior["state"]["timer"] == first["state"]["timer"]
+    full = replay("B1", recording(events))
+    rows = full["rows"]
+    assert [r["positions"][0][1] for r in rows] == expected["watermark"]
+    assert [r["intent"] for r in rows if not r["judged"]] == expected["skipped"]
+    assert all(r["command"] is None for r in rows if not r["judged"])
+    assert rows[2]["bid"] == source["bid"][2]
+    with pytest.raises(Failure, match="conflict"):
+        replay("B1", recording(events + [{**events[-1], "bid": 3}]))
+    with pytest.raises(Failure, match="gap"):
+        replay("B1", recording(events + [{**events[-1], "seq": 44}]))
+    with pytest.raises(Failure, match="wrong_session"):
+        replay("B1", recording([events[0], {**events[1], "session": "changed"}]))
+
+
+def test_expired_replacement_does_not_discard_a_pending_withdrawal(replay):
+    source = DATA["boundaries"]["expired"]
+    expected = EXPECTED["boundaries"]["expiry"]
+    pair = [
+        {**quote("X", seq, 0, 4, 9), "at": [0, received, applied]}
+        for seq, received, applied in zip(
+            source["positions"], source["received_ms"], source["applied_ms"], strict=True
+        )
+    ]
+    ident, expiry = source["timer"]
+    timer = alarm(expiry, ident)
+    state = replay("B1", recording(pair))["state"]
+    assert state["timer"] == source["timer"] and state["quotes"] == []
+    rows = replay("B1", recording([*pair, timer, timer]))["rows"]
+    assert [r["intent"] for r in rows] == expected["intent"]
+    assert rows[1]["reason"] == "stale_quote"
+    assert [r["command"][1] for r in rows if r["command"]] == expected["actions"]
+    assert [r["reserved"] for r in rows] == expected["held"]
+    assert not any(r["automatic"] for r in rows)
+    for events in (
+        [pair[0], timer, pair[1], timer],
+        [*pair, dict(type="restore", at=stamp(expiry + 1))],
+    ):
+        final = replay("B1", recording(events))
+        assert [r["command"][1] for r in final["rows"] if r["command"]] == expected["actions"]
+        assert final["state"]["timer"] is None
+    cancellation = [r["command"] for r in rows if r["command"]][-1]
+    assert cancellation[1:] == ["cancel", "O8"]
+    cancelled = dict(type="cancel_final", id=cancellation[0], at=stamp(expiry + 2), cumulative=0)
+    result = replay("B1", recording([*pair, timer, timer, cancelled]))
+    assert result["rows"][-1]["reserved"] == expected["cancelled"]

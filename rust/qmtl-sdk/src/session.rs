@@ -205,7 +205,8 @@ fn response(data: &[u8]) -> Result<Value> {
     }
 }
 
-struct Owner(Child);
+// Ownership moves exactly once, either to explicit close or to the reaper.
+struct Owner(Option<Child>);
 
 impl Owner {
     fn open(project: &Path, feed: Feed, control: Option<&Path>) -> Result<(Self, Profile)> {
@@ -224,14 +225,14 @@ impl Owner {
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
-        let mut owner = Self(
-            command
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
-                .map_err(|_| Failure::startup())?,
-        );
-        let pipe = owner.0.stdout.take().ok_or_else(Failure::startup)?;
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|_| Failure::startup())?;
+        let pipe = child.stdout.take();
+        let owner = Self(Some(child));
+        let pipe = pipe.ok_or_else(Failure::startup)?;
         let mut line = Vec::new();
         BufReader::new(pipe)
             .take(LIMIT + 1)
@@ -243,13 +244,41 @@ impl Owner {
         let profile = serde_json::from_value(response(&line)?).map_err(|_| Failure::settings())?;
         Ok((owner, profile))
     }
+
+    fn shutdown(&mut self) -> Option<Child> {
+        let mut child = self.0.take()?;
+        // Only the supervisor reading this particular pipe can observe EOF.
+        drop(child.stdin.take());
+        Some(child)
+    }
+
+    fn finish(mut self) -> Result<()> {
+        let mut child = self.shutdown().ok_or_else(Failure::startup)?;
+        match child.wait() {
+            Ok(status) if status.success() => Ok(()),
+            _ => Err(Failure::at(
+                "session",
+                "shutdown_failed",
+                "Check the local supervisor log before reopening the same project.",
+            )),
+        }
+    }
 }
 
 impl Drop for Owner {
     fn drop(&mut self) {
-        // EOF tells only this supervisor to release its own children.
-        drop(self.0.stdin.take());
-        let _ = self.0.wait();
+        let Some(mut child) = self.shutdown() else {
+            return;
+        };
+        // A failed handshake or a cancelled caller may drop an owner on
+        // Tokio's only executor thread. Reap outside that execution path.
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn_blocking(move || {
+                let _ = child.wait();
+            });
+        } else {
+            let _ = child.wait();
+        }
     }
 }
 
@@ -615,9 +644,9 @@ impl AsyncSession {
     }
     pub async fn close(mut self) -> Result<()> {
         if let Some(owner) = self.owner.take() {
-            spawn_blocking(move || drop(owner))
+            spawn_blocking(move || owner.finish())
                 .await
-                .map_err(|_| Failure::startup())?;
+                .map_err(|_| Failure::startup())??;
         }
         Ok(())
     }
@@ -722,6 +751,56 @@ mod tests {
             let mut wrong = good.clone();
             wrong[group][key] = value;
             assert!(accept(wrong).is_err());
+        }
+    }
+    #[cfg(unix)]
+    #[tokio::test(flavor = "current_thread")]
+    async fn implicit_shutdown_never_waits_for_the_supervisor_on_the_caller() {
+        use std::os::fd::OwnedFd;
+        use std::os::unix::net::UnixStream;
+        use std::sync::mpsc;
+        // The mock supervisor will not exit until another task gets to run.
+        // Only the watchdog may break a deadlock. No threshold on runtime speed.
+        for failed_start in [false, true] {
+            let (release, pipe) = UnixStream::pair().unwrap();
+            let child = Command::new("cat")
+                .stdin(Stdio::from(OwnedFd::from(pipe)))
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let owner = Owner(Some(child));
+            let (sent, progressed) = mpsc::channel();
+            let watch = std::thread::spawn(move || {
+                let observed = progressed.recv_timeout(Duration::from_secs(3)).is_ok();
+                drop(release);
+                observed
+            });
+            if failed_start {
+                let target = Profile {
+                    project: "project".into(),
+                    gateway: "invalid".into(),
+                    token: "test".into(),
+                    mode: Mode::PseudoDistributed,
+                    requires: vec![],
+                    ca_pem: None,
+                };
+                assert!(
+                    AsyncSession::open(target, Mode::PseudoDistributed, Some(owner))
+                        .await
+                        .is_err()
+                );
+            } else {
+                drop(owner);
+            }
+            tokio::spawn(async move {
+                let _ = sent.send(());
+            })
+            .await
+            .unwrap();
+            assert!(
+                watch.join().unwrap(),
+                "the executor stalled during owner cleanup"
+            );
         }
     }
 }
