@@ -1,0 +1,33 @@
+{
+  "concepts":["GRAPH-TAGQUERY","GRAPH-REUSE","PLAN-COMPUTE-PLACEMENT"],
+  "input":{
+    "scope":["study","recording",100,"east"],
+    "operation":"published_spread_ticks@1",
+    "queries":[
+      ["either","any","many","following",["demo","quote"]],
+      ["both","all","many","following",["quote","demo"]],
+      ["pin","all","one","fixed",["demo","quote"]],
+      ["pick","all","one","following",["demo","quote"]]
+    ],
+    "catalog":[
+      ["X",3,["demo","quote"],[]],["Y",2,["quote"],[]],["Z",1,["demo","quote"],[]]
+    ],
+    "visible":[["X","Y"],["X","Z"],["Z"]],
+    "window":2,
+    "before":[["X",1,2],["Y",1,5],["Y",2,9],["X",2,4]],
+    "after":[["X",3,8],["Z",1,10],["Z",2,12]],
+    "late":[["X",4,16],["Z",3,14]],
+    "first_producer":1,"old_position":2,
+    "subscription_cost":{"existing":100,"delivery":3,"store":2,"independent":13}
+  },
+  "expected":{
+    "first":{"either":[6,14],"both":[6],"pin":[6],"pick":[6]},
+    "switch":{"either":[["X",3,2],["Y",2,2]],"next":[["X",3,3],["Z",1,1]],
+              "ready":["pin"],"waiting":["either","both"],"ambiguous":["pick"]},
+    "second":{"either":[12,22],"both":[12,22],"pin":[12],"pick":null},
+    "last":{"either":[26],"both":[26],"pin":null,"pick":[26]},
+    "stopped":["pin"],"recomputed":0,
+    "lease":{"new":2,"old":"ownership_lost","before_next":"gap","same":"duplicate","different":"conflict","tail":[4,8]},
+    "cost":{"subscribe":[5,105],"independent":[13,113]}
+  }
+}

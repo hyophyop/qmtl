@@ -56,6 +56,8 @@ Discovery and subscription for source streams and explicitly published features 
 4. **Following changes** from `[X@3, Y@2]` to `[X@3, Z@1]` records the last position of the old interval and first position of the next. Independent X features can survive if the checks above pass. Rebuild history for the new membership before recomputing a dependent correlation matrix. Report unready while warming up and never silently substitute Z for Y. Fixed subscriptions retain the original membership.
 5. **Replay** restores the original list and every applied change in its recorded order. Hold reproduction if membership or input history cannot be established. Evaluating against today's catalog requires a new run ID.
 
+The [recorded subscription example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/subscription.json) reads the sum of two published spreads in ticks per input. The result vector requires a ready window for every member. Membership changes record the previous end positions and first required positions in the new interval. Z starts without inheriting Y's history. A verified complete snapshot applies permissions and catalog. Missing or conflicting updates within the same query scope hold that subscription until another snapshot confirms it. Readers with publication-only rights can restore a window from published history. Recomputing spreads from source requires separate permission.
+
 ## Changes in inputs and versions
 
 - Adding an optional field permits reuse only with evidence of equivalent consumer semantics and normalized inputs. Reject unit changes and conflicting schema declarations at the boundary.

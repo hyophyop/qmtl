@@ -411,3 +411,36 @@ def test_placement_and_attribution_examples() -> None:
             assert all(n >= 0 for n in row)
             assert row[0]+row[2] <= 8 and row[1]+row[3] <= 4
     assert [controls["slots"].count(actor) for actor, _ in data["orders"]] == [8,4]
+
+
+def test_membership_windows_are_closed_at_the_recorded_cut() -> None:
+    inputs, expected = case("subscription")
+    catalog = {name: (version, set(tags)) for name, version, tags, _ in inputs["catalog"]}
+    publications = {name: [] for name in catalog}
+    for stage, rows, visible in zip(
+        ["first", "second", "last"], ["before", "after", "late"], inputs["visible"], strict=True
+    ):
+        if stage == "second":
+            switch = expected["switch"]
+            assert switch["either"] == [[k, catalog[k][0], len(publications[k])] for k in ["X","Y"]]
+            assert switch["next"] == [[k, catalog[k][0], len(publications[k])+1] for k in visible]
+            assert not publications["Z"] and len(publications["X"]) == inputs["window"]
+        for key, position, spread in inputs[rows]:
+            assert position == len(publications[key])+1
+            publications[key].append(spread)
+        for query, match, cardinality, membership, tags in inputs["queries"]:
+            possible = [k for k in visible if (
+                set(tags) <= catalog[k][1] if match == "all" else set(tags) & catalog[k][1]
+            )]
+            if membership == "fixed":
+                possible = ["X"] if "X" in visible else []
+            sums = [sum(publications[k][-inputs["window"]:]) for k in possible]
+            if not possible or (cardinality == "one" and len(possible) != 1):
+                assert expected[stage][query] is None
+            else:
+                assert expected[stage][query] == sums
+    assert expected["lease"]["new"] == inputs["first_producer"]+1
+    assert expected["lease"]["tail"] == publications["X"][1:3]
+    costs = inputs["subscription_cost"]
+    for option, extra in [("subscribe", costs["delivery"]+costs["store"]), ("independent", costs["independent"])]:
+        assert expected["cost"][option] == [extra, costs["existing"]+extra]
