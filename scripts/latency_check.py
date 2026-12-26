@@ -26,7 +26,7 @@ def compare(tape: Tape, spec: dict, raw: Raw) -> Difference | None:
     proofs = iter(raw.proof)
     commands = iter(raw.commands)
     last = {}
-    offset = raw.samples[0]["schedule"] if raw.samples else 0
+    offset = raw.samples[0]["schedule"] - spec["schedule_ns"][0] if raw.samples else 0
     for i, (event, elapsed) in enumerate(zip_longest(events, raw.samples)):
         if event is None or elapsed is None or i != elapsed["i"]:
             return Difference("TIME-OBSERVATION", i, "ingress", None, event, elapsed)

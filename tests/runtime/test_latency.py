@@ -21,7 +21,15 @@ def test_async_exception_does_not_poison_ring(kernel_path):
 
 @pytest.mark.parametrize(
     "tape",
-    [normal(20), b1(), control(), burst(), actions(5), quotes_at("reject", [0] * 20, capacity=0)],
+    [
+        normal(20),
+        quotes_at("offset", [173013000, 173013000, 173014000]),
+        b1(),
+        control(),
+        burst(),
+        actions(5),
+        quotes_at("reject", [0] * 20, capacity=0),
+    ],
 )
 def test_issued_id_and_complete_writes(kernel_path, tape):
     for mode, layout in [("direct", "one"), ("queue", "II"), ("ring", "LL")]:

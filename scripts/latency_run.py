@@ -85,6 +85,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--groups", nargs="+", default=["normal", "stress", "market", "placement"])
+    parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()
     if "market" in args.groups and not args.capture:
         parser.error("original market capture required")
@@ -121,6 +122,7 @@ def main():
         "margin_ns": 30000,
         "fraction": [1, 5],
         "groups": args.groups,
+        "reverse": args.reverse,
         "cases": {},
     }
 
@@ -131,7 +133,8 @@ def main():
 
     checkpoint()
     for group in args.groups:
-        for name, tape, sdk, options in cases(group, args.capture):
+        runs = cases(group, args.capture)
+        for name, tape, sdk, options in reversed(list(runs)) if args.reverse else runs:
             key = f"{group}-{name}"
             use_socket = options.pop("local_socket", False)
             spec = tape.spec(sdks[sdk][0], **options)
