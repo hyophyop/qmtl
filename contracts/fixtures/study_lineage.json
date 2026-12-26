@@ -1,0 +1,25 @@
+{
+  "concepts": ["CONTRACT-FORECAST-REPLAY", "SEM-IMMUTABLE-ARTIFACT", "CAP-INFERENCE"],
+  "input": {
+    "source": "forecast",
+    "steps": ["fit", "forecast", "grade"],
+    "dependencies": [["fit","forecast"], ["forecast","grade"], ["fit","grade"]],
+    "faults": {
+      "dag": ["lose_result", "change_result"],
+      "gateway": ["lose_confirmation", "change_confirmation", "lose_binding", "change_definition"]
+    },
+    "existing": ["lookup", "trace", "resume", "repeat"],
+    "fresh": ["submit", "resume", "repeat"],
+    "restored": ["resume", "repeat", "reopen", "trace"]
+  },
+  "expected": {
+    "held": "recovery_required",
+    "stage": "research_journal",
+    "held_writes": {"receipts":1, "reports":0, "results":0, "points":0},
+    "recovered_writes": {"receipts":1, "reports":1, "results":1, "points":0},
+    "restored": "complete",
+    "other_revision": "complete",
+    "unknown_or_foreign": {"forecast":"model_not_allowed", "grade":"prediction_not_allowed"},
+    "orders": 0
+  }
+}

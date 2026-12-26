@@ -1026,3 +1026,23 @@ def test_policy_revisions_count_changes_and_guard_current_results():
     assert restored and allowed and final > first
     assert want["older_approval"] is (first == final)
     assert all(value == 0 for value in want["after_restore"].values())
+
+
+def test_lineage_damage_covers_direct_and_transitive_dependencies():
+    data, expected = case("study_lineage")
+    steps = data["steps"]
+    assert steps == ["fit", "forecast", "grade"]
+    assert sorted(data["dependencies"]) == sorted(
+        [ancestor, child]
+        for i, child in enumerate(steps)
+        for ancestor in steps[:i]
+    )
+    # The fresh request uses the very same quotes as a completed descendant.
+    # A successful retry adds one result and its confirmation, no new quotes.
+    before, after = (expected[k] for k in ("held_writes", "recovered_writes"))
+    assert before == {"receipts": 1, "reports": 0, "results": 0, "points": 0}
+    assert after == {**before, "reports": 1, "results": 1}
+    _, study = case(data["source"])
+    assert expected["held"] == study["integrity"]["unverified"]
+    assert expected["orders"] == len(study["integrity"]["orders"]) == 0
+    assert set(expected["unknown_or_foreign"]) == set(steps[1:])
