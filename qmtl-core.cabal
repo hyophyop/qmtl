@@ -13,7 +13,7 @@ library
   import: settings
   default-extensions: Safe
   hs-source-dirs: core
-  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication
+  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input
   other-modules: Qmtl.Bar.Eligibility
 
 test-suite contracts
@@ -28,6 +28,6 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol
+  other-modules: Protocol, StrategyWire
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   ghc-options: -rtsopts

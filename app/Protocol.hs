@@ -14,6 +14,7 @@ import Qmtl.Discovery
 import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
+import qualified StrategyWire as SW
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -28,7 +29,7 @@ respond bs = case eitherDecodeStrict' bs >>= parseEither request of
       _ -> "invalid_input"
 
 publicErrors :: [Text]
-publicErrors =
+publicErrors = SW.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
@@ -220,6 +221,7 @@ request :: Object -> Parser Value
 request o = do
   op <- o .: "op" :: Parser Text
   case op of
+    "strategyPlan" -> SW.compileRequest o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]
