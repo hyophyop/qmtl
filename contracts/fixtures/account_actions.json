@@ -11,9 +11,9 @@
     "after_final":{"commands":["O","M","C","R"],"at_cancel":[0,4,2,6],"at_fill":[1,3,2,7],"at_final":[1,0,5,8],"end":[1,5,0,10]},
     "overlap":{"commands":["O","M","C","R"],"at_cancel":[0,4,5,6],"at_fill":[1,8,0,9],"at_final":[1,5,3,10],"end":[1,5,3,10]},
     "hedge":{"commands":["O","H","C"],"at_fill":[1,3,2,4],"at_cancel":[1,4,1,7],"at_final":[1,1,4,8],"end":[1,1,4,8]},
-    "withdrawn":{"commands":["O","C"],"at_fill":[1,3,2,4],"at_cancel":[1,3,2,6],"at_final":[1,0,5,7],"end":[1,0,5,7]},
+    "withdrawn":{"commands":["O","C"],"at_fill":[1,3,2,4],"at_cancel":[1,3,2,7],"at_final":[1,0,5,8],"end":[1,0,5,8]},
     "additional":0,"triggers":[["O","F"]],"competition":["reservation_conflict","insufficient_limit"],
-    "before_final":"insufficient_limit","withdrawal":"revoked","ordinary_commands_per_sink":1408,"all_commands_per_sink":1664,
+    "before_final":"insufficient_limit","withdrawal_cut":"after_hedge_reservation","withdrawal":"revoked","ordinary_commands_per_sink":1408,"all_commands_per_sink":1664,
     "justified_hedge_blocks_per_sink":128
   }
 }

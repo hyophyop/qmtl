@@ -466,6 +466,9 @@ def test_account_action_orders_and_coexistence() -> None:
             assert expected["commands"] == ["O","M","C","R"]
         else:
             assert ("H" in expected["commands"]) is (which=="hedge")
+            # Both paths reserve. Issue or release each advances the account once.
+            assert expected["at_cancel"][3] == expected["at_fill"][3] + 3
+            assert expected["at_final"][3] == expected["at_cancel"][3]+1
     full = count*sum(len(want[p]["commands"]) for p in data["paths"])
     assert full == want["all_commands_per_sink"]
     assert full - count*len(want["withdrawn"]["commands"]) == want["ordinary_commands_per_sink"]
