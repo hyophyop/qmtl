@@ -15,6 +15,7 @@ from . import (
     forecast_windows,
     permission_checks,
     receipt_checks,
+    response_checks,
     startup_checks,
 )
 from .private_ca import issuer
@@ -390,6 +391,7 @@ def matrix(install: Installed):
                 receipt_project = install.root / receiving
                 receipt_evidence = receipt_checks.exercise(c, c.operate, receipt_project)
                 permissions = permission_checks.exercise(c, receipt_project)
+                responses = response_checks.exercise(c, receipt_project)
             reviewed = validate_campaign(install, sdk, mode, trust)
             completed[sdk, mode]["campaign"] = {
                 "observations": {k: r["observations"] for k, r in reviewed["reports"].items()},
@@ -420,6 +422,7 @@ def matrix(install: Installed):
                 confirmations=confirmations,
                 receipts=receipt_evidence,
                 permissions=permissions,
+                responses=responses,
                 startup=startup,
                 skipped=[],
             )

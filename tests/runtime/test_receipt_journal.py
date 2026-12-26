@@ -100,7 +100,7 @@ def test_schema_five_adoption_checks_definition_before_lookup(tmp_path, kernel_p
         for _ in range(2):
             with journal(settings) as db:
                 assert db.execute("select schema_no from identity").fetchone()[0] == SCHEMA
-                service = Gateway(settings, db, kernel)
+                service = Gateway(settings, db, kernel, lambda *args: pytest.fail("unexpected policy request"))
                 request = dict(op="lookup", request_id="analyze")
                 if switched:
                     with pytest.raises(Failure, match="receipt / recovery_required"):

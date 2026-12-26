@@ -177,7 +177,10 @@ def test_gateway_checks_revision_before_execution_and_disclosure(op, observed, o
         channel=lambda role: SimpleNamespace(call=observe),
     )
     with journal(settings) as db:
-        service = Gateway(settings, db, lambda name, **kwargs: dict(kind="analyze"))
+        service = Gateway(
+            settings, db, lambda name, **kwargs: dict(kind="analyze"),
+            lambda *args: settings.channel("world").call({"op": "admit"}),
+        )
         identity = encode(dict(world="research", action="analyze", plan=dict(kind="analyze")))
         service.receipts.accept(
             receipts.Receipt(SUBJECT, "req", "run", identity, b"{}", "build", 1, None)
@@ -232,7 +235,10 @@ def test_gateway_withholds_positions_and_new_acceptance_after_regrant(op, tmp_pa
         mode="distributed",
     )
     with journal(settings) as db:
-        service = Gateway(settings, db, lambda name, **kwargs: dict(kind="analyze"))
+        service = Gateway(
+            settings, db, lambda name, **kwargs: dict(kind="analyze"),
+            lambda *args: settings.channel("world").call({"op": "admit"}),
+        )
         request = dict(op=op)
         if op == "submit":
             request.update(world="research", request_id="new", dag={})

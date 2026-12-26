@@ -8,6 +8,7 @@ import math
 import re
 import secrets
 import ssl
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -239,7 +240,10 @@ class Channel:
             raise Failure("invalid_configuration", stage="channel")
 
     def call(self, body: dict) -> dict:
-        connection = self.address.connect(self.timeout, self.trust)
+        with closing(self.address.connect(self.timeout, self.trust)) as connection:
+            return self.exchange(connection, body)
+
+    def exchange(self, connection: http.client.HTTPConnection, body: dict) -> dict:
         try:
             connection.request(
                 "POST",
@@ -254,6 +258,10 @@ class Channel:
             )
             reply = connection.getresponse()
             raw = reply.read(LIMIT + 1)
+            # Bounded HTTPResponse.read can return a prefix at EOF and leave
+            # bytes outstanding even when the prefix is valid JSON.
+            if len(raw) <= LIMIT and reply.length:
+                raise Failure("connection_failed", stage="transport")
             response = fields(decode(raw), {"ok"}, {"value", "error", "stage", "next", "context"})
             if response["ok"] is False:
                 raise Failure(
@@ -270,8 +278,6 @@ class Channel:
             return response["value"]
         except (OSError, http.client.HTTPException, KeyError, ValueError):
             raise Failure("connection_failed", stage="transport") from None
-        finally:
-            connection.close()
 
 
 def check_token(actual: str, expected: str) -> None:

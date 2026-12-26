@@ -15,6 +15,7 @@ from . import (
     forecast_windows,
     permission_checks,
     receipt_checks,
+    response_checks,
     startup_checks,
 )
 from .campaign_cases import WANT
@@ -112,6 +113,7 @@ def pair(rows, artifact, sdk, mode):
     confirmation_checks.verify(info["confirmations"])
     receipt_checks.verify(info["receipts"])
     permission_checks.verify(info["permissions"])
+    response_checks.verify(info["responses"])
     startup_checks.verify(info["startup"])
     assert info["skipped"] == [] and info["ownership"] == EXPECTED["actions"]
     assert 0 <= flow["initially_published"] <= flow["before_analysis"] <= flow["applied"] == 20
@@ -135,6 +137,7 @@ def pair(rows, artifact, sdk, mode):
         confirmations=info["confirmations"],
         receipts=info["receipts"],
         permissions=info["permissions"],
+        responses=info["responses"],
         startup=info["startup"],
     )
 

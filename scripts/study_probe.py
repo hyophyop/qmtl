@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, ExitStack
 from http.client import HTTPConnection, HTTPResponse
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
@@ -42,7 +43,9 @@ def validate(chain, answers):
 
 
 def progress(receipt, op):
-    return {key: value for key, value in receipt["progress"].items() if op == "trace" or key != "trace"}
+    return {
+        key: value for key, value in receipt["progress"].items() if op == "trace" or key != "trace"
+    }
 
 
 def timed(session, chain):
@@ -98,6 +101,76 @@ def volume(owner, chain):
     return [list(pair) for pair in zip(sent, received, strict=True)]
 
 
+def world_volume(owner):
+    """Isolated loopback exchanges for the same two readers, outside all timed blocks."""
+    counts = []
+
+    class Meter(HTTPResponse):
+        def begin(self):
+            read = self.fp.readline
+
+            def line(*args):
+                part = read(*args)
+                counts[-1][2] += len(part)
+                return part
+
+            with patch.object(self.fp, "readline", line):
+                super().begin()
+
+        def read(self, *args):
+            raw = super().read(*args)
+            counts[-1][3] += len(raw)
+            return raw
+
+    class Link(HTTPConnection):
+        response_class = Meter
+
+        def connect(self):
+            super().connect()
+            counts[-1][0] += 1
+
+        def send(self, data):
+            super().send(data)
+            counts[-1][1] += len(data)
+
+    target = owner._channel("world")
+
+    def opened(address, timeout, trust):
+        assert address == target.address and address.scheme == "http"
+        return Link(address.host, address.port, timeout=timeout)
+
+    def once(subject, world, action):
+        return target.call(dict(op="admit", subject=subject, world=world, action=action))
+
+    with patch.object(type(target.address), "connect", opened), ExitStack() as scope:
+        gateway = dag = once
+        if find_spec("qmtl_runtime.admission") is not None:
+            from qmtl_runtime.admission import admissions
+
+            gateway = scope.enter_context(admissions(target))
+            dag = scope.enter_context(admissions(target))
+        for op, kind in requests():
+            rule = kind if op == "resume" else "lookup"
+            for reader, action in (
+                (gateway, "lookup"),
+                (gateway, rule),
+                (dag, "lookup"),
+                (gateway, "lookup"),
+            ):
+                counts.append([0, 0, 0, 0])
+                grant = reader("researcher", "research", action)
+                if grant != dict(
+                    world="research",
+                    action=action,
+                    domain="research_data",
+                    trade=False,
+                    read=True,
+                    version=1,
+                ):
+                    raise ValueError("admission changed")
+    return counts
+
+
 def main():
     if Path(forecast.__file__).resolve().parent != Path.cwd() / "python/qmtl_runtime":
         raise ValueError("wrong study owner")
@@ -106,11 +179,20 @@ def main():
         Deployment(Path(folder), kernel_path(), mode="pseudo-distributed") as owner,
         Session(Target(owner.client(), owner.mode), None) as session,
     ):
+        # The service already has two readers once the SDK has run the study.
+        # Probe ordinary reuse before it and over-capacity fallback afterwards.
+        idle = world_volume(owner)
         chain = study(session)
         check_chain(chain, owner.build)
         for line in sys.stdin:
             if line.strip() == "volume":
-                result = dict(chain=chain, artifact=owner.build, volumes=volume(owner, chain))
+                result = dict(
+                    chain=chain,
+                    artifact=owner.build,
+                    volumes=volume(owner, chain),
+                    admissions=idle,
+                    occupied=world_volume(owner),
+                )
             elif line.strip() == "time":
                 result = timed(session, chain)
             else:

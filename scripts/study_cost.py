@@ -23,10 +23,15 @@ def bodies(chain, candidate):
             )
             if candidate:
                 query = dict(
-                    op="study", operation="confirm", **identity, expected=digest([submission, outcome])
+                    op="study",
+                    operation="confirm",
+                    **identity,
+                    expected=digest([submission, outcome]),
                 )
             else:
-                query = dict(op="study", operation="trace" if op == "trace" else "lookup", **submission)
+                query = dict(
+                    op="study", operation="trace" if op == "trace" else "lookup", **submission
+                )
             if op == "trace" and not candidate:
                 outcome["trace"] = dict(input=trace["input"], binding=binding)
             yield [len(encode(query)), len(encode(dict(ok=True, value=outcome)))]
@@ -43,6 +48,52 @@ def volume(proof, artifact, build):
     sent = sum(tx for tx, rx in rows)
     received = sum(rx for tx, rx in rows)
     return dict(requests=len(rows), sent=sent, received=received, total=sent + received)
+
+
+def admissions(proof, build):
+    """Account for each independent permission check, including HTTP framing."""
+    rows = proof["admissions"]
+    queries, replies = [], []
+    for op in OPS:
+        for kind in KINDS:
+            receipt = proof["chain"][kind]
+            who = receipt["progress"]["trace"]["binding"]["subject"]
+            for action in ("lookup", kind if op == "resume" else "lookup", "lookup", "lookup"):
+                query = dict(op="admit", subject=who, world="research", action=action)
+                grant = {**receipt["grant"], "action": action}
+                queries.append(len(encode(query)))
+                replies.append(len(encode(dict(ok=True, value=grant))))
+    for batch in (rows, proof["occupied"]):
+        if len(batch) != len(queries) or any(
+            not isinstance(row, list) or len(row) != 4 or any(type(n) is not int for n in row)
+            for row in batch
+        ):
+            raise ValueError("incomplete admission samples")
+    opened, sent, headers, payload = zip(*rows, strict=True)
+    if proof["occupied"] != [[1, *row[1:]] for row in rows]:
+        raise ValueError("unexpected admission overflow")
+    expected = [1] * len(rows)
+    if build == "candidate":
+        expected = [int(i in (0, 2)) for i in range(len(rows))]
+    overhead = {n - body for n, body in zip(sent, queries, strict=True)}
+    if (
+        list(opened) != expected
+        or list(payload) != replies
+        or len(overhead) != 1
+        or min(overhead) <= 0
+        or len(set(headers)) != 1
+        or min(headers) <= 0
+    ):
+        raise ValueError("unexpected admission traffic")
+    received = sum(headers) + sum(payload)
+    return dict(
+        requests=len(rows),
+        connections=sum(opened),
+        overflow_connections=len(proof["occupied"]),
+        sent=sum(sent),
+        received=received,
+        total=sum(sent) + received,
+    )
 
 
 def expected_answers(chain):
@@ -89,5 +140,8 @@ def compare(raw, artifacts, order):
         samples[block["build"]].append(rows)
         if index % len(order) == 0:
             cycles.append({k: metrics(groups[-2:]) for k, groups in samples.items()})
-    results = {k: dict(body=volumes[k], **metrics(groups)) for k, groups in samples.items()}
+    results = {
+        k: dict(body=volumes[k], admissions=admissions(raw["volumes"][k], k), **metrics(groups))
+        for k, groups in samples.items()
+    }
     return dict(cycles=cycles, **results)

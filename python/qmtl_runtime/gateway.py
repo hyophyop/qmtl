@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import time
 
+from .admission import Admit
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
 from .permissions import Access, admitted, require_current
@@ -45,18 +46,16 @@ def capability_report(owner: str, present: dict[str, bool]) -> dict:
 
 
 class Gateway:
-    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
+    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, admit: Admit):
         self.settings = settings
         self.db = db
         self.kernel = kernel
+        self.admit = admit
         self.pause: str | None = None
         self.dag = settings.channel("dag")
         self.world = settings.channel("world")
         db.executescript(DDL)
         self.receipts = Receipts(db, settings.project)
-
-    def _admit(self, subject: str, world: str, action: str) -> dict:
-        return self.world.call({"op": "admit", "subject": subject, "world": world, "action": action})
 
     def _ready(self, subject: str, previous: Access | None = None) -> dict:
         identity = self.settings.identity()
@@ -74,9 +73,9 @@ class Gateway:
         services = health["world"] and health["dag"]
         if services:
             try:
-                before = previous or admitted(self._admit(subject, "research", "lookup"))
+                before = previous or admitted(self.admit(subject, "research", "lookup"))
                 observed = self.dag.call({"op": "status", "subject": subject})
-                require_current(before, self._admit(subject, "research", "lookup"))
+                require_current(before, self.admit(subject, "research", "lookup"))
                 status = observed
                 health.update(events=status["events"], questdb=status["storage"])
             except Failure as error:
@@ -200,7 +199,7 @@ class Gateway:
             if row.identity != identity:
                 raise Failure("request_conflict", stage="receipt")
             return row
-        require_current(access, self._admit(subject, world, plan["kind"]))
+        require_current(access, self.admit(subject, world, plan["kind"]))
         if body is not None:
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
@@ -238,17 +237,17 @@ class Gateway:
             return self._ready(subject)
         if op in ("order", "promote"):
             fields(request, {"op", "world"})
-            return self._admit(subject, identifier(request["world"]), op)
+            return self.admit(subject, identifier(request["world"]), op)
         if op not in ("lookup", "submit", "resume", "trace"):
             raise Failure("unsupported_operation")
-        access = admitted(self._admit(subject, "research", "lookup"))
+        access = admitted(self.admit(subject, "research", "lookup"))
         row = (
             self._accept(subject, request, access)
             if op == "submit"
             else self._lookup(subject, request)
         )
         identity = decode(row.identity)
-        grant = self._admit(
+        grant = self.admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
         require_current(access, grant)
@@ -342,7 +341,7 @@ class Gateway:
                 progress = held(Failure("outcome_unknown", stage="dag", context={"reason": error.code}))
                 if paper:
                     progress = {**recording.accepted(), **progress, "phase": "accepted"}
-        require_current(access, self._admit(subject, identity["world"], "lookup"))
+        require_current(access, self.admit(subject, identity["world"], "lookup"))
         if op == "trace":
             progress.setdefault("trace", {})["request"] = row.proof
             progress["trace"]["current_artifact"] = self.settings.artifact
