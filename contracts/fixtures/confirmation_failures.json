@@ -1,0 +1,28 @@
+{
+  "concepts": ["EXEC-RESERVATION","CAP-EXECUTION-ADAPTERS","CONTRACT-FORECAST-REPLAY","SEM-IMMUTABLE-ARTIFACT"],
+  "input": {
+    "recording": {
+      "source": "recording_continuation",
+      "faults": ["skip_entry","skip_position","lose_entry","change_effect"]
+    },
+    "study": {
+      "source": "forecast", "operation": "fit", "point": 6,
+      "dag": ["skip_result","skip_point","change_outcome","change_point"],
+      "gateway": ["skip_confirmation","change_confirmation"]
+    },
+    "steps": ["unconfirmed","resume","repeat","reopen"]
+  },
+  "expected": {
+    "held": "recovery_required",
+    "recording": {
+      "entries": [3,4,4,4], "position": [3,4,4,4],
+      "reserved": [10,10,10,10], "sent": [0,1,0,0]
+    },
+    "study": {
+      "states": ["recovery_required","complete","complete","complete"],
+      "receipt_count": [1,1,1,1], "confirmation_count": [0,1,1,1],
+      "dag": {"results": [0,1,1,1], "points": [0,10,10,10]},
+      "gateway": {"results": [1,1,1,1], "points": [10,10,10,10]}
+    }
+  }
+}

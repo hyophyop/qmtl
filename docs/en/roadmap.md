@@ -65,13 +65,13 @@ Reconcile allocations, reservations, partial fills, costs and unallocated balanc
 
 ## M7
 
-**[Product completeness review](https://github.com/hyophyop/qmtl/milestone/12)** · [#2139](https://github.com/hyophyop/qmtl/issues/2139) · [#2137](https://github.com/hyophyop/qmtl/issues/2137) · [#2140](https://github.com/hyophyop/qmtl/issues/2140) · [#2141](https://github.com/hyophyop/qmtl/issues/2141) · [#2142](https://github.com/hyophyop/qmtl/issues/2142) · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
+**[Product completeness review](https://github.com/hyophyop/qmtl/milestone/12)** · [#2139](https://github.com/hyophyop/qmtl/issues/2139) · [#2137](https://github.com/hyophyop/qmtl/issues/2137) · [#2140](https://github.com/hyophyop/qmtl/issues/2140) · [#2141](https://github.com/hyophyop/qmtl/issues/2141) · [#2142](https://github.com/hyophyop/qmtl/issues/2142) · [#2143](https://github.com/hyophyop/qmtl/issues/2143) · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
 
 Reproduce and fix [session and storage lifetime](architecture/architecture.md), [shared computation timing](architecture/time.md) and [quote sequence and expiry](architecture/sdk.md) cases from earlier reviews.
 
 Connect [training, decisions and grading](contracts/forecast.md) in the implementation map. Check scores, directions, intents and proposals without producing external commands. Check that another request ID cannot change a frozen revision or shift observation times between separately submitted windows.
 
-[#2142](https://github.com/hyophyop/qmtl/issues/2142) compares response time per event, bytes transferred and time to the last completion with identical inputs and durability. Check interruption, recovery and reasons for withholding first.
+[#2142](https://github.com/hyophyop/qmtl/issues/2142) compares response time per event, bytes transferred and time to the last completion with identical inputs and durability. Check interruption, recovery and reasons for withholding first. [#2143](https://github.com/hyophyop/qmtl/issues/2143) checks completion and resumption when only part of a write takes effect.
 
 Recheck M1–M6 on the same build in [#2131](https://github.com/hyophyop/qmtl/issues/2131). New users should be able to follow installation through the first result and recovery. Operators should be able to trace the same strategy from inputs to decisions, authority and performance reconciliation.
 

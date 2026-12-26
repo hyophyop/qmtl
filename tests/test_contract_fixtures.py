@@ -922,3 +922,25 @@ def test_recording_continuation_has_one_committed_effect_in_both_orders():
     assert want["paired"]["commands_per_build"] == sends
     # A replacement needs a cancel and a new order. It counts as one required decision.
     assert want["paired"]["required_per_build"] == sends - 2 * repetitions
+
+
+def test_confirmation_depends_on_the_responsible_owner():
+    data, expected = case("confirmation_failures")
+    order, replay = case(data["recording"]["source"])
+    execution = expected["recording"]
+    assert execution["entries"] == execution["position"] == replay["committed_rows"]
+    assert execution["sent"] == replay["commands"]
+    assert execution["reserved"] == [order["quantity"]] * len(data["steps"])
+    study = data["study"]
+    source, _ = case(study["source"])
+    quotes = source[study["operation"]]["quotes"]
+    assert 1 < study["point"] < len(quotes)
+    check = expected["study"]
+    n = len(data["steps"])
+    assert check["states"] == [expected["held"]] + ["complete"] * (n - 1)
+    assert check["receipt_count"] == [1] * n
+    assert check["confirmation_count"] == [0] + [1] * (n - 1)
+    for owner, already_committed in (("dag", 0), ("gateway", 1)):
+        results = [already_committed] + [1] * (n - 1)
+        assert check[owner]["results"] == results
+        assert check[owner]["points"] == [len(quotes) * count for count in results]
