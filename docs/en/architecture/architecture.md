@@ -56,6 +56,10 @@ Measure [startup](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/
 
 Report `address_in_use` for a port already in use and `startup_failed` for a process that cannot start. The stage names the affected service or the `launcher` waiting for the owner. Give the cause and next action. Never automatically redirect a failed attempt to another address or store. Reopen the same path using existing receipts.
 
+A [complete response](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/response_completion.json) requires the entire body length advertised by the QMTL service. A partial body followed by disconnect cannot establish success or refusal, even with valid JSON. The SDK reports `transport / connection_failed` on reads and `gateway / outcome_unknown` for an uncertain submission or resume. Never resend automatically. [Look up the original request ID](../contracts/core_loop.md) to check acceptance and current progress.
+
+Gateway and DAG Manager may each keep one loopback connection for admission. WorldService holds at most two idle connections and must still serve new operator requests. Check project, credentials, build and [current read access](../contracts/core_loop.md) on every request, including on a reused connection. Discard the connection after an incomplete response or owner shutdown.
+
 Storage and delivery paths identify owners, versions, retention scope and recovery positions. Write acceptance, durable storage, contiguous reads, delivery and application each require their own evidence. [Recovery trials](../verification/replay.md) distinguish a production configuration on one host from handoff across hosts.
 
 ## How an event reaches the next decision

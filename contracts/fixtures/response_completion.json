@@ -1,0 +1,21 @@
+{
+  "concepts": ["CAP-RUNTIME-MODES", "CONTRACT-FIRST-RUN", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "body": "{\"ok\":true,\"value\":{\"read\":true,\"version\":1}}",
+    "announced": [45, 49],
+    "missing": 4,
+    "reads": ["ready", "lookup", "trace"],
+    "writes": ["submit", "resume"],
+    "subjects": ["reader", "observer", "reader", "reader"],
+    "change_reader_before": [null, false, null, true]
+  },
+  "expected": {
+    "complete": [true, false],
+    "reads": {"stage": "transport", "error": "connection_failed"},
+    "writes": {"stage": "gateway", "error": "outcome_unknown"},
+    "same_run": true,
+    "extra": {"retries": 0, "receipts": 0, "applications": 0, "commands": 0},
+    "admission": [1, 1, "read_revoked", 3],
+    "idle_limit": 2
+  }
+}
