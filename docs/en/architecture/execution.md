@@ -52,6 +52,8 @@ Distinguish commit, publication, application per executor, consumption of single
 
 In the [recording continuation control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_continuation.json), the same executor may extend a history it has verified. The journal owner’s committed history is authoritative. Inputs, outcomes, dispatch records, order and ownership scope must match. If persistence fails after computation, the provisional result cannot justify the next step or any dispatch. Revalidate from originals on restart or a change in history. Withhold reuse and dispatch on damaged evidence.
 
+In the [partial write cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/confirmation_failures.json), commit consumption of a recording command and the journal position together. If the contents or position differ, roll back the change and return `recovery_required` even if the write reported no error. Preserve the reservation. Resume with the same key once recording works again.
+
 ### Orders still active during amendment
 
 For each venue, product, API and effective rule version, the adapter specifies activation delay and exceptions, cancellation and amendment windows, whether the old order remains active, total versus remaining quantity and evidence of effect. Hold the change if prerequisites are unknown. Match batch replies by command ID regardless of array order and reconcile against order and fill notices.

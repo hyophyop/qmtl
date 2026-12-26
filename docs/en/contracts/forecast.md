@@ -37,6 +37,10 @@ Return `source_conflict` if the original can be verified and the proposed conten
 
 Preserve the receipt and commit no result, reference or new source. Unaffected sequences, revisions and readers can continue. Once an operator restores the original evidence, look up the original run and resume a held request with its own ID. Use a new revision for corrections. This check covers damage where at least one independent record survives. Loss of both the original and its check requires a separate backup.
 
+### Confirmation by owner
+
+In the [partial write cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/confirmation_failures.json), a receipt can show completion only after the DAG manager commits the result with its source checks and the Gateway confirms the same submission and outcome. Missing or changed records require the affected owner to roll back and return `recovery_required` even when the write reported no error. Preserve a committed DAG result if only Gateway confirmation fails. Resume with the same receipt to confirm that result. Lookup and trace also verify both records and the sources of earlier stages.
+
 ## Training and decision boundaries
 
 The sample uses `ir` 1. Quote fields are sequence, event, receipt and application times in ms, bid and ask in integer ticks. Sequence and prices are positive and the ask exceeds the bid. Times are nondecreasing in that order. Training uses 2–256 contiguous quotes at 50ms event spacing. Receipt and application order cannot reverse. Market and series are named and the revision is a positive integer.
