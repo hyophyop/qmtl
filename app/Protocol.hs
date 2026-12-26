@@ -20,6 +20,7 @@ import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
 import ReplayWire (replayRequest)
 import PolicyWire (policy)
+import qualified BookWire
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -34,7 +35,7 @@ respond bs = case eitherDecodeStrict' bs >>= parseEither request of
       _ -> "invalid_input"
 
 publicErrors :: [Text]
-publicErrors = SW.errors ++
+publicErrors = SW.errors ++ BookWire.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
@@ -236,6 +237,7 @@ request o = do
     "accountReplay" -> dispatchRequest o
     "strategyReplay" -> replayRequest o
     "policyCheck" -> policy o
+    "book" -> BookWire.replay o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]

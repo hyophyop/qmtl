@@ -1,0 +1,193 @@
+"""Independent portfolio cuts and failure paths for the native world ledger."""
+
+from itertools import product
+
+import pytest
+
+from qmtl_runtime.kernel import Kernel
+from qmtl_runtime.transport import Failure
+from scripts.dispatch_cases import case
+
+
+@pytest.fixture
+def book(kernel_path):
+    with Kernel(kernel_path) as kernel:
+
+        def execute(events=None, *, domain="recording", opening=None, **params):
+            source, _ = case("world_book")
+            base = {k: source[k] for k in ("scope", "cash", "capacity")}
+            return kernel(
+                "book",
+                domain=domain,
+                opening=opening or [],
+                events=source["events"] if events is None else events,
+                **{**base, **params},
+            )
+
+        yield execute
+
+
+def test_receipts_are_not_inventory_and_settlement_does_not_post_twice(book):
+    source, want = case("world_book")
+    result = book()
+    assert result["rows"] == want["rows"]
+    state = result["ledger"]
+    for key in ("by_owner", "world", "nav"):
+        assert state[key] == want[key]
+    assert state["book"] == want["rows"][-1]
+    assert state["reconciled"] and state["audit_count"] == 10 and not result["trade"]
+    assert state["cash_available"] == 106300
+    for n in range(1, len(source["events"]) + 1):
+        part = source["events"][:n]
+        assert book(part)["ledger"] == book(part + part)["ledger"]
+    assert book(source["events"][:3])["ledger"]["cash_available"] == 110000 - 12 * 1010
+    assert book(source["events"][:8])["ledger"]["cash_available"] == 103940
+
+
+def test_statement_mismatch_then_correction_remains_quarantined(book):
+    source, want = case("world_book")
+    activity = source["events"] + source["unassigned"]
+    result = book(activity, domain="statement")
+    ledger = result["ledger"]
+    assert [r["delta"] for r in ledger["differences"]] == want["differences"]
+    assert [r["id"] for r in ledger["differences"]] == ["E1", "E2"]
+    assert ledger["by_owner"]["unassigned"][0] == want["unassigned_lots"]
+    assert ledger["outstanding"] == {"U0": want["unassigned_outstanding"]}
+    fixed = want["corrected"]
+    assert ledger["book"][:2] == [fixed["cash"], fixed["inventory"]]
+    assert ledger["book"][5:7] == [fixed["payable"], fixed["fees"]]
+    assert ledger["world"][-1] == fixed["net"]
+    assert not ledger["can_reserve"] and ledger["reconciled"] is False
+    assert ledger["audit_count"] == 15 and result["rows"][12] == result["rows"][13]
+    assert book(activity, domain="statement") == result
+    with pytest.raises(Failure, match="wrong_domain"):
+        book(activity)
+    with pytest.raises(Failure, match="unreconciled"):
+        book(activity + [["reserve", "O3", "buy", [["B", 1]], 1000, 0]], domain="statement")
+
+
+def test_fifo_opening_lots_and_cash_coverage(book):
+    events = [
+        ["reserve", "U", "buy", [["A", 2]], 101, 1],
+        ["fill", "F", "U", 2, 100, 2],
+        ["settle", "S", "F"],
+        ["reserve", "V", "sell", [["A", 2]], 120, 1],
+        ["fill", "G", "V", 2, 120, 2],
+        ["settle", "T", "G"],
+        ["mark", "M", 110],
+    ]
+    one = dict(opening=[["A", 1, 80]], capacity=3, cash=204)
+    result = book(events, **one)["ledger"]
+    assert result["world"] == [1, 36, 60, 10, 4, 66]
+    assert result["nav"] == 350
+    assert book(events[:1], **one)["ledger"]["cash_available"] == 0
+    with pytest.raises(Failure, match="insufficient_cash"):
+        book(events[:1], **{**one, "cash": 203})
+    with pytest.raises(Failure, match="insufficient_inventory"):
+        book(events[:4] + [["reserve", "V2", "sell", [["A", 2]], 120, 1]], **one)
+    with pytest.raises(Failure, match="insufficient_limit"):
+        book(events[:1], **{**one, "capacity": 2})
+
+
+def test_fix_only_last_unsettled_trade_and_no_silent_overfill(book):
+    prefix = [["reserve", "O", "buy", [["A", 3]], 1000, 10], ["fill", "F", "O", 3, 1000, 30]]
+    fix = ["correct", "J", "F", "desk", "ticket", 2, 990, 20]
+    control = book(prefix + [fix, ["mark", "M", 1000]], domain="statement")["ledger"]
+    assert control["world"] == [2, -2000, 0, 20, 20, 0]
+    assert control["outstanding"] == {"O": 1}
+    with pytest.raises(Failure, match="correction_requires_reconciliation"):
+        book(prefix + [["settle", "S", "F"], fix], domain="statement")
+    excess = [prefix[0], ["fill", "F", "O", 5, 1000, 50], ["mark", "M", 1000]]
+    with pytest.raises(Failure, match="unallocated"):
+        book(excess)
+    state = book(excess, domain="statement")["ledger"]
+    assert state["by_owner"]["A"][0] == 3 and state["by_owner"]["unassigned"][0] == 2
+    assert state["world"] == [5, -5050, 0, 0, 50, -50]
+    assert not state["can_reserve"]
+    assert not book(prefix)["ledger"]["reconciled"]
+
+
+def test_split_quantities_and_costs_do_not_change_the_statement(book):
+    data, _ = case("world_book")
+    before, after = data["events"][:2], data["events"][6:]
+    control = book()["ledger"]
+    for cuts in product((0, 1), repeat=5):
+        points = [0, *[i for i, cut in enumerate(cuts, 1) if cut], 6]
+        sizes = [b - a for a, b in zip(points, points[1:])]
+        notices = [["fill", f"F1_{i}", "O1", n, 1000, n * 10] for i, n in enumerate(sizes)]
+        settlements = [["settle", f"S1_{i}", row[1]] for i, row in enumerate(notices)]
+        result = book([*before, *notices, *notices, ["cancel", "C1", "O1", 6], *settlements, *after])[
+            "ledger"
+        ]
+        assert {**result, "audit_count": control["audit_count"]} == control
+
+
+def test_invalid_scope_retries_and_ambiguous_units(book):
+    data, _ = case("world_book")
+    for key, other in [
+        ("currency", "EUR"),
+        ("lot", 2),
+        ("schema", 3),
+        ("scale", 1),
+        ("rule", 0),
+        ("round", "half_up"),
+    ]:
+        with pytest.raises(Failure, match="incompatible_schema"):
+            book(scope={**data["scope"], key: other})
+    for event, reason in [
+        (["fill", "F1", "O1", 1, 1000, 10], "request_conflict"),
+        (["fill", "F3", "O1", 1, 1000, 11], "invalid_fill"),
+        (["cancel", "C", "O1", 5], "unreconciled"),
+        (["settle", "S", "missing"], "unknown_fill"),
+        (["transfer", "T", -110000], "insufficient_cash"),
+        (["reserve", "O2", "buy", [["unassigned", 1]], 100, 1], "invalid_reservation"),
+    ]:
+        with pytest.raises(Failure, match=reason):
+            book([*data["events"][:3], event])
+
+
+def test_unlinked_external_short_cannot_retire_a_reserved_sale(book):
+    start = dict(domain="statement", opening=[["A", 1, 1000]])
+    orphan = ["orphan", "U", "sell", 1, 1100, 5]
+    before = [["reserve", "O", "sell", [["A", 1]], 1100, 5], orphan, orphan]
+    pending = book(before, **start)["ledger"]
+    assert pending["outstanding"] == {"O": 1} and pending["valuation"] == "missing_mark"
+    assert pending["book"] == [100000, 0, 0, 1, 1095, 0, 5, 0]
+    result = book(before + [["mark", "V", 1050]], **start)["ledger"]
+    assert result["by_owner"]["unassigned"] == [-1, 1095, 0, 50, 5, 45]
+    assert result["world"][-1] == 95
+    assert not result["reconciled"]
+    with pytest.raises(Failure, match="wrong_domain"):
+        book([orphan])
+
+
+def test_atomic_offset_has_two_sides_and_only_external_remainder(book):
+    data, expected = case("world_book")
+    pair, want = data["opposite"], expected["offset"]
+    price = pair["price"]
+    a, b = pair["requests"]
+    n = pair["external_fill"]
+    init = dict(opening=[[owner, q, price] for owner, q in zip("AB", pair["inventory"])])
+    quote = ["offset", "N", ["A", a, "a1"], ["B", -b, "b1"], price, pair["fee"] // n]
+    inside = book([quote, ["mark", "M", price]], **init)["ledger"]
+    assert [inside["by_owner"][name][0] - pair["inventory"][k] for k, name in enumerate("AB")] == want[
+        "internal"
+    ]
+    assert [inside["by_owner"][name][1] for name in "AB"] == want["cash_transfer"]
+    assert inside["outstanding"] == {"N": want["outside_order"]}
+    traded = [quote, ["fill", "F", "N", n, price, pair["fee"]], ["mark", "M", price]]
+    result = book(traded + traded, **init)["ledger"]
+    assert result["world"][1] == want["net_cash"]
+    assert result["outstanding"] == {"N": want["remaining"]}
+    assert [result["by_owner"][name][0] for name in "AB"] == want["ending_lots"]
+    for idx in (2, 3):
+        denied = [*quote]
+        denied[idx] = [*quote[idx][:2], None]
+        with pytest.raises(Failure, match="missing_approval"):
+            book([denied], **init)
+    with pytest.raises(Failure, match="insufficient_cash"):
+        book([quote], cash=1, **init)
+    with pytest.raises(Failure, match="insufficient_inventory"):
+        book([["reserve", "V", "sell", [["B", 1]], 1100, 1], quote], **init)
+    with pytest.raises(Failure, match="wrong_domain"):
+        book([quote], domain="statement", **init)
