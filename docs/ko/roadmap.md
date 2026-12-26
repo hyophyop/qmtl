@@ -65,11 +65,11 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 ## M7
 
-**[제품 완결성 검토](https://github.com/hyophyop/qmtl/milestone/12)** · [#2139](https://github.com/hyophyop/qmtl/issues/2139) · [#2137](https://github.com/hyophyop/qmtl/issues/2137) · [#2140](https://github.com/hyophyop/qmtl/issues/2140) · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
+**[제품 완결성 검토](https://github.com/hyophyop/qmtl/milestone/12)** · [#2139](https://github.com/hyophyop/qmtl/issues/2139) · [#2137](https://github.com/hyophyop/qmtl/issues/2137) · [#2140](https://github.com/hyophyop/qmtl/issues/2140) · [#2141](https://github.com/hyophyop/qmtl/issues/2141) · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
 
 이전 검토에서 남은 [세션과 저장소 수명](architecture/architecture.md), [공유 계산 시점](architecture/time.md), [호가 순번과 만료](architecture/sdk.md)의 경계를 재현하고 수정한다.
 
-추적표에 남은 [학습·판단·사후 평가](contracts/forecast.md)를 연결한다. 점수와 방향, 주문 의도와 변경안을 검증하고 외부 명령을 만들지 않는다. 호가가 고정된 뒤 검증 기록을 잃어도 다른 요청 ID로 같은 판본을 바꿀 수 없는지 확인한다.
+추적표에 남은 [학습·판단·사후 평가](contracts/forecast.md)를 연결한다. 점수와 방향, 주문 의도와 변경안을 검증하고 외부 명령을 만들지 않는다. 다른 요청 ID로 이미 고정한 판본을 바꾸거나, 나누어 제출한 구간 사이에서 시각을 옮길 수 없는지 확인한다.
 
 [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 M1~M6의 결과를 같은 빌드로 다시 확인한다. 새 사용자는 설치부터 첫 결과와 장애 복구까지, 운영자는 같은 전략의 입력부터 판단·권한·성과 대사까지 따라갈 수 있어야 한다.
 

@@ -873,3 +873,34 @@ def test_source_repair_preserves_the_observed_edition_independently_of_request_i
     assert integrity["new_rows"] == 0 and integrity["orders"] == []
     assert integrity["unaffected"] == "complete"
     assert integrity["changed_when_healthy"] == "source_conflict"
+
+
+def test_disjoint_history_preserves_one_time_grid_in_any_submission_order():
+    data, want = case("forecast")
+    windows = data["windows"]
+    checks = want["window_checks"]
+
+    def coherent(names):
+        rows = sorted(q for key in names for q in windows[key])
+        assert all(q[1] <= q[2] <= q[3] <= windows["completed_ms"] for q in rows)
+        assert len({q[0] for q in rows}) == len(rows)
+        # Whole-history derivation, independent of incremental insertion.
+        grid = {row[1] - data["fit"]["horizon_ms"] * row[0] for row in rows}
+        ordered = all([r[i] for r in rows] == sorted(r[i] for r in rows) for i in [2, 3])
+        return len(grid) == 1 and ordered
+
+    assert windows["left"] == data["fit"]["quotes"][-2:]
+    assert windows["middle"] == [data[k]["quote"] for k in ("forecast", "grade")]
+    assert windows["tie"][-1][2:4] == windows["right"][0][2:4]
+    for key in windows.keys() - {"completed_ms"}:
+        assert coherent([key])
+    for steps in checks["admitted"]:
+        assert coherent(steps)
+    for steps in checks["conflicts"]:
+        assert coherent(steps[:-1]) and not coherent(steps)
+    assert (checks["state"], checks["stage"], checks["new_rows"]) == (
+        "source_conflict",
+        "research_time",
+        0,
+    )
+    assert checks["missing_neighbour"] == checks["inconsistent_edition"] == "recovery_required"
