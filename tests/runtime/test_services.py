@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from copy import deepcopy
 from dataclasses import replace
 import socket
@@ -9,6 +10,8 @@ import time
 
 import pytest
 
+from scripts.receipt_checks import counts
+from scripts.response_checks import DATA, WANT
 from qmtl_runtime.config import COMPONENTS, MODES, Settings
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.kernel import Kernel
@@ -38,22 +41,27 @@ def assert_output(result, fixture):
     assert result["complete"] and result["first_result"]
 
 
-def lose_response(channel, body):
-    conn = channel.address.connect(5)
-    try:
+def submit_interrupted(channel, body, *, short_request=False):
+    """Cut the request before dispatch or disconnect after sending it."""
+    wire = encode(body)
+    announced = len(wire) + (DATA["missing"] if short_request else 0)
+    with closing(channel.address.connect(5)) as conn:
         conn.request(
             "POST",
             "/v1",
-            body=encode(body),
+            body=wire,
             headers={
                 "Authorization": "Bearer " + channel.token,
                 "X-Qmtl-Project": channel.project,
                 "Content-Type": "application/json",
+                "Content-Length": str(announced),
             },
         )
-        # The client closes before reading the response.
-    finally:
-        conn.close()
+        if short_request:
+            conn.sock.shutdown(socket.SHUT_WR)
+            with conn.getresponse() as reply:
+                assert reply.status == 422
+                assert WANT["short_request"].items() <= decode(reply.read()).items()
 
 
 def submit(channel, dags, name, req=None):
@@ -139,9 +147,16 @@ def test_deployment(tmp_path, kernel_path, examples, mode):
             replace(channel, project="stranger").call({"op": "ready"})
         with pytest.raises(Failure, match="unauthorized"):
             channel.call({"op": "interrupt", "fault": {}})
+        # The very same publish must be accepted exactly once after a short request.
+        request = dict(op="submit", world="research", dag=dags["publish"], request_id="publish")
+        submit_interrupted(channel, request, short_request=True)
+        assert set(counts(deploy.data).values()) == {0}
+        with pytest.raises(Failure, match="not_found"):
+            channel.call({"op": "lookup", "request_id": "publish"})
         deploy.operate("events", {"op": "interrupt", "fault": {"delay": 12}})
         first = submit(channel, dags, "publish")
         assert first["receipt"]["accepted"]
+        assert set(counts(deploy.data).values()) == {1}
         assert first["receipt"]["plan"] == {"kind": "publish", "ir": 1, "tags": ["demo", "quote"]}
         assert first["progress"]["sample"] == sample["input"]["quotes"][:3]
         assert first["progress"]["published"] == first["progress"]["max_seen"] == 13
@@ -155,7 +170,7 @@ def test_deployment(tmp_path, kernel_path, examples, mode):
         assert submit(channel, retry, "publish")["receipt"] == first["receipt"]
         with pytest.raises(Failure, match="request_conflict"):
             submit(channel, dags, "analyze", "publish")
-        lose_response(
+        submit_interrupted(
             channel,
             {"op": "submit", "world": "research", "dag": dags["analyze"], "request_id": "analyze"},
         )
@@ -231,7 +246,7 @@ def test_startup_rollback(tmp_path, kernel_path):
     # A failed DAG Manager cannot own the preceding services indefinitely.
     (tmp_path / "dag").write_text("unrelated file")
     owner = Deployment(tmp_path, kernel_path, mode=MODES[0])
-    with pytest.raises(Failure, match="dag / startup_failed") as failed:
+    with pytest.raises(Failure, match="dag / startup_exited") as failed:
         with owner:
             pytest.fail("blocked path accepted")
     assert owner.owned == ()

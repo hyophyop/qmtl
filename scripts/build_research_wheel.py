@@ -50,7 +50,7 @@ def build(output: Path, *, client_only: bool = False) -> Path:
     distribution = package.replace("_", "-")
     info = f"{package}-{VERSION}.dist-info"
     tag = "py3-none-any" if client_only else wheel_tag()
-    client_files = {"__init__.py", "config.py", "transport.py", "tls.py"}
+    client_files = {"__init__.py", "config.py", "startup.py", "transport.py", "tls.py"}
     output.mkdir(parents=True, exist_ok=True)
     dest = output / f"{package}-{VERSION}-{tag}.whl"
     record = []

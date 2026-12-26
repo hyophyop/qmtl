@@ -53,7 +53,7 @@ def _request(owner: Deployment, body: dict) -> dict:
             owner.stop(service, crash=op == "crash")
         return {"owned": list(owner.owned)}
     if op == "lose_response":
-        fields(body, {"op", "request_id"})
+        fields(body, {"op"}, {"request_id", "fault"})
         return owner.operate("gateway", body)
     if op == "policy_check":
         fields(body, {"op", "rule", "sample"})

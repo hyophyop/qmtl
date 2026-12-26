@@ -1,0 +1,1555 @@
+{
+  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+  "evidence": {
+    "account_required_ns": {
+      "record": {
+        "max": 71102458,
+        "missed": 1357,
+        "n": 1408,
+        "p50": 14978291,
+        "p99": 49284792
+      },
+      "socket": {
+        "max": 67629958,
+        "missed": 1351,
+        "n": 1408,
+        "p50": 14908083,
+        "p99": 49182750
+      }
+    },
+    "campaigns": {
+      "incident": {
+        "cash": 99590,
+        "first_difference": 22,
+        "marked": 100790,
+        "outstanding_statement": {
+          "U0": 1
+        },
+        "position": 3
+      },
+      "normal": {
+        "cash": 99180,
+        "first_difference": null,
+        "marked": 100780,
+        "outstanding_statement": {
+          "U0": 1
+        },
+        "position": 4
+      }
+    },
+    "custody_and_service_recovery_ms": {
+      "custody": 3599.48,
+      "dag": 480.17,
+      "world": 464.34
+    },
+    "custody_transfer": {
+      "late": {
+        "cash": 99590,
+        "fees": 10,
+        "fills": 1,
+        "marked": 100390,
+        "net": -10,
+        "orders": 1,
+        "position": 2,
+        "reserved": 0
+      },
+      "recorded": {
+        "cash": 100000,
+        "fees": 0,
+        "fills": 0,
+        "marked": 100400,
+        "net": 0,
+        "orders": 1,
+        "position": 1,
+        "reserved": 1
+      },
+      "stopped": {
+        "cash": 100000,
+        "fees": 0,
+        "fills": 0,
+        "marked": 100400,
+        "net": 0,
+        "orders": 1,
+        "position": 1,
+        "reserved": 1
+      }
+    },
+    "dispatch": {
+      "intervals": {
+        "drain_ns": {
+          "base": {
+            "max": 241127708,
+            "n": 1024,
+            "p50": 127302667,
+            "p95": 151031709,
+            "p99": 173595250,
+            "p999": null
+          },
+          "candidate": {
+            "max": 180693708,
+            "n": 1024,
+            "p50": 113569708,
+            "p95": 137237750,
+            "p99": 154562792,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "event_ns": {
+          "base": {
+            "max": 56358000,
+            "n": 20224,
+            "p50": 6127834,
+            "p95": 8830167,
+            "p99": 11063250,
+            "p999": 15837917
+          },
+          "candidate": {
+            "max": 22715542,
+            "n": 20224,
+            "p50": 5421666,
+            "p95": 8034792,
+            "p99": 10145125,
+            "p999": 13675916
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 8
+          }
+        },
+        "verified_ns": {
+          "base": {
+            "max": 315295042,
+            "n": 1024,
+            "p50": 187150958,
+            "p95": 215856792,
+            "p99": 238359916,
+            "p999": null
+          },
+          "candidate": {
+            "max": 249441459,
+            "n": 1024,
+            "p50": 171614167,
+            "p95": 198396458,
+            "p99": 218596708,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        }
+      },
+      "load": [
+        5.181640625,
+        12.27197265625
+      ],
+      "required": {
+        "base": {
+          "record": {
+            "after_fraction": null,
+            "after_next": 0,
+            "denominator": 1408,
+            "max": 84294833,
+            "miss_fraction": 1.0,
+            "missed": 1408,
+            "n": 1408,
+            "p50": 17089875,
+            "p95": 53152250,
+            "p99": 60115959,
+            "p999": null,
+            "pending": 0,
+            "unissued": 0,
+            "with_next": 0
+          },
+          "socket": {
+            "after_fraction": null,
+            "after_next": 0,
+            "denominator": 1408,
+            "max": 100603250,
+            "miss_fraction": 1.0,
+            "missed": 1408,
+            "n": 1408,
+            "p50": 17056375,
+            "p95": 52816834,
+            "p99": 60244542,
+            "p999": null,
+            "pending": 0,
+            "unissued": 0,
+            "with_next": 0
+          }
+        },
+        "candidate": {
+          "record": {
+            "after_fraction": null,
+            "after_next": 0,
+            "denominator": 1408,
+            "max": 66348375,
+            "miss_fraction": 0.9786931818181818,
+            "missed": 1378,
+            "n": 1408,
+            "p50": 15968416,
+            "p95": 44996958,
+            "p99": 49404166,
+            "p999": null,
+            "pending": 0,
+            "unissued": 0,
+            "with_next": 0
+          },
+          "socket": {
+            "after_fraction": null,
+            "after_next": 0,
+            "denominator": 1408,
+            "max": 69977375,
+            "miss_fraction": 0.9801136363636364,
+            "missed": 1380,
+            "n": 1408,
+            "p50": 15810250,
+            "p95": 44906000,
+            "p99": 51195333,
+            "p999": null,
+            "pending": 0,
+            "unissued": 0,
+            "with_next": 0
+          }
+        }
+      },
+      "sessions": 8
+    },
+    "eligible_live": false,
+    "external_orders": 0,
+    "followup": {
+      "intervals": {
+        "call_ns": {
+          "base": {
+            "max": 16701834,
+            "n": 1152,
+            "p50": 3914166,
+            "p95": 4908708,
+            "p99": 6252625,
+            "p999": null
+          },
+          "candidate": {
+            "max": 79073917,
+            "n": 1152,
+            "p50": 2887333,
+            "p95": 3768167,
+            "p99": 5429583,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "drain_ns": {
+          "base": {
+            "max": 52579416,
+            "n": 128,
+            "p50": 35464167,
+            "p95": 40219542,
+            "p99": 49724500,
+            "p999": null
+          },
+          "candidate": {
+            "max": 209404542,
+            "n": 128,
+            "p50": 26092458,
+            "p95": 31387208,
+            "p99": 72677000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "lookup": {
+          "base": {
+            "max": 9613500,
+            "n": 384,
+            "p50": 3961208,
+            "p95": 4898041,
+            "p99": 6896459,
+            "p999": null
+          },
+          "candidate": {
+            "max": 79073917,
+            "n": 384,
+            "p50": 2920833,
+            "p95": 3832666,
+            "p99": 6477000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "resume": {
+          "base": {
+            "max": 16701834,
+            "n": 384,
+            "p50": 3883875,
+            "p95": 4906500,
+            "p99": 7032875,
+            "p999": null
+          },
+          "candidate": {
+            "max": 42243041,
+            "n": 384,
+            "p50": 2806333,
+            "p95": 3763000,
+            "p99": 5560000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "trace": {
+          "base": {
+            "max": 6584916,
+            "n": 384,
+            "p50": 3911917,
+            "p95": 4935625,
+            "p99": 5640125,
+            "p999": null
+          },
+          "candidate": {
+            "max": 5451042,
+            "n": 384,
+            "p50": 2910708,
+            "p95": 3715584,
+            "p99": 4649458,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 8
+          }
+        }
+      },
+      "load": [
+        14.50927734375,
+        16.95458984375
+      ],
+      "sessions": 8
+    },
+    "guest_reconnect_ms": {
+      "qmtl": 235.92,
+      "qmtl-rs": 206.28
+    },
+    "guided_deadline": "unspecified",
+    "installations": {
+      "qmtl": {
+        "first_diagnosis_ms": 3592.84,
+        "first_mean_ms": 3591.64,
+        "installed_ms": 254.92
+      },
+      "qmtl-rs": {
+        "first_diagnosis_ms": 17272.31,
+        "first_mean_ms": 17270.95,
+        "installed_ms": 13157.82
+      }
+    },
+    "interruption": {
+      "held": 11,
+      "interruptions": 3,
+      "resends": 0
+    },
+    "kernel": {
+      "first": {
+        "commands": 4570,
+        "inputs": 27743,
+        "internal": {
+          "failed": 17,
+          "passed": 14,
+          "unassessed": 5
+        },
+        "queue": {
+          "above_limit": 2504,
+          "peak": 473,
+          "recovery_checked": 6,
+          "recovery_passed": 6
+        },
+        "runs": 36
+      },
+      "operation": {
+        "commands": 8,
+        "inputs": 1608,
+        "internal": {
+          "failed": 2,
+          "passed": 2,
+          "unassessed": 4
+        },
+        "queue": {
+          "above_limit": 1,
+          "peak": 2,
+          "recovery_checked": 0,
+          "recovery_passed": 0
+        },
+        "runs": 8
+      },
+      "reverse": {
+        "commands": 59,
+        "inputs": 8083,
+        "internal": {
+          "failed": 6,
+          "passed": 10,
+          "unassessed": 1
+        },
+        "queue": {
+          "above_limit": 67,
+          "peak": 1,
+          "recovery_checked": 0,
+          "recovery_passed": 0
+        },
+        "runs": 17
+      }
+    },
+    "paired": {
+      "base": {
+        "recording": {
+          "drain_ns": {
+            "max": 214210708,
+            "n": 128,
+            "p50": 133474625,
+            "p95": 162764750,
+            "p99": 190719125,
+            "p999": null
+          },
+          "event_ns": {
+            "max": 38044833,
+            "n": 2528,
+            "p50": 6329792,
+            "p95": 9794083,
+            "p99": 12076041,
+            "p999": null
+          },
+          "pipe": {
+            "calls": 158,
+            "events": 79,
+            "received": 352334,
+            "sent": 245693,
+            "total": 598027
+          },
+          "verified_ns": {
+            "max": 305699292,
+            "n": 128,
+            "p50": 196408209,
+            "p95": 226633917,
+            "p99": 282705250,
+            "p999": null
+          }
+        },
+        "study": {
+          "admissions": {
+            "connections": 36,
+            "overflow_connections": 36,
+            "received": 9610,
+            "requests": 36,
+            "sent": 14290,
+            "total": 23900
+          },
+          "body": {
+            "http": {
+              "connections": 9,
+              "overflow_connections": 9,
+              "received": 8230,
+              "requests": 9,
+              "sent": 10488,
+              "total": 18718
+            },
+            "received": 6913,
+            "requests": 9,
+            "sent": 7569,
+            "total": 14482
+          },
+          "call_ns": {
+            "max": 7104041,
+            "n": 144,
+            "p50": 3792916,
+            "p95": 4858917,
+            "p99": 6044000,
+            "p999": null
+          },
+          "drain_ns": {
+            "max": 39167667,
+            "n": 16,
+            "p50": 34458500,
+            "p95": 39167667,
+            "p99": 39167667,
+            "p999": null
+          }
+        }
+      },
+      "candidate": {
+        "recording": {
+          "drain_ns": {
+            "max": 308349584,
+            "n": 128,
+            "p50": 118716584,
+            "p95": 151776583,
+            "p99": 191961167,
+            "p999": null
+          },
+          "event_ns": {
+            "max": 77482500,
+            "n": 2528,
+            "p50": 5686000,
+            "p95": 9029500,
+            "p99": 11077625,
+            "p999": null
+          },
+          "pipe": {
+            "calls": 79,
+            "events": 79,
+            "received": 23162,
+            "sent": 14165,
+            "total": 37327
+          },
+          "verified_ns": {
+            "max": 380357375,
+            "n": 128,
+            "p50": 179545459,
+            "p95": 222907458,
+            "p99": 278729834,
+            "p999": null
+          }
+        },
+        "study": {
+          "admissions": {
+            "connections": 2,
+            "overflow_connections": 36,
+            "received": 8278,
+            "requests": 36,
+            "sent": 14290,
+            "total": 22568
+          },
+          "body": {
+            "http": {
+              "connections": 1,
+              "overflow_connections": 9,
+              "received": 3522,
+              "requests": 9,
+              "sent": 5151,
+              "total": 8673
+            },
+            "received": 2541,
+            "requests": 9,
+            "sent": 2235,
+            "total": 4776
+          },
+          "call_ns": {
+            "max": 5084000,
+            "n": 144,
+            "p50": 2826000,
+            "p95": 3816667,
+            "p99": 4466875,
+            "p999": null
+          },
+          "drain_ns": {
+            "max": 28817708,
+            "n": 16,
+            "p50": 25876458,
+            "p95": 28817708,
+            "p99": 28817708,
+            "p999": null
+          }
+        }
+      }
+    },
+    "permissions": {
+      "qmtl-rs/distributed": {
+        "denied": 5,
+        "external_orders": 0,
+        "extra_commands": 0,
+        "extra_receipts": 0,
+        "extra_runs": 0,
+        "first_write_failures": 5,
+        "later_damage": 6,
+        "older_approval": false,
+        "recording": {
+          "current_revision": 3,
+          "domain": "recording",
+          "grant_revision": 1,
+          "orders": [],
+          "state": "recovery_required",
+          "trade": false
+        },
+        "states": [
+          [
+            true,
+            1
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            true,
+            3
+          ],
+          [
+            true,
+            3
+          ]
+        ]
+      },
+      "qmtl-rs/pseudo-distributed": {
+        "denied": 5,
+        "external_orders": 0,
+        "extra_commands": 0,
+        "extra_receipts": 0,
+        "extra_runs": 0,
+        "first_write_failures": 5,
+        "later_damage": 6,
+        "older_approval": false,
+        "recording": {
+          "current_revision": 3,
+          "domain": "recording",
+          "grant_revision": 1,
+          "orders": [],
+          "state": "recovery_required",
+          "trade": false
+        },
+        "states": [
+          [
+            true,
+            1
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            true,
+            3
+          ],
+          [
+            true,
+            3
+          ]
+        ]
+      },
+      "qmtl/distributed": {
+        "denied": 5,
+        "external_orders": 0,
+        "extra_commands": 0,
+        "extra_receipts": 0,
+        "extra_runs": 0,
+        "first_write_failures": 5,
+        "later_damage": 6,
+        "older_approval": false,
+        "recording": {
+          "current_revision": 3,
+          "domain": "recording",
+          "grant_revision": 1,
+          "orders": [],
+          "state": "recovery_required",
+          "trade": false
+        },
+        "states": [
+          [
+            true,
+            1
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            true,
+            3
+          ],
+          [
+            true,
+            3
+          ]
+        ]
+      },
+      "qmtl/pseudo-distributed": {
+        "denied": 5,
+        "external_orders": 0,
+        "extra_commands": 0,
+        "extra_receipts": 0,
+        "extra_runs": 0,
+        "first_write_failures": 5,
+        "later_damage": 6,
+        "older_approval": false,
+        "recording": {
+          "current_revision": 3,
+          "domain": "recording",
+          "grant_revision": 1,
+          "orders": [],
+          "state": "recovery_required",
+          "trade": false
+        },
+        "states": [
+          [
+            true,
+            1
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            false,
+            2
+          ],
+          [
+            true,
+            3
+          ],
+          [
+            true,
+            3
+          ]
+        ]
+      }
+    },
+    "physical_host_loss": false,
+    "placements": {
+      "first": {
+        "hold": 12,
+        "keep": 24,
+        "late": 0,
+        "positive": 0,
+        "prepare": 0
+      },
+      "reverse": {
+        "hold": 0,
+        "keep": 36,
+        "late": 0,
+        "positive": 0,
+        "prepare": 0
+      }
+    },
+    "receipts": {
+      "qmtl-rs/distributed": {
+        "additional_effects": 0,
+        "extra_runs": 0,
+        "first_three": [
+          [
+            1,
+            1,
+            null
+          ],
+          [
+            2,
+            2,
+            null
+          ],
+          [
+            3,
+            3,
+            6
+          ]
+        ],
+        "first_write_failures": 7,
+        "later_damage": 3
+      },
+      "qmtl-rs/pseudo-distributed": {
+        "additional_effects": 0,
+        "extra_runs": 0,
+        "first_three": [
+          [
+            1,
+            1,
+            null
+          ],
+          [
+            2,
+            2,
+            null
+          ],
+          [
+            3,
+            3,
+            6
+          ]
+        ],
+        "first_write_failures": 7,
+        "later_damage": 3
+      },
+      "qmtl/distributed": {
+        "additional_effects": 0,
+        "extra_runs": 0,
+        "first_three": [
+          [
+            1,
+            1,
+            null
+          ],
+          [
+            2,
+            2,
+            null
+          ],
+          [
+            3,
+            3,
+            6
+          ]
+        ],
+        "first_write_failures": 7,
+        "later_damage": 3
+      },
+      "qmtl/pseudo-distributed": {
+        "additional_effects": 0,
+        "extra_runs": 0,
+        "first_three": [
+          [
+            1,
+            1,
+            null
+          ],
+          [
+            2,
+            2,
+            null
+          ],
+          [
+            3,
+            3,
+            6
+          ]
+        ],
+        "first_write_failures": 7,
+        "later_damage": 3
+      }
+    },
+    "required_latency": "unqualified",
+    "responses": {
+      "qmtl-rs/distributed": {
+        "applied": 20,
+        "extra": {
+          "applications": 0,
+          "commands": 0,
+          "receipts": 0,
+          "retries": 0
+        },
+        "operations": {
+          "lookup": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "ready": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "resume": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "submit": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "trace": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          }
+        },
+        "same_run": true
+      },
+      "qmtl-rs/pseudo-distributed": {
+        "applied": 20,
+        "extra": {
+          "applications": 0,
+          "commands": 0,
+          "receipts": 0,
+          "retries": 0
+        },
+        "operations": {
+          "lookup": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "ready": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "resume": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "submit": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "trace": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          }
+        },
+        "same_run": true
+      },
+      "qmtl/distributed": {
+        "applied": 20,
+        "extra": {
+          "applications": 0,
+          "commands": 0,
+          "receipts": 0,
+          "retries": 0
+        },
+        "operations": {
+          "lookup": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "ready": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "resume": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "submit": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "trace": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          }
+        },
+        "same_run": true
+      },
+      "qmtl/pseudo-distributed": {
+        "applied": 20,
+        "extra": {
+          "applications": 0,
+          "commands": 0,
+          "receipts": 0,
+          "retries": 0
+        },
+        "operations": {
+          "lookup": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "ready": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          },
+          "resume": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "submit": {
+            "attempts": 1,
+            "error": "outcome_unknown",
+            "stage": "gateway"
+          },
+          "trace": {
+            "attempts": 1,
+            "error": "connection_failed",
+            "stage": "transport"
+          }
+        },
+        "same_run": true
+      }
+    },
+    "rollout": "research_and_recording",
+    "series": {
+      "qmtl-rs/distributed": 20,
+      "qmtl-rs/pseudo-distributed": 20,
+      "qmtl/distributed": 20,
+      "qmtl/pseudo-distributed": 20
+    },
+    "source_faults": {
+      "qmtl-rs/distributed": 3,
+      "qmtl-rs/pseudo-distributed": 3,
+      "qmtl/distributed": 3,
+      "qmtl/pseudo-distributed": 3
+    },
+    "source_windows": {
+      "qmtl-rs/distributed": {
+        "error_after_refusal": [
+          1,
+          9
+        ],
+        "joined": 3,
+        "refused": 6,
+        "score_after_refusal": [
+          2,
+          3
+        ]
+      },
+      "qmtl-rs/pseudo-distributed": {
+        "error_after_refusal": [
+          1,
+          9
+        ],
+        "joined": 3,
+        "refused": 6,
+        "score_after_refusal": [
+          2,
+          3
+        ]
+      },
+      "qmtl/distributed": {
+        "error_after_refusal": [
+          1,
+          9
+        ],
+        "joined": 3,
+        "refused": 6,
+        "score_after_refusal": [
+          2,
+          3
+        ]
+      },
+      "qmtl/pseudo-distributed": {
+        "error_after_refusal": [
+          1,
+          9
+        ],
+        "joined": 3,
+        "refused": 6,
+        "score_after_refusal": [
+          2,
+          3
+        ]
+      }
+    },
+    "startup": {
+      "qmtl-rs/distributed": {
+        "fresh": {
+          "error": "startup_exited",
+          "receipts": [
+            0,
+            0
+          ],
+          "service": "questdb"
+        },
+        "retained": {
+          "error": "startup_exited",
+          "receipts": [
+            72,
+            72
+          ],
+          "service": "questdb"
+        }
+      },
+      "qmtl-rs/pseudo-distributed": {
+        "fresh": {
+          "error": "startup_exited",
+          "receipts": [
+            0,
+            0
+          ],
+          "service": "questdb"
+        },
+        "retained": {
+          "error": "startup_exited",
+          "receipts": [
+            65,
+            65
+          ],
+          "service": "questdb"
+        }
+      },
+      "qmtl/distributed": {
+        "fresh": {
+          "error": "startup_exited",
+          "receipts": [
+            0,
+            0
+          ],
+          "service": "questdb"
+        },
+        "retained": {
+          "error": "startup_exited",
+          "receipts": [
+            72,
+            72
+          ],
+          "service": "questdb"
+        }
+      },
+      "qmtl/pseudo-distributed": {
+        "fresh": {
+          "error": "startup_exited",
+          "receipts": [
+            0,
+            0
+          ],
+          "service": "questdb"
+        },
+        "retained": {
+          "error": "startup_exited",
+          "receipts": [
+            65,
+            65
+          ],
+          "service": "questdb"
+        }
+      }
+    },
+    "tail": {
+      "intervals": {
+        "call_ns": {
+          "base": {
+            "max": 22420958,
+            "n": 4608,
+            "p50": 2988333,
+            "p95": 3983875,
+            "p99": 5393333,
+            "p999": null
+          },
+          "candidate": {
+            "max": 10599375,
+            "n": 4608,
+            "p50": 2226709,
+            "p95": 2976542,
+            "p99": 3778333,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 29
+          }
+        },
+        "drain_ns": {
+          "base": {
+            "max": 75481084,
+            "n": 512,
+            "p50": 27182875,
+            "p95": 35292291,
+            "p99": 48355333,
+            "p999": null
+          },
+          "candidate": {
+            "max": 41953458,
+            "n": 512,
+            "p50": 20191750,
+            "p95": 26110584,
+            "p99": 33445209,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 31
+          }
+        },
+        "lookup": {
+          "base": {
+            "max": 20057542,
+            "n": 1536,
+            "p50": 3074125,
+            "p95": 4086708,
+            "p99": 6540750,
+            "p999": null
+          },
+          "candidate": {
+            "max": 9657292,
+            "n": 1536,
+            "p50": 2277500,
+            "p95": 3031333,
+            "p99": 3830000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 26
+          }
+        },
+        "resume": {
+          "base": {
+            "max": 22420958,
+            "n": 1536,
+            "p50": 2942042,
+            "p95": 3912917,
+            "p99": 5463667,
+            "p999": null
+          },
+          "candidate": {
+            "max": 10599375,
+            "n": 1536,
+            "p50": 2181042,
+            "p95": 2896291,
+            "p99": 3650584,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 29
+          }
+        },
+        "trace": {
+          "base": {
+            "max": 14699416,
+            "n": 1536,
+            "p50": 2960834,
+            "p95": 3938125,
+            "p99": 5144917,
+            "p999": null
+          },
+          "candidate": {
+            "max": 9090291,
+            "n": 1536,
+            "p50": 2229291,
+            "p95": 3033750,
+            "p99": 3868041,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 26
+          }
+        }
+      },
+      "load": [
+        6.52197265625,
+        9.12841796875
+      ],
+      "sessions": 32
+    },
+    "withheld": {
+      "host": [
+        "unmatched_scope",
+        "unverified_host"
+      ],
+      "limit": [
+        "unmatched_scope"
+      ]
+    },
+    "withheld_writes": {
+      "lineage": {
+        "qmtl-rs/distributed": 12,
+        "qmtl-rs/pseudo-distributed": 12,
+        "qmtl/distributed": 12,
+        "qmtl/pseudo-distributed": 12
+      },
+      "parents": {
+        "qmtl-rs/distributed": 21,
+        "qmtl-rs/pseudo-distributed": 21,
+        "qmtl/distributed": 21,
+        "qmtl/pseudo-distributed": 21
+      },
+      "recording": 4,
+      "studies": {
+        "qmtl-rs/distributed": 6,
+        "qmtl-rs/pseudo-distributed": 6,
+        "qmtl/distributed": 6,
+        "qmtl/pseudo-distributed": 6
+      }
+    }
+  },
+  "reports": {
+    "campaign/observed.json": "f62e99bcde7797cfa8e665582d2241df4fe0e96c332927d72854caafc4f4f430",
+    "cost/dispatch.json.gz": "a4582b3481dd54b04c6a6918ed1daab79f50304aef483efc718122c02b7733b7",
+    "cost/observed.json": "73e10c356ca4bfaec5100356a7684f9308016930627962f38147d8c791559b55",
+    "cost/repeat.json.gz": "d7534d9df11ae5659c39e37d4c6a7e80ac5ea2ca034d85e6d9836983268f89eb",
+    "cost/tail.json.gz": "3b10b04de33026c11f4f04b2c5f6cb3455bd252c31c0ae43d3879745afa7d521",
+    "guest.json": "b3370479bee9ee58dc4f0de63c45d39f38b7f840d5498c7fadd4407271ad7799",
+    "load/observed.json": "409af841cead9a67758dfe958890961021086206d92cd94d0e594dca1f52e5c8",
+    "observed.json": "3667a244e5827d96005429d3a8f109a82160f17158c658f89b390f0f98e3aaaa",
+    "upgrade/M4.json": "eb2a142a3067c72584b7890aad3c95b9db5fba3818192a5d14e72101454f0636",
+    "upgrade/M5.json": "8c4b6e9f25155cd64371cd880e38b80ac1118c5835895cc177944de2777cac08",
+    "upgrade/M6.json": "6f2c375c197cbd50b969b92d67103c6a8a8327b4efd229e8f72dca71140fafa5",
+    "upgrade/V5.json": "2b813194bd8072e954e498222f2631617b1062f75266e7ab764c9cd699cf53a1",
+    "upgrade/V6.json": "53465e37dc72ca9ac6119af5fb32fb28a65051656f30d2bec40f0d16dc714c93"
+  },
+  "revision": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
+  "sources": {
+    "app/BookWire.hs": "3db3e16c422b40b0c99e0688248864286de53e04366353ca1b1c6a18b068b614",
+    "app/CampaignWire.hs": "8d32d2b6ff4e2a91359ea43bf84b018c1e9c34f9bcad3cd2d13e6613e8cc723d",
+    "app/DispatchWire.hs": "7d30a9a83e091e2bddfe4118ca398284772e44a17f5c92a2052aa7df8b3393b4",
+    "app/ForecastWire.hs": "091755a9496218c79c90e9d008b0bbb506cb0b497fa75eb4a14ee2d8663a8d79",
+    "app/Kernel.hs": "217a40f0430170a4239e1eaec81db17aa7ca2d923b51509243b9c15de3748c03",
+    "app/PlacementWire.hs": "39d58875e2567a88507303b384795c41c5ef240acd5fac71ae862958deb32376",
+    "app/PolicyWire.hs": "e65e7664f56941f70a92ee00d0287260693600e6c655281eb334d2190e8de8f8",
+    "app/Probe.hs": "54b55a9bdff8e5b79345ff5750d5b27be22ac14119fbe4c54fe820ccb0fee493",
+    "app/Probe/Budget.hs": "e3457d5b1386f729852c492eff050206e4452f591811d26627b174fb0ee7ba4b",
+    "app/Probe/BudgetOwner.hs": "3721a3336a2266e1a808bdb4488f823dfef3667498325f5b9490fcd6cef852ff",
+    "app/Probe/Channel.hs": "3abce3ada525deda1d0d0cf85f68fa87753d0123a5e9bff239871c59c3c0d718",
+    "app/Probe/Execution.hs": "44108dba19bcce0d3b426754df9b40719c55d56b954ae45afa0c5e946088d99f",
+    "app/Protocol.hs": "9a8b40b87435fdce2a58199009d1ea823dc5b55080c3e17a4b85444cad6a40b2",
+    "app/RebalanceWire.hs": "3d7271f0c8143af0d78c2240c4a8a2866a149d5a7d591adea4af66f321f0a485",
+    "app/ReplayWire.hs": "5265f22885d67461343df0e91a5c23a328875fef474bafcdc1b0b249982fe1b5",
+    "app/StrategyWire.hs": "bd5437551c617513209b21863b1a1822203d2da1bc98fff26cb2a236a4fc9b86",
+    "app/SubscriptionWire.hs": "2f4e0d311bb74db9f7c869157aaa2ef44af0be78734d97e6366b815452b5c2f1",
+    "cabal.project": "ccc43ceb7bc0fa0a8e78493f5a73bec862cab92281d78fbd6c13e32bb76aa32c",
+    "cabal.project.freeze": "478f170fb25bcc93ffcc8bf0ca1155c097f49fbf2580db3ab6238ab788e1b869",
+    "contracts/README.md": "075d3c48150a5217dd48acc3ab71a846f6c37b52ec6afe2c79364d2cfffd25f1",
+    "contracts/architecture.toml": "d7683d6f5c8c7dfcb701d31d695cf794d2a0cad029d51379f2f9885b1e14843c",
+    "contracts/d3-impact.json": "615b8db6092b3118fc819ba13a8729de8e59265fcfa970a564425ad06275f7d3",
+    "contracts/fixtures/account_actions.json": "a81fe2f38a93bb493f0002455276c7cdfc7e941b098d7b505a5f6dd2ab837c54",
+    "contracts/fixtures/authority.json": "b42c632bdaa7c3c0fd9a59c9676501bd2676272c550b1fd945f99129054d37e1",
+    "contracts/fixtures/bar_selection.json": "d506a6b1d48e3d46753aaa272b68bd6d49c751d1670dfa1b7c9e96e102e5b281",
+    "contracts/fixtures/campaign.json": "c1b8d1ec7775e130188785ec95a5e9abf65af89d7179aca99da80bfed6d4a4b9",
+    "contracts/fixtures/confirmation_failures.json": "00f1c8607765ee67ba6eefae57ed567b48679ec2026f07aff3cdcb54283069ca",
+    "contracts/fixtures/contribution.json": "fdc861b8ba27eb268d18b22cdc76905c77f8c60d9a34996afb307ec357835c3b",
+    "contracts/fixtures/d3_boundaries.json": "1f7102acecd0f8bf49d01f4889e27644d71ef6a78cb1c97869daf5a0b1022550",
+    "contracts/fixtures/data_dag.json": "0e8084294c02697f74a977e1d53525fad8d6589236e5f928f99daf53aec31bff",
+    "contracts/fixtures/delegation.json": "b5cffe04eb68c0d5e648422ce6bc014d24fa3fd20a8d7565f40564c6c9ca2eda",
+    "contracts/fixtures/dispatch_recovery.json": "9c50a83e1ee67a9862df7e14cf94f79a06b14d5777b737a6382e2f58666c5218",
+    "contracts/fixtures/first_run.json": "ade0b6e6dd74f3d4b6c5444d48b868608fb239b482d6521ea1a0d786e044e259",
+    "contracts/fixtures/forecast.json": "a29348dad13e29cfbf428736f4d59a65a894a0037983783132f93c7bfaa1e6c4",
+    "contracts/fixtures/frozen_quote.json": "175b2dfdef33d1f5e1212682665afd9f7edcd8e49b6a652764a912100c182ecb",
+    "contracts/fixtures/joint_order.json": "5f8d82bf768076f8b9d3dc3dd3b3fd113215d6cdc62769de9cd7641e59255f75",
+    "contracts/fixtures/kernel_exchange.json": "186b91fdc011d9c6e63f3a1218f5d3ab3525148ec1559e304e74119ba1f25950",
+    "contracts/fixtures/latency_path.json": "1e5c099b455470f147da01f965244e3f814c50fd60a3176d3f468d94145e79c7",
+    "contracts/fixtures/market_channels.json": "7aa84674514abbfca7cc286658e2ba0e3d5828f4cb354d2438f52dcd0ea30719",
+    "contracts/fixtures/placement.json": "3defbb5d582c535a877505a0225cf161a6b89bed385b2841633161396fc6a4d8",
+    "contracts/fixtures/read_permission.json": "5681c31f695eb70e697da4cff086f086ecb388deb762ab90fb847976d9eb442e",
+    "contracts/fixtures/rebalancing.json": "1a647e962c811342160524932041c3438807892ce8088a362d065a83af6abf9e",
+    "contracts/fixtures/receipt_confirmation.json": "b99188882a9838e8e0ea03c3aaa541330c7aebd0badbee124908f419cfe84fb8",
+    "contracts/fixtures/recording_continuation.json": "5c989b8ca9a008b4cfc36baae118c6d3721eb6d41bcdf0b55fea758a0bcc7be3",
+    "contracts/fixtures/recording_service.json": "eb4549ddb1c93f759aa8e815abf668f9d8f178639cd79d1ecaac16dd7bfa2e3f",
+    "contracts/fixtures/response_completion.json": "bc946142103ce0e0d3de9d56bc1094da057455630fdd5abe61c825796d857b50",
+    "contracts/fixtures/shared_account.json": "2be9d76bcb3e4d1f2682e1793fd3479740cae321a9fa986d6a1e128267a382da",
+    "contracts/fixtures/startup.json": "9160da399b2cffec4f1ab881a7c4ae4ac469893edd50b31bdcc4b6f4bbc5e768",
+    "contracts/fixtures/storage_handoff.json": "2b6ab496120e182094e2ac28daaa9b8cd8007149af734c07ebc495e16867a23c",
+    "contracts/fixtures/strategy.json": "ad70c1a63902e80c7e33efe3d4e3f3383a5d8bee6863cf3a6bf6c879468c17dd",
+    "contracts/fixtures/strategy_load.json": "0a2bdd59343ecd144901c5fb30371cdfec8360902d5f58dabebb01a5ab2eb355",
+    "contracts/fixtures/study_append.json": "516e1a91bcc45ed0051761bf1eb46efd2677bb5ad2934e8a4be9afe5827e475e",
+    "contracts/fixtures/study_lineage.json": "f77112790b77b22789786039a2724911dc822fb01fbf008eac8f34c503412e18",
+    "contracts/fixtures/subscription.json": "8f2d7317619ab1dab48e8d40545e9b3dd475beb9ee38f5ce151cf9fdfb98ee16",
+    "contracts/fixtures/tag_query.json": "2f4e4b0ee62a758bfe2c82902d770eabcb835e2aadf1932b4cf2dd066d27a9f0",
+    "contracts/fixtures/world_book.json": "0c01eb396c9d6d5d7f4782ac4e1815462a6f74a3f15f81afabdd0a8b90c68991",
+    "core/Qmtl/Bar.hs": "70605e384cb692839da5335fe8ea67588020e3d2287f7c4ea732730e09f716e8",
+    "core/Qmtl/Bar/Eligibility.hs": "259eeaf54b19c0ebb05f4c4faa5fb74c7bcd0537718f79c67aed07c1b540100c",
+    "core/Qmtl/Control/Assessment.hs": "d9051484a6b6e29af43d83d1760c0b9177c30dec764c649c68f503cd72df042a",
+    "core/Qmtl/Control/Campaign.hs": "0160139e39fb8d4e6a56cea8902ab404b242028d5cc0d34296e9ed757a820034",
+    "core/Qmtl/Control/Review.hs": "44a1d9ea243dccf7f48c49102276dab51c6f7b17eeab33e5c97476a2204d15b8",
+    "core/Qmtl/Discovery.hs": "31b45df8138a17b6c1291224c51df8c6a0a6b3f59df65f43b87397bb159fe0d8",
+    "core/Qmtl/Execution/Account.hs": "29e5b8bd1e558f91bff8550e7ef46d95ee182d2ba4d43e9a46f90fbcc21b77f5",
+    "core/Qmtl/Execution/Arithmetic.hs": "5687ae67f80806fc20c40898f3a2fd1cdf6fe72d2d3300e699a122b11f40883e",
+    "core/Qmtl/Execution/Authority.hs": "9f5ad2f2748a77f24322d2df77c9bf18285d6c9432db734b33d6d04522231af7",
+    "core/Qmtl/Execution/Context.hs": "aacb6f08f83830e4deec6d3ba44114c34aed7887fec56ae0fde0a99e0d13d957",
+    "core/Qmtl/Execution/Dispatch.hs": "de579144419b8920efabe5fdee567ad61c0aa7aa49214ddd335d4bbe80cd1340",
+    "core/Qmtl/Execution/Joint.hs": "ec1b66faa8356a26a8a8cd389d832c1a5faae7fe8153bdc055cb2b918cd842b8",
+    "core/Qmtl/Execution/Planner.hs": "c49cf3e7bf023947f94a127bcc791cf64b00c35c4b96c87dc81fe207abf6c676",
+    "core/Qmtl/Execution/Venue.hs": "652dda0b617bf4ac2b1ae020bb6f31862f3a8d95108f5d20cd64443f78dc68a7",
+    "core/Qmtl/Forecast/Decision.hs": "c769dcdca6f3e42d428b54cb4286acad68b3188967c9a06df2a1cc3aa9cc28f3",
+    "core/Qmtl/Forecast/Training.hs": "eb19cb48768566a0aa54aff3ad728296b145ff1424c02a553ef2a2e2c036446b",
+    "core/Qmtl/Observation.hs": "eaf077b4afd5002fa677c3f142097d565587f194a6996a0511ea7d75bb1c6c80",
+    "core/Qmtl/Placement/Buffer.hs": "9aed012491c9c2214d09e07d622006209e73ada7f9da089201e7375311f8b90a",
+    "core/Qmtl/Placement/Choice.hs": "430174575a8214f02fee9348ffd9d92b8c0657311bc9cd6ef70fb74353b9a69d",
+    "core/Qmtl/Placement/Feature.hs": "b6d04733fe425fcf04271d959e02f5768a8a8bbd4c2d0a6b21047e85fcd4f662",
+    "core/Qmtl/Placement/Identity.hs": "fb8181a350a5d3e5fde30f21571fabe248876eba87efd15a90512036d380b03f",
+    "core/Qmtl/Placement/Pair.hs": "fc8219c7d9c1b432782bbbf6f71c2e25fb5c27b139ff37c81ad43c43cc7d76ba",
+    "core/Qmtl/Plan.hs": "b79cb40cd8c80ca7d76046272db83685715a6effafd80a473b701e6305318399",
+    "core/Qmtl/Portfolio/Allocation.hs": "f9484bac6330b050a0c06d8817e601e86404b07cf02b5e2317fc6febdade42ab",
+    "core/Qmtl/Portfolio/Book.hs": "85086d39d9f5aabf69db5a00a255ac92e6b3f2570d2f8a64313499586a79a8e8",
+    "core/Qmtl/Portfolio/Budget.hs": "c1a0ae4b5c953d94f8f5f5e4cf617724d023d2275710f92962d04939429b2ce1",
+    "core/Qmtl/Portfolio/Comparison.hs": "5ddd876b14e8b002aadfbfde01daf518b6aed2490405841317c8922752964a4c",
+    "core/Qmtl/Portfolio/Limit.hs": "0c46f58cefafce66854667a028d4ff0d61d3c572daf7d892f9f609aac208588b",
+    "core/Qmtl/Portfolio/Policy.hs": "be0fa6f88b0ad7ca48eaf6975c894bdcbcbae20ef4c0b97f8f2b7b623b27fe1e",
+    "core/Qmtl/Portfolio/Positions.hs": "1a514392cb3baeeea7d42d7bca3442c80b67f75e79ce420a63f089a14cd88c3d",
+    "core/Qmtl/Portfolio/Quantity.hs": "326883c81d4905bfa07724b81ad1c4191e40e46a5f80542cbd4a51c30657b803",
+    "core/Qmtl/Production.hs": "029c82f1a726e4963bb5ecab2ca8b110f149eda0badbd9d22f3e2408d0df92f0",
+    "core/Qmtl/Publication.hs": "9de9cfc17de906de27d80cd881c6af6da151cbd88b9584e32544ab8600e53bbd",
+    "core/Qmtl/Strategy/Definition.hs": "29ece111d9fd5c74868604b77905ba8670f709a17925b2fb0f339e2a3ddbe95a",
+    "core/Qmtl/Strategy/Features.hs": "5ade1726d3a789b0030d163224877ee4161ede78e578f3ec7f9094671e22853b",
+    "core/Qmtl/Strategy/Input.hs": "f01177875fca007f25ea9a5310447e5a154628063d93a6451022c4fb016f5b65",
+    "core/Qmtl/Strategy/Replay.hs": "c818fbab65b9e7d418b4895fbe8e803e025e334767153b7bfc5273c6b71fa812",
+    "core/Qmtl/Strategy/State.hs": "dde24e8f0989d11173d7f5a13a96148e0a67950d463da7c1074bbc076891a1b9",
+    "core/Qmtl/Stream.hs": "17426f6c76a3eb11b72c100e0cc27c95d86f09697f4e7b51d6fd6f588a96d42b",
+    "core/Qmtl/Subscription.hs": "fdfb2688afe3ebcd3d00b943255e6e069b3df04c5c141e574a3aeb2693ed69a3",
+    "docs/en/getting_started.md": "dd77714d0447ad795fc41659f39a1e3c2e0b981860ea7d187a0f0a076844f5c8",
+    "docs/ko/getting_started.md": "c5afcd92e1776bd9ce8872327734a259a27f3f08e6e4df6357a88a740fd8e27f",
+    "examples/python/async_sessions.py": "ad29e496614053a904df4ccf4baa582c150f5cea4b7dc0be6d86e844540d736e",
+    "examples/python/campaign.py": "11789d8f598b21aa86f191d3d2989199a7113ad6ba2809b402ac8824f6836771",
+    "examples/python/first_run.py": "127536ae45bd13b26017ef7fbe8f3e8e9bbc500a6cd6de05f0e1c236e762b4b6",
+    "examples/python/forecast.py": "faa4326c3699d60d2e03a29f76c89b072f7853ec768e75116d2c068c8eb820e5",
+    "examples/python/review_form.py": "47015f0f15b69710824688704985bbf86c38e5681489e188738ae3f937692edb",
+    "examples/python/strategies.py": "d13864ad5f72a422a9fbc02d68e1f2e09213583c1d0b6c7912c723cbfbfa7e2b",
+    "pyproject.toml": "f263935fda540150481636df862c5f25787871ab3ccc238ebe938a06b16af640",
+    "python/qmtl/__init__.py": "8fe917dc61ace4f19a16f846af1b75b7c7e6381dda46a5f5e20fadbdf575a8ed",
+    "python/qmtl/campaign.py": "517d0063f6e5984351d82670b50068dacb7deecef3ab6795da5cee6ad0479403",
+    "python/qmtl/cli.py": "4ca0caea4f6c5f51486687c01fa92fd2eab268c942f7e75733deb58846274894",
+    "python/qmtl/forecast.py": "9c1c9298bdd86976e1a5fdea570bd87c4f53b9faebb8dfab3821051f7e8c98c7",
+    "python/qmtl/graph.py": "5aa872cd084e21540236fe7757488a7d0f3180e0617093d683554d5c62fbed89",
+    "python/qmtl/session.py": "d0a6954988b805786e382dcc09bca2c2cb776199b367df2ad7033de921a43872",
+    "python/qmtl/strategy.py": "de28b9685ac507dfb937221a45ac3f19e86e27fc6515090d2a35fa6ae58c87ad",
+    "python/qmtl_runtime/__init__.py": "125d6f8c62cd6e603a9bd3c01cf2e9701ef8b663442079ff66624a5d3963e876",
+    "python/qmtl_runtime/action_reference.py": "e3005fa0e93a3f02665385369e8f758ede9358140f8be049e6c6869ef2bb193d",
+    "python/qmtl_runtime/activation.py": "f892786a780f68dce9572060a77d27951898bd734c502f1acb3e96f6a1980e45",
+    "python/qmtl_runtime/admission.py": "a78b587ca3622985ec692f1eeb1f61e82bef753cd56e2eeeaeb7cc0f4d14f190",
+    "python/qmtl_runtime/artifact.py": "fe7e1386c3c76d78692e9444bf5e3b35c85a84e1b86ae89ec63ff0148b1eab8c",
+    "python/qmtl_runtime/assessment.py": "0f6ccc63f2fb381c255e286ee5e8edf8862e1c88e57bb7c0774cf8802162ae3b",
+    "python/qmtl_runtime/campaign.py": "58d16d34d4eb3ecf03bee2d7cd8e396bc3bb3a50850cffbb29f6d6ea851920bb",
+    "python/qmtl_runtime/campaign_authority.py": "db0e60b2e9fe199003b5335e31828beff77c1b21a0139baea9c4439f91b683f2",
+    "python/qmtl_runtime/campaign_book.py": "5f92f699ee8da6fbaf6b24e09d52b2213ee14e93e1253c415840d3d7c6bd5062",
+    "python/qmtl_runtime/campaign_store.py": "d48a895318e41a6b7edd9957af7afdf9cd5b5cd8734c191f18f13734a260046f",
+    "python/qmtl_runtime/config.py": "95bb0b0591d78a28f452ab3657a63574228fddc9dc4627dba32962f9a77e313b",
+    "python/qmtl_runtime/deployment.py": "8560bae386febe01664613e17d2df29d5592af4ef98fd87e9f223493be32e6b9",
+    "python/qmtl_runtime/dispatch.py": "23f392d3339855c8b9f49e3d36983ecdcb6915e2bcb66cc4f2621bf804512fc3",
+    "python/qmtl_runtime/events.py": "e90def16f4ea6eb220e03181a4876035d7b9945e092bf0064192be0ae9fce998",
+    "python/qmtl_runtime/evidence.py": "4d0d8e8eb3df6b3fb6a7702a36eaf4468bf158a36abf59907b6d450d4d5ebcf2",
+    "python/qmtl_runtime/forecast.py": "a40cb514d220cc773aecb1aff76bdc2ee064632bae8bab3dbd8e04e051ca2316",
+    "python/qmtl_runtime/forecast_history.py": "b26085132b28138257006ee01f1a82847252a07250a70d409f5e30ae0ce0fab7",
+    "python/qmtl_runtime/gateway.py": "183bd73c003db2beb066fb101bc2231de27e3e4dfa3041404600ab99ea72706e",
+    "python/qmtl_runtime/journal.py": "bf511da01d9a30551981059cf25fbb1856c762acc99a203fa8dcf1978c362ada",
+    "python/qmtl_runtime/kernel.py": "2a9952697d91cce676d3305f2121adc5166728c8627581d47a326e6ffbab138c",
+    "python/qmtl_runtime/layout.py": "e68183bc91b7e4d6d6ebdc90069c0ebeb0ccefd554914522d7c09cd54d8509a3",
+    "python/qmtl_runtime/owner.py": "8e5e476ea37243ef363e2a0c4030b377ac13a510d798390e1186634d8488e436",
+    "python/qmtl_runtime/paper.py": "3fba673ad50893c9e98d452a4c0cb1a7292b301d7baa3d6e68c270689eeaf922",
+    "python/qmtl_runtime/permissions.py": "e19d955445ab8ec05282bfec68db333a006784a06109c139876cbe54b2e1980e",
+    "python/qmtl_runtime/portfolio.py": "1251f0f26a58aef74ed8c293e3c45290d8e1e3d9fad7c704eb137fe93b36bb5b",
+    "python/qmtl_runtime/publication.py": "509368a76133c585dfc0e066a9f02afee28a385f4cde144fabf7a5ef200d86a6",
+    "python/qmtl_runtime/qualification.py": "a7eb64e3ee52b07cf16050e5308e796d581b4e094d3460d7b414c6f023e0cd5c",
+    "python/qmtl_runtime/receipts.py": "6f25aec068ac8827dc32804955252ad747bdae64a5100699f75f05739d94ce2f",
+    "python/qmtl_runtime/recording.py": "5da3d29f75432b6c7ada02663ebf34ec9072d557f5412cfbac802e084df0c3d2",
+    "python/qmtl_runtime/rehearsal.py": "8587a1f3ef1a73cfe7f2dde2e066e008078514ebaf400a9202a9ded814435eee",
+    "python/qmtl_runtime/reply_loss.py": "8274a8b4fe7b1899cfc5e6a1b1c749d1ebabfb30a27de48010d24a225ec0e4c8",
+    "python/qmtl_runtime/reuse.py": "7fd8143a9562067facd29be038bd9c0c6239601a8de90e027091ccf7602d0da0",
+    "python/qmtl_runtime/runs.py": "699ebbb2cc75364437a343e37cbd0d79b3584d6d172b9e6eddc534cbf8fadbe7",
+    "python/qmtl_runtime/service.py": "734aa1a46a311a2d2b2f295147b570390aaa29a51d7ee400b7cf1bc5d2ead155",
+    "python/qmtl_runtime/snapshots.py": "4a3cb27a24c147872b2478c9d3772d91736bb0c908e1f63bc7033450e6181d54",
+    "python/qmtl_runtime/startup.py": "6d62c156d29501c613a5d50d7b12f5ff730aaddc816fd3720256d90ad07235cd",
+    "python/qmtl_runtime/storage.py": "867cc5ef0a5ed2c56b1afecc91671087dd8c05f4d9c592a57c3ee45077ccec99",
+    "python/qmtl_runtime/study_reports.py": "04dda679da270d31893681fc7bd339bd92536b6dc1f57f9a067656cb72974f59",
+    "python/qmtl_runtime/subscriptions.py": "6d6a8de90df6f030496a3da7dc7949e9a1b20ccfa88e1bd7f86560dce06187e6",
+    "python/qmtl_runtime/tls.py": "250e2396d4c65637f896809ee7456527d0ac001362e76082a61c858382c9f161",
+    "python/qmtl_runtime/transport.py": "e5954e390fe09f0e3af9b5800199820ee910104911355879bf3f2ce673ec8456",
+    "python/qmtl_runtime/world.py": "bece9e012e37f72cc59bc8c5930e6317b5dd2bb2d7a567edae416643e120d9a4",
+    "qmtl-core.cabal": "1e2951992e13e515a263548d5decc516f7bfca9c3db1b69de5234b17df9fe347",
+    "rust/observations/main.rs": "21b60755517c1921f582bfc108cad0eaa00729c14388dad83fc5fbe935bd4b9d",
+    "rust/observations/source.rs": "c7b7b33d354d3b65dfc5fc831c82274b321109ffecabb2d344dbdb37b14f4c7d",
+    "rust/observations/windows.rs": "0dcfa3161b69e4e8e1580889d8db9c8ecef542fe7ce679eed49f6f4e0e0c340a",
+    "rust/qmtl-sdk/Cargo.lock": "f869f8c6d05a584b7378fd8affbc99a694b882d7afd87c54a63cc33c9c85897c",
+    "rust/qmtl-sdk/Cargo.toml": "9e720fc6c899fee06005a363dc605f11517596f70ae393c8835dde553f6be540",
+    "rust/qmtl-sdk/examples/async_sessions.rs": "3f211a8142b9a801c1e79c644480ccdbce97a7b7011a56c7f8f9a243a93365e7",
+    "rust/qmtl-sdk/examples/campaign.rs": "6223b0ebffcf45a670ad5e1c39a3fa999f98f9b6de4047016327ee693833ec38",
+    "rust/qmtl-sdk/examples/common/mod.rs": "4d9bde4525608b4f67f9a322959c0a94ea1eca73d15fef3c9e122a0949f85091",
+    "rust/qmtl-sdk/examples/first_run.rs": "70be7b7910959b530371264dd58be4054119304c564c39aa269f847995b11580",
+    "rust/qmtl-sdk/examples/forecast.rs": "f43feb051ac98a95010f623dd11c3d2f4727d23302505770b6a12bcc75ec8461",
+    "rust/qmtl-sdk/examples/owner_cleanup.rs": "df5db412784e241a83c979aeb76b8439f880bf80957f3046c74a7ed9ec4d9308",
+    "rust/qmtl-sdk/examples/strategies.rs": "e95126bf18299788d4d29f00c6de74189957ee4e8e97bfe0853be104d668b9fe",
+    "rust/qmtl-sdk/src/forecast.rs": "15d571f81ca207d34371b08397904d5bb962016c224f5ad6d826fb53947989f8",
+    "rust/qmtl-sdk/src/graph.rs": "68dcd95f8ed59fd915e3edf1d2d3b86e7c6d36623b9da5ca732bc06da0071a3f",
+    "rust/qmtl-sdk/src/lib.rs": "54ed6b172b1e8d4a18dd59004f6034e2b802f34d71d131098914b7d6a1f93005",
+    "rust/qmtl-sdk/src/main.rs": "0273ef02171532759b6836cda508f2dcfcfa4081b4147672486c1839876e7c04",
+    "rust/qmtl-sdk/src/session.rs": "4641bc20e0372539e07b9bba5791bce1d4ec2bf5db6040cc55bcdd3fed765332",
+    "rust/qmtl-sdk/src/session/handshake.rs": "329629bbb06fc3ea34c22f9af6d1011c4d041e4bbce1f0582c6d2ac8057ae05b",
+    "rust/qmtl-sdk/src/strategy.rs": "abec56bb6bf2c441331e4195fd4984bb4825e8cfae09e1287c7d3ca92bc48b2b",
+    "rust/qmtl-sdk/src/strategy/campaign.rs": "d7152d7aa3c2c6a52f6af32caebc250a54ddfeea40e0bb1ba2a98bf970058be5",
+    "rust/qmtl-sdk/src/wire.rs": "81055766b4dcea05303c240f9bdf97b8b838c314716fed5b28599e0158c6ae56",
+    "scripts/__init__.py": "0c99f153ec2c5830186f7cbb324c5a22a3c4ea8330c818c03ca00b263ed6ca94",
+    "scripts/action_cases.py": "83a213ec151841b348e8f52f9bddc78929e4767e6c489c6d1ea6c6030cb1b88a",
+    "scripts/action_report.py": "876e2f20c8e2443aeb8dc49c15b896beba3ac814c712cc9b0e9bb5b9f491d5e4",
+    "scripts/action_trial.py": "f46630704158d988c203583602d2cbe180c8a629239421f8f87c02af82831811",
+    "scripts/audit_docs_language.py": "309b8350b364040e22788d440f175b06bc7f983f5dea10d79cd724d6865b02d7",
+    "scripts/balance_cost.py": "f6164ad16c3a62268cc4a9c6bb7dec602d8557c9bbb1243d9f7e0fb92a031793",
+    "scripts/budget_trial.py": "c171a455157de81e109a6af66d66e40485fd964de1d37be3cb41e9d219726f6a",
+    "scripts/build_identity.py": "d2dab72ffc52f5a0f85d21e427cc8a4e04dba42fd1920eca56fe97ad10529dfa",
+    "scripts/build_research_wheel.py": "e8bd8fea7d401092caabb34a92c76f6f7b8d2ef682fbd829968259471679741f",
+    "scripts/campaign_cases.py": "f81948c206fdae1ef7c00af5e06b8af5d1e30fbd54a1b520f090425f472b0e77",
+    "scripts/campaign_checks.py": "a31a79bf1c41e4c6cee5ef31ce156733fdbea14558d44f092fb35013b64bdb37",
+    "scripts/campaign_trial.py": "2e2582898af49b7d63a202a4d81c09d9307af5507df819aeee5219d1864ba604",
+    "scripts/check_d3.py": "87e8d35c16a50157d497adafbe9bbb853bfa73739e4e52f091aed5f2e9342e15",
+    "scripts/check_d3_impact.py": "0d1f8fd77a4c618405d1b8c4390459feb72bc6710906a740490ed41e4bd1532f",
+    "scripts/check_design_drift.py": "ee9441ea97440be40097f0679a16503c3611eeba9b7042f6f2bb4fc9d5078b80",
+    "scripts/check_docs_links.py": "298759620e69fb47890a740b5b9309a6b68a76f3f09dfb366e6e1c1067f003ff",
+    "scripts/check_guest.py": "f8a41d4baa7e5971d2eb82fd45bc98c288ff285980dacb7121005daa6a7bb881",
+    "scripts/check_i18n_core_parity.py": "0480341da17652e8b5a9d8e179602923b2753df3d1d254e9c884b476f3df0088",
+    "scripts/check_install.sh": "45e0158eb7398a7c7ab5c895f534f9ea142fcab9c403cce10b038f3c8ff7954b",
+    "scripts/check_language.sh": "9857182031c15ebd6b298b8506c02a525259663556b6221c95837ea5063c8378",
+    "scripts/confirmation_checks.py": "c7ee4d00772e9df6369689b40e73e8594ef14d6ac37c81ad5e0e645695fa18ce",
+    "scripts/design_versions.py": "b39a2b809986dc0b222c2196a1c665518f46eb6832a0299e9736e3c60ac22cf8",
+    "scripts/dispatch_cases.py": "89e3415404f90aafa0b78db453277156cc54ad9c194461abe71a746dc2abb18b",
+    "scripts/dispatch_trial.py": "04d58ebef6888e93eba8b38d922a01a9f9083de63317b7e8858c90dbcd5033a6",
+    "scripts/docs_redirects.py": "3db13d6dcd60044282e7ecc5f4c28f92dcc0203bd9753ad62c5e934120be873a",
+    "scripts/forecast_cases.py": "af614c717c1c845792186d6f388619494804e706cee74bba8d13ac0f38a50b0a",
+    "scripts/forecast_checks.py": "5f11e6ee118db19ae08b3a3243c5c7bd73aac98d10d9351daad7c7edb5e9f0bd",
+    "scripts/forecast_repair.py": "e3cba3cc274d8d17d208b41cff7f6952b9a7333fe9f628a86780bb6d89aa6397",
+    "scripts/forecast_windows.py": "2b8f491ca97d1196737b749007716947e701f59eb3093eb361e7e72e87f3851c",
+    "scripts/guest.Dockerfile": "fb49c3ef9d15aafe50b69010f32cb727cf101f94c7046637ef926e8fd42da85c",
+    "scripts/guest_trial.py": "54027cf74264f1dc3e1e5cac7c8bd61add74519e94a047a6f545cdc1d0c4d332",
+    "scripts/host_loss.py": "d3327c78d5cb3ea57c8cb05c7e6ffe6ae8ef2f55e297ff8674107aa0546c09d2",
+    "scripts/install_proof_tools.sh": "1bca3f8c0f23d1cb633c8209932fb6d3dbeb0c7af196cb4804d36539ee668bf6",
+    "scripts/install_questdb.sh": "f0e6af9f47d9cfd25b2ae3182a0daaeeb0ece3e57f20478a93048fa83e0967cd",
+    "scripts/installed_async.py": "a8c56899462ee235fd9557d94574ff1d322bb1b816e370fd645b4600499a43a2",
+    "scripts/installed_checks.py": "51ed7fb9067972595df513c76bef81c85b9c4fa95a743fff6ddada31dc4131dd",
+    "scripts/latency_check.py": "acde885ee7a8c2453e57799a177b04b4444323fca7892233f208fa7bfaa1384a",
+    "scripts/latency_inputs.py": "c83e0727493c8fe460cb04c681e6250255c9822cc2d9ff4d683cb1a53c757408",
+    "scripts/latency_io.py": "512714f1959a8cd280df8aee78c3a7e7d8a50debc295edae3011318873624bd1",
+    "scripts/latency_metrics.py": "ea7cc4133456f0876614caa4159840c1d30a64eae98717ef4f2997a62b146546",
+    "scripts/latency_report.py": "54b467d7f3f4059d402de90775fd8b26f15c65aff3d784921f9a489b28c880a8",
+    "scripts/latency_run.py": "af3676a97684d5faf16be655ea16f6541b8e1fcc440f338916f3425bdc7a0331",
+    "scripts/lifetime_checks.py": "66541fd9d94bb6f82412eeb0cf1815129333edf22b77782c62903098d25d975b",
+    "scripts/load_evidence.py": "aa5ff13fc36f112f09c8f82b628565daeee9bbd77ebe17a1d212854d9363b459",
+    "scripts/market_observations.py": "f910fedd3dd1f8a8c9517070d054159442b8d28ae224e4bba6ba513410a85f78",
+    "scripts/mode_checks.py": "570279a63de056c8a2271fa90fdc02266214faf03a41f7078acfa301f7b285b8",
+    "scripts/paper_checks.py": "65178e73288b76b4206cd2ea5d2a087bdbc195a8256a1638b867de2f97a9fad4",
+    "scripts/permission_checks.py": "992538a363f17d9bf64c2bdaf94dc11b44357b2b7725d98b3f7c1ee0810304ff",
+    "scripts/placement_trial.py": "017d9bdb729fa45598d05241ea056d7cd8ae3f6aa1e4f4b85b3f575a862da7ce",
+    "scripts/policy_cases.py": "72ee91845d7c659b3f22d733541e9d4bf9e3680c3f66e2e012ed277746f5f8c4",
+    "scripts/portfolio_cases.py": "9c3a8066389165203128bf0c41fbdc222ca09be5277b436d61b094f5ecdf00a6",
+    "scripts/private_ca.py": "09b5abcb69433b859bd840f33131010543a634deaa623e9ea253bff78a06d009",
+    "scripts/product_evidence.py": "14b33ec20d2b7627aad1e6acdb33880c75286f9ec20958106bfb2ae65b0ddfa6",
+    "scripts/product_flow.py": "da41fb7d8dfbd7360d924107152dd0e847085d1bb1462c016e84423907902e83",
+    "scripts/product_load.py": "c61f4fa18c72ea35b4a5b26d95a78f3a6161bd2ef0203810c2ebb65d4a662a97",
+    "scripts/product_trial.py": "7999500475333849a73fedc033eed5b504bebf7545653469f45f4c4987e3e7aa",
+    "scripts/receipt_checks.py": "3cf0f86abe0a4271cfbcd2f9e901abcdb00ce36b600128d91a09f9ed379187bf",
+    "scripts/recording_cost.py": "4b2a95783ea054993b7d8c3df432f53e8ccb877fd5d1ec4db3a67d4563d7a85c",
+    "scripts/recording_guest.py": "1bdf45cb922dd3b52c8990a0e382ac893615b7036ec6c999c40c192bad75d304",
+    "scripts/recording_probe.py": "81f0c1af963962c938592523ec5e92e0ddb4067eab54aa0eaf907f9336de4cf4",
+    "scripts/release_docs.py": "e58e134ae4f96ee060f2a68a1d12c85db2f2c417db9f6761c792a07120c92dff",
+    "scripts/repeat_cost.py": "ded97c37889d239887a9c33990e647d4246fab0087d60d88b63f9734aa89ff5a",
+    "scripts/replay_history.py": "25cba1e743e869152d647cca79b38ce0c4e2e73da20ffe348996bd7562c3858c",
+    "scripts/response_checks.py": "304326bbf660a690ff903fcdc50d8bdfe4abcfc770e409133d211d5412cf9cd5",
+    "scripts/roadmap_status.py": "ac204828f4e21fdf0731b9c31a122bef8b2e6fbedf0009ca62eb28e30ae89979",
+    "scripts/run_ci_local.sh": "4fdb0ff51710ad0f370fc482ea442fa361f7159c1026d7d7f4483818aea43d0b",
+    "scripts/sdk_conformance.py": "8bcce83e53fae1d4d307894e7d901f4de61e8d4fc08c833794502fb8cab24663",
+    "scripts/service_record.py": "836547aa65edcbad53f5ecbdea5f134b047da98b26a8bab5e160272c0d627114",
+    "scripts/startup_checks.py": "673c73854346d4b7a627795e57d194fd049ef0efbb5fda161969013e80047c34",
+    "scripts/strategy_cases.py": "69c98d33a211296568eed7449232d737731bba43c91af30bc3cc7ff9a696cce5",
+    "scripts/study_append.py": "3c50c822b26b7f6033d61210161ff928462704b23eb409da4211479bb0afc829",
+    "scripts/study_cost.py": "7c96a26a9e949641f15992e78babcf998b4a2d2c052c09873d5df187e51b758e",
+    "scripts/study_lineage.py": "6a232a61f1f588dc743557863b4cbc70c09d4578305ff05a1d451902002ca59f",
+    "scripts/study_probe.py": "5c5e459d2e60c5f2890ac76decfb41b06864841f0452643ea17768adf27a50e6",
+    "scripts/time_first_run.py": "40a89d192821725a9de7a2e422f808241b8917ce9739fc2fad864e275203222b",
+    "scripts/upgrade_trial.py": "0e1d8cdcba56f3eedb9cbdfdebfb28939f11a7a6222d615d3e960b1b6a300cb9",
+    "uv.lock": "644df6b1f2ffcdef0d063be7a67ce3822aded5f440092fb4cac2d31a01fd1c6d",
+    "verification/m5-latency/market-placement/manifest.json": "d053ccdbf5c0947f993b0d7f37e11d2ca807291daf8d6059dacab7e2c4f3d26d",
+    "verification/m5-latency/operation/manifest.json": "923147bd8a7454abc74926b0a19634afa32065579e25f6b8afdb473612a5f74c",
+    "verification/m5-latency/reverse/manifest.json": "08521c1df3c86518d59b9f0755c8f9a6c1cbfeb37a92d7797af320e9c4c7c4f3",
+    "verification/m5-latency/synthetic/manifest.json": "716782d9f93c52fba373bb4a9dd1545e4de9dca1e1d8179af253036ba4c26f29",
+    "verification/m7-market.json": "a52718c3b234aa3f18136c70c028b5f2648e2d0a81afdd38f09265300132ddde",
+    "verification/market_channels.json": "3cff08362b17181af4e4f919b8bfa033b12b2095c62e8f22c2eb71819c94760c"
+  }
+}

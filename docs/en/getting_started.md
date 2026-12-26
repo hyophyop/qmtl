@@ -47,7 +47,10 @@ You may replace `--id` with `--run` and the value of `receipt.run`. Retrying the
 
 | Observation | Next action |
 | --- | --- |
-| `stage` and `startup_failed` or `project_busy` | Check the affected path, port and executable. Use the open session or a separate project directory. |
+| `address_in_use`, `project_busy` | Check the port and project with the current owner. Use the existing session or a separate project directory. |
+| `startup_failed`, `startup_exited` | Check the executable and directory permissions for the reported `stage`. If the process started and then exited, inspect its service log. |
+| `startup_timeout` | The [readiness deadline](architecture/architecture.md) passed without a confirmed reply. Check host load and service health. After cleanup, reopen the same path and look up the original ID. |
+| `recovery_required` at `stage=receipt` | Reconcile the [original receipt](contracts/core_loop.md) with the submitted definition. Restore the evidence and resume with the same ID. |
 | `waiting_history`, `gap`, `conflict` | Inspect publication, contiguous history, application and missing sequence. Restore the same source and resume. Never substitute another session's data. |
 | `ambiguous`, `waiting_input` | Narrow the tags with a new definition and ID, or wait for a readable publication. |
 | `outcome_unknown`, `request_conflict` | Look up the original ID and retry its definition. Do not repeat an uncertain effect under a new ID. |
@@ -90,3 +93,5 @@ On a remote host, install the operator-issued TLS profile at that private path. 
 ## Strategy review and reconciliation
 
 Use the same research wheel to [evaluate, approve and stop B1](verification/campaign.md). Authors and operators use distinct requests and send no external orders.
+
+[Reproduce training, a decision and its grade](verification/forecast.md) to inspect the model, score and proposed change after accounting for outstanding orders.

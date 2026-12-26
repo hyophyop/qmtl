@@ -8,6 +8,7 @@ import math
 import re
 import secrets
 import ssl
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -15,6 +16,24 @@ from urllib.parse import urlsplit
 LIMIT = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 REMEDIES = {
+    "model_not_allowed": "Use the completed fit reference issued to this reader.",
+    "prediction_not_allowed": "Use the completed forecast reference issued to this reader.",
+    "source_conflict": "Keep the original observations. Submit corrections under a new series version.",
+    "accepted": "Resume the original request to commit the research result.",
+    "future_model": "Choose a model completed by the observation cut.",
+    "future_label": "Wait until the last target quote has been applied.",
+    "future_input": "Choose only data and holdings available by this cut.",
+    "expired_prediction": "Apply the origin and make the decision before the target event.",
+    "noncausal_input": "Remove all delayed outcomes from the observation expression.",
+    "wrong_target": "Supply the next quote at the forecast target time.",
+    "no_estimate": "Fit a new model with an observed example for this feature.",
+    "invalid_history": "Use two to 256 consecutive quotes on the 50 ms grid.",
+    "invalid_feature": "Check the operands, versions and eight-level feature limit.",
+    "invalid_policy": "Check the basis point thresholds and nonnegative size limits.",
+    "invalid_expiry": "Set a limit expiry after the decision.",
+    "invalid_price": "Use a positive limit price in ticks.",
+    "unsupported_order": "Select a limit order for this proposal.",
+    "invalid_reference": "Use the run ID and digest of a completed research request.",
     "missing_history": "Supply observed final bars for the missing close times and submit a new campaign.",
     "missing_approval": "Review the original evidence and authorize the account bound to that run.",
     "evaluation_failed": "Review the first failed or unavailable decision and the minimum observation count.",
@@ -39,6 +58,7 @@ REMEDIES = {
     "withdrawn": "Confirm the withdrawal and remaining obligations. A new trial requires a new request.",
     "mixed_fill": "Reconcile fills against both orders and inventory before planning.",
     "unknown_world": "Select the research or paper world for this project.",
+    "permission_changed": "Read access changed. Look up the same ID under the current policy before resuming.",
     "read_revoked": "Ask the world owner to restore read access, then reconcile.",
     "request_conflict": "Use the original request or a new request ID.",
     "waiting_history": "Restore the missing rows and retry the original request.",
@@ -64,6 +84,9 @@ REMEDIES = {
     "events_unavailable": "Restore the configured event service and its durable log.",
     "kernel_unavailable": "Check the qmtl-kernel build and restart the owning service.",
     "project_busy": "Close the other local owner or open a separate project.",
+    "address_in_use": "Use the existing service or free the configured address with its owner before retrying.",
+    "startup_exited": "Check this service's startup log and executable before reopening the same project.",
+    "startup_timeout": "Check service readiness and host load. Wait for cleanup before reopening the same project.",
     "startup_failed": "Check this service’s bind address, journal and executable. Close only conflicting project-owned processes.",
     "questdb_tools_missing": "Install the pinned QuestDB jar and a supported JDK, then retry.",
     "services_unavailable": "Restore the configured WorldService and DAG Manager and recheck readiness.",
@@ -71,7 +94,7 @@ REMEDIES = {
     "unsupported_capability": "Check required features and the selected Gateway build.",
     "runtime_required": "Install the research wheel in a separate environment or connect with a profile.",
     "unsupported_ir": "Use a supported graph revision and revalidate the plan.",
-    "unsupported_window": "Use the three-quote window supported by this operator.",
+    "unsupported_window": "Use a three-quote mean or a 50 ms bid-rise horizon for the selected operator.",
     "connection_failed": "Check the configured address and service readiness, then retry the same ID.",
     "invalid_configuration": "Check explicit endpoints, project and credential settings.",
     "configuration_mismatch": "Use the endpoint configured for this project and deployment.",
@@ -85,6 +108,8 @@ class Failure(Exception):
         self.stage = stage
         self.context = context or {}
         self.remedy = REMEDIES.get(code, "Check the reported stage and supported contract, then retry.")
+        if (stage, code) == ("policy", "recovery_required"):
+            self.remedy = "Restore the world's read decisions and current policy together. Look up the original ID."
         super().__init__(f"{stage} / {code}. {self.remedy}")
 
     def response(self) -> dict:
@@ -215,7 +240,10 @@ class Channel:
             raise Failure("invalid_configuration", stage="channel")
 
     def call(self, body: dict) -> dict:
-        connection = self.address.connect(self.timeout, self.trust)
+        with closing(self.address.connect(self.timeout, self.trust)) as connection:
+            return self.exchange(connection, body)
+
+    def exchange(self, connection: http.client.HTTPConnection, body: dict) -> dict:
         try:
             connection.request(
                 "POST",
@@ -228,8 +256,12 @@ class Channel:
                     **({"X-Qmtl-Artifact": self.artifact} if self.artifact else {}),
                 },
             )
-            reply = connection.getresponse()
-            raw = reply.read(LIMIT + 1)
+            with connection.getresponse() as reply:
+                raw = reply.read(LIMIT + 1)
+                # Bounded HTTPResponse.read can return a prefix at EOF and leave
+                # bytes outstanding even when the prefix is valid JSON.
+                if len(raw) <= LIMIT and reply.length:
+                    raise Failure("connection_failed", stage="transport")
             response = fields(decode(raw), {"ok"}, {"value", "error", "stage", "next", "context"})
             if response["ok"] is False:
                 raise Failure(
@@ -246,8 +278,6 @@ class Channel:
             return response["value"]
         except (OSError, http.client.HTTPException, KeyError, ValueError):
             raise Failure("connection_failed", stage="transport") from None
-        finally:
-            connection.close()
 
 
 def check_token(actual: str, expected: str) -> None:

@@ -1,13 +1,18 @@
+use crate::forecast::{self, Study};
 use crate::{Campaign, Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Child;
+#[cfg(unix)]
+use std::process::{Command, Stdio};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
+
+#[cfg(unix)]
+mod handshake;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
@@ -205,9 +210,20 @@ fn response(data: &[u8]) -> Result<Value> {
     }
 }
 
-struct Owner(Child);
+// Ownership moves exactly once, either to explicit close or to the reaper.
+struct Owner(Option<Child>);
 
 impl Owner {
+    #[cfg(not(unix))]
+    fn open(_project: &Path, _feed: Feed, _control: Option<&Path>) -> Result<(Self, Profile)> {
+        Err(Failure::at(
+            "launcher",
+            "unsupported_capability",
+            "Local supervision needs POSIX pipes. Connect with a deployment profile.",
+        ))
+    }
+
+    #[cfg(unix)]
     fn open(project: &Path, feed: Feed, control: Option<&Path>) -> Result<(Self, Profile)> {
         let mut command = Command::new("qmtl-runtime");
         command
@@ -219,37 +235,55 @@ impl Owner {
         if let Some(socket) = control {
             command.arg("--control").arg(socket);
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
-        let mut owner = Self(
-            command
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
-                .map_err(|_| Failure::startup())?,
-        );
-        let pipe = owner.0.stdout.take().ok_or_else(Failure::startup)?;
-        let mut line = Vec::new();
-        BufReader::new(pipe)
-            .take(LIMIT + 1)
-            .read_until(b'\n', &mut line)
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
             .map_err(|_| Failure::startup())?;
-        if line.is_empty() {
-            return Err(Failure::startup());
-        }
+        let pipe = child.stdout.take();
+        let owner = Self(Some(child));
+        let pipe = pipe.ok_or_else(Failure::startup)?;
+        let line = handshake::read(pipe, Duration::from_secs(120))?;
         let profile = serde_json::from_value(response(&line)?).map_err(|_| Failure::settings())?;
         Ok((owner, profile))
+    }
+
+    fn shutdown(&mut self) -> Option<Child> {
+        let mut child = self.0.take()?;
+        // Only the supervisor reading this particular pipe can observe EOF.
+        drop(child.stdin.take());
+        Some(child)
+    }
+
+    fn finish(mut self) -> Result<()> {
+        let mut child = self.shutdown().ok_or_else(Failure::startup)?;
+        match child.wait() {
+            Ok(status) if status.success() => Ok(()),
+            _ => Err(Failure::at(
+                "session",
+                "shutdown_failed",
+                "Check the local supervisor log before reopening the same project.",
+            )),
+        }
     }
 }
 
 impl Drop for Owner {
     fn drop(&mut self) {
-        // EOF tells only this supervisor to release its own children.
-        drop(self.0.stdin.take());
-        let _ = self.0.wait();
+        let Some(mut child) = self.shutdown() else {
+            return;
+        };
+        // A failed handshake or a cancelled caller may drop an owner on
+        // Tokio's only executor thread. Reap outside that execution path.
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn_blocking(move || {
+                let _ = child.wait();
+            });
+        } else {
+            let _ = child.wait();
+        }
     }
 }
 
@@ -342,6 +376,9 @@ impl Run {
         let grant = &data["grant"];
         let action = receipt["action"].as_str().ok_or_else(Failure::broken)?;
         let (world, domain) = match action {
+            "fit" | "forecast" | "grade" if forecast::valid(receipt, progress) => {
+                ("research", "research_data")
+            }
             "publish" | "analyze" => ("research", "research_data"),
             "evaluate" | "simulate" | "withdraw" | "campaign"
                 if progress["trading"] == false
@@ -399,6 +436,7 @@ pub struct AsyncSession {
     owner: Option<Owner>,
     paper: bool,
     campaign: bool,
+    forecast: bool,
 }
 
 impl AsyncSession {
@@ -427,6 +465,7 @@ impl AsyncSession {
         let mut session = Self {
             paper: false,
             campaign: false,
+            forecast: false,
             target,
             url,
             client,
@@ -462,6 +501,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.forecast = features.iter().any(|x| x == "forecast@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");
         session.paper = ["strategy@2", "recording@1"]
             .iter()
@@ -538,6 +578,9 @@ impl AsyncSession {
     pub async fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.submit_wire(id, &dag.wire(), "research").await
     }
+    pub async fn study(&self, id: &Id, study: &Study) -> Result<Run> {
+        self.submit_wire(id, study.wire(), "research").await
+    }
     pub async fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.submit_wire(id, &trial.wire(), "paper").await
     }
@@ -553,6 +596,14 @@ impl AsyncSession {
         .await
     }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        let study = forecast::is_study(&dag["kind"]);
+        if study && !self.forecast {
+            return Err(Failure::at(
+                "forecast",
+                "unsupported_capability",
+                "Select a Gateway with forecast@1.",
+            ));
+        }
         if dag["kind"] == "campaign" && !self.campaign {
             return Err(Failure::at(
                 "campaign",
@@ -571,7 +622,9 @@ impl AsyncSession {
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;
         if value["receipt"]["world"] != world
-            || (world == "paper" && value["receipt"]["action"] != dag["kind"])
+            || ((world == "paper" || study || forecast::is_study(&value["receipt"]["action"]))
+                && value["receipt"]["action"] != dag["kind"])
+            || (study && value["receipt"]["plan"]["input"] != forecast::digest(dag))
         {
             return Err(Failure::broken());
         }
@@ -586,12 +639,14 @@ impl AsyncSession {
         )
     }
     pub async fn trace(&self, by: Reference<'_>) -> Result<Run> {
-        Run::parse(
-            self.message(&by.wire("trace")).await?,
-            by,
-            self.project(),
-            true,
-        )
+        let reply = self.message(&by.wire("trace")).await?;
+        if forecast::is_study(&reply["receipt"]["action"])
+            && reply["progress"]["complete"] == true
+            && reply["progress"].get("trace").is_none()
+        {
+            return Err(Failure::broken());
+        }
+        Run::parse(reply, by, self.project(), true)
     }
     pub async fn resume(&self, by: Reference<'_>) -> Result<Run> {
         Run::parse(
@@ -615,9 +670,9 @@ impl AsyncSession {
     }
     pub async fn close(mut self) -> Result<()> {
         if let Some(owner) = self.owner.take() {
-            spawn_blocking(move || drop(owner))
+            spawn_blocking(move || owner.finish())
                 .await
-                .map_err(|_| Failure::startup())?;
+                .map_err(|_| Failure::startup())??;
         }
         Ok(())
     }
@@ -671,6 +726,9 @@ impl Session {
     pub fn submit(&self, id: &Id, dag: &Dag) -> Result<Run> {
         self.runtime.block_on(self.client.submit(id, dag))
     }
+    pub fn study(&self, id: &Id, study: &Study) -> Result<Run> {
+        self.runtime.block_on(self.client.study(id, study))
+    }
     pub fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.runtime.block_on(self.client.run_strategy(id, trial))
     }
@@ -722,6 +780,56 @@ mod tests {
             let mut wrong = good.clone();
             wrong[group][key] = value;
             assert!(accept(wrong).is_err());
+        }
+    }
+    #[cfg(unix)]
+    #[tokio::test(flavor = "current_thread")]
+    async fn implicit_shutdown_never_waits_for_the_supervisor_on_the_caller() {
+        use std::os::fd::OwnedFd;
+        use std::os::unix::net::UnixStream;
+        use std::sync::mpsc;
+        // The mock supervisor will not exit until another task gets to run.
+        // Only the watchdog may break a deadlock. No threshold on runtime speed.
+        for failed_start in [false, true] {
+            let (release, pipe) = UnixStream::pair().unwrap();
+            let child = Command::new("cat")
+                .stdin(Stdio::from(OwnedFd::from(pipe)))
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let owner = Owner(Some(child));
+            let (sent, progressed) = mpsc::channel();
+            let watch = std::thread::spawn(move || {
+                let observed = progressed.recv_timeout(Duration::from_secs(3)).is_ok();
+                drop(release);
+                observed
+            });
+            if failed_start {
+                let target = Profile {
+                    project: "project".into(),
+                    gateway: "invalid".into(),
+                    token: "test".into(),
+                    mode: Mode::PseudoDistributed,
+                    requires: vec![],
+                    ca_pem: None,
+                };
+                assert!(
+                    AsyncSession::open(target, Mode::PseudoDistributed, Some(owner))
+                        .await
+                        .is_err()
+                );
+            } else {
+                drop(owner);
+            }
+            tokio::spawn(async move {
+                let _ = sent.send(());
+            })
+            .await
+            .unwrap();
+            assert!(
+                watch.join().unwrap(),
+                "the executor stalled during owner cleanup"
+            );
         }
     }
 }

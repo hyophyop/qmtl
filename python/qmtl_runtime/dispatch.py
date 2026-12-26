@@ -12,11 +12,12 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 import sqlite3
+from typing import NamedTuple
 
 from .artifact import artifact
-from .kernel import Kernel
+from .kernel import Kernel, Reply
 from .recording import fingerprint
-from .transport import Failure, decode, encode, identifier
+from .transport import Failure, LIMIT, decode, encode, identifier
 
 
 class Authority(Enum):
@@ -101,19 +102,79 @@ def chain(digest: str, key: str, event: dict, frame: dict):
     return fingerprint([digest, key, event, frame])
 
 
-def verified(rows, origin, count, tail, replay) -> Prefix:
-    require(count == len(rows))
-    events = tuple(decode(row[2]) for row in rows)
-    frames = tuple(replay(events))
-    require(len(frames) == len(events))
-    previous = origin
-    for i, (row, event, frame) in enumerate(zip(rows, events, frames, strict=True), 1):
-        n, key, body, recorded, digest, payload = row
-        previous = chain(previous, key, event, frame)
-        require(n == i and body == encode(event) and recorded == encode(frame) and digest == previous)
-        require(payload == encode(command_record(frame)))
-    require(tail == previous)
-    return Prefix(tuple(r[1] for r in rows), events, frames, previous)
+class Entry(NamedTuple):
+    position: int
+    key: str
+    body: bytes
+    response: bytes
+    digest: str
+    dispatch: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    """Exact persisted bytes, never an object returned to a caller."""
+
+    tail: str
+    rows: tuple[Entry, ...]
+
+    def existing(self, key: str, body: bytes) -> Applied | None:
+        for row in self.rows:
+            if row.key == key:
+                if row.body != body:
+                    raise Failure("request_conflict", stage="dispatch")
+                return Applied(decode(row.response), True, None)
+        return None
+
+    def events(self) -> tuple[dict, ...]:
+        require(all(isinstance(row.body, bytes) for row in self.rows))
+        try:
+            return tuple(decode(row.body) for row in self.rows)
+        except Failure:
+            raise Failure("recovery_required", stage="dispatch") from None
+
+    def checked(self, origin: str, events: tuple[dict, ...], frames: tuple[dict, ...]) -> Prefix:
+        require(len(frames) == len(self.rows))
+        previous = origin
+        for i, (row, event, frame) in enumerate(zip(self.rows, events, frames, strict=True), 1):
+            previous = chain(previous, row.key, event, frame)
+            require(row.position == i and row.digest == previous)
+            require(row.body == encode(event) and row.response == encode(frame))
+            require(row.dispatch == encode(command_record(frame)))
+        require(self.tail == previous)
+        return Prefix(tuple(row.key for row in self.rows), events, frames, previous)
+
+
+# A single-step reply has the same envelope as a list of all replayed frames.
+EMPTY_REPLY_SIZE = len(encode({"ok": True, "value": []})) + 1
+
+
+@dataclass(frozen=True, slots=True)
+class Checkpoint:
+    snapshot: Snapshot
+    request_bytes: int
+    response_bytes: int
+
+    def next_request_size(self, body: bytes) -> int:
+        size = self.request_bytes + len(body) + bool(self.snapshot.rows)
+        if size > LIMIT:
+            raise Failure("message_limit")
+        return size
+
+    def extend(
+        self, key: str, event: dict, body: bytes, request_bytes: int, reply: Reply
+    ) -> tuple[Checkpoint, Applied]:
+        require(isinstance(reply.value, list) and len(reply.value) == 1)
+        frame = reply.value[0]
+        previous = self.snapshot
+        count = len(previous.rows)
+        length = self.response_bytes + reply.response_bytes - EMPTY_REPLY_SIZE + bool(count)
+        dispatch = command_record(frame)
+        digest = chain(previous.tail, key, event, frame)
+        entry = Entry(count + 1, key, body, encode(frame), digest, encode(dispatch))
+        current = Snapshot(digest, previous.rows + (entry,))
+        applied = Applied(frame, False, None if dispatch is None else entry.dispatch)
+        return Checkpoint(current, request_bytes, length), applied
 
 
 class Journal:
@@ -128,7 +189,8 @@ class Journal:
         create: bool = False,
         location: Authority = Authority.SENDER,
     ):
-        self._config = decode(encode(config))
+        self._config_body = encode(config)
+        self._config = decode(self._config_body)
         require(isinstance(location, Authority))
         self._location = location
         self._origin = fingerprint([2, self._config, location.value, artifact(kernel_path)])
@@ -143,11 +205,13 @@ class Journal:
             self._db.execute(f"pragma synchronous={location.synchronous}")
             require(self._db.execute("pragma synchronous").fetchone() == (location.synchronous,))
             self._db.execute("pragma fullfsync=on")
-            self._kernel = Kernel(kernel_path)
+            self._kernel = Kernel(kernel_path, journal=True)
+            self._checkpoint: Checkpoint | None = None
             try:
                 if create:
                     self._initialize()
-                self.read()
+                else:
+                    self.read()
             except BaseException:
                 self._kernel.close()
                 raise
@@ -157,17 +221,19 @@ class Journal:
 
     def _initialize(self):
         with self._transaction(write=True) as db:
-            self._replay(())
+            checkpoint, _ = self._restore(Snapshot(self._origin, ()))
             db.execute("""create table metadata(
                 id integer primary key check(id=1), origin text not null,
                 n integer not null, tail text not null, config blob not null)""")
             db.execute(
                 "insert into metadata values(1,?,0,?,?)",
-                (self._origin, self._origin, encode(self._config)),
+                (self._origin, self._origin, self._config_body),
             )
             db.execute("""create table entries(
                 n integer primary key, request text not null unique,
                 body blob not null, frame blob not null, digest text not null, dispatch blob not null)""")
+            require(self._snapshot(db) == checkpoint.snapshot)
+        self._checkpoint = checkpoint
 
     @contextmanager
     def _transaction(self, *, write: bool):
@@ -178,46 +244,71 @@ class Journal:
         except sqlite3.Error as exc:
             raise Failure("recovery_required", stage="dispatch") from exc
 
-    def _replay(self, events):
-        return self._kernel("accountReplay", config=self._config, events=events)
-
-    def _prefix(self, db):
+    def _snapshot(self, db) -> Snapshot:
         header = db.execute("select origin,n,tail,config from metadata where id=1").fetchone()
         require(header is not None)
         origin, count, tail, body = header
-        require(origin == self._origin and body == encode(self._config))
-        return verified(
-            db.execute("select * from entries order by n").fetchall(), origin, count, tail, self._replay
-        )
+        require(origin == self._origin and body == self._config_body)
+        entries = db.execute("select n,request,body,frame,digest,dispatch from entries order by n")
+        rows = tuple(map(Entry._make, entries))
+        require(count == len(rows))
+        return Snapshot(tail, rows)
+
+    def _restore(self, snapshot: Snapshot) -> tuple[Checkpoint, Prefix]:
+        self._checkpoint = None
+        events = snapshot.events()
+        reply = self._kernel.exchange("accountReplay", config=self._config, events=events)
+        prefix = snapshot.checked(self._origin, events, tuple(reply.value))
+        return Checkpoint(snapshot, reply.request_bytes, reply.response_bytes), prefix
 
     def read(self) -> Prefix:
         with self._transaction(write=False) as db:
-            return self._prefix(db)
+            checkpoint, prefix = self._restore(self._snapshot(db))
+        self._checkpoint = checkpoint
+        return prefix
+
+    def _resume(self, db) -> Checkpoint:
+        snapshot = self._snapshot(db)
+        current = self._checkpoint
+        if current and current.snapshot == snapshot and self._kernel.alive():
+            return current
+        checked, _ = self._restore(snapshot)
+        self._checkpoint = checked
+        return checked
+
+    def _advance(
+        self, checked: Checkpoint, key: str, event: dict, body: bytes
+    ) -> tuple[Checkpoint, Applied]:
+        previous = checked.snapshot
+        size = checked.next_request_size(body)
+        # No continuation until the caller commits. A failed calculation,
+        # insert or commit forces full verification on the next request.
+        self._checkpoint = None
+        reply = self._kernel.exchange("accountReplay", after=len(previous.rows), event=event)
+        updated, result = checked.extend(key, event, body, size, reply)
+        if updated.response_bytes > LIMIT:
+            # Preserve the full replay's framing error and pipe lifecycle.
+            self._kernel("accountReplay", config=self._config, events=[*previous.events(), event])
+            raise Failure("message_limit")
+        return updated, result
 
     def apply(self, key: str, event: dict) -> Applied:
         key = identifier(key)
         effective = evidence_for(decode(encode(event)), self._location)
+        body = encode(effective)
         with self._transaction(write=True) as db:
-            prefix = self._prefix(db)
-            if key in prefix.keys:
-                n = prefix.keys.index(key)
-                if encode(prefix.events[n]) != encode(effective):
-                    raise Failure("request_conflict", stage="dispatch")
-                return Applied(prefix.frames[n], True, None)
-            frames = self._replay([*prefix.events, effective])
-            require(tuple(frames[:-1]) == prefix.frames)
-            frame = frames[-1]
-            n = len(frames)
-            digest = chain(prefix.digest, key, effective, frame)
-            dispatch = command_record(frame)
-            db.execute(
-                "insert into entries values(?,?,?,?,?,?)",
-                (n, key, encode(effective), encode(frame), digest, encode(dispatch)),
-            )
-            db.execute("update metadata set n=?,tail=? where id=1", (n, digest))
-        # The transaction has consumed the command, including if this process
-        # dies between returning and the first byte of the recording write.
-        return Applied(frame, False, None if dispatch is None else encode(dispatch))
+            previous = self._resume(db)
+            duplicate = previous.snapshot.existing(key, body)
+            if duplicate is not None:
+                return duplicate
+            updated, result = self._advance(previous, key, effective, body)
+            entry = updated.snapshot.rows[-1]
+            db.execute("insert into entries values(?,?,?,?,?,?)", entry)
+            db.execute("update metadata set n=?,tail=? where id=1", (entry.position, entry.digest))
+            # A successful statement may still have skipped or changed a row.
+            require(self._snapshot(db) == updated.snapshot)
+        self._checkpoint = updated
+        return result
 
     def __enter__(self):
         return self

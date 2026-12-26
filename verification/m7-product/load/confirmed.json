@@ -1,0 +1,109 @@
+{
+  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+  "trials": {
+    "change_effect": [
+      {
+        "entries": 3,
+        "position": 3,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 1
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      }
+    ],
+    "lose_entry": [
+      {
+        "entries": 3,
+        "position": 3,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 1
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      }
+    ],
+    "skip_entry": [
+      {
+        "entries": 3,
+        "position": 3,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 1
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      }
+    ],
+    "skip_position": [
+      {
+        "entries": 3,
+        "position": 3,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 1
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      },
+      {
+        "entries": 4,
+        "position": 4,
+        "reserved": 10,
+        "sent": 0
+      }
+    ]
+  }
+}

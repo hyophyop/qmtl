@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
+from contextvars import copy_context
+from functools import partial
 import math
+import os
 from importlib.util import find_spec
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,13 +15,17 @@ from selectors import DefaultSelector, EVENT_READ
 import subprocess
 import sys
 import time
+from typing import TypeVar
+import weakref
 
 from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo
 from .strategy import Trial
+from . import forecast
 from .campaign import Campaign, response_matches
 
 
@@ -50,7 +58,8 @@ class Target:
 
 def _close_owner(owner: subprocess.Popen):
     try:
-        owner.stdin.close()
+        with suppress(BrokenPipeError):
+            owner.stdin.close()
         try:
             owner.wait(timeout=50)
         except subprocess.TimeoutExpired:
@@ -60,39 +69,79 @@ def _close_owner(owner: subprocess.Popen):
         owner.stdout.close()
 
 
+def _release_abandoned(owner: subprocess.Popen) -> None:
+    # A local session can become unreachable on a running event loop. Closing
+    # this private pipe and waiting for the child must not stall other sessions.
+    try:
+        loop = asyncio.get_running_loop()
+        loop.run_in_executor(None, _close_owner, owner)
+    except RuntimeError:  # No loop, or its executor has already shut down.
+        _close_owner(owner)
+
+
+def _owner_profile(line: bytes) -> dict:
+    try:
+        reply = decode(line)
+        if reply.get("ok") is True and isinstance(reply.get("value"), dict):
+            return reply["value"]
+        if reply.get("ok") is False:
+            error = identifier(reply["error"])
+            stage = identifier(reply["stage"])
+        else:
+            raise Failure("invalid_response")
+    except (KeyError, AttributeError, Failure) as exc:
+        raise Failure("invalid_response", stage="launcher") from exc
+    raise Failure(error, stage=stage)
+
+
+def _owner_response(stream) -> dict:
+    startup = Startup.started("launcher", time.monotonic_ns())
+    line = bytearray()
+    with DefaultSelector() as selector:
+        selector.register(stream, EVENT_READ)
+        while len(line) <= LIMIT:
+            timeout = startup.remaining(time.monotonic_ns(), Observation.WAITING)
+            if not selector.select(timeout):
+                continue
+            chunk = os.read(stream.fileno(), min(8192, LIMIT + 1 - len(line)))
+            if not chunk:
+                raise Failure("startup_failed", stage="launcher")
+            line.extend(chunk)
+            if b"\n" in chunk:
+                startup.remaining(time.monotonic_ns(), Observation.READY)
+                if not line.endswith(b"\n") or len(line) > LIMIT:
+                    break
+                return _owner_profile(bytes(line))
+    raise Failure("invalid_response", stage="launcher")
+
+
 def _open_local(root: Path, feed: str, control: Path | None) -> tuple[Target, subprocess.Popen]:
     if find_spec("qmtl_runtime.owner") is None:
         raise Failure("runtime_required", stage="launcher")
     if feed not in ("guided", "continuous"):
         raise Failure("invalid_configuration", stage="feed")
-    owner = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "qmtl_runtime.owner",
-            "local",
-            "--project",
-            str(root.resolve()),
-            "--feed",
-            feed,
-            *(["--control", str(control)] if control else []),
-        ],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        start_new_session=True,
-    )
     try:
-        with DefaultSelector() as selector:
-            selector.register(owner.stdout, EVENT_READ)
-            if not selector.select(120):
-                raise Failure("startup_failed", stage="launcher")
-        line = owner.stdout.readline(LIMIT + 1)
-        if not line:
-            raise Failure("startup_failed", stage="launcher")
-        reply = decode(line)
-        if reply.get("ok") is not True:
-            raise Failure(identifier(reply["error"]), stage=identifier(reply["stage"]))
-        return Target.parse(reply["value"], required=MODES[0]), owner
+        owner = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "qmtl_runtime.owner",
+                "local",
+                "--project",
+                str(root.resolve()),
+                "--feed",
+                feed,
+                *(["--control", str(control)] if control else []),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise Failure("startup_failed", stage="launcher") from exc
+    try:
+        profile = _owner_response(owner.stdout)
+        return Target.parse(profile, required=MODES[0]), owner
     except BaseException:
         _close_owner(owner)
         raise
@@ -110,8 +159,20 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
         key = "request_id" if "request_id" in request else "run"
         action = receipt["action"]
+        study = action in ("fit", "forecast", "grade")
         paper = action in ("evaluate", "simulate", "withdraw", "campaign")
         world, domain = ("paper", "recording") if paper else ("research", "research_data")
+        if request["op"] == "submit":
+            proposed = request["dag"]
+            if (study or proposed.get("kind") in ("fit", "forecast", "grade")) and (
+                proposed.get("kind") != action or receipt["plan"]["input"] != forecast.digest(proposed)
+            ):
+                raise Failure("invalid_response", stage="gateway")
+        if study and (
+            not forecast.matches(receipt, progress)
+            or (request["op"] == "trace" and progress["complete"] and "trace" not in progress)
+        ):
+            raise Failure("invalid_response", stage="gateway")
         if paper:
             identifier(receipt["artifact"])
             if (
@@ -129,7 +190,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and receipt["accepted"] is True
             and receipt[key] == request[key]
             and receipt["world"] == request.get("world", world) == grant["world"] == world
-            and (paper or action in ("publish", "analyze"))
+            and (paper or study or action in ("publish", "analyze"))
             and grant["action"] == ("lookup" if request["op"] in ("lookup", "trace") else action)
             and grant["domain"] == domain
             and grant["trade"] is False
@@ -143,7 +204,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
                 else (state in ("complete", "history_ready") if done else state != "complete")
             )
         )
-    except (TypeError, KeyError, Failure):
+    except (TypeError, KeyError, AttributeError, Failure):
         valid = False
     if not valid:
         raise Failure("invalid_response", stage="gateway")
@@ -153,14 +214,17 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
 class Session:
     def __init__(self, target: Target, owner: subprocess.Popen | None):
         self._target = target
-        self._owner = owner
         self._closed = False
         peer = validate_peer(target.channel, "gateway", target.mode)
         supported = peer.get("features")
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
+        self._has_forecast = "forecast@1" in supported
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
+        # Register only after validation. On failure the local factory retains ownership.
+        self._owner = owner
+        self._release = weakref.finalize(self, _release_abandoned, owner) if owner is not None else None
 
     @classmethod
     def local(
@@ -218,6 +282,11 @@ class Session:
             raise Failure("invalid_input", stage="graph")
         return self.submit_wire(dag.wire(), request_id=request_id, world=world)
 
+    def study(self, study: forecast.Study, *, request_id: str) -> dict:
+        if not isinstance(study, forecast.Study):
+            raise Failure("invalid_input", stage="forecast")
+        return self.submit_wire(study.wire(), request_id=request_id, world="research")
+
     def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         if not isinstance(trial, Trial):
             raise Failure("invalid_input", stage="strategy")
@@ -234,6 +303,12 @@ class Session:
         )
 
     def submit_wire(self, dag: dict, *, request_id: str, world: str = "research") -> dict:
+        if (
+            isinstance(dag, dict)
+            and dag.get("kind") in ("fit", "forecast", "grade")
+            and not self._has_forecast
+        ):
+            raise Failure("unsupported_capability", stage="forecast")
         if isinstance(dag, dict) and dag.get("kind") == "campaign" and not self._has_campaign:
             raise Failure("unsupported_capability", stage="campaign")
         if world == "paper" and not self._has_paper:
@@ -282,7 +357,7 @@ class Session:
     def close(self):
         if not self._closed:
             self._closed = True
-            if self._owner is not None:
+            if self._release is not None and self._release.detach() is not None:
                 _close_owner(self._owner)
 
     def __enter__(self):
@@ -298,28 +373,47 @@ def _request_ref(body: dict) -> dict:
     return {k: body[k] for k in ("run", "request_id") if k in body}
 
 
+_T = TypeVar("_T")
+
+
+def _in_executor(operation, *args, **kwargs):
+    # A raw executor future is not a separately cancellable asyncio task.
+    return asyncio.get_running_loop().run_in_executor(
+        None, copy_context().run, partial(operation, *args, **kwargs)
+    )
+
+
+async def _settle(pending: asyncio.Future[_T]) -> _T:
+    """Drain an owned effect even if cancellation is requested again."""
+    while not pending.done():
+        try:
+            return await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            continue
+    return pending.result()
+
+
 class AsyncSession:
     """No process-global event loop. Cancellation of startup releases its owner."""
 
     def __init__(self, session: Session):
         self.session = session
+        self._closing: asyncio.Future[None] | None = None
 
     @classmethod
     async def local(
         cls, project: str | Path, *, feed: str = "guided", control: Path | None = None
     ) -> AsyncSession:
-        pending = asyncio.create_task(
-            asyncio.to_thread(Session.local, project, feed=feed, control=control)
-        )
+        pending = _in_executor(Session.local, project, feed=feed, control=control)
         try:
             return cls(await asyncio.shield(pending))
         except asyncio.CancelledError:
             try:
-                started = await pending
+                started = await _settle(pending)
             except (Failure, OSError):
                 pass
             else:
-                await asyncio.to_thread(started.close)
+                await _settle(_in_executor(started.close))
             raise
 
     @classmethod
@@ -328,6 +422,9 @@ class AsyncSession:
 
     async def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
         return await asyncio.to_thread(self.session.submit, dag, request_id=request_id, world=world)
+
+    async def study(self, study: forecast.Study, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.study, study, request_id=request_id)
 
     async def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.run_strategy, trial, request_id=request_id)
@@ -360,4 +457,10 @@ class AsyncSession:
         await self.close()
 
     async def close(self):
-        await asyncio.shield(asyncio.to_thread(self.session.close))
+        if self._closing is None:
+            self._closing = _in_executor(self.session.close)
+        try:
+            await asyncio.shield(self._closing)
+        except asyncio.CancelledError:
+            await _settle(self._closing)
+            raise

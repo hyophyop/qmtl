@@ -5,8 +5,10 @@ from __future__ import annotations
 import sqlite3
 import time
 
+from .admission import Admit
 from .config import Settings, validate_peer
 from .kernel import Kernel
+from .forecast import Studies
 from .paper import Paper
 from .campaign import Campaigns
 from .subscriptions import Subscriptions
@@ -64,14 +66,15 @@ def fresh_rows(old: list, incoming: list) -> list:
 
 
 class Runs:
-    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
+    def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel, admit: Admit):
         self.settings = settings
         self.db = db
         self.kernel = kernel
+        self.admit = admit
         self.events = settings.channel("events")
-        self.world = settings.channel("world")
         self.last = 0.0
         db.executescript(DDL)
+        self.studies = Studies(settings, db, kernel)
         self.apps = Applications(db)
         self.paper = Paper(settings, db, kernel)
         self.campaigns = Campaigns(settings, db, kernel)
@@ -79,9 +82,7 @@ class Runs:
         self.pause_ack = False
 
     def _grant(self, job: sqlite3.Row, action: str) -> dict:
-        return self.world.call(
-            {"op": "admit", "subject": job["subject"], "world": job["world"], "action": action}
-        )
+        return self.admit(job["subject"], job["world"], action)
 
     def _events(self, body: dict) -> dict:
         try:
@@ -294,6 +295,9 @@ class Runs:
             self.pause_ack = request["paused"]
             return {"paused": self.pause_ack}
         op = request["op"]
+        if op == "study":
+            self._grant(request, "lookup")
+            return self.studies.handle(request)
         if op == "campaign":
             return self.campaigns.handle(request, self.paper.pause)
         if op == "paper":

@@ -175,7 +175,8 @@ freeze event original = do
       inScope market
       let seqNo = Q.number q
           src = Q.origin q
-      case M.lookup market (lastSequence s) of
+          position = M.lookup market (lastSequence s)
+      case position of
         Just (prev,n) -> do
           when (prev/=src) (Left "wrong_session")
           when (seqNo>n+1) (Left "gap")
@@ -183,6 +184,7 @@ freeze event original = do
       case M.lookup (market,seqNo) (seen s) of
         Just prior | prior==q -> skip "duplicate"
                    | otherwise -> Left "conflict"
+        Nothing | Just (_,n) <- position, seqNo < n -> skip "outdated"
         Nothing -> do
           let next = s {books=M.insert market (Book t q) (books s)
                        ,seen=M.insert (market,seqNo) q (seen s)
@@ -192,7 +194,9 @@ freeze event original = do
             Quotes _ _ _ _ _ _ (Expiring ttl) _ -> do
               end <- bounded (received t+toInteger ttl)
               if at>=end
-                then pure (Known next {timer=Nothing,books=M.delete market (books next)} (
+                -- This observation cannot install a new quote. A prior
+                -- order still requires its own withdrawal at expiry.
+                then pure (Known next {books=M.delete market (books next)} (
                            Judged (Unavailable "stale_quote" Nothing) Nothing Nothing))
                 else pure (Needs next {timer=Just (seqNo,end)})
             _ -> pure (Needs next)

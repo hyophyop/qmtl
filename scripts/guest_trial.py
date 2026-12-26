@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from .private_ca import issuer
+from . import forecast_checks
 from .sdk_conformance import (
     Client,
     Installed,
@@ -83,6 +84,8 @@ def run(image: str, installed: Installed):
             with guest(image, sdk, profile, path) as client:
                 first, second = single(client, "distributed")
                 rows = check_trace(client, first["run"], "distributed")
+                ready = client.call("ready")
+                forecast = forecast_checks.exercise(client, ready)
             assert control(path, "status") == status
             start = now()
             with guest(image, sdk, profile, path) as reconnect:
@@ -91,12 +94,17 @@ def run(image: str, installed: Installed):
                 assert again["receipt"] == second
                 check_output(again["progress"])
                 assert check_trace(reconnect, first["run"], "distributed") == rows
+                elapsed_reconnect = elapsed(start)
+                assert forecast_checks.inspect(reconnect, ready["artifact"]) == forecast["chain"]
             assert control(path, "status") == status
             emit(
                 stage="remote",
                 sdk=sdk,
                 verified_tls=True,
-                reconnect_ms=elapsed(start),
+                artifact=ready["artifact"],
+                reconnect_ms=elapsed_reconnect,
+                study=forecast,
+                study_reconnected=True,
                 applied=len(rows),
                 retained=len(status["children"]),
             )

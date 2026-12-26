@@ -1,0 +1,70 @@
+{
+  "load_average": [
+    7.8623046875,
+    9.0087890625,
+    9.734375
+  ],
+  "market": {
+    "end_us": 1796119561752000,
+    "partitions": [
+      "binance-futures",
+      "bybit"
+    ],
+    "rows": {
+      "peak.book_ticker.0": 11197,
+      "peak.book_ticker.1": 354,
+      "peak.quotes.0": 308,
+      "peak.quotes.1": 261
+    },
+    "sha256": {
+      "peak.book_ticker.0": "178406617c24cde2fed4c65930e62f7faa0ced2b975940e3d47cd404222ca596",
+      "peak.book_ticker.1": "9a3ea977830be60b2091efcf2f5b830b4e5ea1e11a1f4e04d80f1c9c3212a870",
+      "peak.quotes.0": "d37768b0c4d079b22e4c3ec0b3613468206822d28d79ca8d71feae0bde413287",
+      "peak.quotes.1": "010994d75c6fa8b86520f66cfcae4fc217d2f0d9fce88a41b163058c9ff3a6f1"
+    },
+    "source": "market_channels.json",
+    "start_us": 1796119551752000
+  },
+  "version": {
+    "arch": "arm64",
+    "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+    "cabal": "3.18.2.0",
+    "commit": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
+    "compiler_abi": "ghc-9.14.1-bcbf",
+    "ghc": "9.14.1",
+    "modified": "",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)",
+    "sha256": {
+      "campaign.json": "c1b8d1ec7775e130188785ec95a5e9abf65af89d7179aca99da80bfed6d4a4b9",
+      "campaign.py": "11789d8f598b21aa86f191d3d2989199a7113ad6ba2809b402ac8824f6836771",
+      "confirmation_failures.json": "00f1c8607765ee67ba6eefae57ed567b48679ec2026f07aff3cdcb54283069ca",
+      "contribution.json": "fdc861b8ba27eb268d18b22cdc76905c77f8c60d9a34996afb307ec357835c3b",
+      "forecast.json": "a29348dad13e29cfbf428736f4d59a65a894a0037983783132f93c7bfaa1e6c4",
+      "forecast.py": "faa4326c3699d60d2e03a29f76c89b072f7853ec768e75116d2c068c8eb820e5",
+      "installed_async.py": "a8c56899462ee235fd9557d94574ff1d322bb1b816e370fd645b4600499a43a2",
+      "kernel_exchange.json": "186b91fdc011d9c6e63f3a1218f5d3ab3525148ec1559e304e74119ba1f25950",
+      "qmtl-campaign": "1daf8c04cf4e40f0aade0cd184571883822bca315c4795e09ed7abdae9f68a40",
+      "qmtl-cleanup": "d4c82484960bd4d00b713518f96a3922ac11d107a393f8c6da55ad9e74d51a95",
+      "qmtl-forecast": "4ee978dfc485a1045b77efaa3111ab5b1a11dc9920c3377677fa351b26cbe3c7",
+      "qmtl-kernel": "6ae4b90f5cbec7a03e8a2d60b1eabc27c2d44e3f63629b69e6ed74eee13955ef",
+      "qmtl-rs": "252410aa3cfea88b7d98774ad6564e993d63ecfed4402616a13b68adfacdd719",
+      "qmtl-sdk-0.1.0.crate": "4bb24869c8d0f0458446a2b7904bbcdf997a4cef62d4c18589af489951ef0ec5",
+      "qmtl-strategies": "5556541fa7d3f7cec1f848630a6004afdacdf4a60ac23fb8fb78359d8bf4b14e",
+      "qmtl_research-0.1.0-py3-none-macosx_26_0_arm64.whl": "c0563c2dbe0957504dfe3ff06af23adcbf610c0f66436ff50c6d67999b26bc9f",
+      "questdb.jar": "401538522e84038280537b8436001ff1e4886a4e81df3b2f9a9ac635c34bf2e6",
+      "read_permission.json": "5681c31f695eb70e697da4cff086f086ecb388deb762ab90fb847976d9eb442e",
+      "rebalancing.json": "1a647e962c811342160524932041c3438807892ce8088a362d065a83af6abf9e",
+      "receipt_confirmation.json": "b99188882a9838e8e0ea03c3aaa541330c7aebd0badbee124908f419cfe84fb8",
+      "response_completion.json": "bc946142103ce0e0d3de9d56bc1094da057455630fdd5abe61c825796d857b50",
+      "review_form.py": "47015f0f15b69710824688704985bbf86c38e5681489e188738ae3f937692edb",
+      "startup.json": "9160da399b2cffec4f1ab881a7c4ae4ac469893edd50b31bdcc4b6f4bbc5e768",
+      "strategies.py": "d13864ad5f72a422a9fbc02d68e1f2e09213583c1d0b6c7912c723cbfbfa7e2b",
+      "study_append.json": "516e1a91bcc45ed0051761bf1eb46efd2677bb5ad2934e8a4be9afe5827e475e",
+      "study_lineage.json": "f77112790b77b22789786039a2724911dc822fb01fbf008eac8f34c503412e18",
+      "world_book.json": "0c01eb396c9d6d5d7f4782ac4e1815462a6f74a3f15f81afabdd0a8b90c68991"
+    },
+    "system": "Darwin"
+  }
+}

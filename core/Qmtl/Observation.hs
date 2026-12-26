@@ -50,8 +50,10 @@ shared :: Cut c -> Quote -> Lineage -> Integer -> Integer -> Integer -> Either C
 shared (Cut f) input key ticks computed delivered
   | input /= market f || key /= lineage f = Left RejectedLineage
   | ticks /= spread input = Left InvalidResult
-  | computed < frozenAt f || delivered < computed = Left ImpossibleClock
-  | otherwise = Right (Derived ticks delivered)
+  | computed < appliedAt f || delivered < computed = Left ImpossibleClock
+  -- Producers can run ahead of this consumer. A completed result does not
+  -- let the consumer decide before freezing its own input.
+  | otherwise = Right (Derived ticks (max (frozenAt f) delivered))
 
 decision :: Cut c -> Derived c -> Integer -> Either Check Decision
 decision (Cut f) (Derived s ready) done

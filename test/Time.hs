@@ -185,6 +185,14 @@ testFrozen = do
   expect "frozen input" want (runLocal limit)
   expect "inclusive deadline" want (runLocal exact)
   expect "deadline" (Left DeadlineExceeded) (runLocal short)
+  cases <- field dataIn "shared_us" :: IO [(Integer,Integer,Integer,Integer,Integer)]
+  allowed <- field expected "shared_valid" :: IO [Bool]
+  expect "clock cases" (length cases) (length allowed)
+  forM_ (zip cases allowed) $ \((seenAt,completed,cut,arrival,finish),valid) -> do
+    let result = withCut (Frozen q seenAt cut key limit) $ \c ->
+          shared c q key s completed arrival >>= \d -> decision c d finish
+    expect ("shared producer and consumer " ++ show (seenAt,completed,cut,arrival,finish))
+      (if valid then Right (Decision n s finish) else Left ImpossibleClock) result
   expect "matching shared" want (incoming q key s done)
   expect "late share" (Left DeadlineExceeded) (incoming q key s late)
   expect "different cut, same value" (Left RejectedLineage) (incoming next key s done)

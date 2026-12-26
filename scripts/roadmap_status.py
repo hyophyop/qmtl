@@ -1,0 +1,202 @@
+"""Read QMTL's tracked roadmap and its GitHub issues, PRs and branches. No writes."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = "hyophyop/qmtl"
+URL = re.escape(f"https://github.com/{REPO}")
+BRANCHES = {"baseline": "next", "development": "codex/next-core"}
+
+
+@dataclass(frozen=True)
+class Stage:
+    label: str
+    number: int
+    issues: tuple[int, ...]
+
+
+def assignments(text: str) -> tuple[Stage, ...]:
+    """Only the milestone line assigns work. Other links are dependencies."""
+    parts = re.split(r"^## (M[1-9]\d*)\s*$", text, flags=re.M)
+    stages = []
+    assigned = set()
+    for label, body in zip(parts[1::2], parts[2::2], strict=True):
+        line = body.strip().splitlines()[0]
+        (milestone,) = re.findall(rf"\({URL}/milestone/(\d+)\)", line)
+        issues = tuple(int(s) for s in re.findall(rf"\({URL}/issues/(\d+)\)", line))
+        if not issues or len(set(issues) - assigned) != len(issues):
+            raise ValueError(f"Missing or repeated issue assignment in {label}")
+        assigned.update(issues)
+        stages.append(Stage(label, int(milestone), issues))
+    if (
+        not stages
+        or len(stages) != len({s.number for s in stages})
+        or len(stages) != len({s.label for s in stages})
+    ):
+        raise ValueError("Missing or repeated roadmap stage")
+    return tuple(stages)
+
+
+def roadmap():
+    ko, en = (
+        assignments((ROOT / "docs" / locale / "roadmap.md").read_text()) for locale in ("ko", "en")
+    )
+    if ko != en:
+        raise ValueError("Different assignments in the two roadmaps")
+    return ko
+
+
+DETAIL = """
+    state url
+    issues(first:100) {
+      pageInfo { hasNextPage }
+      nodes { number state stateReason body url comments(last:1) { nodes { url } } }
+    }
+    pullRequests(first:20) {
+      pageInfo { hasNextPage }
+      nodes {
+        number headRefName baseRefName state url mergeCommit { oid }
+        reviewThreads(first:100) {
+          pageInfo { hasNextPage }
+          nodes { isResolved comments(first:1) { nodes { url } } }
+        }
+      }
+    }
+"""
+
+
+def fetch(stages):
+    branches = "".join(
+        f'{alias}:ref(qualifiedName:"refs/heads/{name}")'
+        "{target{oid ... on Commit{statusCheckRollup{state}}}}"
+        for alias, name in BRANCHES.items()
+    )
+    data = "".join(f"{s.label}:milestone(number:{s.number}){{{DETAIL}}}" for s in stages)
+    extra = """
+        issues(first:100,states:OPEN){pageInfo{hasNextPage} nodes{number url}}
+        pullRequests(first:100,states:OPEN,baseRefName:"next"){pageInfo{hasNextPage} nodes{number url}}
+    """
+    owner, name = REPO.split("/")
+    query = f'query{{repository(owner:"{owner}",name:"{name}"){{' + branches + data + extra + "}}"
+    raw = subprocess.check_output(["gh", "api", "graphql", "-f", "query=" + query], cwd=ROOT)
+    return json.loads(raw)["data"]["repository"]
+
+
+def nodes(page):
+    if page["pageInfo"]["hasNextPage"]:
+        raise ValueError(
+            "Partial result from GitHub. Inspect the full list with gh api before resuming."
+        )
+    return page["nodes"]
+
+
+def issue_progress(row):
+    pending = re.findall(r"^- \[ \] (.+)$", row["body"], flags=re.M)
+    comments = row["comments"]["nodes"]
+    return dict(
+        number=row["number"],
+        url=row["url"],
+        state=row["state"],
+        reason=row["stateReason"],
+        latest=comments[0]["url"] if comments else None,
+        unchecked=pending,
+    )
+
+
+def status(stage, item):
+    if not item:
+        raise ValueError(f"Missing milestone {stage.number}")
+    issues = {r["number"]: issue_progress(r) for r in nodes(item["issues"])}
+    pulls = []
+    for p in nodes(item["pullRequests"]):
+        open_reviews = [
+            (t["comments"]["nodes"][0]["url"] if t["comments"]["nodes"] else p["url"])
+            for t in nodes(p["reviewThreads"])
+            if not t["isResolved"]
+        ]
+        pulls.append(
+            dict(
+                number=p["number"],
+                state=p["state"],
+                url=p["url"],
+                head=p["headRefName"],
+                base=p["baseRefName"],
+                merge=p["mergeCommit"]["oid"] if p["state"] == "MERGED" else None,
+                unresolved=open_reviews,
+            )
+        )
+    missing = sorted(set(stage.issues) - issues.keys())
+    added = sorted(issues.keys() - set(stage.issues))
+    return dict(
+        stage=stage.label,
+        url=item["url"],
+        state=item["state"],
+        missing=missing,
+        added=added,
+        issues=list(issues.values()),
+        pulls=pulls,
+    )
+
+
+def report(stages, remote):
+    progress = [status(s, remote[s.label]) for s in stages]
+    known = {n for s in stages for n in s.issues}
+    pulls = {p["number"] for s in progress for p in s["pulls"]}
+    return dict(
+        branches={
+            name: remote[alias]["target"] if remote.get(alias) else None
+            for alias, name in BRANCHES.items()
+        },
+        stages=progress,
+        unlisted=[i["url"] for i in nodes(remote["issues"]) if i["number"] not in known]
+        + [p["url"] for p in nodes(remote["pullRequests"]) if p["number"] not in pulls],
+    )
+
+
+def lines(data):
+    for name, head in data["branches"].items():
+        if not head:
+            yield f"{name} missing"
+            continue
+        checks = head["statusCheckRollup"]
+        yield f"{name} {head['oid'][:12]} checks={checks['state'] if checks else 'unknown'}"
+    for s in data["stages"]:
+        rows = s["issues"]
+        open_count = sum(r["state"] == "OPEN" for r in rows)
+        yield f"{s['stage']} {s['state']} {open_count}/{len(rows)} open {s['url']}"
+        if s["added"] or s["missing"]:
+            yield f"  milestone only {s['added']}  roadmap only {s['missing']}"
+        for p in s["pulls"]:
+            merge = (p["merge"] or "")[:12]
+            yield f"  {p['state']} {p['head']} → {p['base']} {merge} {p['url']}"
+            for review in p["unresolved"]:
+                yield f"  unresolved {review}"
+        for r in rows:
+            if r["state"] != "CLOSED" or r["unchecked"] or r["reason"] != "COMPLETED":
+                yield f"  {r['reason'] or r['state']} {r['latest'] or r['url']}"
+                for item in r["unchecked"]:
+                    yield "    [ ] " + "".join(c for c in item if c.isprintable())
+    for link in data["unlisted"]:
+        yield "open outside roadmap " + link
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--json", action="store_true", help="Include completed issue links and full SHAs"
+    )
+    opts = parser.parse_args()
+    stages = roadmap()
+    data = report(stages, fetch(stages))
+    print(json.dumps(data, ensure_ascii=False, indent=2) if opts.json else "\n".join(lines(data)))
+
+
+if __name__ == "__main__":
+    main()

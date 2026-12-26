@@ -1,0 +1,21 @@
+{
+  "start_us": 1796119551752000,
+  "end_us": 1796119561752000,
+  "source": "market_channels.json",
+  "partitions": [
+    "binance-futures",
+    "bybit"
+  ],
+  "rows": {
+    "peak.book_ticker.0": 11197,
+    "peak.book_ticker.1": 354,
+    "peak.quotes.0": 308,
+    "peak.quotes.1": 261
+  },
+  "sha256": {
+    "peak.book_ticker.0": "178406617c24cde2fed4c65930e62f7faa0ced2b975940e3d47cd404222ca596",
+    "peak.book_ticker.1": "9a3ea977830be60b2091efcf2f5b830b4e5ea1e11a1f4e04d80f1c9c3212a870",
+    "peak.quotes.0": "d37768b0c4d079b22e4c3ec0b3613468206822d28d79ca8d71feae0bde413287",
+    "peak.quotes.1": "010994d75c6fa8b86520f66cfcae4fc217d2f0d9fce88a41b163058c9ff3a6f1"
+  }
+}

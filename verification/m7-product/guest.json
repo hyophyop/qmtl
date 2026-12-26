@@ -1,0 +1,1695 @@
+{
+  "sha256": {
+    "qmtl-sdk-0.1.0.crate": "4bb24869c8d0f0458446a2b7904bbcdf997a4cef62d4c18589af489951ef0ec5",
+    "qmtl_client-0.1.0-py3-none-any.whl": "ba902502c0fed4d732e68b89be01c55ce87a10fa2de491de56be3e0818fee16b",
+    "qmtl_research-0.1.0-py3-none-macosx_26_0_arm64.whl": "c0563c2dbe0957504dfe3ff06af23adcbf610c0f66436ff50c6d67999b26bc9f"
+  },
+  "stages": [
+    {
+      "guest": [
+        "Linux",
+        "7.0.14-linuxkit",
+        "aarch64"
+      ],
+      "host": [
+        "Darwin",
+        "25.5.0",
+        "arm64"
+      ],
+      "stage": "environment"
+    },
+    {
+      "averages": 18,
+      "duplicate": [
+        12,
+        13
+      ],
+      "error_ms": 6.29,
+      "first_mean_ms": 325.63,
+      "last_applied": 20,
+      "mode": "distributed",
+      "purpose": "matrix",
+      "sdk": "qmtl",
+      "stage": "two_submissions"
+    },
+    {
+      "applied": 20,
+      "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+      "reconnect_ms": 235.92,
+      "retained": 5,
+      "sdk": "qmtl",
+      "stage": "remote",
+      "study": {
+        "blocked": {
+          "at_target": "at_target",
+          "different_fill_cut": "mixed_fill",
+          "different_terms": "reconciliation_required",
+          "excess": "reconciliation_required",
+          "expired_unconfirmed": "reconciliation_required",
+          "fully_covered": "covered",
+          "no_size": "missing_size",
+          "opposite": "reconciliation_required",
+          "uncertain_hold": "reconciliation_required",
+          "unknown_order": "reconciliation_required"
+        },
+        "chain": {
+          "fit": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "53991ecdb606dd4a5b86c0495338284c6d7dc1804028a3f448a102991cb91146",
+                "run": "23b37b3ca275e00de36b6bd82521afc5"
+              },
+              "result": {
+                "buckets": [
+                  [
+                    1,
+                    2,
+                    3
+                  ],
+                  [
+                    2,
+                    1,
+                    3
+                  ],
+                  [
+                    3,
+                    1,
+                    2
+                  ],
+                  [
+                    4,
+                    0,
+                    1
+                  ]
+                ],
+                "completed_ms": 600,
+                "feature": [
+                  "spread@1"
+                ],
+                "horizon_ms": 50,
+                "labels": [
+                  [
+                    1,
+                    150,
+                    152,
+                    1,
+                    true
+                  ],
+                  [
+                    2,
+                    200,
+                    202,
+                    2,
+                    false
+                  ],
+                  [
+                    3,
+                    250,
+                    252,
+                    1,
+                    true
+                  ],
+                  [
+                    4,
+                    300,
+                    302,
+                    3,
+                    true
+                  ],
+                  [
+                    5,
+                    350,
+                    352,
+                    2,
+                    false
+                  ],
+                  [
+                    6,
+                    400,
+                    402,
+                    1,
+                    false
+                  ],
+                  [
+                    7,
+                    450,
+                    452,
+                    2,
+                    true
+                  ],
+                  [
+                    8,
+                    500,
+                    502,
+                    3,
+                    false
+                  ],
+                  [
+                    9,
+                    550,
+                    575,
+                    4,
+                    false
+                  ]
+                ],
+                "last_available_ms": 575,
+                "method": "bidRise@1"
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "64e608f0b9ed7a45570acb2e8fee4eadaf9a51b1d69df33f22a88a3576b84922",
+                    "ir": 1,
+                    "kind": "fit",
+                    "market": "X",
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+                  "run": "23b37b3ca275e00de36b6bd82521afc5",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "completed_ms": 600,
+                  "feature": [
+                    "spread@1"
+                  ],
+                  "horizon_ms": 50,
+                  "ir": 1,
+                  "kind": "fit",
+                  "market": "X",
+                  "method": "bidRise@1",
+                  "quotes": [
+                    [
+                      1,
+                      100,
+                      101,
+                      102,
+                      100,
+                      101
+                    ],
+                    [
+                      2,
+                      150,
+                      151,
+                      152,
+                      101,
+                      103
+                    ],
+                    [
+                      3,
+                      200,
+                      201,
+                      202,
+                      100,
+                      101
+                    ],
+                    [
+                      4,
+                      250,
+                      251,
+                      252,
+                      102,
+                      105
+                    ],
+                    [
+                      5,
+                      300,
+                      301,
+                      302,
+                      103,
+                      105
+                    ],
+                    [
+                      6,
+                      350,
+                      351,
+                      352,
+                      102,
+                      103
+                    ],
+                    [
+                      7,
+                      400,
+                      401,
+                      402,
+                      101,
+                      103
+                    ],
+                    [
+                      8,
+                      450,
+                      451,
+                      452,
+                      102,
+                      105
+                    ],
+                    [
+                      9,
+                      500,
+                      501,
+                      502,
+                      100,
+                      104
+                    ],
+                    [
+                      10,
+                      550,
+                      560,
+                      575,
+                      100,
+                      105
+                    ]
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309412164241000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309412164601000,
+                  "run": "23b37b3ca275e00de36b6bd82521afc5"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "fit",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "eba951921e9d9e125d044cfa642b38d51863a7ec7b5ad1d858a36e7eb8b3b0d5",
+              "plan": {
+                "input": "64e608f0b9ed7a45570acb2e8fee4eadaf9a51b1d69df33f22a88a3576b84922",
+                "ir": 1,
+                "kind": "fit",
+                "market": "X",
+                "series": "demo",
+                "version": 1
+              },
+              "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+              "request_id": "study-fit",
+              "run": "23b37b3ca275e00de36b6bd82521afc5",
+              "world": "research"
+            }
+          },
+          "forecast": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "2c22c18616fa6e10d320b34815f4e22266e9ff3451cf58b355ff9f4f97739369",
+                "run": "f01a186ccddf399770a0d59534c96c83"
+              },
+              "result": {
+                "cut_ms": 610,
+                "direction": "increase",
+                "feature_ticks": 1,
+                "intent": {
+                  "expires_ms": 640,
+                  "kind": "limit",
+                  "lots": 5,
+                  "side": "buy",
+                  "ticks": 102
+                },
+                "origin": 11,
+                "proposal": {
+                  "expires_ms": 640,
+                  "kind": "limit",
+                  "lots": 3,
+                  "side": "buy",
+                  "ticks": 102
+                },
+                "reason": null,
+                "score": {
+                  "horizon_ms": 50,
+                  "rate": [
+                    2,
+                    3
+                  ],
+                  "target": "bidRise@1",
+                  "unit": "probability"
+                },
+                "target": 8,
+                "target_ms": 650
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "299118047cb577c71dcecb471cc56e7342eebce78693b340502ed4a035c57641",
+                    "ir": 1,
+                    "kind": "forecast",
+                    "market": "X",
+                    "model": {
+                      "digest": "53991ecdb606dd4a5b86c0495338284c6d7dc1804028a3f448a102991cb91146",
+                      "run": "23b37b3ca275e00de36b6bd82521afc5"
+                    },
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+                  "run": "f01a186ccddf399770a0d59534c96c83",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "account": {
+                    "observed_ms": 605,
+                    "orders": {
+                      "fills": 5,
+                      "standing": {
+                        "expires_ms": 640,
+                        "lots": 2,
+                        "side": "buy",
+                        "status": "live",
+                        "ticks": 102
+                      }
+                    },
+                    "position": {
+                      "fills": 5,
+                      "lots": 3
+                    }
+                  },
+                  "cut_ms": 610,
+                  "ir": 1,
+                  "kind": "forecast",
+                  "market": "X",
+                  "model": {
+                    "digest": "53991ecdb606dd4a5b86c0495338284c6d7dc1804028a3f448a102991cb91146",
+                    "run": "23b37b3ca275e00de36b6bd82521afc5"
+                  },
+                  "policy": {
+                    "decrease_bps": 3500,
+                    "flatten_bps": 1000,
+                    "increase_bps": 6500,
+                    "order": {
+                      "expires_ms": 640,
+                      "kind": "limit",
+                      "ticks": 102
+                    },
+                    "rule": "threshold@1",
+                    "size": {
+                      "down_to": 1,
+                      "up_to": 8
+                    }
+                  },
+                  "quote": [
+                    11,
+                    600,
+                    602,
+                    604,
+                    103,
+                    104
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309412180385000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309412180727000,
+                  "run": "f01a186ccddf399770a0d59534c96c83"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "forecast",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "aedecdc4af92b0878d5a327b4cf15bc960416c557a57feb705fe0d4415ca9754",
+              "plan": {
+                "input": "299118047cb577c71dcecb471cc56e7342eebce78693b340502ed4a035c57641",
+                "ir": 1,
+                "kind": "forecast",
+                "market": "X",
+                "model": {
+                  "digest": "53991ecdb606dd4a5b86c0495338284c6d7dc1804028a3f448a102991cb91146",
+                  "run": "23b37b3ca275e00de36b6bd82521afc5"
+                },
+                "series": "demo",
+                "version": 1
+              },
+              "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+              "request_id": "study-forecast",
+              "run": "f01a186ccddf399770a0d59534c96c83",
+              "world": "research"
+            }
+          },
+          "grade": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "dfe1ce81f30b94bfec02d4a0d7c8ed7bef4ad0ba79efdbd172c2747696a4c6ed",
+                "run": "feae188845e074c22a16076f7b0974a9"
+              },
+              "result": {
+                "available_ms": 655,
+                "brier": [
+                  1,
+                  9
+                ],
+                "origin": 11,
+                "rise": true,
+                "target_ms": 650
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "86b4ba678b5231c83571068c86798bc74f8b8856def0ab651735440f8cdf9123",
+                    "ir": 1,
+                    "kind": "grade",
+                    "market": "X",
+                    "prediction": {
+                      "digest": "2c22c18616fa6e10d320b34815f4e22266e9ff3451cf58b355ff9f4f97739369",
+                      "run": "f01a186ccddf399770a0d59534c96c83"
+                    },
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+                  "run": "feae188845e074c22a16076f7b0974a9",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "cut_ms": 660,
+                  "ir": 1,
+                  "kind": "grade",
+                  "market": "X",
+                  "prediction": {
+                    "digest": "2c22c18616fa6e10d320b34815f4e22266e9ff3451cf58b355ff9f4f97739369",
+                    "run": "f01a186ccddf399770a0d59534c96c83"
+                  },
+                  "quote": [
+                    12,
+                    650,
+                    652,
+                    655,
+                    104,
+                    105
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309412195206000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309412195549000,
+                  "run": "feae188845e074c22a16076f7b0974a9"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "grade",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "d32abe51046d1d5965c28c1fd442963cfe67ac58404d274cabc9273fedc8eda0",
+              "plan": {
+                "input": "86b4ba678b5231c83571068c86798bc74f8b8856def0ab651735440f8cdf9123",
+                "ir": 1,
+                "kind": "grade",
+                "market": "X",
+                "prediction": {
+                  "digest": "2c22c18616fa6e10d320b34815f4e22266e9ff3451cf58b355ff9f4f97739369",
+                  "run": "f01a186ccddf399770a0d59534c96c83"
+                },
+                "series": "demo",
+                "version": 1
+              },
+              "project": "ca8a1fe0a0aae6a686888dad6046bf6b",
+              "request_id": "study-grade",
+              "run": "feae188845e074c22a16076f7b0974a9",
+              "world": "research"
+            }
+          }
+        },
+        "corrected": {
+          "brier": [
+            4,
+            9
+          ],
+          "direction": "decrease",
+          "rate": [
+            1,
+            3
+          ],
+          "target": 1
+        },
+        "directions": [
+          [
+            1,
+            [
+              2,
+              3
+            ],
+            "increase",
+            8,
+            "buy",
+            5
+          ],
+          [
+            2,
+            [
+              1,
+              3
+            ],
+            "decrease",
+            1,
+            "sell",
+            2
+          ],
+          [
+            3,
+            [
+              1,
+              2
+            ],
+            "hold",
+            null,
+            null,
+            0
+          ],
+          [
+            4,
+            [
+              0,
+              1
+            ],
+            "flatten",
+            0,
+            "sell",
+            3
+          ]
+        ],
+        "failures": [
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "training_before_575",
+            "before",
+            "researchPlan",
+            "future_label"
+          ],
+          [
+            "cut_at_target",
+            "before",
+            "researchPlan",
+            "expired_prediction"
+          ],
+          [
+            "order_type",
+            "before",
+            "researchPlan",
+            "unsupported_order"
+          ],
+          [
+            "nonpositive_limit",
+            "before",
+            "researchPlan",
+            "invalid_price"
+          ],
+          [
+            "early_grade",
+            "before",
+            "researchPlan",
+            "future_label"
+          ],
+          [
+            "unavailable_account",
+            "before",
+            "researchPlan",
+            "future_input"
+          ],
+          [
+            "unavailable_quote",
+            "before",
+            "researchPlan",
+            "future_input"
+          ],
+          [
+            "unapplied_training_origin",
+            "before",
+            "researchPlan",
+            "expired_prediction"
+          ],
+          [
+            "invalid_thresholds",
+            "before",
+            "researchPlan",
+            "invalid_policy"
+          ],
+          [
+            "stale_limit",
+            "before",
+            "researchPlan",
+            "invalid_expiry"
+          ],
+          [
+            "wrong_model_digest",
+            "after",
+            "research_parent",
+            "model_not_allowed"
+          ],
+          [
+            "model_finished_after_cut",
+            "after",
+            "researchRun",
+            "future_model"
+          ],
+          [
+            "different_edition",
+            "after",
+            "research_parent",
+            "different_lineage"
+          ],
+          [
+            "changed_quote_same_version",
+            "after",
+            "research_rows",
+            "source_conflict"
+          ],
+          [
+            "unseen_feature",
+            "after",
+            "researchRun",
+            "no_estimate"
+          ],
+          [
+            "wrong_grade_target",
+            "after",
+            "researchRun",
+            "wrong_target"
+          ],
+          [
+            "wrong_prediction_digest",
+            "after",
+            "research_parent",
+            "prediction_not_allowed"
+          ],
+          [
+            "different_grid",
+            "after",
+            "researchRun",
+            "different_lineage"
+          ]
+        ],
+        "partial": {
+          "expires_ms": 640,
+          "kind": "limit",
+          "lots": 3,
+          "side": "buy",
+          "ticks": 102
+        },
+        "ties": [
+          "increase",
+          "decrease",
+          "flatten"
+        ]
+      },
+      "study_reconnected": true,
+      "verified_tls": true
+    },
+    {
+      "after": 20,
+      "ambiguous": true,
+      "conflict": 13,
+      "gap": 14,
+      "history_gap": 12,
+      "mode": "distributed",
+      "pinned": true,
+      "purpose": "matrix",
+      "restarted": [
+        "gateway",
+        "dag",
+        "events"
+      ],
+      "sdk": "qmtl",
+      "stage": "recovery",
+      "subscriptions": 1,
+      "transport_loss": true,
+      "withheld_ack": 13
+    },
+    {
+      "averages": 18,
+      "duplicate": [
+        12,
+        13
+      ],
+      "error_ms": 6.0,
+      "first_mean_ms": 287.89,
+      "last_applied": 20,
+      "mode": "distributed",
+      "purpose": "matrix",
+      "sdk": "qmtl-rs",
+      "stage": "two_submissions"
+    },
+    {
+      "applied": 20,
+      "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+      "reconnect_ms": 206.28,
+      "retained": 5,
+      "sdk": "qmtl-rs",
+      "stage": "remote",
+      "study": {
+        "blocked": {
+          "at_target": "at_target",
+          "different_fill_cut": "mixed_fill",
+          "different_terms": "reconciliation_required",
+          "excess": "reconciliation_required",
+          "expired_unconfirmed": "reconciliation_required",
+          "fully_covered": "covered",
+          "no_size": "missing_size",
+          "opposite": "reconciliation_required",
+          "uncertain_hold": "reconciliation_required",
+          "unknown_order": "reconciliation_required"
+        },
+        "chain": {
+          "fit": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "0a3d5abc375fa3e6ea86eea375f7febcf26552ae2e6b5d6f65303fa6a09c884f",
+                "run": "afd88a5f3c06e62ae5bc86276020214f"
+              },
+              "result": {
+                "buckets": [
+                  [
+                    1,
+                    2,
+                    3
+                  ],
+                  [
+                    2,
+                    1,
+                    3
+                  ],
+                  [
+                    3,
+                    1,
+                    2
+                  ],
+                  [
+                    4,
+                    0,
+                    1
+                  ]
+                ],
+                "completed_ms": 600,
+                "feature": [
+                  "spread@1"
+                ],
+                "horizon_ms": 50,
+                "labels": [
+                  [
+                    1,
+                    150,
+                    152,
+                    1,
+                    true
+                  ],
+                  [
+                    2,
+                    200,
+                    202,
+                    2,
+                    false
+                  ],
+                  [
+                    3,
+                    250,
+                    252,
+                    1,
+                    true
+                  ],
+                  [
+                    4,
+                    300,
+                    302,
+                    3,
+                    true
+                  ],
+                  [
+                    5,
+                    350,
+                    352,
+                    2,
+                    false
+                  ],
+                  [
+                    6,
+                    400,
+                    402,
+                    1,
+                    false
+                  ],
+                  [
+                    7,
+                    450,
+                    452,
+                    2,
+                    true
+                  ],
+                  [
+                    8,
+                    500,
+                    502,
+                    3,
+                    false
+                  ],
+                  [
+                    9,
+                    550,
+                    575,
+                    4,
+                    false
+                  ]
+                ],
+                "last_available_ms": 575,
+                "method": "bidRise@1"
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "64e608f0b9ed7a45570acb2e8fee4eadaf9a51b1d69df33f22a88a3576b84922",
+                    "ir": 1,
+                    "kind": "fit",
+                    "market": "X",
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+                  "run": "afd88a5f3c06e62ae5bc86276020214f",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "completed_ms": 600,
+                  "feature": [
+                    "spread@1"
+                  ],
+                  "horizon_ms": 50,
+                  "ir": 1,
+                  "kind": "fit",
+                  "market": "X",
+                  "method": "bidRise@1",
+                  "quotes": [
+                    [
+                      1,
+                      100,
+                      101,
+                      102,
+                      100,
+                      101
+                    ],
+                    [
+                      2,
+                      150,
+                      151,
+                      152,
+                      101,
+                      103
+                    ],
+                    [
+                      3,
+                      200,
+                      201,
+                      202,
+                      100,
+                      101
+                    ],
+                    [
+                      4,
+                      250,
+                      251,
+                      252,
+                      102,
+                      105
+                    ],
+                    [
+                      5,
+                      300,
+                      301,
+                      302,
+                      103,
+                      105
+                    ],
+                    [
+                      6,
+                      350,
+                      351,
+                      352,
+                      102,
+                      103
+                    ],
+                    [
+                      7,
+                      400,
+                      401,
+                      402,
+                      101,
+                      103
+                    ],
+                    [
+                      8,
+                      450,
+                      451,
+                      452,
+                      102,
+                      105
+                    ],
+                    [
+                      9,
+                      500,
+                      501,
+                      502,
+                      100,
+                      104
+                    ],
+                    [
+                      10,
+                      550,
+                      560,
+                      575,
+                      100,
+                      105
+                    ]
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309422480966000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309422482198000,
+                  "run": "afd88a5f3c06e62ae5bc86276020214f"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "fit",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "eba951921e9d9e125d044cfa642b38d51863a7ec7b5ad1d858a36e7eb8b3b0d5",
+              "plan": {
+                "input": "64e608f0b9ed7a45570acb2e8fee4eadaf9a51b1d69df33f22a88a3576b84922",
+                "ir": 1,
+                "kind": "fit",
+                "market": "X",
+                "series": "demo",
+                "version": 1
+              },
+              "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+              "request_id": "study-fit",
+              "run": "afd88a5f3c06e62ae5bc86276020214f",
+              "world": "research"
+            }
+          },
+          "forecast": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "5a99a82a1a1fe0407bdcbe4714ccca2fe95bb04a05604db9e38cccf78bd11073",
+                "run": "a6a77ad65827020e1f1f512076a588e3"
+              },
+              "result": {
+                "cut_ms": 610,
+                "direction": "increase",
+                "feature_ticks": 1,
+                "intent": {
+                  "expires_ms": 640,
+                  "kind": "limit",
+                  "lots": 5,
+                  "side": "buy",
+                  "ticks": 102
+                },
+                "origin": 11,
+                "proposal": {
+                  "expires_ms": 640,
+                  "kind": "limit",
+                  "lots": 3,
+                  "side": "buy",
+                  "ticks": 102
+                },
+                "reason": null,
+                "score": {
+                  "horizon_ms": 50,
+                  "rate": [
+                    2,
+                    3
+                  ],
+                  "target": "bidRise@1",
+                  "unit": "probability"
+                },
+                "target": 8,
+                "target_ms": 650
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "44f66d74a7f807de494aa74acb1fe5a2dd0aa4da5f0b5a0091c350ceea56b686",
+                    "ir": 1,
+                    "kind": "forecast",
+                    "market": "X",
+                    "model": {
+                      "digest": "0a3d5abc375fa3e6ea86eea375f7febcf26552ae2e6b5d6f65303fa6a09c884f",
+                      "run": "afd88a5f3c06e62ae5bc86276020214f"
+                    },
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+                  "run": "a6a77ad65827020e1f1f512076a588e3",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "account": {
+                    "observed_ms": 605,
+                    "orders": {
+                      "fills": 5,
+                      "standing": {
+                        "expires_ms": 640,
+                        "lots": 2,
+                        "side": "buy",
+                        "status": "live",
+                        "ticks": 102
+                      }
+                    },
+                    "position": {
+                      "fills": 5,
+                      "lots": 3
+                    }
+                  },
+                  "cut_ms": 610,
+                  "ir": 1,
+                  "kind": "forecast",
+                  "market": "X",
+                  "model": {
+                    "digest": "0a3d5abc375fa3e6ea86eea375f7febcf26552ae2e6b5d6f65303fa6a09c884f",
+                    "run": "afd88a5f3c06e62ae5bc86276020214f"
+                  },
+                  "policy": {
+                    "decrease_bps": 3500,
+                    "flatten_bps": 1000,
+                    "increase_bps": 6500,
+                    "order": {
+                      "expires_ms": 640,
+                      "kind": "limit",
+                      "ticks": 102
+                    },
+                    "rule": "threshold@1",
+                    "size": {
+                      "down_to": 1,
+                      "up_to": 8
+                    }
+                  },
+                  "quote": [
+                    11,
+                    600,
+                    602,
+                    604,
+                    103,
+                    104
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309422498817000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309422500106000,
+                  "run": "a6a77ad65827020e1f1f512076a588e3"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "forecast",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "e2e55b5dbaa89dcebb923168b7930c95a29a5435edc95769940098cd74f96659",
+              "plan": {
+                "input": "44f66d74a7f807de494aa74acb1fe5a2dd0aa4da5f0b5a0091c350ceea56b686",
+                "ir": 1,
+                "kind": "forecast",
+                "market": "X",
+                "model": {
+                  "digest": "0a3d5abc375fa3e6ea86eea375f7febcf26552ae2e6b5d6f65303fa6a09c884f",
+                  "run": "afd88a5f3c06e62ae5bc86276020214f"
+                },
+                "series": "demo",
+                "version": 1
+              },
+              "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+              "request_id": "study-forecast",
+              "run": "a6a77ad65827020e1f1f512076a588e3",
+              "world": "research"
+            }
+          },
+          "grade": {
+            "grant": {
+              "action": "lookup",
+              "domain": "research_data",
+              "read": true,
+              "trade": false,
+              "version": 1,
+              "world": "research"
+            },
+            "progress": {
+              "complete": true,
+              "orders": [],
+              "reference": {
+                "digest": "a910ada63431d855ecbde55c60e64cf913a53f2f2af3f8d8e9c179182b094cc9",
+                "run": "5682d507970e8eb1be168046bec5eb0b"
+              },
+              "result": {
+                "available_ms": 655,
+                "brier": [
+                  1,
+                  9
+                ],
+                "origin": 11,
+                "rise": true,
+                "target_ms": 650
+              },
+              "state": "complete",
+              "trace": {
+                "binding": {
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "plan": {
+                    "input": "ae55129f194fb877e551aad7be91667d5520bc9f38b7d5f74ff70250bf18f7fd",
+                    "ir": 1,
+                    "kind": "grade",
+                    "market": "X",
+                    "prediction": {
+                      "digest": "5a99a82a1a1fe0407bdcbe4714ccca2fe95bb04a05604db9e38cccf78bd11073",
+                      "run": "a6a77ad65827020e1f1f512076a588e3"
+                    },
+                    "series": "demo",
+                    "version": 1
+                  },
+                  "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+                  "run": "5682d507970e8eb1be168046bec5eb0b",
+                  "subject": "researcher",
+                  "world": "research"
+                },
+                "current_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                "input": {
+                  "cut_ms": 660,
+                  "ir": 1,
+                  "kind": "grade",
+                  "market": "X",
+                  "prediction": {
+                    "digest": "5a99a82a1a1fe0407bdcbe4714ccca2fe95bb04a05604db9e38cccf78bd11073",
+                    "run": "a6a77ad65827020e1f1f512076a588e3"
+                  },
+                  "quote": [
+                    12,
+                    650,
+                    652,
+                    655,
+                    104,
+                    105
+                  ],
+                  "series": "demo",
+                  "version": 1
+                },
+                "request": {
+                  "accepted_ns": 1798309422518403000,
+                  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+                  "durable_ns": 1798309422519502000,
+                  "run": "5682d507970e8eb1be168046bec5eb0b"
+                }
+              },
+              "trading": false
+            },
+            "receipt": {
+              "accepted": true,
+              "action": "grade",
+              "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+              "graph": "781e020ca84bd5668a2d2b89726bd2abc23848b03d8626ca17a097d3eb1a92a5",
+              "plan": {
+                "input": "ae55129f194fb877e551aad7be91667d5520bc9f38b7d5f74ff70250bf18f7fd",
+                "ir": 1,
+                "kind": "grade",
+                "market": "X",
+                "prediction": {
+                  "digest": "5a99a82a1a1fe0407bdcbe4714ccca2fe95bb04a05604db9e38cccf78bd11073",
+                  "run": "a6a77ad65827020e1f1f512076a588e3"
+                },
+                "series": "demo",
+                "version": 1
+              },
+              "project": "50e0301bc2dfb41e753c84a6a5ba7ea1",
+              "request_id": "study-grade",
+              "run": "5682d507970e8eb1be168046bec5eb0b",
+              "world": "research"
+            }
+          }
+        },
+        "corrected": {
+          "brier": [
+            4,
+            9
+          ],
+          "direction": "decrease",
+          "rate": [
+            1,
+            3
+          ],
+          "target": 1
+        },
+        "directions": [
+          [
+            1,
+            [
+              2,
+              3
+            ],
+            "increase",
+            8,
+            "buy",
+            5
+          ],
+          [
+            2,
+            [
+              1,
+              3
+            ],
+            "decrease",
+            1,
+            "sell",
+            2
+          ],
+          [
+            3,
+            [
+              1,
+              2
+            ],
+            "hold",
+            null,
+            null,
+            0
+          ],
+          [
+            4,
+            [
+              0,
+              1
+            ],
+            "flatten",
+            0,
+            "sell",
+            3
+          ]
+        ],
+        "failures": [
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "direct_or_nested_label",
+            "before",
+            "researchPlan",
+            "noncausal_input"
+          ],
+          [
+            "training_before_575",
+            "before",
+            "researchPlan",
+            "future_label"
+          ],
+          [
+            "cut_at_target",
+            "before",
+            "researchPlan",
+            "expired_prediction"
+          ],
+          [
+            "order_type",
+            "before",
+            "researchPlan",
+            "unsupported_order"
+          ],
+          [
+            "nonpositive_limit",
+            "before",
+            "researchPlan",
+            "invalid_price"
+          ],
+          [
+            "early_grade",
+            "before",
+            "researchPlan",
+            "future_label"
+          ],
+          [
+            "unavailable_account",
+            "before",
+            "researchPlan",
+            "future_input"
+          ],
+          [
+            "unavailable_quote",
+            "before",
+            "researchPlan",
+            "future_input"
+          ],
+          [
+            "unapplied_training_origin",
+            "before",
+            "researchPlan",
+            "expired_prediction"
+          ],
+          [
+            "invalid_thresholds",
+            "before",
+            "researchPlan",
+            "invalid_policy"
+          ],
+          [
+            "stale_limit",
+            "before",
+            "researchPlan",
+            "invalid_expiry"
+          ],
+          [
+            "wrong_model_digest",
+            "after",
+            "research_parent",
+            "model_not_allowed"
+          ],
+          [
+            "model_finished_after_cut",
+            "after",
+            "researchRun",
+            "future_model"
+          ],
+          [
+            "different_edition",
+            "after",
+            "research_parent",
+            "different_lineage"
+          ],
+          [
+            "changed_quote_same_version",
+            "after",
+            "research_rows",
+            "source_conflict"
+          ],
+          [
+            "unseen_feature",
+            "after",
+            "researchRun",
+            "no_estimate"
+          ],
+          [
+            "wrong_grade_target",
+            "after",
+            "researchRun",
+            "wrong_target"
+          ],
+          [
+            "wrong_prediction_digest",
+            "after",
+            "research_parent",
+            "prediction_not_allowed"
+          ],
+          [
+            "different_grid",
+            "after",
+            "researchRun",
+            "different_lineage"
+          ]
+        ],
+        "partial": {
+          "expires_ms": 640,
+          "kind": "limit",
+          "lots": 3,
+          "side": "buy",
+          "ticks": 102
+        },
+        "ties": [
+          "increase",
+          "decrease",
+          "flatten"
+        ]
+      },
+      "study_reconnected": true,
+      "verified_tls": true
+    },
+    {
+      "after": 20,
+      "ambiguous": true,
+      "conflict": 13,
+      "gap": 14,
+      "history_gap": 12,
+      "mode": "distributed",
+      "pinned": true,
+      "purpose": "matrix",
+      "restarted": [
+        "gateway",
+        "dag",
+        "events"
+      ],
+      "sdk": "qmtl-rs",
+      "stage": "recovery",
+      "subscriptions": 1,
+      "transport_loss": true,
+      "withheld_ack": 13
+    },
+    {
+      "stage": "guest_passed"
+    }
+  ],
+  "version": {
+    "arch": "arm64",
+    "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
+    "cabal": "3.18.2.0",
+    "commit": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
+    "compiler_abi": "ghc-9.14.1-bcbf",
+    "ghc": "9.14.1",
+    "modified": "",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)",
+    "sha256": {
+      "campaign.json": "c1b8d1ec7775e130188785ec95a5e9abf65af89d7179aca99da80bfed6d4a4b9",
+      "campaign.py": "11789d8f598b21aa86f191d3d2989199a7113ad6ba2809b402ac8824f6836771",
+      "confirmation_failures.json": "00f1c8607765ee67ba6eefae57ed567b48679ec2026f07aff3cdcb54283069ca",
+      "contribution.json": "fdc861b8ba27eb268d18b22cdc76905c77f8c60d9a34996afb307ec357835c3b",
+      "forecast.json": "a29348dad13e29cfbf428736f4d59a65a894a0037983783132f93c7bfaa1e6c4",
+      "forecast.py": "faa4326c3699d60d2e03a29f76c89b072f7853ec768e75116d2c068c8eb820e5",
+      "installed_async.py": "a8c56899462ee235fd9557d94574ff1d322bb1b816e370fd645b4600499a43a2",
+      "kernel_exchange.json": "186b91fdc011d9c6e63f3a1218f5d3ab3525148ec1559e304e74119ba1f25950",
+      "qmtl-campaign": "1daf8c04cf4e40f0aade0cd184571883822bca315c4795e09ed7abdae9f68a40",
+      "qmtl-cleanup": "d4c82484960bd4d00b713518f96a3922ac11d107a393f8c6da55ad9e74d51a95",
+      "qmtl-forecast": "4ee978dfc485a1045b77efaa3111ab5b1a11dc9920c3377677fa351b26cbe3c7",
+      "qmtl-kernel": "6ae4b90f5cbec7a03e8a2d60b1eabc27c2d44e3f63629b69e6ed74eee13955ef",
+      "qmtl-rs": "252410aa3cfea88b7d98774ad6564e993d63ecfed4402616a13b68adfacdd719",
+      "qmtl-sdk-0.1.0.crate": "4bb24869c8d0f0458446a2b7904bbcdf997a4cef62d4c18589af489951ef0ec5",
+      "qmtl-strategies": "5556541fa7d3f7cec1f848630a6004afdacdf4a60ac23fb8fb78359d8bf4b14e",
+      "qmtl_research-0.1.0-py3-none-macosx_26_0_arm64.whl": "c0563c2dbe0957504dfe3ff06af23adcbf610c0f66436ff50c6d67999b26bc9f",
+      "questdb.jar": "401538522e84038280537b8436001ff1e4886a4e81df3b2f9a9ac635c34bf2e6",
+      "read_permission.json": "5681c31f695eb70e697da4cff086f086ecb388deb762ab90fb847976d9eb442e",
+      "rebalancing.json": "1a647e962c811342160524932041c3438807892ce8088a362d065a83af6abf9e",
+      "receipt_confirmation.json": "b99188882a9838e8e0ea03c3aaa541330c7aebd0badbee124908f419cfe84fb8",
+      "response_completion.json": "bc946142103ce0e0d3de9d56bc1094da057455630fdd5abe61c825796d857b50",
+      "review_form.py": "47015f0f15b69710824688704985bbf86c38e5681489e188738ae3f937692edb",
+      "startup.json": "9160da399b2cffec4f1ab881a7c4ae4ac469893edd50b31bdcc4b6f4bbc5e768",
+      "strategies.py": "d13864ad5f72a422a9fbc02d68e1f2e09213583c1d0b6c7912c723cbfbfa7e2b",
+      "study_append.json": "516e1a91bcc45ed0051761bf1eb46efd2677bb5ad2934e8a4be9afe5827e475e",
+      "study_lineage.json": "f77112790b77b22789786039a2724911dc822fb01fbf008eac8f34c503412e18",
+      "world_book.json": "0c01eb396c9d6d5d7f4782ac4e1815462a6f74a3f15f81afabdd0a8b90c68991"
+    },
+    "system": "Darwin"
+  },
+  "witness": {
+    "after_loss": {
+      "action": "reconcile",
+      "available": 0,
+      "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+      "epoch": 2,
+      "mixed": false,
+      "pending": [
+        {
+          "filled": 0,
+          "id": "O8",
+          "pending": "O8",
+          "price": 4,
+          "quantity": 10,
+          "reserved": 10,
+          "scope": [
+            "W1",
+            "B1",
+            "cash",
+            "X"
+          ],
+          "status": "uncertain"
+        }
+      ],
+      "resends": 0,
+      "reserved": 10,
+      "used": 0,
+      "version": 3
+    },
+    "before_loss": {
+      "command": {
+        "action": "new",
+        "id": "O8",
+        "order": "O8",
+        "price": 4,
+        "quantity": 10,
+        "version": 2
+      },
+      "consumed": true,
+      "digest": "3d9d327e9dbde381ec98592adaa3ddc5b655eb8e8adba29abbdf9d3daa4e2fd6",
+      "epoch": 1,
+      "order": {
+        "filled": 0,
+        "id": "O8",
+        "pending": "O8",
+        "price": 4,
+        "quantity": 10,
+        "reserved": 10,
+        "scope": [
+          "W1",
+          "B1",
+          "cash",
+          "X"
+        ],
+        "status": "uncertain"
+      },
+      "reserved": 10
+    },
+    "control": "recovery_required",
+    "coverage": "independent journal, separate kernel, Docker Desktop sender and tmpfs lost",
+    "elapsed_ns": [
+      6507834,
+      7642834,
+      201248542,
+      243058542,
+      439932042
+    ],
+    "host": [
+      "Darwin",
+      "25.5.0",
+      "arm64"
+    ],
+    "image": "sha256:c3232ecac5a724fde5ba2c3167126072c6628e20f641f0fc8ad565902f059554",
+    "old_epoch": "ownership_lost",
+    "replacement": [
+      "Linux",
+      "7.0.14-linuxkit",
+      "aarch64"
+    ],
+    "same_request_duplicate": true,
+    "sender": [
+      "Linux",
+      "7.0.14-linuxkit",
+      "aarch64"
+    ]
+  }
+}

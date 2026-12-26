@@ -31,12 +31,18 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def declarations():
+def declarations(installed: Path | None = None):
     expected = {**DEFINITIONS, "registered": registered()}
     result = {"fixture": (expected, {})}
+    python = installed / "strategies.py" if installed else Path("examples/python/strategies.py")
+    rust = (
+        installed / "qmtl-strategies"
+        if installed
+        else Path("rust/qmtl-sdk/target/debug/examples/strategies")
+    )
     for name, cmd in [
-        ("python", [sys.executable, "examples/python/strategies.py", "declare"]),
-        ("rust", ["rust/qmtl-sdk/target/debug/examples/strategies", "declare"]),
+        ("python", [sys.executable, python, "declare"]),
+        ("rust", [rust, "declare"]),
     ]:
         begin = monotonic_ns()
         raw = subprocess.check_output(cmd, timeout=60)
@@ -46,7 +52,12 @@ def declarations():
             raise ValueError(f"{name} SDK declaration drift")
         result[name] = (
             decoded,
-            {"process_ns": elapsed, "serialized_bytes": len(raw), "digest": digest(raw)},
+            {
+                "process_ns": elapsed,
+                "serialized_bytes": len(raw),
+                "digest": digest(raw),
+                "program": digest((python if name == "python" else rust).read_bytes()),
+            },
         )
     return result
 

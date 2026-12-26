@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
+import errno
 import os
 from pathlib import Path
 import secrets
@@ -19,6 +20,7 @@ from .config import COMPONENTS, NEEDS, SERVICES, Settings, credential, mode_name
 from .journal import SCHEMA, exclusive
 from .layout import StorageLayout, available_root, persist, verify_journal
 from .tls import Listener, client_context
+from .startup import Observation, Startup
 from .storage import Quest, start_questdb
 from .transport import Address, Channel, Failure, decode, encode, fields, identifier
 
@@ -227,28 +229,37 @@ class Deployment:
                 probe.bind((addr.host, addr.port))
             child = self._spawn(role)
             self.children[role] = child
-            until = time.monotonic() + (45 if role == "questdb" else 15)
-            while child.poll() is None and time.monotonic() < until:
-                if self.cancelled():
-                    raise Failure("cancelled", stage=role)
-                try:
-                    if role == "questdb":
-                        Quest(self.addresses[role]).prepare()
-                    elif validate_peer(self._channel(role), role, self.mode)["artifact"] != self.build:
-                        raise Failure("configuration_mismatch", stage="artifact")
-                    if child.poll() is None:
-                        return
-                except Failure as error:
-                    if error.code not in ("storage_unavailable", "connection_failed"):
-                        raise
-                    time.sleep(0.05)
-            raise Failure("startup_failed", stage=role)
-        except OSError:
+            self._wait_until_ready(role, child)
+        except OSError as exc:
             self.stop(role)
-            raise Failure("startup_failed", stage=role) from None
+            reason = "address_in_use" if exc.errno == errno.EADDRINUSE else "startup_failed"
+            raise Failure(reason, stage=role) from None
         except BaseException:
             self.stop(role)
             raise
+
+    def _wait_until_ready(self, role: str, child: subprocess.Popen) -> None:
+        startup = Startup.started(role, time.monotonic_ns())
+
+        def remaining(probe: Observation) -> float:
+            status = probe if child.poll() is None else Observation.EXITED
+            cancelled = self.cancelled()
+            return startup.remaining(time.monotonic_ns(), status, cancelled=cancelled)
+
+        while True:
+            remaining(Observation.WAITING)
+            try:
+                if role == "questdb":
+                    Quest(self.addresses[role]).prepare()
+                elif validate_peer(self._channel(role), role, self.mode)["artifact"] != self.build:
+                    raise Failure("configuration_mismatch", stage="artifact")
+            except Failure as error:
+                if error.code not in ("storage_unavailable", "connection_failed"):
+                    raise
+                time.sleep(min(0.05, remaining(Observation.WAITING)))
+            else:
+                remaining(Observation.READY)
+                return
 
     def stop(self, role: str, *, crash: bool = False) -> None:
         if role in self.children:

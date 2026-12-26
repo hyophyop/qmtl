@@ -9,6 +9,7 @@ import pytest
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.transport import Failure
 from qmtl_runtime.snapshots import backup, relocate
+from scripts.receipt_checks import trigger
 from scripts.strategy_cases import DEFINITIONS, EXPECTED, FIXTURES, assert_replay, main_case
 
 CONTRACT = json.loads((FIXTURES / "recording_service.json").read_bytes())
@@ -226,6 +227,11 @@ def test_missing_grant_or_custody_cannot_restart_simulation(tmp_path, kernel_pat
     with Deployment(tmp_path, kernel_path, mode="distributed", diagnostics=True) as owner:
         call = owner.client().call
         stop_at(owner, "accepted")
+        with trigger(tmp_path / "gateway/state.sqlite", "skip_custody"):
+            with pytest.raises(Failure, match="receipt / recovery_required"):
+                call(submission("pending"))
+        with pytest.raises(Failure, match="not_found"):
+            call(dict(op="lookup", request_id="pending"))
         pending = call(submission("pending"))
         owner.operate("gateway", dict(op="hold_stage", stage=None))
         stop_at(owner, "first_record")
