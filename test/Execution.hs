@@ -6,6 +6,7 @@ import Data.Aeson (Object)
 import Data.Text (Text)
 import Qmtl.Execution.Account
 import Qmtl.Execution.Authority
+import Qmtl.Execution.Planner
 import Support
 
 tests :: IO ()
@@ -133,7 +134,9 @@ boundaries = do
     (consume grant {epoch=2} check {currentEpoch=2} (version next) (Open o) next)
   released <- must (discardUnsent 2 "O" next)
   expect "proven unsent" 6 (available released)
-  expect "fill reflects both sides" [3,3] [projected 8 3 2,projected 8 4 1]
+  forM_ [(1,0),(0,1)] $ \(i,j) ->
+    expect "partial application" (Left "mixed_fill") (snapshot (i,3) (j,Nothing))
+  expect "fill reflects both sides" [3,3] [targetChange 8 3 2,targetChange 8 4 1]
 
 amendment :: IO ()
 amendment = do

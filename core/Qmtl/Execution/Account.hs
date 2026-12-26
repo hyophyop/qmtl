@@ -7,7 +7,7 @@ module Qmtl.Execution.Account
   , Status(..), Close(..), Order, order, offer, leaves, status, filled, working
   , Command(..), commandId, commandOrder, Issued, instruction, issuedVersion
   , reserve, consume, discardUnsent, Notice(..), Update(..), applyNotice
-  , positionDelta, consumed, projected
+  , positionDelta, consumed
   ) where
 
 import Control.Monad (unless, when)
@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import Numeric.Natural (Natural)
 import Qmtl.Execution.Authority
+import Qmtl.Execution.Arithmetic (afterTrade)
 import Qmtl.Strategy.Definition (bounded,validName)
 
 data Submission = Buy !Text !Scope !Integer !Natural deriving (Eq,Show)
@@ -113,10 +114,6 @@ positionDelta :: Scope -> Account -> Natural
 positionDelta owner a =
   foldl' (\n o -> if scopeOf (offer o)==owner then n+filled o else n) 0 (orders a)
 
-projected :: Natural -> Natural -> Natural -> Integer
-projected target inventory outstanding =
-  toInteger target - toInteger inventory - toInteger outstanding
-
 replace :: Order -> Account -> Account
 replace o a = a { orders=M.insert (orderId (offer o)) o (orders a), change=version a+1 }
 
@@ -206,7 +203,8 @@ applyNotice notice a = case notice of
                | otherwise -> Left "conflict"
       Nothing -> do
         unless (consumed k a && size <= leaves current) (Left "recovery_required")
-        let next | size==leaves current = Closed Filled
+        let left = afterTrade (toInteger (quantity details)) (toInteger n) (toInteger size)
+            next | left==0 = Closed Filled
                  | state==Uncertain = Live
                  | otherwise = state
             updated = replace (Order details p (n+size) next) a

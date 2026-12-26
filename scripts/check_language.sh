@@ -39,6 +39,10 @@ reject 'arising from a use of' ghc_check CoreCoerce.hs
 ok ghc-9.14.1 -v0 Plain.hs -o plain
 check 0 '[42,41,42]' ./plain
 check 0 'LIQUID: SAFE' lh_check Remaining.hs
+cp "$root/core/Qmtl/Execution/Arithmetic.hs" "$out/Arithmetic.hs"
+check 0 "LIQUID: SAFE" lh_check Arithmetic.hs
+sed "s/= size - done - delta$/= size - done/" Arithmetic.hs > Fault.hs
+check 1 "LIQUID: UNSAFE" lh_check Fault.hs
 reject 'LIQUID: UNSAFE' lh_check OffByOne.hs
 lib() { rustc --edition=2024 --crate-type=lib --emit=metadata "$1"; }
 for f in control clock complete distinct remaining off_by_one partial; do ok lib "$f.rs"; done
