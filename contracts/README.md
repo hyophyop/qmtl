@@ -95,3 +95,5 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [한도 경로](fixtures/campaign.json)의 순서는 A 활성화, B 활성화 거절, A의 첫 기록 뒤 중단 확정, 중단 적용과 대사, B 활성화 재시도, A의 늦은 체결이다. [명세 가져오기](fixtures/world_book.json)는 `events` 다음에 `unassigned`를 이어서 `end_offsets`의 누적 행 수까지 차례로 반영한다. 수신된 행 수와 중복을 제거한 사건 수를 분리한다.
 
 [부분 반영과 완료 확인](fixtures/confirmation_failures.json)은 쓰기 오류 없이 일부만 반영된 경우 어느 소유자의 기록이 남아야 하는지, 같은 영수증 또는 키로 재개한 뒤 명령과 연구 결과가 몇 건이어야 하는지 비교한다.
+
+[후속 결과의 저장](fixtures/study_append.json)은 학습부터 예측·평가까지 같은 판본의 누적 건수다. `point`는 보존할 학습 호가의 순번이고 `dag`와 `gateway`는 저장을 중단한 소유자다. `receipts`는 접수, `confirmations`는 결과 확인, `results`와 `points`는 각각 DAG 관리자의 연구 결과와 순번별 검증 기록이다. `repeat`은 같은 ID와 같은 정의를 다시 제출한다.
