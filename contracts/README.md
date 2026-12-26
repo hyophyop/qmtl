@@ -7,7 +7,7 @@
 | 결정과 계약 | 표본 | 비교할 결과 |
 | --- | --- | --- |
 | D1·D2 [두 DAG](../docs/ko/contracts/first_run.md) · [이력 연결](../docs/ko/architecture/time.md) | [first_run.json](fixtures/first_run.json) | 한 초 안의 호가 20건, 이력과 구독의 중복 2건, 스프레드 20개와 평균 18개. 공백·충돌·복구를 별도 대조한다. |
-| D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회 |
+| D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회, [구독의 윈도우와 생산권](fixtures/subscription.json) |
 | D3 [완료 봉](../docs/ko/architecture/time.md) | [bar_selection.json](fixtures/bar_selection.json) | 늦은 봉의 수신·적용·확정, 이전 봉을 허용한 경우의 나이 경계 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
