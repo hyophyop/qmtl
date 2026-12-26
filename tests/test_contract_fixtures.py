@@ -550,3 +550,82 @@ def test_cross_restores_one_confirmed_order_without_issuing_it() -> None:
         assert row[4] == old[4] + amount and row[5] == row[1]+row[3]
         assert sum(row[4:]) == limit
         old = row
+
+
+def test_campaign_cuts_and_balances() -> None:
+    data, want = case("campaign")
+    sample, _ = case("strategy")
+    quotes = sample["replay"]
+    one = want["simulation"]
+    assert one["quotes"] == quotes["last_seq"] - quotes["first_seq"] + 1
+    assert one["applied"] == one["quotes"] + len(quotes["fill"]["notices_ms"]) + 1
+    assert one["inventory"] == quotes["inventory"] + quotes["fill"]["lots"]
+    assert data["warmup"] == sample["history"]["length"]
+    assert len(data["actions"]) == len(want["phases"]) == len(want["active"])
+    assert [i for i, active in enumerate(want["active"]) if active] == [4]
+    price = data["unit"] * data["mark_ticks"]
+    for key, trades in (("normal",2),("incident",1)):
+        orders, fills, reserve, cash, quantity, fees, net, assets = want[key]
+        assert orders == fills == trades and reserve == 0
+        assert fees == trades * data["fee"] and net == -fees
+        assert quantity == 2 * data["opening_lots_per_slot"] + fills
+        assert cash == data["cash"] - fills * price - fees
+        assert assets == cash + quantity * price == data["cash"] + 2 * price + net
+    assert not want["trade"] and want["reissued"] == 0
+
+
+def test_rebalancing_freezes_and_shrinkage() -> None:
+    data, want = case("rebalancing")
+    assert data["schema"] == case("world_book")[0]["scope"]
+    assert data["cut"] - data["observed"] == data["ttl"]
+    a, b = data["owners"]
+    assert a["performance"] * b["volatility"] > b["performance"] * a["volatility"]
+    assert sum(want["limits"]["concentrated"]) == data["factor_limit"]
+    assert sum(want["limits"]["independent"]) * data["unit_cost"] == data["liquid"]
+    assert want["concentrated_cost"] == 6 * data["cost_per_change"]
+    for action, (version,limit,used,reserved,available,excess) in zip(data["actions"],want["rows"],strict=True):
+        assert version == data["plan"]["allocation_version"] + int(action not in ("plan","approve"))
+        assert limit - used - reserved == available - excess
+        assert min(available,excess) == 0
+    assert want["rows"][2] == want["rows"][3]
+    assert want["rows"][-2][2:] == [1,3,0,1]
+
+
+def test_book_transfer_and_settlement() -> None:
+    data, want = case("world_book")
+    assert len(data["events"]) == len(want["rows"])
+    assert want["rows"][2] == want["rows"][3]
+    assert want["rows"][2][0] - want["rows"][2][5] == want["rows"][5][0]
+    assert want["rows"][7][0] + want["rows"][7][4] == want["rows"][8][0]
+    assert [sum(column) for column in zip(*want["by_owner"].values(),strict=True)] == want["world"]
+    for lots, flow, realized, unrealized, fees, net in want["by_owner"].values():
+        assert net == realized + unrealized - fees == flow + lots * data["events"][-1][-1]
+    assert want["nav"] == want["cash"] + want["world"][0]*1150
+    assert want["nav"] - data["cash"] - want["external"] == want["world"][-1]
+    fixed = want["corrected"]
+    assert fixed["net"] == want["world"][-1] + 1150 - fixed["payable"]
+    assert not fixed["confirmed"] and want["differences"][-1] == [0]*5
+    assert sum(want["offset"]["internal"]) == sum(want["offset"]["cash_transfer"]) == 0
+    assert sum(want["offset"]["ending_lots"]) == sum(data["opposite"]["inventory"]) + 2
+
+
+def test_counterfactuals_reprice_each_fixed_opportunity() -> None:
+    data, want = case("contribution")
+    b,a=data["offers"]
+    fee=data["fee_per_lot_per_leg"]
+    assert data["late"]["delay_ms"] > data["deadline_ms"]
+    for name,row in want["runs"].items():
+        x,y,cost,net,cash,drawdown,over,short,missed,late,estimate=row
+        assert cost == 2*(x+y)*fee
+        assert net == x*(a["exit"]-a["buy"]) + y*(b["exit"]-b["buy"]) - cost
+        assert cash == data["cash"]+net
+        assert x*(a["buy"]+fee) + y*(b["buy"]+fee) <= data["cash"]
+        assert drawdown == x*(a["buy"]+fee-a["mark"]) + y*(b["buy"]+fee-b["mark"])
+        assert over == (100 if drawdown>data["drawdown_limit"] else 0)
+        assert short==int(missed>0) and late==int("without_A" not in name)
+        assert estimate==late*(data["late"]["exit"]-data["late"]["buy"]-2*fee)
+    for actor,(_,_,hold,flex) in want["by_owner"].items():
+        for policy,delta in (("cash",hold),("reassign",flex)):
+            assert want["runs"]["included"][3] - want["runs"][f"without_{actor}_{policy}"][3] == delta
+    assert want["by_owner"]["B"][-1] < 0 < want["by_owner"]["B"][-2]
+    assert not want["automatic_reallocation"]

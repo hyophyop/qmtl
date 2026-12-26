@@ -1,0 +1,22 @@
+{
+  "concepts":["CTRL-WORLD-ALLOCATION-TWO-STEP","CTRL-REBALANCING-SCHEMA-HANDSHAKE","CAP-RISK-POLICY"],
+  "input":{
+    "schema":{"account":"desk","world":"paper","market":"X","currency":"USD","scale":100,"lot":1,"schema":1,"rule":1,"round":"per_lot"},
+    "cut":100,"window":[20,90],"observed":95,"ttl":5,"source_revision":8,"policy":1,
+    "desk":10,"outside_pending":1,"liquid":8000,"unit_cost":1000,"cost_per_change":10,
+    "risk_budget":12,"factor_limit":5,"correlation_bps":8000,"high_correlation_bps":7500,
+    "owners":[
+      {"owner":"A","factor":"btc","target":4,"performance":24,"volatility":3,"holding":0,"reserved":1},
+      {"owner":"B","factor":"btc","target":4,"performance":14,"volatility":2,"holding":4,"reserved":0}
+    ],
+    "plan":{"id":"P","target":3,"approved_max":6,"allocation_version":7,"account_version":11,"limit":6,"reserved":4},
+    "actions":["plan","approve","apply","retry","late_fill","confirm_cancel"]
+  },
+  "expected":{
+    "limits":{"concentrated":[4,1],"independent":[4,4],"opposite":[4,-4],"poor_A":[0,4],"short_cash":[3,0]},
+    "concentrated_cost":60,"priority":["A","B"],"reduce_first":["B"],"concentrated_over":[0,3],
+    "holds":["stale_input","missing_input","future_input","version_conflict","outside_approval","incompatible_schema","request_conflict"],
+    "columns":["version","limit","used","reserved","available","excess"],
+    "rows":[[7,6,0,4,2,0],[7,6,0,4,2,0],[8,3,0,4,0,1],[8,3,0,4,0,1],[8,3,1,3,0,1],[8,3,1,0,2,0]]
+  }
+}
