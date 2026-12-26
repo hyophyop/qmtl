@@ -1,0 +1,539 @@
+"""Reconcile the installed SDK, journal migration, load and guest evidence for M7.
+
+Rechecking retained files is offline. With --compare-source compare the product
+and the capture programs in this checkout to the originally measured inputs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+from hashlib import sha256
+from io import BytesIO
+from itertools import product
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+
+from . import check_guest, load_evidence, product_trial, recording_cost, repeat_cost
+from .campaign_trial import checksum
+from .sdk_conformance import ROOT, emit
+from .upgrade_trial import BASELINES
+
+REVIEW = ROOT / "verification/m7-product"
+REVISION = "c4da3415fc9f5cce23ae3113a7011127cc19606b"
+MANIFEST_SHA256 = "6262a706ef0c0c85891dcbcb12dce3e56bfbe2a94f4e8e2a00ad8deb8f343cc1"
+TARGET = 7
+ROLES = ("world", "events", "dag", "gateway")
+SOURCES = (
+    "app",
+    "core",
+    "python",
+    "rust",
+    "scripts",
+    "contracts",
+    "examples",
+    "qmtl-core.cabal",
+    "cabal.project",
+    "cabal.project.freeze",
+    "pyproject.toml",
+    "uv.lock",
+    *(
+        f"verification/m5-latency/{segment}/manifest.json"
+        for segments in load_evidence.VOLUMES.values()
+        for segment in segments
+    ),
+    "verification/market_channels.json",
+    "verification/m7-market.json",
+    "docs/ko/getting_started.md",
+    "docs/en/getting_started.md",
+)
+
+
+def read(path: Path):
+    return json.loads(path.read_bytes())
+
+
+def valid_digest(value: str):
+    return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def source_files(root: Path = ROOT):
+    """Read the measured paths as they exist on disk, including new source files."""
+    files = (
+        subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *SOURCES],
+            cwd=root,
+        )
+        .decode()
+        .split("\0")
+    )
+    return {
+        p: checksum(root / p)
+        for p in files
+        if p and p != "scripts/verify_product.py" and (root / p).is_file()
+    }
+
+
+def changed_sources(previous: dict[str, str], current: dict[str, str]) -> list[str]:
+    """A measured input may change, appear or disappear."""
+    return sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k))
+
+
+def measured_files():
+    """Resolve the exact measured blob set once from a repository with history."""
+    snapshot = subprocess.check_output(
+        ["git", "archive", "--format=tar", REVISION, "--", *SOURCES], cwd=ROOT
+    )
+    with tarfile.open(fileobj=BytesIO(snapshot)) as archive:
+        return {
+            item.name: sha256(archive.extractfile(item).read()).hexdigest()
+            for item in archive
+            if item.isfile()
+        }
+
+
+def verify_upgrade(row, stage, version, orders):
+    base, schema = BASELINES[stage]
+    assert row["origin"] == stage and row["baseline"] == base
+    assert (
+        row["revision"] == version["commit"] and row["kernel"] == version["sha256"]["qmtl-kernel"]
+    )
+    assert row["new_artifact"] == version["artifact"]
+    assert valid_digest(row["old_artifact"]) and row["old_artifact"] != row["new_artifact"]
+    assert valid_digest(row["baseline_kernel"])
+    swap = row["kernel_replacement"]
+    identical = row["baseline_kernel"] == row["kernel"]
+    assert valid_digest(swap["artifact"])
+    assert (swap["artifact"] == row["new_artifact"]) is identical
+    assert swap["result"] == ("identical" if identical else "refused")
+    revoked = dict(read=False, version=2)
+    assert row["permission"] == dict(
+        revoked=revoked,
+        denied="read_revoked",
+        repeated=revoked,
+        restored=dict(read=True, version=3),
+    )
+    assert row["before"] == dict.fromkeys(ROLES, schema)
+    assert row["partial"] == dict(world=TARGET, events=TARGET, dag=schema, gateway=schema)
+    assert row["final"] == dict.fromkeys(ROLES, TARGET)
+    assert row["generations"] == [1, 3]
+    assert row["mixed_build"] == dict(code="configuration_mismatch", stage="artifact")
+    assert row["partial_rollback"] == dict(reason="configuration_mismatch", stage="world")
+    assert row["rollback"] == dict(
+        reason="configuration_mismatch", stage="world" if schema == 2 else "schema"
+    )
+    assert row["receipt_matching"] and row["history_matching"] and row["trade"] is False
+    assert row["interrupted_after_us"] > 0 and row["restored_us"] > 0
+    assert row["applied"] == row["ack"] == 20
+    expected = {}
+    if schema >= 3:
+        expected["simulation"] = dict(
+            before_withdrawal="artifact_mismatch",
+            post_stop="artifact_mismatch",
+            receipt_matching=True,
+            orders=1,
+            reserved=1,
+            extra_commands=0,
+        )
+    if schema >= 4:
+        expected["campaign"] = dict(
+            initial="artifact_mismatch",
+            proof_matching=True,
+            receipt_matching=True,
+            after_stop=orders["stopped"],
+            after_late_notice=orders["late"],
+            extra_commands=0,
+        )
+        expected["statement"] = dict(
+            can_reserve=False, first_batch_matching=True, revision=2, unassigned={"U0": 1}
+        )
+    if schema >= 5:
+        expected["study"] = dict(
+            receipts=3, matching_references=True, rate=[2, 3], error=[1, 9], orders=0
+        )
+    assert row["obligations"] == expected
+
+
+def execution_cases(cases: dict):
+    """One input may fan out. Never pool distinct paths or role denominators."""
+    trials = list(cases.values())
+    tested = [t for t in trials if t["internal"] is not None]
+    recovered = [t["recovered"] for t in trials if t["recovered"] is not None]
+    checked = sum(t["commands"] for t in trials)
+    assert checked == sum(r["sent"] for t in trials for r in t["roles"].values())
+    return dict(
+        runs=len(trials),
+        inputs=sum(t["inputs"] for t in trials),
+        commands=checked,
+        internal=dict(
+            passed=sum(t["internal"] is True for t in tested),
+            failed=sum(t["internal"] is False for t in tested),
+            unassessed=len(trials) - len(tested),
+        ),
+        queue=dict(
+            above_limit=sum(t["over"] for t in trials),
+            peak=max(t["max_waiting"] for t in trials),
+            recovery_passed=sum(recovered),
+            recovery_checked=len(recovered),
+        ),
+    )
+
+
+def placement_outcomes(manifest: dict, plans: dict, baseline: dict) -> dict:
+    """A repeated policy cannot stand in for one missing comparison."""
+    for key in (
+        "K", "training", "future", "window_inputs", "margin_ns", "residence", "fraction", "rates_ns"
+    ):
+        if manifest[key] != baseline[key]:
+            raise ValueError(f"Different placement comparison: {key}")
+    begin, end = baseline["future"]
+    horizons = (end - begin, baseline["residence"])
+    ranks = (None, tuple(baseline["fraction"]))
+    remaining = set(product(baseline["K"], horizons, (0, 1, 2), ranks))
+    choices = dict(hold=0, keep=0, prepare=0)
+    positive = late = 0
+    for entry in plans["policies"]:
+        rank = None if entry["rank"] is None else tuple(entry["rank"])
+        key = (entry["k"], entry["h"], entry["spikes"], rank)
+        if key not in remaining:
+            raise ValueError(f"Unexpected or repeated placement policy: {key}")
+        remaining.remove(key)
+        kind = entry["selected"]["kind"]
+        choices[kind] += 1
+        if kind == "hold":
+            assert "layout" not in entry["selected"] and not entry["switches"]
+            assert entry["paired_net_ns"] is None and entry["violations"] is None
+            continue
+        late += future_miss(entry, plans["usage"], begin, end)
+        positive += entry["paired_net_ns"] > 0
+    if remaining:
+        raise ValueError("Missing placement policies")
+    return dict(**choices, positive=positive, late=late)
+
+
+def future_miss(entry: dict, runs: dict, begin: int, end: int) -> bool:
+    """Check the chosen layout on the later A+B windows. A alone has its own control."""
+    selected = entry["selected"]
+    layout = selected["layout"]
+    switch = layout != "LL"
+    assert selected["kind"] == ("prepare" if switch else "keep")
+    assert entry["switches"] == int(switch)
+    assert entry["extra_setup_ns"] == (runs[layout]["setup"] if switch else 0)
+    stop = begin + entry["h"]
+    windows = runs[layout]["windows"][begin:stop]
+    assert len(windows) == entry["h"]
+    misses = {role: sum(w["misses"][role] for w in windows) for role in ("A", "B")}
+    waiting = sum(w["queue_misses"] for w in windows)
+    assert entry["violations"] == misses and entry["queue_misses"] == waiting
+    if stop == end:
+        assert entry["exit"] is None
+    else:
+        alone = runs["one"]["windows"][stop:end]
+        assert len(alone) == end - stop
+        assert entry["exit"] == dict(
+            remaining=len(alone),
+            violations={"A": sum(w["misses"]["A"] for w in alone)},
+            reassess="one",
+            common_cost_ns=sum(w["cost"] for w in alone),
+        )
+    return bool(waiting or any(misses.values()))
+
+
+def placement_review(folder: Path) -> dict:
+    baseline = read(ROOT / "verification/m5-latency/market-placement/manifest.json")
+    return {
+        order: placement_outcomes(
+            read(folder / order / "manifest.json"),
+            read(folder / order / "placement.json"),
+            baseline,
+        )
+        for order in ("first", "reverse")
+    }
+
+
+def refusals(raw: dict):
+    """A denial can explain this graph only under the recorded plan and load."""
+    expected = {
+        "limit": ({"budget_us": 5000}, ["unmatched_scope"]),
+        "host": ({"failure": "host"}, ["unmatched_scope", "unverified_host"]),
+    }
+    controls = raw["trials"]
+    assert len(controls) == 8
+    for trial in controls.values():
+        original = trial["reports"]["A"]["binding"]
+        assert original["artifact"] == raw["version"]["artifact"]
+        assert original["slot"] == "A" and original["placement"] == "local"
+        assert original["load"]["failure"] == "process" and original["load"]["budget_us"] is None
+        assert trial["held"].keys() == expected.keys()
+        seen = {original["run"]}
+        for slot, (change, reasons) in expected.items():
+            item = trial["held"][slot]
+            binding = item["binding"]
+            assert binding["run"] not in seen and valid_digest(binding["assessment"])
+            seen.add(binding["run"])
+            assert binding == {
+                **original,
+                "slot": slot,
+                "run": binding["run"],
+                "assessment": binding["assessment"],
+                "load": {**original["load"], **change},
+            }
+            assert item["reasons"] == reasons
+    return {slot: reasons for slot, (_, reasons) in expected.items()}
+
+
+def scoped_ledger(result: dict):
+    ledger = result["ledger"]
+    return dict(
+        first_difference=result["first_difference"],
+        cash=ledger["book"][0],
+        position=ledger["book"][1],
+        marked=ledger["nav"],
+        outstanding_statement=result["statement"]["outstanding"],
+    )
+
+
+def scope(product: dict, load: dict, campaign: dict, guest: dict):
+    recorded = load["actions"]["actions.json.gz"]["full"]
+    pairs = product["pairs"]
+
+    def cases(field: str):
+        for key, pair in pairs.items():
+            yield key, pair[field]
+
+    assert len({row["next"] for _, trials in cases("startup") for row in trials.values()}) == 1
+    return dict(
+        rollout="research_and_recording",
+        external_orders=product["external_orders"],
+        required_latency="unqualified",
+        guided_deadline=product["deadline"],
+        eligible_live=product["eligible_live"],
+        physical_host_loss=product["host_loss_verified"],
+        custody_and_service_recovery_ms=product["recovery_ms"],
+        withheld_writes=dict(
+            recording=len(load["confirmations"]),
+            studies={k: len(trials) for k, trials in cases("confirmations")},
+            lineage={k: len(trials) for k, trials in cases("lineage")},
+        ),
+        startup={
+            key: {
+                stage: dict(
+                    error=trial["error"], service=trial["stage"], receipts=trial["receipts"]
+                )
+                for stage, trial in trials.items()
+            }
+            for key, trials in cases("startup")
+        },
+        responses={
+            k: dict(
+                operations=p["responses"],
+                same_run=p["same_run"],
+                applied=len(p["applied"]),
+                extra=p["extra"],
+            )
+            for k, p in cases("responses")
+        },
+        permissions={
+            k: dict(
+                first_write_failures=len(p["errors"]),
+                later_damage=len(p["damage"]),
+                denied=len(p["denied"]),
+                states=p["states"],
+                older_approval=p["older_approval"],
+                recording=p["recording"],
+                **p["after_restore"],
+            )
+            for k, p in cases("permissions")
+        },
+        receipts={
+            k: dict(
+                first_write_failures=len(receipts["errors"]),
+                later_damage=len(receipts["damage"]),
+                first_three=receipts["rows"],
+                **receipts["changes"],
+            )
+            for k, receipts in cases("receipts")
+        },
+        source_faults={k: len(trials) for k, trials in cases("source_recovery")},
+        source_windows={
+            k: dict(
+                joined=sum(r[1] == "complete" for r in windows["checks"]),
+                refused=sum(r[1] == "source_conflict" for r in windows["checks"]),
+                score_after_refusal=windows["restored"],
+                error_after_refusal=windows["grade"],
+            )
+            for k, windows in cases("source_windows")
+        },
+        custody_transfer={
+            key: dict(
+                zip(
+                    ("orders", "fills", "reserved", "cash", "position", "fees", "net", "marked"),
+                    values,
+                    strict=True,
+                )
+            )
+            for key, values in product["orders"].items()
+        },
+        campaigns={k: scoped_ledger(v) for k, v in campaign["paired"].items()},
+        guest_reconnect_ms={
+            r["sdk"]: r["reconnect_ms"] for r in guest["stages"] if r["stage"] == "remote"
+        },
+        series={k: series["rows"] for k, series in cases("series")},
+        installations=product["clocks_ms"],
+        kernel={part: execution_cases(trials) for part, trials in load["cases"].items()},
+        account_required_ns={sink: groups["required"] for sink, groups in recorded.items()},
+        interruption=load["dispatch"],
+    )
+
+
+def paired_cost(cost: dict, version: dict):
+    """Pin the measured runtime to the one used by the installed product."""
+    newer = cost["candidate"]
+    assert newer["revision"] == version["commit"]
+    assert newer["kernel"] == version["sha256"]["qmtl-kernel"]
+    assert newer["artifact"] == version["artifact"]
+
+    def measured(record, names):
+        return {key: record[key] for key in names}
+
+    return {
+        build: dict(
+            recording=measured(cost[build], ("pipe", "event_ns", "drain_ns", "verified_ns")),
+            study=measured(cost["study"][build], ("body", "admissions", "call_ns", "drain_ns")),
+        )
+        for build in recording_cost.BUILDS
+    }
+
+
+def verify_sources(sources: dict[str, str]) -> None:
+    """Pin the source set independently of the index even without Git history."""
+    manifest = json.dumps(sources, sort_keys=True, separators=(",", ":")).encode()
+    if sha256(manifest).hexdigest() != MANIFEST_SHA256:
+        raise ValueError("Source manifest does not match " + REVISION)
+
+
+def document(directory: Path, sources):
+    """Each module checks its own observations. Require one shared identity across them."""
+    verify_sources(sources)
+    product_trial.verify(directory)
+    product = read(directory / "observed.json")
+    version = product["version"]
+    campaign = read(directory / "campaign/observed.json")
+    assert campaign["version"] == version
+    raw = json.loads(gzip.decompress((directory / "campaign/raw.json.gz").read_bytes()))
+    assert raw["version"] == version
+    reasons = refusals(raw)
+    assert version["commit"] == REVISION and not version["modified"]
+    assert all(
+        valid_digest(d)
+        for d in (*sources.values(), *version["sha256"].values(), version["artifact"])
+    )
+    for name in [
+        "campaign.json",
+        "contribution.json",
+        "rebalancing.json",
+        "world_book.json",
+        "forecast.json",
+        "confirmation_failures.json",
+        "study_append.json",
+        "receipt_confirmation.json",
+        "read_permission.json",
+        "startup.json",
+        "response_completion.json",
+        "kernel_exchange.json",
+    ]:
+        assert sources["contracts/fixtures/" + name] == version["sha256"][name]
+    for name in ["campaign.py", "forecast.py", "strategies.py", "review_form.py"]:
+        assert sources["examples/python/" + name] == version["sha256"][name]
+    assert sources["scripts/installed_async.py"] == version["sha256"]["installed_async.py"]
+    guest = read(directory / "guest.json")
+    check_guest.validate(guest, version)
+    assert guest["witness"]["host"] == [version[key] for key in ("system", "release", "arch")]
+    clock = guest["witness"]["elapsed_ns"]
+    assert len(clock) == 5 and min(clock) > 0
+    for stage in BASELINES:
+        row = read(directory / "upgrade" / (stage + ".json"))
+        verify_upgrade(row, stage, version, product["orders"])
+    load = load_evidence.verify(directory / "load")
+    assert load["version"] == version
+    assert {k: len(v) for k, v in load["cases"].items()} == dict(first=36, reverse=17, operation=8)
+    cost = recording_cost.verify(directory / "cost")
+    paired = paired_cost(cost, version)
+    paths = (
+        "observed.json",
+        "cost/observed.json",
+        "cost/repeat.json.gz",
+        "cost/dispatch.json.gz",
+        "campaign/observed.json",
+        "guest.json",
+        "load/observed.json",
+        *(f"upgrade/{name}.json" for name in BASELINES),
+    )
+    return dict(
+        revision=REVISION,
+        artifact=version["artifact"],
+        sources=sources,
+        evidence=dict(
+            scope(product, load, campaign, guest),
+            withheld=reasons,
+            placements=placement_review(directory / "load"),
+            paired=paired,
+            **repeat_cost.comparisons(directory / "cost", cost),
+        ),
+        reports={p: checksum(directory / p) for p in paths},
+    )
+
+
+def review(directory=REVIEW, *, seal=False, compare_source=False):
+    index = directory / "index.json"
+    if seal:
+        recorded = document(directory, measured_files())
+    else:
+        recorded = read(index)
+        assert document(directory, recorded["sources"]) == recorded
+    if compare_source:
+        changed = changed_sources(recorded["sources"], source_files())
+        if changed:
+            raise ValueError("Inputs differ from M7: " + ", ".join(changed))
+    if seal:
+        product_trial.save(index, recorded)
+        assert read(index) == recorded
+    return recorded
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Verification requires enabled assertions")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, nargs="?", default=REVIEW)
+    parser.add_argument(
+        "--compare-source",
+        action="store_true",
+        help="Compare product and capture files, including non-ignored additions",
+    )
+    parser.add_argument(
+        "--seal", action="store_true", help="Create a new index using the full Git history"
+    )
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="Include counts, timing and eligibility per measurement boundary",
+    )
+    args = parser.parse_args()
+    record = review(args.directory, seal=args.seal, compare_source=args.compare_source)
+    emit(
+        stage="review_verified",
+        revision=record["revision"],
+        artifact=record["artifact"],
+        source_comparison=args.compare_source,
+        sources=len(record["sources"]),
+        live=False,
+    )
+    if args.summary:
+        print(json.dumps(record["evidence"], indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

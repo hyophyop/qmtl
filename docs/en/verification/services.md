@@ -43,7 +43,15 @@ Success returns `ok=true` and `value`. Submissions separate the original `receip
 | `waiting_history` | Publishing through 13 while delaying storage of 12 gives maximum 13 and contiguous 11. Publishing remains available. Persist the missing log row to start the pinned subscription. |
 | `waiting_input`, `ambiguous` | Wait if no readable stream matches. Narrow the tags and submit a new request ID for multiple matches. A pinned subscription retains its original stream and revision. |
 | `read_revoked`, `forbidden` | Restore current read permission and reconcile. Orders and promotion remain blocked in research. |
-| `startup_failed`, `services_unavailable` | Check the affected port, executable, directory permissions and dependency. There is no fallback address or in-memory substitute. |
+| `http / invalid_input` | Check the [request body and announced length](../architecture/architecture.md). A short request is rejected before dispatch. |
+| `transport / connection_failed`, `gateway / outcome_unknown` | Reconnect and look up the original request ID. In the [interruption test](product.md) the accepted run and its results survived. |
+| `kernel / kernel_unavailable` | Inspect the service log and [kernel exchange](../architecture/architecture.md). Reopen the owner and reconcile committed entries with the original request ID before resuming. |
+| `policy / permission_changed` | The response is withheld because access changed. A receipt may exist. Look up the same ID under the current permission first. |
+| `policy / recovery_required` | Restore the [decision and the current setting](../contracts/core_loop.md) together. Preserve existing revocations. |
+| `address_in_use` | Check the port and its owner. The runtime never switches ports automatically. |
+| `startup_failed`, `startup_exited` | Check the executable and directory permissions. For a child that started and then exited, inspect the logs of the reported `stage`. |
+| `startup_timeout` | Check [when readiness is confirmed](../architecture/architecture.md), host load and dependency health. After cleanup, use the original path and request ID for lookup. |
+| `services_unavailable` | Check the dependency and address. The runtime never falls back to in-memory storage. |
 
 Per-service SQLite WAL journals retain receipts, policy, input selection and application, source events, subscriptions and acknowledgements. Rows actually read from QuestDB WAL history are compared to the log. The recovery boundary is process restart with retained directories. Each sample has 20 events. Host loss, remote transport, indefinite retention, processing deadlines and live approval are outside this test. See the [verification record](progress.md) for stage-specific scope.
 
@@ -81,6 +89,8 @@ qmtl trace --project .qmtl/moved --id analyze
 | QuestDB | `qmtl_quotes_v1` under `questdb/db` | Rebuild from the event log. Separate acceptance from actual visibility and check the contiguous cursor during recovery. |
 
 Keep SQLite files and WALs together. Project retention has no automatic expiry. This configuration covers bounded data in a retained research project. M4 advances schema 1 to 2. M5 advances 1 and 2 to 3. Absent timestamps remain unmeasured. Never reopen a migrated journal with an older binary or roll back selected journals. Reconcile mixed services, unknown versions and missing journals before use.
+
+The current build advances all four journals to schema 7. The world preserves prior [read permissions](../contracts/core_loop.md) and revisions. The Gateway keeps the schema 6 receipt bindings intact. For older versions, it binds only surviving records and recomputes the plan from the original definition on read. This cannot recreate lost receipts or issue new execution grants. Reconcile against an independent backup before migration. The [product review](product.md) tests interruption and resumption in separate projects.
 
 `backup` acquires project and service locks on the stopped source, copies four journals with the SQLite backup API and checks integrity and content and schema fingerprints. `relocate` requires a match with the current source before staging a copy and fresh credentials. It persists `retired.json` at the source before allowing the destination to activate. Retry with the same arguments after interruption in this window. If the source is still active, leave the staged target closed and retry with a fresh path. Issue a new profile and reconcile visibility, application and acknowledgement with `trace`. Starting a backup alone, reusing the retired address and operating copies concurrently are unsupported. This procedure does not detect arbitrary administrator tampering or a rollback of the entire disk.
 

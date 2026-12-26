@@ -37,6 +37,7 @@ nav:
   - Decisions and evidence:
       - design/README.md
       - architecture/implementation_traceability.md
+      - verification/product.md
       - verification/progress.md
       - verification/services.md
       - verification/assurance.md

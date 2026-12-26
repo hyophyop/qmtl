@@ -1,0 +1,127 @@
+{
+  "ack": 20,
+  "applied": 20,
+  "baseline": "31697ff2b5304291f29f6c0d9687ea1fdc7da334",
+  "baseline_kernel": "6ae4b90f5cbec7a03e8a2d60b1eabc27c2d44e3f63629b69e6ed74eee13955ef",
+  "before": {
+    "dag": 6,
+    "events": 6,
+    "gateway": 6,
+    "world": 6
+  },
+  "final": {
+    "dag": 7,
+    "events": 7,
+    "gateway": 7,
+    "world": 7
+  },
+  "generations": [
+    1,
+    3
+  ],
+  "history_matching": true,
+  "interrupted_after_us": 4878779,
+  "kernel": "6ae4b90f5cbec7a03e8a2d60b1eabc27c2d44e3f63629b69e6ed74eee13955ef",
+  "kernel_replacement": {
+    "artifact": "d48d4b47696f661327d3a3d327cce4ad5d1b864c0f1876e336aa73cf5e90806e",
+    "result": "identical"
+  },
+  "mixed_build": {
+    "code": "configuration_mismatch",
+    "stage": "artifact"
+  },
+  "new_artifact": "d48d4b47696f661327d3a3d327cce4ad5d1b864c0f1876e336aa73cf5e90806e",
+  "obligations": {
+    "campaign": {
+      "after_late_notice": [
+        1,
+        1,
+        0,
+        99590,
+        2,
+        10,
+        -10,
+        100390
+      ],
+      "after_stop": [
+        1,
+        0,
+        1,
+        100000,
+        1,
+        0,
+        0,
+        100400
+      ],
+      "extra_commands": 0,
+      "initial": "artifact_mismatch",
+      "proof_matching": true,
+      "receipt_matching": true
+    },
+    "simulation": {
+      "before_withdrawal": "artifact_mismatch",
+      "extra_commands": 0,
+      "orders": 1,
+      "post_stop": "artifact_mismatch",
+      "receipt_matching": true,
+      "reserved": 1
+    },
+    "statement": {
+      "can_reserve": false,
+      "first_batch_matching": true,
+      "revision": 2,
+      "unassigned": {
+        "U0": 1
+      }
+    },
+    "study": {
+      "error": [
+        1,
+        9
+      ],
+      "matching_references": true,
+      "orders": 0,
+      "rate": [
+        2,
+        3
+      ],
+      "receipts": 3
+    }
+  },
+  "old_artifact": "1aa3cb60908ceec877d57017a49acdf67d0d49ff9e67f7be7855072c7dc49f6e",
+  "origin": "V6",
+  "partial": {
+    "dag": 6,
+    "events": 7,
+    "gateway": 6,
+    "world": 7
+  },
+  "partial_rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "world"
+  },
+  "permission": {
+    "denied": "read_revoked",
+    "repeated": {
+      "read": false,
+      "version": 2
+    },
+    "restored": {
+      "read": true,
+      "version": 3
+    },
+    "revoked": {
+      "read": false,
+      "version": 2
+    }
+  },
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "receipt_matching": true,
+  "restored_us": 3503828,
+  "revision": "c4da3415fc9f5cce23ae3113a7011127cc19606b",
+  "rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "schema"
+  },
+  "trade": false
+}

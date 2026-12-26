@@ -195,6 +195,37 @@ def test_holds_are_explainable_without_rewriting_the_request(tmp_path, kernel_pa
         assert call(query(one))["progress"] == one["progress"]
 
 
+def test_follow_the_guide_when_b_joins_only_after_a_has_filled(tmp_path, kernel_path):
+    """Join the shared account after the first run has fully reconciled."""
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        a = call(submission("A", "A"))
+        b = call(submission("B", "B", placement="worker"))
+        assert a["receipt"]["graph"] == b["receipt"]["graph"]
+        first = validate(call(query(permit(owner, a), "resume")))["account"]
+        assert first["summary"] == [1, 1, 0, 99590, 2, 10, -10, 100390]
+        assert first["ledger"]["by_owner"] == {"A": [2, -410, 0, 0, 10, -10]}
+        # Visibility of A's account does not admit B to it.
+        later = call(query(b))
+        assert later["progress"]["account"] == first and not later["progress"]["allowed"]
+        approved = permit(owner, later)
+        assert not approved["progress"]["orders"]
+        joined = validate(call(query(approved, "resume")))["account"]
+        assert joined["summary"] == WANT["normal"]
+        assert joined["links"][:2] == first["links"]
+        assert [link["run"] for link in joined["links"]] == [
+            member["receipt"]["run"] for member in (a, b) for _ in range(2)
+        ]
+        assert joined["ledger"]["by_owner"] == {k: [2, -410, 0, 0, 10, -10] for k in ("A", "B")}
+        act(owner, review(call(query(b)), "stop", "stop_B", scope="strategy"))
+        assert call(query(b, "resume"))["progress"]["state"] == "withdrawn"
+        for member in (a, b):
+            current = call(query(member, "trace"))
+            assert current["receipt"] == member["receipt"]
+            assert current["progress"]["account"]["summary"] == WANT["normal"]
+            assert current["progress"]["account"]["links"] == joined["links"]
+
+
 @pytest.mark.parametrize("incident", [False, True])
 def test_three_consumers_separate_their_private_obligations(tmp_path, kernel_path, incident):
     with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:

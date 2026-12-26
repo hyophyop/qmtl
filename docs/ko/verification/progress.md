@@ -21,6 +21,21 @@ bash scripts/run_ci_local.sh
 
 [개발 환경](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)을 먼저 준비한다. 이전 실행의 결과를 새 빌드의 보장으로 쓰지 않는다.
 
+### 단계별 통합 이력
+
+| 단계 | `next`에 병합한 PR | 병합 커밋 | 검증 기록 |
+| --- | --- | --- | --- |
+| M1 | [#2132](https://github.com/hyophyop/qmtl/pull/2132) | [1cd3bab6](https://github.com/hyophyop/qmtl/commit/1cd3bab6e05d7df5580be954dce141e0556a3032) | [완료 봉과 검증 비용](assurance.md) |
+| M2 | [#2133](https://github.com/hyophyop/qmtl/pull/2133) | [79b25437](https://github.com/hyophyop/qmtl/commit/79b2543783e5e3ce7c1869c8762c5cb57eded646) | [두 실행 모드](services.md) |
+| M3 | [#2134](https://github.com/hyophyop/qmtl/pull/2134) | [26c588a0](https://github.com/hyophyop/qmtl/commit/26c588a04b331bc75605d4a416fdc3caa75f3ed1) | [두 DAG와 복구](../contracts/first_run.md) |
+| M4 | [#2135](https://github.com/hyophyop/qmtl/pull/2135) | [31d0532a](https://github.com/hyophyop/qmtl/commit/31d0532a3ed8647a9562b51bcfce3cab38d46f32) | [저장과 인계](services.md) |
+| M5 | [#2136](https://github.com/hyophyop/qmtl/pull/2136) | [276cfb1a](https://github.com/hyophyop/qmtl/commit/276cfb1a03346feee1f628afe948bfa2067c6011) | [기한과 배치](latency.md) |
+| M6 | [#2138](https://github.com/hyophyop/qmtl/pull/2138) | [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | [월드 원장과 여섯 가설](campaign.md) |
+
+M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
+
+M7에서는 [제품 검토](product.md)의 측정 커밋과 [마일스톤의 통합 PR](https://github.com/hyophyop/qmtl/milestone/12)을 구분한다. 재개 명령의 `--json` 결과에서 `stages`의 M7을 찾아 `pulls`의 `merge`와 `unresolved`, `issues`의 `unchecked`를 확인한다. 병합 전에는 `merge`가 `null`이다. [#2131](https://github.com/hyophyop/qmtl/issues/2131)에는 검토 중 발견한 공백과 재검증 근거가 있다.
+
 ## M1 · 코어와 시간
 
 입력과 [변경 영향 표본](https://github.com/hyophyop/qmtl/blob/6d1d4fb6/contracts/d3-impact.json)을 6d1d4fb6에 고정했다. 코어 fbc3276a의 [시간 선택](../architecture/time.md)과 관측 타입을 시험했다. D3 승인은 [결정 기록](../design/README.md), 계산 재사용과 SDK 영향은 [그래프](../architecture/computation.md)와 [전략 선언](../architecture/sdk.md)에서 추적한다.
@@ -173,4 +188,20 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 - [검토 후 재실행](https://github.com/hyophyop/qmtl/tree/next/verification/m6-review)은 [독립 경계 사례](https://github.com/hyophyop/qmtl/commit/5872da94)와 `4e7a4bbb`의 설치본을 사용했다. 다른 계정의 승인 이력이 손상돼도 대상 계정 두 실행의 중단이 확정된다. 수수료를 반영해 가용 현금이 −10센트인 명세는 잔액 일치 후에도 미확정이다. 마지막 2개 체결을 전량 취소한 사례에서 먼저 체결한 1개와 1,005센트의 지급액, 미결 2개를 보존했다. 수정 전 실패한 회귀 시험 5건과 8개 설치 조합을 재검산했다.
 - `f4281f3e`의 시험은 위와 같은 실행 파일로 M4·M5에서 시작해 네 저널 중 둘만 바뀐 시점에 멈춘다. 재개 후의 수신 내역·확인 위치와 구버전의 쓰기 차단을 비교한다. M5의 미결 명령에는 원래 예약을 유지하고 철회 후에도 추가 명령은 허용하지 않는다. 전체 Git 이력과 [검증 환경](services.md)을 준비한 뒤 `uv run --locked python -m scripts.upgrade_trial --from-stage M5`를 실행한다. M4의 경우 마지막 인자를 `M4`로 바꾼다. `uv run --locked python -m pytest -q tests/scripts/test_campaign_evidence.py`는 저장한 두 시험과 설치본의 지문·결과를 검산한다.
 
-[M7](../roadmap.md)은 [#2139](https://github.com/hyophyop/qmtl/issues/2139)의 관측 순서·세션 정리·저장소 복구와 [#2137](https://github.com/hyophyop/qmtl/issues/2137)에서 라벨·추론·판단의 미연결 경로를 확인한 뒤 [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 같은 판본의 설치·복구·대사를 검토한다.
+## M7 · 설치에서 대사까지
+
+[제품 검토와 재실행](product.md)은 [c4da3415](https://github.com/hyophyop/qmtl/commit/c4da3415)의 설치본과 저장한 기록을 연결한다. [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 다룬 범위는 연구용 표본과 기록 전용 전략이다. 구현 이력과 실제 통합 커밋은 위 GitHub 조회에서 구분한다.
+
+- [#2139](https://github.com/hyophyop/qmtl/issues/2139)에서 [이전 여섯 검토 의견의 회귀 시험](https://github.com/hyophyop/qmtl/commit/d27a7b58)을 연결했다. 공유 결과보다 늦게 고정한 소비자, 역행한 새 호가와 만료 타이머, 세션의 연속 취소·암묵적 정리, 전용 저장소의 중단된 복사를 다룬다.
+- [#2137](https://github.com/hyophyop/qmtl/issues/2137)에서 [세 번의 연구 제출](forecast.md)을 양 SDK에 연결했다. [c227f6e5](https://github.com/hyophyop/qmtl/commit/c227f6e5)의 서비스는 이미 확인한 결과가 사라져도 새 실행으로 바꾸지 않는다.
+- [#2140](https://github.com/hyophyop/qmtl/issues/2140)의 [반례](https://github.com/hyophyop/qmtl/issues/2140#issuecomment-8092328707)에서는 다른 요청 ID로 기존 판본을 바꿀 수 있었다. [계약과 기대값](https://github.com/hyophyop/qmtl/commit/d082438e)에 따라 원천 기록과 확정한 실행을 대조한다. 손상된 순번의 재사용은 보류하고 원래 자료를 복구한 뒤 같은 ID로 재개한다.
+- [#2141](https://github.com/hyophyop/qmtl/issues/2141)의 [구간 제출](https://github.com/hyophyop/qmtl/issues/2141#issuecomment-8092870807)에서 11번 호가가 잘못된 시각에 확정됐다. [계약과 기대값](https://github.com/hyophyop/qmtl/commit/a0337c6a)에 따라 앞뒤의 확정 호가와 비교한 뒤 새 자료를 기록한다. [이전 설치본의 두 프로젝트](https://github.com/hyophyop/qmtl/issues/2141#issuecomment-8093193718)에서 충돌이 있는 판본은 격리하고 다른 판본의 결과와 접수증은 보존했다.
+- [#2142](https://github.com/hyophyop/qmtl/issues/2142)의 [비교 순서와 독립 기대값](https://github.com/hyophyop/qmtl/commit/b4a75ea4)을 고정하고 [이어서 처리하는 변경](https://github.com/hyophyop/qmtl/commit/bec0bfb1)을 검증했다. [제품 검토](product.md)의 `cost/`에 동일한 동기화에서 잰 두 빌드의 처리 시간, 전달량과 누적 지연을 보존한다.
+- [#2143](https://github.com/hyophyop/qmtl/issues/2143)의 [첫 반례](https://github.com/hyophyop/qmtl/issues/2143#issuecomment-8094523044)는 쓰기 오류 없이 일부 기록이 누락된 경우다. [계약과 기대값](https://github.com/hyophyop/qmtl/commit/c264d13c)에 따라 [각 소유자의 확정 검사](https://github.com/hyophyop/qmtl/commit/b2cfeedc)를 추가했다. `load/confirmed.json`과 `raw.json.gz`의 `matrix`에서 실패 직후, 재개, 반복, 재시작을 순서대로 읽는다.
+- [#2144](https://github.com/hyophyop/qmtl/issues/2144)의 [첫 반례](https://github.com/hyophyop/qmtl/issues/2144#issuecomment-8094881459)에서 접수 근거가 없는 발행이 진행됐고, 분석의 포트가 바뀌어도 완료로 보였다. [계약과 기대값](https://github.com/hyophyop/qmtl/commit/87eace8e)을 [접수 저널과 실행 경계](https://github.com/hyophyop/qmtl/commit/ed49e53d)에 적용했다. 제품 검토의 `matrix`에서 `receipts`를, 스키마 5의 연구 결과를 옮긴 기록은 `upgrade/V5.json`에서 확인한다.
+- [#2145](https://github.com/hyophyop/qmtl/issues/2145)에서 [기한을 넘긴 응답과 조기 종료](https://github.com/hyophyop/qmtl/issues/2145#issuecomment-8095529817)를 분리했다. [계약과 기대값](https://github.com/hyophyop/qmtl/commit/35c5063b)에 따라 [두 SDK와 감독자](https://github.com/hyophyop/qmtl/commit/31697ff2)가 완전한 응답을 받은 시각을 검사한다. 설치 시험에서 [첫 준비 전 조회](https://github.com/hyophyop/qmtl/issues/2144#issuecomment-8095872694)를 바로잡았다. 제품 검토의 `matrix`에서 기존·신규 프로젝트의 `startup`과 재개 후 접수를 대조한다.
+- [#2146](https://github.com/hyophyop/qmtl/issues/2146)의 [첫 반례](https://github.com/hyophyop/qmtl/issues/2146#issuecomment-8096259577)에서 철회한 설정을 잃자 허용 1로 되돌아갔다. [기대값](https://github.com/hyophyop/qmtl/commit/bce30f09)과 [변경 후 재검증](https://github.com/hyophyop/qmtl/issues/2146#issuecomment-8096513138)을 연결했다. [저널 7의 권한 확인](https://github.com/hyophyop/qmtl/commit/fa11dd88)과 [서로 다른 실행 빌드의 연결 거부](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8096513182)를 별도로 검사한다.
+- [#2147](https://github.com/hyophyop/qmtl/issues/2147)의 [응답](https://github.com/hyophyop/qmtl/issues/2147#issuecomment-8096958938)과 [요청](https://github.com/hyophyop/qmtl/issues/2147#issuecomment-8097038244) 반례는 JSON으로 읽히는 본문이 예고보다 짧았다. [응답](https://github.com/hyophyop/qmtl/commit/bebe4c8c)과 [요청](https://github.com/hyophyop/qmtl/commit/beb58360)의 기대값을 [전송 경계](https://github.com/hyophyop/qmtl/commit/2a14093d)에 적용했다. [설치 시험](https://github.com/hyophyop/qmtl/issues/2147#issuecomment-8097379269)의 호출 횟수와 원래 실행은 `matrix`의 `responses`에, 연결 수와 HTTP 바이트는 `cost/`에 기록했다.
+- [#2148](https://github.com/hyophyop/qmtl/issues/2148)의 [첫 반례](https://github.com/hyophyop/qmtl/issues/2148#issuecomment-8097642959)에서는 읽기 실패 뒤 다음 호출이 이전 판단을 받았다. [기한과 재개 기대값](https://github.com/hyophyop/qmtl/commit/22f8e484)을 [커널 연결](https://github.com/hyophyop/qmtl/commit/3cfa8439)에 적용했다. [재검사](https://github.com/hyophyop/qmtl/issues/2148#issuecomment-8097855429)에서 확정 기록은 중단 전후 모두 3건, 재개와 반복 후 모두 4건이었다. 기록용 명령은 한 번만 나왔다. [연결 수를 분리한 비교](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8097821490)는 직전 두 판본을 사용했다. 이번 빌드의 전송량과 지연은 [제품 검토](product.md)의 `cost/`에서 확인한다.
+- [#2149](https://github.com/hyophyop/qmtl/issues/2149)의 [첫 반례](https://github.com/hyophyop/qmtl/issues/2149#issuecomment-8098015232)에서는 11번 호가를 저장하면서 6번을 잃어도 완료를 표시했다. [소유자별 기대값](https://github.com/hyophyop/qmtl/commit/c7a7895b)과 [수정](https://github.com/hyophyop/qmtl/commit/0c3f982a) 뒤에는 이전 원천·부모 결과·확인 기록을 바꾸는 추가를 취소한다. 접수와 이미 확정한 결과를 유지한 채 같은 ID로 재개한다.
+- [전송량을 줄이는 두 실험](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098437957)에서 응답 버퍼링을 제외했다. [서버 버전 헤더를 뺀 구현](https://github.com/hyophyop/qmtl/commit/3e14758d)은 요청 로그와 본문 유형·길이·날짜를 유지한다. [추가 비교](https://github.com/hyophyop/qmtl/commit/c4da3415)는 첫 관측을 보존하고 두 빌드 모두 새로 측정한 구간만 모은다.
