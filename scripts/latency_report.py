@@ -15,7 +15,7 @@ from .latency_metrics import Outcome, arithmetic, distribution, handoff, populat
 
 
 def unpack(root: Path, key: str, info: dict):
-    if not key or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-_." for c in key):
+    if not key or any(c not in "abcdefghijklmnopqrstuvwxyzLI0123456789-_." for c in key):
         raise ValueError("bad case key")
     data = (root / f"{key}.json.gz").read_bytes()
     if digest(data) != info["sha256"]:
