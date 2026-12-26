@@ -591,6 +591,30 @@ def test_rebalancing_freezes_and_shrinkage() -> None:
     assert want["rows"][-2][2:] == [1,3,0,1]
 
 
+def test_overlapping_stop_scope_is_independent_of_delivery() -> None:
+    data, result = case("campaign")
+    sample = data["overlapping_stops"]
+    expected = result["overlapping_stops"]
+    accounts = dict(sample["runs"])
+    included = set()
+    seen = set()
+    for i, (key, scope, anchor) in enumerate(sample["requests"]):
+        assert key not in seen
+        seen.add(key)
+        members = {
+            slot for slot, account in accounts.items()
+            if slot == anchor or scope == "world" or (scope == "account" and account == accounts[anchor])
+        }
+        assert sorted(members) == expected["selected"][i]
+        done = set(expected["acknowledged_before"][i])
+        assert done <= included
+        assert sorted(members - done) == expected["pending_at_receipt"][i]
+        if "A" in members:
+            included |= members
+        assert sorted(included) == expected["visible_from_A"][i]
+    assert sorted(included) == sorted(accounts) and expected["deliveries_per_run"] == 1
+
+
 def test_account_boundaries_and_statement_repairs() -> None:
     request, result = case("campaign")
     scope = request["scoped_damage"]
