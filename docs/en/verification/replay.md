@@ -102,6 +102,8 @@ Local owners manage market quotes, order slots and private strategy state. Measu
 
 Inject two markets contending for the last available capacity and a [joint order with only B revoked](../architecture/execution.md). Use separate orders as the control. Check reservations, attribution, available capacity, priority loss and commands at each transition. Any limit violation disqualifies the path.
 
+The [shared limit comparison](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/delegation.json) allocates 128 trials to each ordering. Independent accounts have five units each. Both shared paths have five in total. Requests start at the same version. The central owner must recheck the conflicting second request at the new version. Under delegation, request only the shortfall. Another holder's unspent line cannot be moved unilaterally. A reservation does not send an order. Expiry or revocation blocks new use. The parent can reassign unused capacity only after reconciling pending orders, sealing the local log and accepting the return. Interleave first and next generation requests.
+
 ### Haskell execution and send completion
 
 Work needed by a consumer may remain after a Haskell function returns. Mark where required state fields, intents and values for serialization are actually evaluated. Attribute deferred work to both the originating event and the stage where its cost appears. Separate runs with explicit evaluation boundaries from operational settings. Record build and runtime configuration, allocated bytes, retained memory, GC pause counts and durations, and overlap with latency samples.

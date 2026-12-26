@@ -1,0 +1,27 @@
+{
+  "concepts":["EXEC-RESERVATION","CTRL-REBALANCING-SCHEMA-HANDSHAKE","PORTFOLIO-CONTRIBUTION"],
+  "input":{
+    "limit":5, "scope":[["W","A","cash","X"],["W","B","cash","Y"]],
+    "runs":128, "orders":[[0,1],[1,0]], "modes":["independent","central","delegated"],
+    "columns":["name","initial","requests"],
+    "work":[["fit",[3,2],[3,2]],["extend",[3,1],[4,1]],["idle",[3,2],[5,5]],["last",[5,0],[5,5]]],
+    "desk":{"limit":10,"accounts":["alpha","beta"],"requests":[6,6]},
+    "recovery":{"line":5,"lease_until":6,"locked":4,"fill":1,"retry":[5,4],"at":[5,6,7]},
+    "clock":"logical", "unit":"lot"
+  },
+  "expected":{
+    "independent":[[3,2],[4,1],[5,5],[5,5]],
+    "central":[[3,2],[4,1],[5,0],[5,0]],
+    "central_reverse":[[3,2],[4,1],[0,5],[0,5]],
+    "central_version_conflicts":[1,1,1,1],
+    "delegated":[[3,2],[4,1],[0,0],[5,0]],
+    "delegated_unused":[0,0,5,0],"delegated_extra_requests":[0,1,2,1],
+    "delegated_extra_successes":[0,1,0,0],"desk":[[6,0],[0,6]],
+    "lease_checks":["granted","expired","expired"],
+    "open_available":0,"early_reclaim":"unreconciled",
+    "after_fill":{"used":1,"pending":3,"available_parent":0},
+    "after_reconciliation":{"used":1,"pending":0,"available_parent":4},
+    "next_epoch":["insufficient_limit","granted"], "old_epoch":"ownership_lost",
+    "scope_error":"wrong_scope","double_spend":0,"trade":false
+  }
+}

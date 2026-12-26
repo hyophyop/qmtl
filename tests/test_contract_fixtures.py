@@ -490,3 +490,33 @@ def test_handoff_never_extends_prior_recording_authority() -> None:
         assert qty == int(phase == "first_record")
     assert outcomes["additional_on_resume"] == 0 and outcomes["new_commands"] == 1
     assert not outcomes["trade"]
+
+
+def test_delegation_precharges_then_releases_only_reconciled_liability() -> None:
+    data, want = case("delegation")
+    n = data["limit"]
+    for i, (_, initial, orders) in enumerate(data["work"]):
+        assert sum(initial) <= n
+        assert orders == want["independent"][i]
+        for label, (a, b) in zip(("central", "central_reverse"), data["orders"], strict=True):
+            accepted = [0, 0]
+            accepted[a] = orders[a]
+            if orders[b] <= n - orders[a]:
+                accepted[b] = orders[b]
+            assert accepted == want[label][i]
+        short = [max(0, q - line) for q, line in zip(orders, initial, strict=True)]
+        assert sum(k > 0 for k in short) == want["delegated_extra_requests"][i]
+        extra = [s if s <= n - sum(initial) else 0 for s in short]
+        assert sum(k > 0 for k in extra) == want["delegated_extra_successes"][i]
+        actual = [q if q <= a + d else 0 for q, a, d in zip(orders, initial, extra, strict=True)]
+        assert actual == want["delegated"][i]
+        assert sum(initial) + sum(extra) - sum(actual) == want["delegated_unused"][i]
+    desk = data["desk"]
+    for (a, b), amounts in zip(data["orders"], want["desk"], strict=True):
+        assert amounts[a] == desk["requests"][a] and amounts[b] == 0
+        assert sum(amounts) <= desk["limit"] < sum(desk["requests"])
+    r = data["recovery"]
+    assert want["lease_checks"] == ["granted" if t < r["lease_until"] else "expired" for t in r["at"]]
+    assert n - r["line"] == want["open_available"] == want["after_fill"]["available_parent"]
+    assert r["locked"] - r["fill"] == want["after_fill"]["pending"]
+    assert n - r["fill"] == want["after_reconciliation"]["available_parent"]
