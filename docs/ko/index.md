@@ -8,6 +8,8 @@
 
 [구현 로드맵](roadmap.md)에서 M1~M7의 진행 순서, 단계별 검증과 GitHub 이슈를 확인한다.
 
+[설치와 실행 명령](getting_started.md)으로 로컬 표본과 복구를 직접 확인한다.
+
 ## 처음에는 두 DAG를 제출한다
 
 [첫 실행 설계](contracts/first_run.md)에서 호가를 발행해 QuestDB에 저장한 뒤 TagQuery로 찾아 이력과 새 호가를 이어 계산한다. [두 실행 모드](architecture/architecture.md)는 같은 서비스 경로를 쓴다. 명시한 구독을 제공하는 일과 중복 연산을 자동으로 줄이는 일은 구분한다. 이 데이터 예제 다음에 전략의 판단과 계정 책임을 살펴본다.

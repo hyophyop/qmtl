@@ -48,4 +48,28 @@ The old NodeID formula and sorted dependencies cannot recover named ports and re
 
 The [service test and setup](services.md) start from independent inputs c621071d and implementation 624f32e1. [#2107](https://github.com/hyophyop/qmtl/issues/2107) and [#2109](https://github.com/hyophyop/qmtl/issues/2109) cover both modes on one host. Five service tests passed on macOS arm64, Python 3.11, JDK 26 and QuestDB 9.4.3. Delaying row 12 left publication at 13 and contiguous history at 11. Repair yielded cut 13, two overlaps, 20 spreads and 18 means. Closing before reading a response and forcing a Gateway restart recovered the same receipt and one subscription. Tests also covered denied access, event, world and storage outages and cleanup after startup failure.
 
-M3 verifies the path through both SDKs after clean installation. Shared results and the dispatch boundary in [#2124](https://github.com/hyophyop/qmtl/issues/2124) continue into M5.
+## M3 · First run and recovery with both installed SDKs
+
+Use the [installation and examples](../getting_started.md) and `bash scripts/check_install.sh`. Implementation 42b887b4 was compared with independent [first-run](../contracts/first_run.md) inputs. These are elapsed times from a single debug run on 2026-12-26 with macOS 26.5.2 arm64, Python 3.11.18, Java 26 and rustc 1.100.1. Building the archives, toolchain installation and dependency downloads are excluded. The clients shared one installation and ran sequentially in new projects.
+
+| Interval | Python | Rust |
+| --- | --- | --- |
+| Wheel installation and Rust client preparation | 0.68s for a fresh environment and the wheel | Additional 18.69s for an offline build in a new target directory and copying the binaries |
+| Just after client launch to first visible mean | 5.72s | 6.14s |
+| First denied request to reason and remedy | 2.34ms | 7.45ms |
+| Continuous history cut and final applied position | 5 → 20 | 6 → 20 |
+
+For cumulative time, the SDKs from 51e3bbd2 were installed in separate fresh paths, one run each. Prepare the packages using `bash scripts/check_install.sh` and `uv run --locked python scripts/build_research_wheel.py`, then run `uv run --locked python -m scripts.time_first_run`. Another CI run was in progress during this measurement.
+
+| From independent installation start | Installed | First mean | First promotion denial reason |
+| --- | ---: | ---: | ---: |
+| Python | 0.435s | 7.276s | 7.281s |
+| Rust and common runtime | 25.087s | 32.936s | 32.949s |
+
+A separate source tree verified the documented module digest, kernel and wheel build, Cargo installation and matching receipts and results for `demo`, `lookup` and `resume` in both clients. Two runtimes are required after installation, Python and Java. There were zero manual local address, permission or backfill steps. Source retrieval and packaging are excluded from the cumulative values. Rust installation includes compiling its package.
+
+Both guided pairs gave cut 13, duplicates 12 and 13, 20 spreads and 18 means. Mean 14 was 3 ticks. Binding X during delayed storage of 12 was followed by actual HTTP response loss, Gateway restart, a competing stream and retry. The original request, run and X were recovered with one subscription. After a missing 14 held acknowledgement at 13, DAG Manager was stopped and reads revoked. Restart held at 13 until permission returned, then reached 20. Separate cases covered conflicting 13, missing and ambiguous inputs, unsupported IR and event service outage and recovery.
+
+Both SDKs were cancelled during and after startup. Reopening one of two async sessions in each SDK preserved the other session and caller's loop. Python submitted to operator services and Rust reconnected to the same result with all five processes retained. The `--control` rehearsal endpoint opens only for an explicit local socket in an owner-only directory. Ordinary Gateway credentials cannot inject faults.
+
+These results cover the sample and installation environment. They do not qualify strategy deadlines, host loss or live authority. M4 checks all four combinations in [#2110](https://github.com/hyophyop/qmtl/issues/2110), external connections, storage and ownership generations.

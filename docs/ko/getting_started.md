@@ -1,0 +1,70 @@
+# 설치하고 첫 평균 확인하기
+
+[두 DAG의 표본](contracts/first_run.md)을 직접 실행한다. 실거래 키, 외부 거래소, 수동 백필, 별도 서비스 설정은 필요 없다. 이 예제는 `research` 월드만 사용한다. 같은 프로젝트를 다시 열면 기존 요청과 결과가 이어진다.
+
+## 설치
+
+현재 배포물은 같은 호스트에서 빌드해 검사하는 연구용 패키지다. [개발 도구](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) 중 GHC 9.14.1, Cabal 3.18.2.0, `uv`, `gh`와 Rust 도구 모음을 사용한다. POSIX 환경의 새 체크아웃 루트에서 실행한다. JDK 25 또는 26의 `java`를 준비한다. 다른 버전이 기본이면 `QMTL_JAVA`에 원하는 실행 파일의 절대 경로를 지정한다.
+
+```sh
+bash scripts/install_questdb.sh "$PWD/.cache/questdb"
+export QMTL_QUESTDB_JAR="$PWD/.cache/questdb/questdb.jar"
+cabal update
+cabal build exe:qmtl-kernel
+uv run --locked python scripts/build_research_wheel.py
+uv venv --python 3.11 .qmtl-sdk
+uv pip install --python .qmtl-sdk/bin/python --no-index dist/qmtl_research-*.whl
+cargo install --locked --debug --path rust/qmtl-sdk --root "$PWD/.qmtl-sdk"
+export PATH="$PWD/.qmtl-sdk/bin:$PATH"
+unset QMTL_KERNEL QMTL_QUESTDB_JAR
+```
+
+완성된 휠에는 Python SDK, 로컬 서비스, Haskell 커널과 검증한 QuestDB 모듈이 있다. 설치 후 필요한 외부 실행 환경은 Python 3.11 이상과 Java 두 개다. Rust 예제는 Rust 클라이언트와 같은 서비스 기동 도구를 사용한다. 사용자가 운영할 서버, 입력할 포트·토큰은 각각 0개다. 로컬 패키지를 공개 레지스트리에 게시하지 않는다.
+
+## 첫 두 제출
+
+```sh
+qmtl demo --project .qmtl/python
+qmtl-rs demo --project .qmtl/rust
+```
+
+각 명령은 다른 프로젝트에서 수집 `publish`와 분석 `analyze`를 한 번씩 제출한다. `value.publish.progress`에서 스트림·버전, 태그, 틱 단위와 첫 세 행, `published=13`, `contiguous=13`을 확인한다. `value.analyze.progress`의 `binding.stream`은 첫 스트림과 같다. `duplicates`는 12·13이며 `results`의 행은 번호·스프레드·최근 3건의 합 순서다. 첫 두 합은 `null`이다. 14번 행 `[14,4,9]`의 평균은 `9 / mean_denominator = 3`틱이다. 완료 시 스프레드 20개와 평균 18개를 얻는다. `ok`는 요청 처리 결과이고 `progress.complete`는 실행의 완료 여부다.
+
+SDK 코드는 [Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/first_run.py), [비동기 Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/async_sessions.py), [Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/first_run.rs), [비동기 Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/async_sessions.rs)에서 확인한다. Python의 `Session`과 `AsyncSession`, Rust의 `Session`과 `AsyncSession`은 인스턴스별로 연결한다. Tokio 안에서는 비동기 API를 쓴다. CLI의 `publish`와 `analyze`를 같은 프로젝트에서 따로 실행해도 된다. `--feed continuous`를 쓰면 구독 전에도 발행한다. 이때 이력 경계는 바뀔 수 있다.
+
+## 조회와 복구
+
+```sh
+qmtl lookup --project .qmtl/python --id analyze
+qmtl-rs lookup --project .qmtl/rust --id analyze
+qmtl resume --project .qmtl/python --id analyze
+qmtl-rs resume --project .qmtl/rust --id analyze
+```
+
+`--id` 대신 `--run`과 `receipt.run` 값을 사용할 수 있다. 같은 프로젝트·주체·요청 ID에서 같은 논리 정의를 재시도하면 원래 접수와 현재 진행이 돌아온다. 새 실습에는 다른 디렉터리를 쓴다. 해당 디렉터리의 `identity.json`과 서비스별 상태를 보존하고 공유하거나 커밋하지 않는다. 기본 기동 시 프로젝트가 소유한 서비스만 시작하고 종료 시 역순으로 정리한다.
+
+| 관측 | 다음 조치 |
+| --- | --- |
+| `stage`와 `startup_failed`, `project_busy` | 실패한 서비스의 경로·포트와 실행 파일을 확인한다. 같은 프로젝트가 이미 열려 있으면 해당 세션을 사용하거나 별도 경로를 쓴다. |
+| `waiting_history`, `gap`, `conflict` | 발행·연속·적용 위치와 빠진 번호를 확인한다. 같은 원본을 복구해 재개한다. 다른 세션의 데이터로 채우지 않는다. |
+| `ambiguous`, `waiting_input` | 태그를 좁혀 새 정의와 ID를 사용하거나 읽을 수 있는 수집 결과를 기다린다. |
+| `outcome_unknown`, `request_conflict` | 원래 ID를 조회하고 원래 정의로 재시도한다. 새 ID로 미확정 효과를 반복하지 않는다. |
+| `read_revoked`, `forbidden` | 읽기 권한 복구 후 재개한다. 이 예제는 주문과 실전 승격을 지원하지 않는다. |
+| `unsupported_ir`, `unsupported_operation` | [지원하는 연산과 버전](architecture/sdk.md)을 확인한다. |
+
+## 외부 서비스에 접속하기
+
+한 호스트에서 운영자가 먼저 실행한다. 두 셸에서 같은 설치 경로를 사용한다.
+
+```sh
+qmtl-runtime serve --project .qmtl/operator --profile .qmtl/operator.json
+```
+
+다른 셸에서 같은 정의를 제출하고 다른 SDK로 조회한다.
+
+```sh
+qmtl demo --profile .qmtl/operator.json
+qmtl-rs lookup --profile .qmtl/operator.json --id analyze
+```
+
+클라이언트 종료 후에도 운영자 서비스와 데이터는 남는다. 운영자가 `Ctrl+C`로 종료하면 이 프로세스가 만든 연결 파일을 정리한다. 프로필은 소유자만 읽을 수 있게 한다. [서비스별 설정](verification/services.md)과 [검증 기록](verification/progress.md)에 장애별 지원 범위를 기록한다. 전체 설치 시험은 `bash scripts/check_install.sh`로 재현한다.

@@ -8,6 +8,8 @@ The [Phase 2 decision record](design/README.md) identifies the sources for appro
 
 The [implementation roadmap](roadmap.md) links the M1–M7 sequence to verification steps and GitHub issues.
 
+Try the local sample and recovery using the [installation and run commands](getting_started.md).
+
 ## Start with two DAG submissions
 
 The [first-run design](contracts/first_run.md) publishes quotes, records them in QuestDB and uses TagQuery to compute across history and new quotes. [Both modes](architecture/architecture.md) use the same service path. Explicit subscription and automatic elimination of duplicate work are separate capabilities. The strategy example below adds decisions and account responsibilities.

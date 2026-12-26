@@ -33,10 +33,10 @@ These **independent expectations** guide verification of [approved design revisi
 
 ```yaml
 traceability:
-  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json]}
-  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json]}
+  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py, python/qmtl/session.py, rust/qmtl-sdk/src/session.rs], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json, scripts/sdk_conformance.py, scripts/lifetime_checks.py]}
+  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs, python/qmtl_runtime/owner.py], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json, tests/runtime/test_receipts.py, scripts/lifetime_checks.py, scripts/sdk_conformance.py]}
   - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: partial, code: [core/Qmtl/Discovery.hs, python/qmtl_runtime/runs.py], tests: [test/Plan.hs, contracts/fixtures/tag_query.json]}
-  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs], tests: [test/Time.hs, contracts/fixtures/first_run.json]}
+  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs, python/qmtl_runtime/events.py], tests: [test/Time.hs, contracts/fixtures/first_run.json, scripts/sdk_conformance.py]}
   - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Bar/Eligibility.hs], tests: [scripts/check_language.sh, test/compile]}
   - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-FEATURE-EXTRACTION, source_doc: architecture.md, status: planned}
@@ -68,7 +68,7 @@ traceability:
   - {concept_id: CTRL-WORLD-ALLOCATION-TWO-STEP, source_doc: portfolio.md, status: planned}
   - {concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE, source_doc: portfolio.md, status: planned}
   - {concept_id: PORTFOLIO-CONTRIBUTION, source_doc: portfolio.md, status: planned}
-  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: partial, code: [app/Protocol.hs, core/Qmtl/Plan.hs], tests: [contracts/fixtures/data_dag.json, tests/runtime/test_services.py]}
+  - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: partial, code: [app/Protocol.hs, core/Qmtl/Plan.hs, python/qmtl/graph.py, rust/qmtl-sdk/src/graph.rs], tests: [contracts/fixtures/data_dag.json, tests/runtime/test_services.py, scripts/sdk_conformance.py]}
   - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Stream.hs], tests: [test/Time.hs, test/compile/haskell/CoreMixed.hs, test/compile/haskell/CoreCoerce.hs]}
   - {concept_id: SEM-DELAYED-STREAM, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-IMMUTABLE-ARTIFACT, source_doc: semantic_types.md, status: planned}

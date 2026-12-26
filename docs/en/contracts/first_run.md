@@ -2,7 +2,7 @@
 
 Concept ID: `CONTRACT-FIRST-RUN`
 
-**D1 · First research milestone** — Each of the [Python and Rust SDKs](../architecture/sdk.md) submits the two DAGs below to real local services and recovers the same run after a failure. A second DAG discovers published quotes and computes continuously across stored history and new quotes. The examples are pseudocode. Both SDKs' APIs and end-to-end runs remain unverified.
+**D1 · First research milestone** — Each of the [Python and Rust SDKs](../architecture/sdk.md) submits the two DAGs below to real local services and recovers the same run after a failure. A second DAG discovers published quotes and computes continuously across stored history and new quotes. The examples are pseudocode. See the [installation guide](../getting_started.md) for both SDKs and the [end-to-end record](../verification/progress.md).
 
 After installation the default example automatically prepares services and QuestDB in [pseudo-distributed mode](../architecture/architecture.md). It supplies a sample feed, tick units, a schema and an isolated `research` world. No separately managed services, trading credentials or strategy rewrite are required. Limit grants to reading, publishing, storing and analyzing sample data. Block real orders and live promotion. Both submissions follow the [common request rules](core_loop.md).
 
