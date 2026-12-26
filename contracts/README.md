@@ -52,6 +52,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 
 [서비스 요청과 응답](fixtures/response_completion.json)에서 `request_announced`와 `announced`는 각각 요청과 응답의 예고된 본문 바이트 수다. `handled`는 요청별 처리 함수 호출 수다. `missing`은 완전한 JSON을 보낸 뒤 연결을 닫을 때까지 전송하지 않은 바이트 수다. 각 SDK 연산에 독립적으로 적용하며 `extra`는 접수 후 같은 ID로 조회했을 때 추가된 수다.
 
+`confirmed`는 이미 확인한 세 결과를 세 연산으로 다시 읽을 때의 대조군이다. `grants`는 DAG 관리자가 매 호출마다 별도로 확인한 횟수다. `readers` 순서의 두 로컬 읽기 주체에서 `connect`의 1은 새 연결, 0은 이전 연결 사용을 뜻한다. `idle_limit`은 이 용도의 유휴 연결 상한이다.
+
 [커널 송수신](fixtures/kernel_exchange.json)에서 `elapsed_ns`는 첫 쓰기 직전부터 경과한 시간이다. `remaining_ns`의 `null`은 기한이 끝났음을 뜻한다. `stalls`와 `broken`은 각각 지연시킨 지점과 중단 조건이다. `extra_writes`는 실패한 자식에게 보낸 후속 요청 수다. `recorded`는 [기록 경로](../docs/ko/verification/replay.md)에서 전송 직전 중단과 재개를 거친 저널의 사건 수와 발행 가능한 명령 수다.
 
 [읽기 권한](fixtures/read_permission.json)은 주체별 설정 요청과 그 뒤의 허용 여부·판본을 나타낸다. `observed`는 접수 확인 전부터 응답 전까지 관측한 판본이며 `legacy`는 이전 저널의 주체별 마지막 설정이다. [월드가 확정하는 권한](../docs/ko/contracts/core_loop.md)과 대조한다.

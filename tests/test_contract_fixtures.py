@@ -1046,3 +1046,21 @@ def test_lineage_damage_covers_direct_and_transitive_dependencies():
     assert expected["held"] == study["integrity"]["unverified"]
     assert expected["orders"] == len(study["integrity"]["orders"]) == 0
     assert set(expected["unknown_or_foreign"]) == set(steps[1:])
+
+
+def test_confirmations_use_only_one_idle_reader_and_keep_checks_per_message():
+    data, expected = case("response_completion")
+    calls = data["confirmed"]
+    want = expected["confirmed"]
+    assert calls["kinds"] == ["fit", "forecast", "grade"]
+    assert calls["operations"] == ["lookup", "resume", "trace"]
+    pairs = [(op, kind) for op in calls["operations"] for kind in calls["kinds"]]
+    assert len(pairs) == want["confirmations"] == want["grants"]
+    # A held reader occupies the single slot. The other caller still gets service.
+    first = calls["readers"][0]
+    assert want["idle_limit"] == 1
+    assert want["connect"] == [
+        int(index == 0 or who != first) for index, who in enumerate(calls["readers"])
+    ]
+    assert want["operator"] == "served" and want["retries"] == 0
+    assert want["interrupted"] == expected["reads"]

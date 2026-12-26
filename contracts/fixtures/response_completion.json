@@ -9,7 +9,12 @@
     "reads": ["ready", "lookup", "trace"],
     "writes": ["submit", "resume"],
     "subjects": ["reader", "observer", "reader", "reader"],
-    "change_reader_before": [null, false, null, true]
+    "change_reader_before": [null, false, null, true],
+    "confirmed": {
+      "kinds": ["fit","forecast","grade"],
+      "operations": ["lookup","resume","trace"],
+      "readers": ["gateway","second","second","gateway"]
+    }
   },
   "expected": {
     "complete": [true, false],
@@ -20,6 +25,15 @@
     "same_run": true,
     "extra": {"retries": 0, "receipts": 0, "applications": 0, "commands": 0},
     "admission": [1, 1, "read_revoked", 3],
-    "idle_limit": 2
+    "idle_limit": 2,
+    "confirmed": {
+      "idle_limit": 1,
+      "confirmations": 9,
+      "grants": 9,
+      "connect": [1,1,1,0],
+      "operator": "served",
+      "interrupted": {"stage":"transport","error":"connection_failed"},
+      "retries": 0
+    }
   }
 }
