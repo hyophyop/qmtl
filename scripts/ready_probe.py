@@ -40,12 +40,6 @@ def schedule(trial, spec, load):
     return waves
 
 
-def offer(journal, events, group):
-    if group:
-        return journal.apply_ready(events)
-    return (journal.apply(*events[0]),)
-
-
 def sample(path, spec, trial, sink, expected, load, group, detail, authority):
     frames, payloads = expected
     arrivals = schedule(trial, spec, load)
@@ -73,7 +67,10 @@ def sample(path, spec, trial, sink, expected, load, group, detail, authority):
             while head < tail:
                 log.clear()
                 before = clock()
-                response = offer(journal, trial.events[head:tail], group)
+                if group:
+                    response = journal.apply_ready(trial.events[head:tail])
+                else:
+                    response = (journal.apply(*trial.events[head]),)
                 recorded = clock()
                 outgoing = response[-1].outbound
                 if outgoing is not None:

@@ -146,13 +146,13 @@ class Snapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class Input:
+class RecordingInput:
     key: str
     event: dict
     body: bytes
 
     @classmethod
-    def parse(cls, pair: tuple[str, dict], location: Authority) -> Input:
+    def parse(cls, pair: tuple[str, dict], location: Authority) -> RecordingInput:
         if not isinstance(pair, tuple) or len(pair) != 2:
             raise Failure("invalid_input")
         key = identifier(pair[0])
@@ -161,25 +161,26 @@ class Input:
 
 
 def ready_prefix(
-    first: Input, offered: tuple[tuple[str, dict], ...], prior: Snapshot, location: Authority
-) -> tuple[Input, ...]:
+    first: RecordingInput,
+    offered: tuple[tuple[str, dict], ...],
+    prior: Snapshot,
+    location: Authority,
+) -> tuple[RecordingInput, ...]:
     """Only contiguous, unconfirmed steps of one recording decision may share a commit."""
     prefix = (first,)
-    for i in (1, 2):
+    for item in offered[1:3]:
         kind = prefix[-1].event.get("type")
-        if kind not in ("quote", "reserve") or i == len(offered):
+        if kind not in ("quote", "reserve"):
             break
-        item = offered[i]
         if not isinstance(item, tuple) or len(item) != 2 or not isinstance(item[1], dict):
             break
         next_kind = item[1].get("type")
         if next_kind != "send" and not (kind == "quote" and next_kind == "reserve"):
             break
-        if any(entry.key == item[0] for entry in prefix) or any(
-            row.key == item[0] for row in prior.rows
-        ):
+        key = identifier(item[0])
+        if any(entry.key == key for entry in prefix) or any(row.key == key for row in prior.rows):
             break
-        prefix += (Input.parse(item, location),)
+        prefix += (RecordingInput.parse(item, location),)
     return prefix
 
 
@@ -193,19 +194,16 @@ class Checkpoint:
     request_bytes: int
     response_bytes: int
 
-    def next_request_size(self, inputs: tuple[Input, ...]) -> int:
+    def next_request_size(self, inputs: tuple[RecordingInput, ...]) -> int:
         # Each appended row needs a comma unless the journal is empty.
-        size = (
-            self.request_bytes
-            + sum(len(item.body) + 1 for item in inputs)
-            - int(not self.snapshot.rows)
-        )
+        commas = len(inputs) - int(not self.snapshot.rows)
+        size = self.request_bytes + sum(len(item.body) for item in inputs) + commas
         if size > LIMIT:
             raise Failure("message_limit")
         return size
 
     def extend(
-        self, inputs: tuple[Input, ...], request_bytes: int, reply: Reply
+        self, inputs: tuple[RecordingInput, ...], request_bytes: int, reply: Reply
     ) -> tuple[Checkpoint, tuple[Applied, ...]]:
         require(isinstance(reply.value, list) and len(reply.value) == len(inputs))
         previous = self.snapshot
@@ -333,7 +331,7 @@ class Journal:
         return checked
 
     def _advance(
-        self, checked: Checkpoint, inputs: tuple[Input, ...]
+        self, checked: Checkpoint, inputs: tuple[RecordingInput, ...]
     ) -> tuple[Checkpoint, tuple[Applied, ...]]:
         previous = checked.snapshot
         size = checked.next_request_size(inputs)
@@ -364,7 +362,7 @@ class Journal:
         """
         if not isinstance(offered, tuple) or not offered:
             raise Failure("invalid_input")
-        first = Input.parse(offered[0], self._location)
+        first = RecordingInput.parse(offered[0], self._location)
         with self._transaction(write=True) as db:
             previous = self._resume(db)
             duplicate = previous.snapshot.existing(first.key, first.body)

@@ -63,8 +63,10 @@ def historic(archive):
                 )
     for sink in totals:
         required = totals[sink]["populations"]["required"]
-        assert sum(counts[sink].values()) == required["denominator"]
-        assert sum(stages[sink].values()) == sum(causes[sink].values()) == required["missed"]
+        if sum(counts[sink].values()) != required["denominator"] or not (
+            sum(stages[sink].values()) == sum(causes[sink].values()) == required["missed"]
+        ):
+            raise ValueError("inconsistent decision population")
     return dict(
         revision=data["revision"],
         sha256=digest(archive.read_bytes()),

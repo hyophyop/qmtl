@@ -120,9 +120,7 @@ def child(kernel_path, db, fd, point, authority):
         socket.socket(fileno=fd) as sender,
         Journal(db, kernel_path, settings, location=authority) as journal,
     ):
-        result = (
-            journal.apply_ready(offered)[-1] if len(offered) > 1 else journal.apply(*offered[0])
-        )
+        result = journal.apply_ready(offered)[-1]
         if not result.outbound:
             raise RuntimeError("open must be new")
         payload = result.outbound
