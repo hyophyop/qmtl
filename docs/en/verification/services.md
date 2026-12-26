@@ -54,3 +54,50 @@ Use the [independent handoff case](https://github.com/hyophyop/qmtl/blob/next/co
 - Retain the source when storage lags. Pin the history cut at a contiguous read position. Log delivery of a new event and its visibility in QuestDB can progress independently. If acknowledgement is interrupted just after the effect commits, reconcile the same inputs and results and continue acknowledgement alone.
 - Test producer ownership separately after publishing through 13 and before subscribing. A mismatch with the current generation rejects the operation regardless of content. Under the current generation, the same sequence and payload are duplicates, different payloads conflict and writes above a gap are held. Advance the generation once per transfer and once per restart. Reject late transfers. Do not enable writes from restored copies without evidence of the latest generation.
 - Map only addresses, generated identifiers and process numbers when comparing functionality. Preserve original times, order, versions, authorization, errors, acknowledgements and each measured interval. D1 does not specify strategy deadlines.
+
+## Operator configuration and storage relocation
+
+The default directory and a dedicated volume use the same services and adapters. After [installation](../getting_started.md), run these commands with two fresh paths. Both SDKs can read the configured location. While services are running, another local owner cannot open it.
+
+```sh
+qmtl-runtime provision --project .qmtl/analysis --data .qmtl/volume
+qmtl demo --project .qmtl/analysis
+qmtl-rs trace --project .qmtl/analysis --id analyze
+qmtl-runtime backup --project .qmtl/analysis --to .qmtl/offline
+qmtl-runtime relocate --project .qmtl/analysis --snapshot .qmtl/offline --to .qmtl/moved
+qmtl trace --project .qmtl/moved --id analyze
+```
+
+`inventory.json` records startup order, bound addresses, storage, retention, service fingerprint and kernel path and SHA-256. Addresses become historical upon shutdown. Dedicated storage uses `volume.json` and `layout.json` to check the project and owning path. The launcher copies the kernel to `artifacts/<sha256>/` and verifies it. The default directory uses the installed kernel. Internal services verify the running build in addition to the project and per-peer credential. Internal requests to individual services require `X-Qmtl-Artifact`.
+
+| Owner | Authoritative record | Recovery and limits |
+| --- | --- | --- |
+| Project or operator | `identity.json` and volume binding | Retain the private directory and file locks. Secrets stay out of backups. Loss of credentials or the authoritative source blocks relocation. |
+| Gateway | Subject, request, logical definition, run, acceptance and commit observation in `gateway/state.sqlite` | Separate the original receipt from current permissions. Compare submitted and current builds via `trace`. |
+| WorldService | Read policy and version in `world/state.sqlite` | Revoked research reads remain denied after restoration. The service grants no order authority. |
+| DAG Manager | Definitions, catalog, pinned inputs, application keys, outputs and delivery observations in `dag/state.sqlite` | Trace rechecks inputs and calculations. If application committed, resume the source acknowledgement. |
+| Events | Source rows, generations, cut and application acknowledgement in `events/state.sqlite` | Increment generation on restart and transfer. Block gaps, conflicts and stale producers. |
+| QuestDB | `qmtl_quotes_v1` under `questdb/db` | Rebuild from the event log. Separate acceptance from actual visibility and check the contiguous cursor during recovery. |
+
+Keep SQLite files and WALs together. Project retention has no automatic expiry. This configuration covers bounded data in a retained research project. Schema 1 moves forward to 2 on startup. Absent timestamps remain unmeasured. Avoid opening schema 2 with an older binary or rolling back selected journals. Reconcile mixed services, unknown versions and missing journals before use.
+
+`backup` acquires project and service locks on the stopped source, copies four journals with the SQLite backup API and checks integrity and content and schema fingerprints. `relocate` requires a match with the current source before staging a copy and fresh credentials. It persists `retired.json` at the source before allowing the destination to activate. Retry with the same arguments after interruption in this window. If the source is still active, leave the staged target closed and retry with a fresh path. Issue a new profile and reconcile visibility, application and acknowledgement with `trace`. Starting a backup alone, reusing the retired address and operating copies concurrently are unsupported. This procedure does not detect arbitrary administrator tampering or a rollback of the entire disk.
+
+## External Gateway and trials
+
+`serve` binds to loopback by default. For another host, specify a restricted interface IPv4 address and the client-facing name. The certificate must cover both the bound IP and the advertised name. The operator supplies the variables below, providing the chain, private owner-only key and one trusted CA as files. Internal ports remain on loopback on the operator host.
+
+```sh
+qmtl-runtime serve --project .qmtl/external --profile .qmtl/remote.json \
+  --tls-listen "$BIND_IP" --tls-host "$GATEWAY_HOST" \
+  --tls-cert "$CHAIN_FILE" --tls-key "$KEY_FILE" --tls-ca "$CA_FILE"
+```
+
+The profile contains a token. Deliver it only to the intended user over an authenticated channel and keep it private. Shutdown removes the original profile created by the operator. Manage distributed copies and server credentials separately. SDKs verify the Gateway name and certificate, mode, project, protocol 2 and required features. Use `ready` to check ownership, reachability per service and operation limits. No automatic fallback occurs on address, authorization or feature errors.
+
+```sh
+bash scripts/check_install.sh
+uv run --locked python -m scripts.check_guest
+```
+
+The first command tests four combinations of installed SDKs and real services, dedicated volumes and faults. The second is a separate Docker Desktop trial. The Linux guest builds from the client wheel and Rust package, mounting only a short-lived read-only test profile. The guest must reach host loopback through `host.docker.internal`. The host private key and project stay on the host. Compare the same receipt and results across disconnects, reconnects, lost replies and interruptions. See the [verification record](progress.md) for the environment and untested scope.

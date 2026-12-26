@@ -39,6 +39,8 @@ qmtl lookup --project .qmtl/python --id analyze
 qmtl-rs lookup --project .qmtl/rust --id analyze
 qmtl resume --project .qmtl/python --id analyze
 qmtl-rs resume --project .qmtl/rust --id analyze
+qmtl trace --project .qmtl/python --id analyze
+qmtl-rs trace --project .qmtl/rust --id analyze
 ```
 
 `--id` 대신 `--run`과 `receipt.run` 값을 사용할 수 있다. 같은 프로젝트·주체·요청 ID에서 같은 논리 정의를 재시도하면 원래 접수와 현재 진행이 돌아온다. 새 실습에는 다른 디렉터리를 쓴다. 해당 디렉터리의 `identity.json`과 서비스별 상태를 보존하고 공유하거나 커밋하지 않는다. 기본 기동 시 프로젝트가 소유한 서비스만 시작하고 종료 시 역순으로 정리한다.
@@ -68,3 +70,19 @@ qmtl-rs lookup --profile .qmtl/operator.json --id analyze
 ```
 
 클라이언트 종료 후에도 운영자 서비스와 데이터는 남는다. 운영자가 `Ctrl+C`로 종료하면 이 프로세스가 만든 연결 파일을 정리한다. 프로필은 소유자만 읽을 수 있게 한다. [서비스별 설정](verification/services.md)과 [검증 기록](verification/progress.md)에 장애별 지원 범위를 기록한다. 전체 설치 시험은 `bash scripts/check_install.sh`로 재현한다.
+
+## 원천 위치와 외부 접속
+
+`trace`의 `value.progress.trace`에서 `published`, `contiguous`, `applied`, `ack`를 순서대로 확인한다. 완료한 첫 예제에서는 네 값이 모두 20이다. `events`에는 번호별 원문·계산값과 각 단계의 관측 시각이 들어 있다. `request`는 최초 접수 당시의 빌드와 시각이다. 과거 관측이 없거나 시각이 역행하면 `complete_evidence`가 거짓일 수 있다. 재시도 시 원래 요청 ID를 유지한다.
+
+원격 연결만 필요한 Python 환경에는 별도 가상환경을 사용한다.
+
+```sh
+uv run --locked python scripts/build_research_wheel.py --client-only
+uv venv --python 3.11 .qmtl/client
+uv pip install --python .qmtl/client/bin/python --no-index dist/qmtl_client-*.whl
+.qmtl/client/bin/qmtl ready --profile .qmtl/operator.json
+qmtl-rs ready --profile .qmtl/operator.json
+```
+
+원격 호스트에서는 운영자가 발급한 TLS 프로필을 위 경로에 소유자 전용으로 배치한다. 주소와 CA, 프로젝트 및 권한을 확인한 후 위와 같은 `demo`·`trace`에 `--profile`을 사용한다. 원격 준비가 실패하면 프로필과 외부 서비스를 점검한다. [운영자 안내](verification/services.md)에 인증서 설정, 별도 저장 볼륨과 오프라인 이전 절차가 있다.

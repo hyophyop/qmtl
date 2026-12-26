@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
+import ssl
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import signal
 import sqlite3
 import sys
 
+from .artifact import artifact
 from .config import Settings
 from .events import Events
 from .gateway import Gateway
@@ -49,10 +52,20 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             if not isinstance(body, dict) or "op" not in body:
                 raise Failure("invalid_input")
             op = identifier(body["op"])
-            admin = op in ("permission", "interrupt", "inspect", "lose_response")
+            admin = op in (
+                "permission",
+                "interrupt",
+                "inspect",
+                "lose_response",
+                "append",
+                "transfer",
+                "pause_ack",
+            )
             peer = settings.authenticate(
                 self._one_header("X-Qmtl-Project"), self._one_header("Authorization"), admin
             )
+            if settings.role != "gateway" and self._one_header("X-Qmtl-Artifact") != settings.artifact:
+                raise Failure("configuration_mismatch", stage="artifact")
             if op == "health":
                 return {
                     **settings.identity(),
@@ -121,10 +134,17 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
 
 class Server(HTTPServer):
     allow_reuse_address = True
+    tls: ssl.SSLContext | None = None
 
     def get_request(self):
         sock, address = super().get_request()
         sock.settimeout(3)
+        if self.tls:
+            try:
+                sock = self.tls.wrap_socket(sock, server_side=True)
+            except BaseException:
+                sock.close()
+                raise
         return sock, address
 
     def handle_error(self, request, client_address):
@@ -133,6 +153,8 @@ class Server(HTTPServer):
 
 def serve(settings: Settings):
     stopped = False
+    settings = replace(settings, artifact=artifact(settings.kernel))
+    tls = settings.tls.context() if settings.tls else None
 
     def request_stop(*_):
         nonlocal stopped
@@ -145,6 +167,7 @@ def serve(settings: Settings):
         with Server(
             (settings.bind.host, settings.bind.port), request_handler(settings, handler, kernel)
         ) as server:
+            server.tls = tls
             server.timeout = 0.015
             while not stopped:
                 server.handle_request()

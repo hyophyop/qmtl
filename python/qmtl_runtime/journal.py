@@ -10,6 +10,8 @@ import sqlite3
 from .config import Settings
 from .transport import Failure
 
+SCHEMA = 2
+
 
 @contextmanager
 def exclusive(path: Path):
@@ -39,10 +41,15 @@ def journal(settings: Settings):
                     "role text, project text, schema_no integer)"
                 )
                 db.execute(
-                    "insert or ignore into identity values(1,?,?,1)", (settings.role, settings.project)
+                    "insert or ignore into identity values(1,?,?,?)",
+                    (settings.role, settings.project, SCHEMA),
                 )
                 saved = tuple(db.execute("select role,project,schema_no from identity").fetchone())
-                if saved != (settings.role, settings.project, 1):
+                if saved == (settings.role, settings.project, 1):
+                    # Forward-only, additive metadata. An old binary must not
+                    # reopen this path and publish without checking ownership.
+                    db.execute("update identity set schema_no=? where id=1", (SCHEMA,))
+                elif saved != (settings.role, settings.project, SCHEMA):
                     raise Failure("configuration_mismatch", stage="journal")
             yield db
         finally:

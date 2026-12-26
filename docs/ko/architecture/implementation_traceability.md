@@ -10,7 +10,7 @@ spec_version: v2.0
 
 | 규칙의 출처 | 첫 검증과 반례 |
 | --- | --- |
-| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. [서비스 시험](../verification/services.md)은 단일 호스트에서 실제 제출과 연구용 승격 차단을 확인했다. |
+| [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. [서비스 시험](../verification/services.md)은 네 조합과 Linux 게스트에서 실제 제출·복구와 연구용 승격 차단을 확인했다. |
 | [입력 발견](computation.md) · [이력 연결](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — 매칭 방식의 혼입, 입력 교체, 12번 공백과 이력 중복을 [독립 사례](../verification/replay.md)로 대조한다. |
 | [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [네 언어의 독립 예제](../verification/assurance.md#haskell-rust-elixir-roc)에서 외부 읽기·철회 누락·권한 중복·시점 혼합을 비교하고 LiquidHaskell로 잔량 반례를 검출했다. 실제 코어에서는 정상 전이와 오류 변형을 다시 빌드하고 D3 완료 봉 선택부터 검증한다. |
 | [원칙](design_principles.md) · [기능과 소유자](architecture.md) | 계산을 합쳐도 예약과 전송 주체가 바뀌지 않는다. |
@@ -33,12 +33,12 @@ spec_version: v2.0
 
 ```yaml
 traceability:
-  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py, python/qmtl/session.py, rust/qmtl-sdk/src/session.rs], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json, scripts/sdk_conformance.py, scripts/lifetime_checks.py]}
-  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs, python/qmtl_runtime/owner.py], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json, tests/runtime/test_receipts.py, scripts/lifetime_checks.py, scripts/sdk_conformance.py]}
+  - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: partial, code: [python/qmtl_runtime/runs.py, python/qmtl_runtime/events.py, python/qmtl/session.py, rust/qmtl-sdk/src/session.rs], tests: [tests/runtime/test_services.py, contracts/fixtures/first_run.json, scripts/sdk_conformance.py, scripts/lifetime_checks.py, scripts/mode_checks.py]}
+  - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/deployment.py, python/qmtl_runtime/gateway.py, core/Qmtl/Plan.hs, python/qmtl_runtime/owner.py, python/qmtl_runtime/layout.py, python/qmtl_runtime/snapshots.py, python/qmtl_runtime/tls.py], tests: [tests/runtime/test_services.py, contracts/fixtures/data_dag.json, tests/runtime/test_receipts.py, scripts/lifetime_checks.py, scripts/sdk_conformance.py, scripts/guest_trial.py, scripts/mode_checks.py, tests/runtime/test_snapshots.py]}
   - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: partial, code: [core/Qmtl/Discovery.hs, python/qmtl_runtime/runs.py], tests: [test/Plan.hs, contracts/fixtures/tag_query.json]}
-  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs, python/qmtl_runtime/events.py], tests: [test/Time.hs, contracts/fixtures/first_run.json, scripts/sdk_conformance.py]}
+  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs, python/qmtl_runtime/events.py, core/Qmtl/Publication.hs, python/qmtl_runtime/publication.py, python/qmtl_runtime/evidence.py], tests: [test/Time.hs, contracts/fixtures/first_run.json, scripts/sdk_conformance.py, contracts/fixtures/storage_handoff.json, tests/runtime/test_handoff.py, scripts/mode_checks.py]}
   - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Bar/Eligibility.hs], tests: [scripts/check_language.sh, test/compile]}
-  - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
+  - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: partial, code: [python/qmtl_runtime/evidence.py, python/qmtl_runtime/events.py], tests: [tests/runtime/test_handoff.py, scripts/mode_checks.py]}
   - {concept_id: CAP-FEATURE-EXTRACTION, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-LABELING, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-INFERENCE, source_doc: architecture.md, status: planned}

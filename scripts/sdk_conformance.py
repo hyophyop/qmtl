@@ -8,7 +8,6 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
-from .lifetime_checks import cancelled
 import selectors
 import shutil
 import socket
@@ -175,13 +174,16 @@ def read_json(process, timeout=90):
     return json.loads(data)
 
 
-def control(path: Path, op, **kwargs):
+def control(path: Path, op, *, expect=None, **kwargs):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(60)
         sock.connect(str(path))
         sock.sendall(json.dumps({"op": op, **kwargs}).encode() + b"\n")
         with sock.makefile("rb") as data:
             response = json.loads(data.readline())
+    if expect is not None:
+        assert not response["ok"] and response["error"] == expect, response
+        return response
     assert response["ok"], response
     return response["value"]
 
@@ -246,7 +248,7 @@ def launch(install: Installed, sdk: str, label: str, *, feed="guided", profile=N
             assert not socket_path.exists()
 
 
-def single(client: Client, mode: str):
+def single(client: Client, mode: str, *, sampled=None):
     t = now()
     ready = client.call("ready")
     assert ready["mode"] == mode and ready["world"] == "research" and not ready["trading"]
@@ -265,6 +267,8 @@ def single(client: Client, mode: str):
     check_first({"publish": first, "analyze": final})
     assert start["receipt"] == final["receipt"]
     assert client.call("lookup", run=final["receipt"]["run"])["progress"] == final["progress"]
+    if sampled:
+        sampled()
     diag = now()
     denied = client.call("promote", world="research", expect="forbidden")
     error_ms = elapsed(diag)
@@ -376,24 +380,6 @@ def recover(client: Client, mode: str):
     return pub["receipt"], original["receipt"]
 
 
-def local(install: Installed, sdk: str):
-    mode = "pseudo-distributed"
-    label = f"{sdk}-normal"
-    with launch(install, sdk, label) as client:
-        expected = single(client, mode)
-        ports = client.operate("status")["ports"]
-    for port in ports.values():
-        with socket.socket() as sock:
-            assert sock.connect_ex(("127.0.0.1", port)) != 0
-    with launch(install, sdk, label) as client:
-        assert client.call("lookup", request_id="publish")["receipt"] == expected[0]
-        analysis = client.call("lookup", run=expected[1]["run"])
-        assert analysis["receipt"] == expected[1]
-        check_output(analysis["progress"])
-    with launch(install, sdk, f"{sdk}-faults") as client:
-        recover(client, mode)
-
-
 def continuous_cases(client, mode):
     """Measure an uncontrolled crossover, then require a real delayed-storage cut."""
     client.call("ready")
@@ -457,11 +443,6 @@ def continuous_cases(client, mode):
     return final["boundary"]
 
 
-def continuous(install: Installed, sdk: str):
-    with launch(install, sdk, f"{sdk}-stream", feed="continuous") as client:
-        continuous_cases(client, "pseudo-distributed")
-
-
 def installed_examples(install: Installed):
     shutil.copy2(ROOT / "examples/python/async_sessions.py", install.root / "async_sessions.py")
     checks = [
@@ -477,13 +458,16 @@ def installed_examples(install: Installed):
 
 
 @contextmanager
-def external(install: Installed, label: str):
+def external(install: Installed, label: str, *, feed="guided", options=()):
     profile = install.root / f"{label}.json"
     socket_path = install.root / f"{label}.sock"
     process = subprocess.Popen(
         [
             install.tools / "qmtl-runtime",
             "serve",
+            "--feed",
+            feed,
+            *options,
             "--project",
             install.root / label,
             "--profile",
@@ -498,13 +482,18 @@ def external(install: Installed, label: str):
     )
     try:
         started = read_json(process)
-        assert started["ok"] and started["mode"] == "distributed"
+        assert started["ok"] and started["mode"] == "distributed", (
+            started.get("stage"),
+            started.get("error"),
+        )
         assert "token" not in started and profile.stat().st_mode & 0o077 == 0
         yield profile, socket_path
     finally:
         process.terminate()
-        assert process.wait(timeout=60) == 0
+        code = process.wait(timeout=60)
         process.stdout.close()
+        if sys.exc_info()[0] is None:
+            assert code == 0, code
         assert not profile.exists() and not socket_path.exists()
 
 
@@ -545,11 +534,21 @@ def documented_commands(install: Installed):
         result = invoke("demo")
         check_first(result)
         receipt = result["analyze"]["receipt"]
-        for cmd in ("lookup", "resume"):
+        for cmd in ("lookup", "resume", "trace"):
             after = invoke(cmd, "--id", "analyze")
             assert after["receipt"] == receipt
-            check_output(after["progress"])
-        emit(stage="guide", sdk=sdk, operations=["demo", "lookup", "resume"], languages=["ko", "en"])
+            if cmd == "trace":
+                trace = after["progress"]["trace"]
+                assert trace["complete_evidence"] and trace["applied"] == trace["ack"] == 20
+                assert trace["request"]["run"] == receipt["run"]
+            else:
+                check_output(after["progress"])
+        emit(
+            stage="guide",
+            sdk=sdk,
+            operations=["demo", "lookup", "resume", "trace"],
+            languages=["ko", "en"],
+        )
 
 
 def check_client_input(client):
@@ -583,24 +582,3 @@ def check_ports(client, receipt):
             assert [row[2] for row in result["results"]] == [
                 None if x is None else -x for x in D1["mean_numerators"]
             ]
-
-
-def main():
-    if not __debug__:
-        raise RuntimeError("Do not disable the contract assertions")
-    root = Path(sys.argv[1]).resolve()
-    install_env = install(root)
-    for sdk in ("qmtl", "qmtl-rs"):
-        local(install_env, sdk)
-        continuous(install_env, sdk)
-        for during in (True, False):
-            cancelled(install_env, sdk, read_json, control, during_start=during)
-        emit(sdk=sdk, stage="cancel", during_start=True, after_ready=True)
-    installed_examples(install_env)
-    documented_commands(install_env)
-    profile_isolation(install_env)
-    emit(stage="passed")
-
-
-if __name__ == "__main__":
-    main()

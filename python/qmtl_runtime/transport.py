@@ -26,6 +26,10 @@ REMEDIES = {
     "not_found": "Check the project, owner and original request or run ID.",
     "conflict": "Reconcile conflicting source records before continuing.",
     "gap": "Restore the missing source position before continuing.",
+    "pending_ack": "Reconcile the committed application with the source before acknowledging it.",
+    "invalid_checkpoint": "Reconcile the durable source and consumer records before resuming.",
+    "stale_snapshot": "Stop the active owner and take a fresh checkpoint of every authoritative journal.",
+    "missing_journal": "Restore the original project identity and complete durable volume before resuming.",
     "ownership_lost": "Reopen the current owner generation.",
     "cancelled": "Startup stopped. Reopen the project to resume its durable records.",
     "invalid_tags": "Use at least one unpadded tag of 1 to 80 characters.",
@@ -42,6 +46,9 @@ REMEDIES = {
     "startup_failed": "Check this service’s bind address, journal and executable. Close only conflicting project-owned processes.",
     "questdb_tools_missing": "Install the pinned QuestDB jar and a supported JDK, then retry.",
     "services_unavailable": "Restore the configured WorldService and DAG Manager and recheck readiness.",
+    "unsupported_protocol": "Check the Gateway and client protocol versions.",
+    "unsupported_capability": "Check required features and the selected Gateway build.",
+    "runtime_required": "Install the research wheel in a separate environment or connect with a profile.",
     "unsupported_ir": "Use a supported graph revision and revalidate the plan.",
     "unsupported_window": "Use the three-quote window supported by this operator.",
     "connection_failed": "Check the configured address and service readiness, then retry the same ID.",
@@ -167,12 +174,20 @@ class Channel:
     project: str
     timeout: float = 8.0
     trust: ssl.SSLContext | None = None
+    artifact: str | None = None
 
     def __post_init__(self):
         identifier(self.project)
         if (
             not isinstance(self.token, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{24,128}", self.token)
+            or (
+                self.artifact is not None
+                and (
+                    not isinstance(self.artifact, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", self.artifact)
+                )
+            )
             or not math.isfinite(self.timeout)
             or self.timeout <= 0
         ):
@@ -189,6 +204,7 @@ class Channel:
                     "Authorization": "Bearer " + self.token,
                     "X-Qmtl-Project": self.project,
                     "Content-Type": "application/json",
+                    **({"X-Qmtl-Artifact": self.artifact} if self.artifact else {}),
                 },
             )
             reply = connection.getresponse()

@@ -75,3 +75,31 @@ Both SDKs were cancelled during and after startup. Reopening one of two async se
 An early Linux branch check failed the assumption that the Rust continuous cut was below 20. History readiness and host load vary. Record the natural cut and elapsed times. A separate trial delays only QuestDB writes after 6 and keeps publication running. Subscribe after at least 8 publications, verify history 1–6 and delivery 5–20, observe 20 published with 6 stored, then restore storage and verify cut 20 for a new reader.
 
 These results cover the sample and installation environment. They do not qualify strategy deadlines, host loss or live authority. M4 checks all four combinations in [#2110](https://github.com/hyophyop/qmtl/issues/2110), external connections, storage and ownership generations.
+
+## M4 · From publication to consumer acknowledgement
+
+M1–M3 reached `next` through [#2132](https://github.com/hyophyop/qmtl/pull/2132), [#2133](https://github.com/hyophyop/qmtl/pull/2133) and [#2134](https://github.com/hyophyop/qmtl/pull/2134). M4 checked services at 26fe648c and installation tests at b3b5324e against 51e7429b. Follow the [setup and ownership boundaries](services.md) before running these commands. The [timestamps and comparisons](https://github.com/hyophyop/qmtl/blob/next/verification/m4-services.json) cover one pass on 2026-12-26 with macOS 26.5.2 arm64, Python 3.11.18, JDK 26, QuestDB 9.4.3 and rustc 1.100.1 in debug mode. Other builds overlapped part of the measurements.
+
+```sh
+set -e
+bash scripts/check_install.sh > installed.log 2>&1
+uv run --locked python -m scripts.check_guest > guest.log 2>&1
+uv run --locked python -m scripts.service_record installed.log guest.log > service-record.json
+```
+
+| SDK | Placement | Startup ms | Reopen and compare ms | Post-application crash to ack 20 ms | Allocated / logical MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Python | `pseudo-distributed` | 5149.79 | 4918.34 | 368.84 | 29.90 / 360.75 |
+| Python | `distributed` | 6125.16 | 4467.82 | 354.28 | 28.90 / 360.78 |
+| Rust | `pseudo-distributed` | 5752.68 | 5019.46 | 376.08 | 24.77 / 360.78 |
+| Rust | `distributed` | 5912.74 | 5244.83 | 330.87 | 24.06 / 360.75 |
+| Python | `pseudo-distributed` + volume | 4923.35 | 5223.49 | 358.09 | 75.64 / 410.95 |
+| Rust | `pseudo-distributed` + volume | 5429.20 | 5340.96 | 358.33 | 71.54 / 410.91 |
+
+Startup includes opening the owner and client through the readiness reply. Reopening includes comparing both receipts, analysis and per-row evidence. Disk usage sums allocated blocks and file lengths just after the two submissions. Shared installation files are excluded. The dedicated volume contains a copy of the executable. For Python and Rust, provisioning took 73 and 84ms. Backup through verification of the same inputs and application at the new location and shutdown took 6.84 and 5.76s. A single run cannot establish a performance advantage.
+
+- All four pairs passed real submissions and restart, duplicates, conflict and gap, generation fencing, world denials and recovery, lost replies and pinned subscription restoration. Each produced 20 quotes, 18 means and zero real orders. Killing DAG Manager at 13 applications and zero acknowledgements preserved the original application times and reached ack 20. The same faults ran with dedicated volumes.
+- Reconstruct timestamps by adding each stage in `relative` to `origin_ns` in nanoseconds. `event_ms` is the original sample time. Natural continuous cuts were 5 for Python and 6 for Rust. All delayed writes handed off at 6 and a later reader saw history through 20. Functional comparisons map only environment addresses and generated IDs. D1 has no action deadline.
+- The Linux 7.0.14-linuxkit aarch64 guest contacted services on the Mac via TLS. After discarding the first client container, reconnecting, comparing the receipt, input and effects and exiting took 721ms for Python and 441ms for Rust. Five processes remained. Wrong CA, project, credential, mode, feature and address did not start local services.
+- A copy of real M3 schema 1 data retained the run and ack 20 through migration to 2. All five additional timestamp series stayed empty. The prior binary could not start. Separate tests rejected a pre-revocation backup, tampered copy, interrupted handoff and old credentials, restoring the original policy and inputs at the new location.
+- These research services share one physical host. External orders, host loss, high availability and live authorization remain outside this trial. [M5](../roadmap.md) starts with the independent strategy and load cases at ff998b54.

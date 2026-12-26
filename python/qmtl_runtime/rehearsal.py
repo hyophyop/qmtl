@@ -15,7 +15,11 @@ from .transport import Failure, decode, encode, fields, identifier
 
 
 def _request(owner: Deployment, body: dict) -> dict:
-    fields(body, {"op"}, {"service", "fault", "read", "request_id"})
+    fields(
+        body,
+        {"op"},
+        {"service", "fault", "read", "request_id", "feed", "n", "offset", "generation", "paused"},
+    )
     op = identifier(body["op"])
     if op == "status":
         return {
@@ -39,7 +43,9 @@ def _request(owner: Deployment, body: dict) -> dict:
     if op == "permission":
         fields(body, {"op", "read"})
         return owner.operate("world", {**body, "subject": "researcher"})
-    if op in ("inspect", "interrupt"):
+    if op == "pause_ack":
+        return owner.operate("dag", body)
+    if op in ("inspect", "interrupt", "append", "transfer"):
         return owner.operate("events", body)
     raise Failure("forbidden", stage="rehearsal")
 

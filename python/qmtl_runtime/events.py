@@ -8,8 +8,9 @@ from dataclasses import dataclass
 
 from .config import Settings
 from .kernel import Kernel
+from .publication import Publications, Lease
 from .storage import Quest
-from .transport import Failure, decode, encode, fields, identifier, natural
+from .transport import Failure, fields, identifier, natural
 
 DDL = """
 create table if not exists feeds (
@@ -92,6 +93,7 @@ class Events:
         self.last_error: str | None = None
         self.last_flush = 0.0
         db.executescript(DDL)
+        self.log = Publications(db, kernel, settings.project)
         self.dirty.update(row[0] for row in db.execute("select feed from feeds"))
         try:
             self.quest.prepare()
@@ -99,7 +101,7 @@ class Events:
             self.last_error = error.code
 
     def _key(self, feed: str) -> list:
-        return ["demo", feed, 1, self.settings.project]
+        return self.log.source(feed)
 
     def _source(self, feed: str) -> sqlite3.Row:
         row = self.db.execute("select * from feeds where feed=?", (feed,)).fetchone()
@@ -108,10 +110,7 @@ class Events:
         return row
 
     def _rows(self, feed: str) -> list[list[int]]:
-        return [
-            decode(row[0])
-            for row in self.db.execute("select row from events where feed=? order by n", (feed,))
-        ]
+        return self.log.rows(feed)
 
     def _create(self, feed: str, owner: str) -> None:
         total = len(self.kernel("sample", source_key=self._key(feed)))
@@ -135,25 +134,29 @@ class Events:
         if start >= target:
             return
         new = self.kernel("sample", source_key=self._key(feed))[start:target]
-        with self.db:
-            self.db.executemany(
-                "insert into events values(?,?,?,?)", ((feed, row[0], encode(row), now) for row in new)
-            )
+        self.log.append(Lease(feed, source["generation"]), new)
         self.dirty.add(feed)
+
+    def _compared(self, feed: str, rows: list[list[int]]) -> tuple[list[list[int]], list[list[int]]]:
+        stored = self.quest.history(feed)
+        missing = missing_rows(rows, stored, self.interrupt.delay)
+        self.log.visible(feed, stored)
+        return stored, missing
 
     def _sync(self, feed: str, *, wait: float) -> None:
         rows = self._rows(feed)
-        missing = self.interrupt.writable(
-            missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
-        )
+
+        def remaining():
+            _, pending = self._compared(feed, rows)
+            return self.interrupt.writable(pending)
+
+        missing = remaining()
         if missing:
             self.quest.append(feed, missing)
         deadline = time.monotonic() + wait
         while missing and time.monotonic() < deadline:
             time.sleep(0.01)
-            missing = self.interrupt.writable(
-                missing_rows(rows, self.quest.history(feed), self.interrupt.delay)
-            )
+            missing = remaining()
         if not missing:
             self.dirty.discard(feed)
 
@@ -169,12 +172,11 @@ class Events:
             "generation": src["generation"],
         }
         try:
-            stored = self.quest.history(feed)
+            stored, _ = self._compared(feed, rows)
         except Failure as error:
             if error.code != "storage_unavailable":
                 raise
             return {**result, "storage": False, "contiguous": None, "max_seen": None, "missing": None}
-        missing_rows(rows, stored, self.interrupt.delay)
         pos = self.kernel("position", source_key=self._key(feed), rows=stored)
         return {**result, "storage": True, **pos}
 
@@ -227,7 +229,7 @@ class Events:
         }
 
     def tick(self) -> None:
-        for source in self.db.execute("select * from feeds"):
+        for source in list(self.db.execute("select * from feeds")):
             self._produce(source)
         if self.dirty and time.monotonic() - self.last_flush >= (0.5 if self.last_error else 0.05):
             self.last_flush = time.monotonic()
@@ -243,6 +245,34 @@ class Events:
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
         op = request["op"]
         if admin:
+            if op in ("transfer", "append"):
+                fields(
+                    request,
+                    {"op", "feed", "generation"} | ({"n", "offset"} if op == "append" else set()),
+                )
+                feed = identifier(request["feed"])
+                lease = Lease(feed, request["generation"])
+                if op == "transfer":
+                    self.log.transfer(lease)
+                    result = "transferred"
+                else:
+                    sample = self.kernel("sample", source_key=self._key(feed))
+                    n = natural(request["n"], upper=len(sample))
+                    if not n:
+                        raise Failure("invalid_input")
+                    row = sample[n - 1]
+                    offset = natural(request["offset"], upper=1)
+                    if offset and n > len(self._rows(feed)):
+                        raise Failure("invalid_quote")
+                    offered = [*row[:3], row[3] + offset]
+                    result = self.log.append(lease, [offered])
+                    if result == "appended":
+                        self.dirty.add(feed)
+                return {
+                    "decision": result,
+                    "generation": self.log.current(feed).generation,
+                    "published": len(self._rows(feed)),
+                }
             if op == "interrupt":
                 fields(request, {"op", "fault"})
                 self.interrupt = Interruption.parse(request["fault"])
@@ -283,21 +313,15 @@ class Events:
             return self._position(feed)
         if op == "position":
             return self._position(feed)
+        if op == "trace":
+            fields(request, {"op", "feed", "run"})
+            position = self._position(feed)
+            return {**self.log.trace(feed, identifier(request["run"])), "position": position}
         if op == "delivery":
             fields(request, {"op", "feed", "run"})
             return self._delivery(feed, identifier(request["run"]))
         if op == "ack":
             fields(request, {"op", "feed", "run", "position"})
-            n = natural(request["position"], upper=len(self._rows(feed)))
-            run = identifier(request["run"])
-            with self.db:
-                if not self.db.execute(
-                    "update subscriptions set ack=max(ack,?) where run=? and feed=?", (n, run, feed)
-                ).rowcount:
-                    raise Failure("not_found", stage="ack")
-            return {
-                "ack": self.db.execute("select ack from subscriptions where run=?", (run,)).fetchone()[
-                    0
-                ]
-            }
+            n = natural(request["position"])
+            return {"ack": self.log.acknowledge(feed, identifier(request["run"]), n)}
         raise Failure("unsupported_operation")

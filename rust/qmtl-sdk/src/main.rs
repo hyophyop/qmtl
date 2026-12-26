@@ -66,7 +66,7 @@ async fn call(client: &AsyncSession, msg: &Value) -> Result<Value> {
             };
             Ok(run.into_value())
         }
-        op @ ("lookup" | "resume") => {
+        op @ ("lookup" | "resume" | "trace") => {
             fields(msg, &["op", "request_id", "run"])?;
             let id;
             let key = match (msg.get("request_id"), msg.get("run")) {
@@ -82,6 +82,8 @@ async fn call(client: &AsyncSession, msg: &Value) -> Result<Value> {
             };
             let run = if op == "resume" {
                 client.resume(key).await?
+            } else if op == "trace" {
+                client.trace(key).await?
             } else {
                 client.lookup(key).await?
             };

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+from importlib.util import find_spec
 from dataclasses import dataclass
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
@@ -12,6 +13,7 @@ import sys
 import time
 
 from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo
@@ -21,13 +23,27 @@ from .graph import DataDag, ObserveThree, PublishDemo
 class Target:
     channel: Channel
     mode: str
+    requires: tuple[str, ...] = ("d1@1",)
 
     @classmethod
     def parse(cls, raw: dict, *, required: str) -> Target:
-        fields(raw, {"mode", "gateway", "token", "project"})
+        fields(raw, {"mode", "gateway", "token", "project"}, {"ca_pem", "requires"})
         if raw["mode"] != required:
             raise Failure("configuration_mismatch", stage="profile")
-        return cls(Channel(Address.parse(raw["gateway"]), raw["token"], raw["project"]), required)
+        address = Address.parse(raw["gateway"])
+        if "ca_pem" in raw and address.scheme != "https":
+            raise Failure("invalid_configuration", stage="tls")
+        required_features = raw.get("requires", [])
+        if not isinstance(required_features, list) or not all(
+            isinstance(v, str) and v for v in required_features
+        ):
+            raise Failure("invalid_configuration", stage="features")
+        trust = client_context(raw["ca_pem"]) if "ca_pem" in raw else None
+        return cls(
+            Channel(address, raw["token"], raw["project"], trust=trust),
+            required,
+            ("d1@1", *required_features),
+        )
 
 
 def _close_owner(owner: subprocess.Popen):
@@ -43,6 +59,8 @@ def _close_owner(owner: subprocess.Popen):
 
 
 def _open_local(root: Path, feed: str, control: Path | None) -> tuple[Target, subprocess.Popen]:
+    if find_spec("qmtl_runtime.owner") is None:
+        raise Failure("runtime_required", stage="launcher")
     if feed not in ("guided", "continuous"):
         raise Failure("invalid_configuration", stage="feed")
     owner = subprocess.Popen(
@@ -99,7 +117,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and receipt[key] == request[key]
             and receipt["world"] == request.get("world", "research") == grant["world"] == "research"
             and action in ("publish", "analyze")
-            and grant["action"] == ("lookup" if request["op"] == "lookup" else action)
+            and grant["action"] == ("lookup" if request["op"] in ("lookup", "trace") else action)
             and grant["domain"] == "research_data"
             and grant["trade"] is False
             and grant["read"] is True
@@ -120,7 +138,10 @@ class Session:
         self._target = target
         self._owner = owner
         self._closed = False
-        validate_peer(target.channel, "gateway", target.mode)
+        peer = validate_peer(target.channel, "gateway", target.mode)
+        supported = peer.get("features")
+        if not isinstance(supported, list) or not all(f in supported for f in target.requires):
+            raise Failure("unsupported_capability", stage="gateway")
 
     @classmethod
     def local(
@@ -162,7 +183,7 @@ class Session:
             raise Failure("session_closed", stage="session")
         try:
             response = self._target.channel.call(body)
-            if body["op"] in ("submit", "resume", "lookup"):
+            if body["op"] in ("submit", "resume", "lookup", "trace"):
                 return _validated_run(response, body, self.project)
             return response
         except Failure as error:
@@ -190,6 +211,9 @@ class Session:
 
     def lookup(self, request_id: str | None = None, *, run: str | None = None) -> dict:
         return self._call({"op": "lookup", **_key(request_id, run)})
+
+    def trace(self, request_id: str | None = None, *, run: str | None = None) -> dict:
+        return self._call({"op": "trace", **_key(request_id, run)})
 
     def resume(self, request_id: str | None = None, *, run: str | None = None) -> dict:
         return self._call({"op": "resume", **_key(request_id, run)})
@@ -265,6 +289,9 @@ class AsyncSession:
 
     async def lookup(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.lookup, request_id, run=run)
+
+    async def trace(self, request_id=None, *, run=None) -> dict:
+        return await asyncio.to_thread(self.session.trace, request_id, run=run)
 
     async def resume(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.resume, request_id, run=run)

@@ -7,8 +7,11 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
+PROTOCOL = 2
+FEATURES = ("d1@1", "trace@1", "generation@1")
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
 MODES = ("pseudo-distributed", "distributed")
@@ -41,6 +44,8 @@ class Settings:
     keys: dict[str, str]
     feed: str
     operator: str | None
+    tls: ServerCertificate | None = None
+    artifact: str | None = None
 
     @classmethod
     def parse(cls, raw: dict) -> Settings:
@@ -58,7 +63,7 @@ class Settings:
                 "keys",
                 "feed",
             },
-            {"operator"},
+            {"operator", "tls"},
         )
         role = identifier(raw["role"])
         if role not in SERVICES or raw["feed"] not in ("guided", "continuous"):
@@ -73,7 +78,10 @@ class Settings:
         if len(set(incoming.values())) != len(incoming) or operator in incoming.values():
             raise Failure("invalid_configuration", stage="identity")
         addr = Address.parse(raw["bind"])
-        if addr.scheme != "http" or addr.host != "127.0.0.1":
+        tls = ServerCertificate.parse(raw["tls"]) if "tls" in raw else None
+        if tls and (role != "gateway" or raw["mode"] != "distributed" or addr.scheme != "https"):
+            raise Failure("invalid_configuration", stage="tls")
+        if not tls and (addr.scheme != "http" or addr.host != "127.0.0.1"):
             raise Failure("invalid_configuration", stage="bind")
         if not all(isinstance(raw[k], str) and Path(raw[k]).is_absolute() for k in ("kernel", "root")):
             raise Failure("invalid_configuration", stage="path")
@@ -89,10 +97,13 @@ class Settings:
             keys,
             raw["feed"],
             operator,
+            tls,
         )
 
     def channel(self, role: str) -> Channel:
-        return Channel(self.dependencies[role], self.keys[role], self.project, timeout=5)
+        return Channel(
+            self.dependencies[role], self.keys[role], self.project, timeout=5, artifact=self.artifact
+        )
 
     def authenticate(self, project: str, auth: str, admin: bool) -> str:
         if project == self.project:
@@ -113,6 +124,9 @@ class Settings:
             "project": self.project,
             "mode": self.mode,
             "service": self.role,
+            "protocol": PROTOCOL,
+            "features": list(FEATURES),
+            "artifact": self.artifact,
             "owner": "project" if self.mode == MODES[0] else "operator",
         }
 
@@ -121,6 +135,8 @@ def validate_peer(req: Channel, target: str, mode: str) -> dict:
     reply = req.call({"op": "health"})
     if (reply.get("project"), reply.get("mode"), reply.get("service")) != (req.project, mode, target):
         raise Failure("configuration_mismatch", stage=target)
+    if reply.get("protocol") != PROTOCOL:
+        raise Failure("unsupported_protocol", stage=target)
     if reply.get("kernel") is not True:
         raise Failure("kernel_unavailable", stage=target)
     return reply

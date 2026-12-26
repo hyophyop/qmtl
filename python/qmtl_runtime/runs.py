@@ -7,6 +7,7 @@ import time
 
 from .config import Settings, validate_peer
 from .kernel import Kernel
+from .evidence import Applications, reconcile
 from .transport import Failure, REMEDIES, decode, encode, fields, identifier
 
 DDL = """
@@ -67,6 +68,8 @@ class Runs:
         self.world = settings.channel("world")
         self.last = 0.0
         db.executescript(DDL)
+        self.apps = Applications(db)
+        self.pause_ack = False
 
     def _grant(self, job: sqlite3.Row, action: str) -> dict:
         return self.world.call(
@@ -95,7 +98,15 @@ class Runs:
             positions.append(
                 {
                     k: pos[k]
-                    for k in ("source_key", "published", "contiguous", "max_seen", "missing", "storage")
+                    for k in (
+                        "source_key",
+                        "published",
+                        "contiguous",
+                        "max_seen",
+                        "missing",
+                        "storage",
+                        "generation",
+                    )
                 }
             )
         return {**status, "positions": positions}
@@ -150,12 +161,20 @@ class Runs:
         binding = self._resolve(job)
         run = job["run"]
         feed = binding["stream"]
-        prior = [
-            decode(row[0])
-            for row in self.db.execute("select result from applied where run=? order by n", (run,))
-        ]
+        prior = self.apps.effects(run)
+        if self.pause_ack and prior:
+            return held(
+                Failure("pending_ack", stage="application"), binding=binding, contiguous=len(prior)
+            )
         try:
             delivery = self._events({"op": "delivery", "feed": feed, "run": run})
+            received = time.time_ns()
+            if (
+                delivery["source_key"] != ["demo", feed, 1, self.settings.project]
+                or delivery["run"] != run
+                or delivery["ack"] > len(prior)
+            ):
+                raise Failure("invalid_checkpoint", stage="delivery")
             # The authenticated subject's current grant governs new delivery
             # and reads of a result, independently of the original receipt.
             self._grant(job, "analyze")
@@ -176,9 +195,12 @@ class Runs:
                 )
                 return held(error, binding=binding, conflict=seq, contiguous=len(prior))
             return held(error, binding=binding, contiguous=len(prior))
-        with self.db:
-            self.db.executemany(
-                "insert into applied values(?,?,?)", ((run, r[0], encode(r)) for r in fresh)
+        self.apps.record(run, delivery, received, len(prior), fresh)
+        if self.pause_ack:
+            return held(
+                Failure("pending_ack", stage="application"),
+                binding=binding,
+                contiguous=observed["contiguous"],
             )
         # Redelivery after an interrupted ack compares the immutable prefix
         # before appending. Only a committed effect can be acknowledged.
@@ -202,6 +224,27 @@ class Runs:
             "warmup": [n for n, _, v in observed["results"] if v is None],
             **{k: v for k, v in observed.items() if k != "new"},
         }
+
+    def _trace(self, job: sqlite3.Row) -> dict:
+        run = job["run"]
+        analysis = job["kind"] == "analyze"
+        if analysis and not job["binding"]:
+            raise Failure("waiting_input", stage="trace")
+        feed = decode(job["binding"])["stream"] if analysis else run
+        trace = self._events({"op": "trace", "feed": feed, "run": run})
+        if trace["source_key"] != ["demo", feed, 1, self.settings.project]:
+            raise Failure("wrong_session", stage="trace")
+        expected = None
+        if analysis:
+            expected = self.kernel(
+                "observe",
+                dag=decode(job["dag"]),
+                source_key=trace["source_key"],
+                history=[event["row"] for event in trace["events"]],
+                live=[],
+                resume=False,
+            )["results"]
+        return reconcile(trace, expected, self.apps.effects(run), self.apps.deliveries(run))
 
     def _advance(self, job: sqlite3.Row) -> dict:
         previous = decode(job["outcome"]) if job["outcome"] else None
@@ -233,7 +276,11 @@ class Runs:
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
         if admin:
-            raise Failure("forbidden")
+            fields(request, {"op", "paused"})
+            if request["op"] != "pause_ack" or type(request["paused"]) is not bool:
+                raise Failure("forbidden")
+            self.pause_ack = request["paused"]
+            return {"paused": self.pause_ack}
         op = request["op"]
         if op == "status":
             fields(request, {"op", "subject"})
@@ -251,7 +298,7 @@ class Runs:
                                     values(?,?,?,?,?,?)""",
                     (run, subject, world, logical["kind"], encode(logical), encode(request["dag"])),
                 )
-        elif op != "result":
+        elif op not in ("result", "trace"):
             raise Failure("unsupported_operation")
         job = self.db.execute(
             "select * from runs where run=? and subject=? and world=?", (run, subject, world)
@@ -263,4 +310,7 @@ class Runs:
             if job["logical"] != encode(logical):
                 raise Failure("request_conflict", stage="dag")
             return self._advance(job)
-        return decode(job["outcome"]) if job["outcome"] else held(Failure("outcome_unknown"))
+        result = decode(job["outcome"]) if job["outcome"] else held(Failure("outcome_unknown"))
+        if op == "trace":
+            return {**result, "trace": self._trace(job)}
+        return result

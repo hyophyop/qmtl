@@ -14,9 +14,7 @@ import sysconfig
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "qmtl_research"
 VERSION = "0.1.0"
-INFO = f"{NAME}-{VERSION}.dist-info"
 JAR_SHA256 = "401538522e84038280537b8436001ff1e4886a4e81df3b2f9a9ac635c34bf2e6"
 
 
@@ -47,14 +45,14 @@ def module_path() -> Path:
     raise RuntimeError("Install the pinned module with bash scripts/install_questdb.sh .cache/questdb")
 
 
-def build(output: Path) -> Path:
-    kernel = Path(
-        subprocess.check_output(["cabal", "list-bin", "exe:qmtl-kernel"], text=True, cwd=ROOT).strip()
-    )
-    jar = module_path()
-    tag = wheel_tag()
+def build(output: Path, *, client_only: bool = False) -> Path:
+    package = "qmtl_client" if client_only else "qmtl_research"
+    distribution = package.replace("_", "-")
+    info = f"{package}-{VERSION}.dist-info"
+    tag = "py3-none-any" if client_only else wheel_tag()
+    client_files = {"__init__.py", "config.py", "transport.py", "tls.py"}
     output.mkdir(parents=True, exist_ok=True)
-    dest = output / f"{NAME}-{VERSION}-{tag}.whl"
+    dest = output / f"{package}-{VERSION}-{tag}.whl"
     record = []
     with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=3) as archive:
 
@@ -66,35 +64,52 @@ def build(output: Path) -> Path:
             member.external_attr = (stat.S_IFREG | (0o755 if executable else 0o644)) << 16
             archive.writestr(member, data)
 
-        for package in ("qmtl", "qmtl_runtime"):
-            for src in sorted((ROOT / "python" / package).rglob("*.py")):
+        for folder in ("qmtl", "qmtl_runtime"):
+            for src in sorted((ROOT / "python" / folder).rglob("*.py")):
+                if client_only and folder == "qmtl_runtime" and src.name not in client_files:
+                    continue
                 add(src.relative_to(ROOT / "python").as_posix(), src.read_bytes())
-        add("qmtl_runtime/_bin/qmtl-kernel", kernel.read_bytes(), True)
-        add("qmtl_runtime/_bin/questdb.jar", jar.read_bytes())
+        entry_points = b"[console_scripts]\nqmtl=qmtl.cli:main\n"
+        if not client_only:
+            kernel = Path(
+                subprocess.check_output(
+                    ["cabal", "list-bin", "exe:qmtl-kernel"], text=True, cwd=ROOT
+                ).strip()
+            )
+            jar = module_path()
+            add("qmtl_runtime/_bin/qmtl-kernel", kernel.read_bytes(), True)
+            add("qmtl_runtime/_bin/questdb.jar", jar.read_bytes())
+            add(
+                f"{info}/licenses/questdb-third-party.txt",
+                jar.with_name("THIRD_PARTY_LICENSES.txt").read_bytes(),
+            )
+            entry_points += b"qmtl-runtime=qmtl_runtime.owner:main\n"
         add(
-            f"{INFO}/licenses/questdb-third-party.txt",
-            jar.with_name("THIRD_PARTY_LICENSES.txt").read_bytes(),
-        )
-        add(
-            f"{INFO}/METADATA",
+            f"{info}/METADATA",
             (
-                f"Metadata-Version: 2.3\nName: qmtl-research\nVersion: {VERSION}\n"
-                "Requires-Python: >=3.11\nSummary: QMTL local data runtime and research SDK\n\n"
+                f"Metadata-Version: 2.3\nName: {distribution}\nVersion: {VERSION}\n"
+                "Requires-Python: >=3.11\nSummary: QMTL research client\n\n"
             ).encode(),
         )
         add(
-            f"{INFO}/WHEEL",
-            (f"Wheel-Version: 1.0\nGenerator: qmtl\nRoot-Is-Purelib: false\nTag: {tag}\n").encode(),
+            f"{info}/WHEEL",
+            (
+                f"Wheel-Version: 1.0\nGenerator: qmtl\nRoot-Is-Purelib: {str(client_only).lower()}\nTag: {tag}\n"
+            ).encode(),
         )
         add(
-            f"{INFO}/entry_points.txt",
-            b"[console_scripts]\nqmtl=qmtl.cli:main\nqmtl-runtime=qmtl_runtime.owner:main\n",
+            f"{info}/entry_points.txt",
+            entry_points,
         )
-        archive.writestr(ZipInfo(f"{INFO}/RECORD"), ("".join(record) + f"{INFO}/RECORD,,\n").encode())
+        archive.writestr(ZipInfo(f"{info}/RECORD"), ("".join(record) + f"{info}/RECORD,,\n").encode())
     return dest
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
-    print(build(parser.parse_args().out))
+    parser.add_argument(
+        "--client-only", action="store_true", help="portable client for an existing Gateway"
+    )
+    args = parser.parse_args()
+    print(build(args.out, client_only=args.client_only))

@@ -39,6 +39,8 @@ qmtl lookup --project .qmtl/python --id analyze
 qmtl-rs lookup --project .qmtl/rust --id analyze
 qmtl resume --project .qmtl/python --id analyze
 qmtl-rs resume --project .qmtl/rust --id analyze
+qmtl trace --project .qmtl/python --id analyze
+qmtl-rs trace --project .qmtl/rust --id analyze
 ```
 
 You may replace `--id` with `--run` and the value of `receipt.run`. Retrying the same logical definition under the same project, principal and request ID returns the original receipt and current progress. Use a different directory for another exercise. Retain `identity.json` and the service state in that directory. Keep them private and out of commits. The default launcher starts its own children and releases them in reverse order.
@@ -68,3 +70,19 @@ qmtl-rs lookup --profile .qmtl/operator.json --id analyze
 ```
 
 The operator services and data survive client exit. Stopping the operator with `Ctrl+C` removes the connection file it created. Keep the profile private to its owner. See [service settings](verification/services.md) and the [verification record](verification/progress.md) for tested faults. Reproduce the complete installation test with `bash scripts/check_install.sh`.
+
+## Source positions and external access
+
+Read `published`, `contiguous`, `applied` and `ack` in `value.progress.trace` returned by `trace`. All four reach 20 in the completed first example. Each item in `events` contains the input, output and observed timestamps. `request` identifies the build and time of initial acceptance. Missing observations or a clock reversal can make `complete_evidence` false. Keep the original request ID on retry.
+
+Use a separate Python environment for a remote client.
+
+```sh
+uv run --locked python scripts/build_research_wheel.py --client-only
+uv venv --python 3.11 .qmtl/client
+uv pip install --python .qmtl/client/bin/python --no-index dist/qmtl_client-*.whl
+.qmtl/client/bin/qmtl ready --profile .qmtl/operator.json
+qmtl-rs ready --profile .qmtl/operator.json
+```
+
+On a remote host, install the operator-issued TLS profile at that private path. After checking the address, CA, project and permission, use `--profile` with the same `demo` and `trace` commands. Check the profile and external services if readiness fails. The [operator guide](verification/services.md) covers certificates, dedicated volumes and offline relocation.

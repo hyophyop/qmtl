@@ -12,8 +12,11 @@ import sys
 
 from .config import MODES
 from .rehearsal import listener, idle
-from .deployment import Deployment
-from .transport import Channel, Failure, encode
+from .deployment import Deployment, Project
+from .layout import provision
+from .snapshots import backup, relocate
+from .tls import Listener
+from .transport import Channel, Address, Failure, encode
 
 
 def kernel_path() -> Path:
@@ -38,7 +41,27 @@ def _emit(message: dict):
 
 
 def run(args: argparse.Namespace) -> None:
+    if args.command == "provision":
+        _emit({"ok": True, "value": provision(args.project, args.data, Project.open)})
+        return
+    if args.command == "backup":
+        _emit({"ok": True, "value": backup(args.project, args.to)})
+        return
+    if args.command == "relocate":
+        _emit({"ok": True, "value": relocate(args.project, args.snapshot, args.to)})
+        return
     local = args.command == "local"
+    tls = (
+        None
+        if local
+        else Listener.configured(
+            certificate=args.tls_cert,
+            key=args.tls_key,
+            ca=args.tls_ca,
+            host=args.tls_host,
+            listen=args.tls_listen,
+        )
+    )
     mode = MODES[0] if local else MODES[1]
     cancelled = False
 
@@ -62,12 +85,19 @@ def run(args: argparse.Namespace) -> None:
             args.project,
             kernel_path(),
             mode=mode,
+            tls=tls,
             feed=args.feed,
             cancelled=stopping,
             diagnostics=args.control is not None,
         ) as owner,
     ):
         descriptor = profile(owner.client(), mode)
+        if tls:
+            descriptor.update(
+                gateway=Address("https", tls.host, owner.client().address.port).url(),
+                ca_pem=tls.ca,
+                requires=["d1@1", "trace@1"],
+            )
         if local:
             _emit({"ok": True, "value": descriptor})
             while not stopping():
@@ -85,7 +115,7 @@ def run(args: argparse.Namespace) -> None:
                     "ok": True,
                     "mode": mode,
                     "project": owner.project.project,
-                    "gateway": owner.client().address.url(),
+                    "gateway": descriptor["gateway"],
                 }
             )
             while not stopping():
@@ -109,6 +139,19 @@ def main() -> int:
         sub.add_argument("--feed", choices=["guided", "continuous"], default="guided")
         if command == "serve":
             sub.add_argument("--profile", type=Path, required=True)
+            for option in ("--tls-cert", "--tls-key", "--tls-ca"):
+                sub.add_argument(option, type=Path)
+            sub.add_argument("--tls-listen")
+            sub.add_argument("--tls-host")
+    setup = commands.add_parser("provision")
+    setup.add_argument("--project", type=Path, required=True)
+    setup.add_argument("--data", type=Path, required=True)
+    for name in ("backup", "relocate"):
+        copy = commands.add_parser(name)
+        copy.add_argument("--project", type=Path, required=True)
+        copy.add_argument("--to", type=Path, required=True)
+        if name == "relocate":
+            copy.add_argument("--snapshot", type=Path, required=True)
     args = parser.parse_args()
     try:
         run(args)

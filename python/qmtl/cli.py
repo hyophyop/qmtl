@@ -35,9 +35,9 @@ def execute(session: Session, request: dict) -> dict:
         if "dag" in request:
             return session.submit_wire(request["dag"], **params)
         return session.submit(example(request["example"]), **params)
-    if op in ("resume", "lookup"):
+    if op in ("resume", "lookup", "trace"):
         fields(request, {"op"}, {"request_id", "run"})
-        action = session.resume if op == "resume" else session.lookup
+        action = {"resume": session.resume, "lookup": session.lookup, "trace": session.trace}[op]
         return action(request.get("request_id"), run=request.get("run"))
     if op == "wait":
         fields(request, {"op", "request_id"})
@@ -65,7 +65,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="qmtl")
     parser.add_argument(
         "command",
-        choices=["demo", "init", "ready", "publish", "analyze", "submit", "lookup", "resume", "client"],
+        choices=[
+            "demo",
+            "init",
+            "ready",
+            "publish",
+            "analyze",
+            "submit",
+            "lookup",
+            "resume",
+            "trace",
+            "client",
+        ],
     )
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--project", type=Path)
@@ -95,8 +106,10 @@ def main() -> int:
                 value = demo(session)
             elif args.command in ("init", "ready"):
                 value = session.ready()
-            elif args.command in ("lookup", "resume"):
-                action = session.lookup if args.command == "lookup" else session.resume
+            elif args.command in ("lookup", "resume", "trace"):
+                action = {"resume": session.resume, "lookup": session.lookup, "trace": session.trace}[
+                    args.command
+                ]
                 value = action(args.request_id, run=args.run)
             elif args.command == "submit":
                 if not args.request_id or not args.dag:

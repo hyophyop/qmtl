@@ -14,8 +14,11 @@ import subprocess
 import sys
 import time
 
+from .artifact import artifact
 from .config import COMPONENTS, NEEDS, SERVICES, Settings, credential, mode_name, validate_peer
-from .journal import exclusive
+from .journal import SCHEMA, exclusive
+from .layout import StorageLayout, available_root, persist, verify_journal
+from .tls import Listener, client_context
 from .storage import Quest, start_questdb
 from .transport import Address, Channel, Failure, decode, encode, fields, identifier
 
@@ -39,25 +42,25 @@ class Project:
     operator: str
 
     @classmethod
+    def create(cls, root: Path, project: str) -> Project:
+        path = root / "identity.json"
+        if path.exists():
+            raise Failure("configuration_mismatch", stage="identity")
+        persist(
+            path,
+            {
+                "project": identifier(project),
+                "keys": {k: secrets.token_urlsafe(32) for k in SERVICES},
+                "operator": secrets.token_urlsafe(32),
+            },
+        )
+        return cls.open(root)
+
+    @classmethod
     def open(cls, root: Path) -> Project:
         path = root / "identity.json"
         if not path.exists():
-            record = {
-                "project": secrets.token_hex(16),
-                "keys": {k: secrets.token_urlsafe(32) for k in SERVICES},
-                "operator": secrets.token_urlsafe(32),
-            }
-            tmp = root / ("identity-" + secrets.token_hex(8))
-            try:
-                with os.fdopen(
-                    os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb"
-                ) as handle:
-                    handle.write(encode(record))
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                tmp.replace(path)
-            finally:
-                tmp.unlink(missing_ok=True)
+            return cls.create(root, secrets.token_hex(16))
         if path.is_symlink() or path.stat().st_mode & 0o077:
             raise Failure("invalid_configuration", stage="private_file")
         raw = fields(decode(path.read_bytes()), {"project", "keys", "operator"})
@@ -101,13 +104,25 @@ class Deployment:
         feed: str = "guided",
         addresses: dict[str, Address] | None = None,
         diagnostics: bool = False,
+        tls: Listener | None = None,
         cancelled: Callable[[], bool] = lambda: False,
     ):
         self.root = root.resolve()
-        self.kernel = kernel.resolve()
+        self.kernel_source = kernel.resolve()
+        self.kernel = self.kernel_source
+        self.data = self.root
         self.mode = mode_name(mode)
         self.feed = feed
         self.addresses = assign_addresses() if addresses is None else fields(addresses, set(COMPONENTS))
+        self.tls = tls
+        self.build: str | None = None
+        if tls:
+            if self.mode != "distributed":
+                raise Failure("invalid_configuration", stage="tls")
+            self.addresses = {
+                **self.addresses,
+                "gateway": Address("https", tls.listen, self.addresses["gateway"].port),
+            }
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
@@ -131,10 +146,17 @@ class Deployment:
     def _channel(self, name: str, operator: bool = False) -> Channel:
         project = self._identity()
         token = project.operator if operator else project.keys[name]
-        return Channel(self.addresses[name], token, project.project)
+        trust = client_context(self.tls.ca) if name == "gateway" and self.tls else None
+        return Channel(
+            self.addresses[name],
+            token,
+            project.project,
+            trust=trust,
+            artifact=self.build if name != "gateway" else None,
+        )
 
     def operate(self, name: str, command: dict) -> dict:
-        if name != "world" and (name not in ("events", "gateway") or not self.diagnostics):
+        if name != "world" and (name not in ("events", "gateway", "dag") or not self.diagnostics):
             raise Failure("forbidden", stage="operator")
         return self._channel(name, True).call(command)
 
@@ -145,7 +167,7 @@ class Deployment:
             "role": role,
             "project": project.project,
             "mode": self.mode,
-            "root": str(self.root / role),
+            "root": str(self.data / role),
             "kernel": str(self.kernel),
             "bind": self.addresses[role].url(),
             "incoming": {"researcher" if role == "gateway" else "internal": project.keys[role]},
@@ -153,14 +175,16 @@ class Deployment:
             "keys": {k: project.keys[k] for k in dependencies if k != "questdb"},
             "feed": self.feed,
         }
-        if role == "world" or (role in ("events", "gateway") and self.diagnostics):
+        if role == "world" or (role in ("events", "gateway", "dag") and self.diagnostics):
             cfg["operator"] = project.operator
+        if role == "gateway" and self.tls:
+            cfg["tls"] = self.tls.certificate.wire()
         Settings.parse(cfg)
         return cfg
 
     def _spawn(self, role: str) -> subprocess.Popen:
         if role == "questdb":
-            return start_questdb(self.root / "questdb", self.addresses[role])
+            return start_questdb(self.data / "questdb", self.addresses[role])
         cfg = self.configuration(role)
         with (self.root / f"{role}.log").open("ab") as log:
             child = subprocess.Popen(
@@ -182,6 +206,10 @@ class Deployment:
         self._identity()
         if role not in COMPONENTS or role in self.children:
             raise Failure("invalid_configuration", stage="start")
+        if role in SERVICES and (self.root / "inventory.json").exists():
+            verify_journal(
+                self.data / role / "state.sqlite", role, self._identity().project, schema=SCHEMA
+            )
         try:
             # Reject an already occupied address before sending a credential or
             # initializing a database. The child still has to bind successfully.
@@ -198,8 +226,8 @@ class Deployment:
                 try:
                     if role == "questdb":
                         Quest(self.addresses[role]).prepare()
-                    elif not validate_peer(self._channel(role), role, self.mode)["kernel"]:
-                        raise Failure("kernel_unavailable", stage=role)
+                    elif validate_peer(self._channel(role), role, self.mode)["artifact"] != self.build:
+                        raise Failure("configuration_mismatch", stage="artifact")
                     if child.poll() is None:
                         return
                 except Failure as error:
@@ -222,6 +250,7 @@ class Deployment:
     def __enter__(self):
         if self._resources is not None:
             raise Failure("project_busy", stage="deployment")
+        self.kernel = self.kernel_source
         if not self.kernel.is_file() or not os.access(self.kernel, os.X_OK):
             raise Failure("kernel_unavailable", stage="preflight")
         if self.feed not in ("guided", "continuous"):
@@ -230,12 +259,18 @@ class Deployment:
         try:
             self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
             self._resources.enter_context(exclusive(self.root / "project.lock"))
+            available_root(self.root)
             self.project = Project.open(self.root)
+            placement = StorageLayout.open(self.root, self.project.project)
+            self.data = placement.data
+            self.kernel = placement.kernel(self.kernel_source)
+            self.build = artifact(self.kernel)
             for role in COMPONENTS:
                 if self.cancelled():
                     raise Failure("cancelled", stage=role)
                 self._resources.callback(self.stop, role)
                 self.start(role)
+            placement.retain(self.mode, self.feed, self.addresses, self.kernel, self.build)
             return self
         except BaseException:
             self.close()
