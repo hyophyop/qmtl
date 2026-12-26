@@ -10,6 +10,8 @@ from typing import Any
 MOVED_TOPICS = {
     "architecture": "architecture/architecture",
     "architecture/capability_map": "architecture/architecture",
+    "architecture/dag-manager": "architecture/computation",
+    "guides/migration_nodeid_blake3": "architecture/computation",
     "architecture/documentation_system": "design",
     "architecture/core_loop_world_automation": "contracts/core_loop",
     "architecture/execution_state": "architecture/execution",

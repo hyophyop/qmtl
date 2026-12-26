@@ -4,7 +4,7 @@
 
 **[한국어 설계 지도](docs/ko/index.md) · [English design map](docs/en/index.md)**
 
-[구현 로드맵](docs/ko/roadmap.md) · [Implementation roadmap](docs/en/roadmap.md) · [GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)
+[구현과 검증 기록](docs/ko/verification/progress.md) · [구현 로드맵](docs/ko/roadmap.md) · [Implementation roadmap](docs/en/roadmap.md) · [GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)
 
 [설계 판본 `v2.0`](docs/ko/design/README.md)에서 D1~D5를 확정했습니다. 첫 구현은 Haskell 코어와 LiquidHaskell 검증을 주력으로 삼고, 첫 공개 SDK 언어를 Python과 Rust로 잠정 고정합니다. 구현과 부하 시험의 진행 상태는 [구현 추적표](docs/ko/architecture/implementation_traceability.md)에서 구분합니다.
 
@@ -15,6 +15,6 @@
 
 ## 구현 시작점
 
-`next-implementation-baseline`에는 승인된 설계와 [언어 중립 검증 사례](contracts/README.md)가 있습니다. Python은 문서와 사례를 검사할 때 사용합니다. 코어, SDK, 서비스의 실행과 성능은 아직 검증하지 않았습니다.
+`next-implementation-baseline`에는 승인된 설계와 [언어 중립 검증 사례](contracts/README.md)가 있습니다. 현재 Haskell 코어의 시간·관측 모듈은 독립 기대값과 대조했습니다. SDK, 서비스와 성능의 검증 범위는 단계별 기록에서 확인합니다.
 
-Python 3.11과 `uv`를 설치한 뒤 `bash scripts/run_ci_local.sh`로 기준선을 검사합니다. 이전 구현은 `legacy/python`과 `legacy-python-baseline`에서, 승인 당시 설계는 `next-design-v1`에서 확인할 수 있습니다.
+[빌드 도구](CONTRIBUTING.md)를 준비한 뒤 `bash scripts/run_ci_local.sh`로 기준선을 검사합니다. 이전 구현은 `legacy/python`과 `legacy-python-baseline`에서, 승인 당시 설계는 `next-design-v1`에서 확인할 수 있습니다.

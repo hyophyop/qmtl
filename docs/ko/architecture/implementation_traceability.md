@@ -4,7 +4,7 @@ spec_version: v2.0
 
 # 설계와 구현 근거
 
-[승인한 설계 판본 `v2.0`](../design/README.md)의 첫 검증을 위한 **독립 기대값**이다. D1은 `CONTRACT-FIRST-RUN`·`CAP-RUNTIME-MODES`, D2는 `SDK-STRATEGY-IR`, D3는 `TIME-OBSERVATION`, D4는 `CTRL-LIVE-PROMOTION-GOVERNANCE`, D5는 `EXEC-RESERVATION`에서 추적한다. 해당 규칙에 코드·검증 사례·빌드·실행 기록을 연결한다. 이 판본에서 구현 완료로 표시한 규칙은 없다.
+[승인한 설계 판본 `v2.0`](../design/README.md)의 첫 검증을 위한 **독립 기대값**이다. D1은 `CONTRACT-FIRST-RUN`·`CAP-RUNTIME-MODES`, D2는 `SDK-STRATEGY-IR`, D3는 `TIME-OBSERVATION`, D4는 `CTRL-LIVE-PROMOTION-GOVERNANCE`, D5는 `EXEC-RESERVATION`에서 추적한다. 해당 규칙에 코드·검증 사례·빌드·실행 기록을 연결한다. [구현과 검증 기록](../verification/progress.md)에서 단계별 결과와 미검증 범위를 확인한다.
 
 ## 먼저 확인할 사례
 
@@ -75,7 +75,7 @@ traceability:
   - {concept_id: SEM-MUTABLE-EXECUTION-STATE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
-  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
+  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, scripts/check_d3.py, scripts/replay_history.py, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
   - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
   - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}

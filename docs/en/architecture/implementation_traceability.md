@@ -4,7 +4,7 @@ spec_version: v2.0
 
 # Design and implementation evidence
 
-These **independent expectations** guide verification of [approved design revision `v2.0`](../design/README.md). Trace D1 through `CONTRACT-FIRST-RUN` and `CAP-RUNTIME-MODES`, D2 through `SDK-STRATEGY-IR`, D3 through `TIME-OBSERVATION`, D4 through `CTRL-LIVE-PROMOTION-GOVERNANCE` and D5 through `EXEC-RESERVATION`. Attach code, tests, builds and run records to those rules. This revision marks no rule as implemented.
+These **independent expectations** guide verification of [approved design revision `v2.0`](../design/README.md). Trace D1 through `CONTRACT-FIRST-RUN` and `CAP-RUNTIME-MODES`, D2 through `SDK-STRATEGY-IR`, D3 through `TIME-OBSERVATION`, D4 through `CTRL-LIVE-PROMOTION-GOVERNANCE` and D5 through `EXEC-RESERVATION`. Attach code, tests, builds and run records to those rules. See the [verification record](../verification/progress.md) for stage results and limits.
 
 ## First cases to check
 
@@ -75,7 +75,7 @@ traceability:
   - {concept_id: SEM-MUTABLE-EXECUTION-STATE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
-  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
+  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, scripts/check_d3.py, scripts/replay_history.py, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
   - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
   - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}

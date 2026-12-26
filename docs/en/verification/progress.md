@@ -1,0 +1,47 @@
+# Implementation and verification record
+
+The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../architecture/implementation_traceability.md) links rules to code and tests. Results below apply to the stated stage. Check [PRs into next](https://github.com/hyophyop/qmtl/pulls?q=is%3Apr+base%3Anext) for integration status.
+
+## Resuming work
+
+```sh
+git fetch origin next codex/next-core
+git log --left-right --oneline origin/next...origin/codex/next-core
+gh pr list --base next --state all --limit 10
+gh issue list --state open --limit 100 --json number,title,milestone
+gh run list --branch codex/next-core --limit 5
+bash scripts/run_ci_local.sh
+```
+
+Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) first. Repeat checks for new builds.
+
+## M1 · Core and time
+
+Commit 6d1d4fb6 fixed inputs and the [change-impact panel](https://github.com/hyophyop/qmtl/blob/6d1d4fb6/contracts/d3-impact.json). Tests exercised [time selection](../architecture/time.md) and observation types in fbc3276a. Follow D3 through the [decision record](../design/README.md), [graph](../architecture/computation.md) and [strategy declaration](../architecture/sdk.md) for reuse and SDK impact.
+
+| Run | Results and limits |
+| --- | --- |
+| `cabal test contracts --test-show-details=direct` | 20/20 at both 50ms and one second. Distinguished missing, reversed and repeated 7, restart, overlap at 12 and 13, missing 14 and conflicting content. Q41 rejects the same five ticks from Q42. Only veto conditions were checked before dispatch. |
+| D3 | Passed six cuts × two policies, 13 additional cases and 2 × 2,500 properties with seed 2125. Missing receipt and non-final evidence give separate reasons. Closures use the supplied calendar. Calendar providers remain outside the test. |
+| `uv run --locked python scripts/replay_history.py` | Requires full Git history. Isolated the Kafka conversion, cache and skip branch at 1fd37df7. After applying 1 at 1700000000000ms, the first difference was 2 at +50ms. Old branch 1/20, current 20/20. Both 20/20 at one second. This intentionally removes second-bucket gap detection from per-event decisions. |
+| `bash scripts/check_language.sh` | Recompiled the [language controls](assurance.md) for GHC and Rust. A valid core input passed. Both direct and `coerce` mixing of different cut markers failed. External results undergo runtime source, content, build, port and revision checks. |
+
+### Costs and counterexamples
+
+The 2026-12-26 run used macOS arm64, GHC 9.14.1, LiquidHaskell 0.9.14.1.2, Z3 5.5.0 and rustc 1.100.1. `uv run --locked python scripts/check_d3.py` mutates temporary copies of the actual source, separating contract and code changes. Each check has 30 seconds. A timeout or unexpected diagnostic fails the check.
+
+| Comparison | First attempt | After feedback |
+| --- | --- | --- |
+| Python and Haskell properties on the same inputs | Each found 4/5 faults across 1,066 inputs and missed 1/5. They caught ignored receipt, queued input, exclusive upper bound and blanket rejection. | Adding the witness for an injected rejection only at 86,400,000ms gives 5/5. The candidate functions differ across languages. |
+| Refinements on the same Haskell function | Rejected all 5/5 faulty implementations that GHC accepted. The valid function passed. | Keep the equivalence for eligibility and the pairwise maximum. Calendar generation, conversion, list traversal, external facts and execution time remain outside the proof. |
+| Weak specification and empty precondition | Both faulty specifications returned `SAFE` on valid code. Checking the function alone missed 2/2. | Independent calls require expiration at 62,001ms and acceptance at 62,000ms. The valid specification passes and both variants fail. |
+
+The initial eight builds totaled 0.0017s for the Python predicate, 8.42s for GHC builds, 3.85s for Haskell processes including I/O and 48.21s for plugin rechecks. These cover different intervals and cannot compare language throughput. Tools were preinstalled. Initial eligibility and maximum specifications passed on the first attempt. We added two call-site witnesses and fixed handling of empty stdout in the compiler harness. Dependency setup and human writing and review time were not timed separately. These results support targeted proofs only.
+
+### Change impact and moved pages
+
+`uv run --locked python -m scripts.check_d3_impact` models an exclusive upper bound on 14 preselected review items and 10 controls. Direct links missed 10 and added 2 unnecessary files (0.71ms). Adding rule-specific code, tests and translations missed 2 and added 4 (10.3ms). SDK and assurance impact required manual review. The same author fixed the panel. Human review speed and independent reviewer agreement were not measured. The first difference is additional case 2. The previous case is default unavailability at the same cut. With 62s fallback the implementation and approved rule select A while the exclusive variant is unavailable. Cases 2, 9 and 13 change.
+
+The old NodeID formula and sorted dependencies cannot recover named ports and read authority. Old DAG and NodeID guides point to the [five identity criteria](../architecture/computation.md). Automation and workflow guides lead to the [product lifecycle](../contracts/core_loop.md). Drafts, archived paths and earlier completion flags provide no current support evidence. In the [two applications of one fill](../architecture/architecture.md), fee correction requires checking [ledger attribution](../architecture/portfolio.md). Changes to simultaneous cross-market order require checking observation, strategy transitions and [replay traces](replay.md).
+
+The next check is M2 service startup and submission. Source-specific inputs, sharing and the dispatch boundary in [#2124](https://github.com/hyophyop/qmtl/issues/2124) continue into later stages.

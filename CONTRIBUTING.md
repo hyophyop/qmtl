@@ -20,7 +20,7 @@ LiquidHaskell과 Haskell Language Server의 호환성을 위해 [Cabal 프로젝
 
 저장소 루트에서 `cabal path --compiler-info`로 프로젝트의 컴파일러를 확인합니다. 셸에서 직접 실행한 `ghc`는 전역 설정을 따릅니다.
 
-아직 Haskell 패키지가 없는 단계에서는 Cabal의 패키지 환경이 비어 있습니다. GHC에 포함된 라이브러리만 쓰는 단일 파일은 `cabal exec -- ghc -package-env - -fno-code Example.hs`로 검사합니다.
+`cabal update` 후 `cabal build all`, `cabal test all --test-show-details=direct`로 실제 코어를 검사합니다. Cabal 3.18.2.0, GHC 9.14.1과 프로젝트 동결 파일이 기준입니다. LiquidHaskell 0.9.14.1.2는 `bash scripts/install_proof_tools.sh`로 이름이 있는 GHC 환경에 설치합니다. Z3와 Rust 2024 판을 지원하는 `rustc`도 PATH에 준비합니다. 설치된 플러그인은 `ghc-9.14.1 -package-env liquidhaskell -fplugin=LiquidHaskell -fno-code -fforce-recomp core/Qmtl/Bar/Eligibility.hs`로 확인할 수 있습니다.
 
 ## 로컬 확인
 
@@ -32,4 +32,4 @@ bash scripts/run_ci_local.sh
 
 [CI](.github/workflows/ci.yml)도 같은 명령으로 문서 링크, 판본과 추적표, 번역 구조, 검증 도구와 계약 사례, 한영 사이트의 엄격한 빌드를 확인합니다. 개별 검사는 [실행 스크립트](scripts/run_ci_local.sh)에서 확인합니다. 의존성을 변경할 때는 `uv lock`으로 잠금 파일을 갱신합니다.
 
-검토 요청에는 확인한 결과와 미검증 범위를 밝힙니다. 구현이 생기면 같은 입력에서 실제 동작과 기대값을 대조하고 최초로 달라진 사건을 기록합니다. 성능과 실행 동등성은 [실행 시험](docs/ko/verification/replay.md)에서 별도로 판정합니다.
+검토 요청에는 확인한 결과와 미검증 범위를 밝힙니다. 코어, 컴파일 반례, 정제 조건과 변경 영향 검사도 필수입니다. [구현과 검증 기록](docs/ko/verification/progress.md)에 실제 동작과 기대값이 처음 달라진 사건, 재현 명령과 미검증 범위를 남깁니다. 성능과 실행 동등성은 [실행 시험](docs/ko/verification/replay.md)에서 별도로 판정합니다.

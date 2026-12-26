@@ -4,6 +4,8 @@
 
 [실행 환경 #2106](https://github.com/hyophyop/qmtl/issues/2106)과 [도메인 설계 #2121](https://github.com/hyophyop/qmtl/issues/2121)을 함께 진행한다. [결정 기록](design/README.md)의 D1~D5를 유지하고 여섯 가설은 비교 결과로 판단한다. [구현 추적표](architecture/implementation_traceability.md)에서 실제 지원 근거를 확인한다.
 
+[구현과 검증 기록](verification/progress.md)에서 재개 명령과 단계별 실행 결과를 확인한다.
+
 ## 진행 방법
 
 [GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)은 **이슈의 전체 완료 기준을 확인할 단계**를 나타낸다. 각 단계의 제목을 따라가면 배정된 이슈를 볼 수 있다. 앞 단계에서 시작할 부분은 본문에 연결했다. 예를 들어 [#2124](https://github.com/hyophyop/qmtl/issues/2124)의 입력 선택은 M1에서 구현하고 공유 결과와 전송 경계까지 검증하는 M5에 이슈를 배정한다.
