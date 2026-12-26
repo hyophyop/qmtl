@@ -1,0 +1,22 @@
+{
+  "concepts": ["CONTRACT-CORE-LOOP-GOLDEN-PATH", "CONTRACT-FIRST-RUN", "CAP-RUNTIME-MODES"],
+  "input": {
+    "subject": "researcher",
+    "other": "observer",
+    "change": [true, false, false, true, true],
+    "observed": [[1,1,1], [1,1,3], [1,3,3], [3,3,3]],
+    "first_write": ["skip_policy", "skip_decision", "change_version", "change_read", "abort_change"],
+    "after_commit": ["lose_policy", "lose_decision", "earlier_version", "different_read", "invalid_flag", "invalid_version"],
+    "legacy": [[false,2], [true,3], [true,2]],
+    "actions": ["lookup", "resume", "trace", "submit"]
+  },
+  "expected": {
+    "initial": [true,1],
+    "after_change": [[true,1], [false,2], [false,2], [true,3], [true,3]],
+    "observed": ["current", "permission_changed", "permission_changed", "current"],
+    "held": {"stage":"policy", "code":"recovery_required"},
+    "denied": "read_revoked",
+    "older_approval": false,
+    "after_restore": {"extra_receipts":0,"extra_runs":0,"extra_commands":0,"external_orders":0}
+  }
+}
