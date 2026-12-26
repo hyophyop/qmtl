@@ -4,8 +4,12 @@
 
 ## 작업 재개
 
+이 저장소의 기본 브랜치와 차세대 기준 브랜치는 다르다. `next` 또는 그 구현 브랜치에서 시작한다. 아래 읽기 전용 조회는 두 언어 로드맵의 배정과 GitHub를 대조한다. 열린 이슈, 닫힌 이슈의 남은 항목, PR별 미해결 리뷰, 마일스톤과 문서의 차이를 함께 확인한다. `--json`에는 이미 끝난 이슈의 최근 댓글과 병합 커밋 전체 번호도 있다. 이슈 상태가 바뀌어도 당시 측정 결과는 각 단계의 커밋에 남는다.
+
 ```sh
+git status --short --branch
 git fetch origin next codex/next-core
+uv run --locked python -m scripts.roadmap_status
 git ls-remote --heads origin 'codex/m*'
 gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core

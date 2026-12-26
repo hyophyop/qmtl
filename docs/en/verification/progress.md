@@ -4,8 +4,12 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 ## Resuming work
 
+Start on `next` or its development branch. The repository default points elsewhere. This read-only query compares both roadmaps with GitHub. Check open issues, unchecked items on closed issues, unresolved PR reviews and differences between milestones and the documents. `--json` includes the latest comment for completed issues and full merge commit IDs. Each stage links to the evidence collected at that revision.
+
 ```sh
+git status --short --branch
 git fetch origin next codex/next-core
+uv run --locked python -m scripts.roadmap_status
 git ls-remote --heads origin 'codex/m*'
 gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core
