@@ -19,6 +19,7 @@ from qmtl_runtime.dispatch import Authority, Journal, command_record
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import encode
 
+from .build_identity import compiler_metadata
 from .action_cases import DATA, episode, verify
 from .dispatch_cases import reference
 from .dispatch_trial import same, read_all
@@ -113,7 +114,7 @@ def collect(path, repeats, *, paired=False):
         revision=read("git", "rev-parse", "HEAD"),
         artifact=artifact(path),
         kernel=digest(path.read_bytes()),
-        ghc=read("ghc", "--numeric-version"),
+        **compiler_metadata(path),
         platform=platform.platform(),
         python=platform.python_version(),
         clock="perf_counter_ns",

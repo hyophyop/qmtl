@@ -11,12 +11,12 @@ import stat
 import sys
 
 from .config import MODES
-from .rehearsal import listener, idle
+from .rehearsal import listener, idle, review
 from .deployment import Deployment, Project
 from .layout import provision
 from .snapshots import backup, relocate
 from .tls import Listener
-from .transport import Channel, Address, Failure, encode
+from .transport import Channel, Address, Failure, encode, decode, LIMIT
 
 
 def kernel_path() -> Path:
@@ -41,6 +41,14 @@ def _emit(message: dict):
 
 
 def run(args: argparse.Namespace) -> None:
+    if args.command == "review":
+        try:
+            with args.file.open("rb") as source:
+                data = decode(source.read(LIMIT + 1))
+        except OSError:
+            raise Failure("invalid_input", stage="operator_file") from None
+        _emit({"ok": True, "value": review(args.control, data)})
+        return
     if args.command == "provision":
         _emit({"ok": True, "value": provision(args.project, args.data, Project.open)})
         return
@@ -133,7 +141,7 @@ def main() -> int:
         sub.add_argument(
             "--control",
             type=Path,
-            help="optional local failure rehearsal socket in a private directory",
+            help="optional local operator and failure rehearsal socket in a private directory",
         )
         sub.add_argument("--project", type=Path, required=True)
         sub.add_argument("--feed", choices=["guided", "continuous"], default="guided")
@@ -143,6 +151,11 @@ def main() -> int:
                 sub.add_argument(option, type=Path)
             sub.add_argument("--tls-listen")
             sub.add_argument("--tls-host")
+    check = commands.add_parser(
+        "review", help="Review paper campaigns or reconcile a read-only statement."
+    )
+    check.add_argument("--control", type=Path, required=True)
+    check.add_argument("--file", type=Path, required=True)
     setup = commands.add_parser("provision")
     setup.add_argument("--project", type=Path, required=True)
     setup.add_argument("--data", type=Path, required=True)

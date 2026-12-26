@@ -108,7 +108,7 @@ uv run --locked python -m scripts.service_record installed.log guest.log > servi
 
 ## M5 · 기록 실행과 전송 복구
 
-[마일스톤 10](https://github.com/hyophyop/qmtl/milestone/10)에서 미완료 범위를 확인한다. 작업 브랜치 `codex/m5-strategies`와 `codex/next-core`의 차이를 확인한 뒤 병합 PR의 검증 빌드를 기준으로 삼는다. 모든 전송 시험은 기록 전용이다.
+[마일스톤 10](https://github.com/hyophyop/qmtl/milestone/10)은 [PR #2136](https://github.com/hyophyop/qmtl/pull/2136)으로 `276cfb1a`에 통합했다. 모든 전송 시험은 기록 전용이다.
 
 - `41b7f7ec`에서 Python과 Rust가 각자 선언한 A·B·B1·M과 등록 계산을 설치한 패키지로 확인했다. `scripts/paper_checks.py`가 두 모드의 로컬·격리 프로세스에서 같은 IR을 재사용한다. SDK별 추가 언어 재작성은 0회다. 접수, 확정, 전파, 첫 기록, 대사의 중단과 철회를 따로 시험한다. 원래 명령이 없는 변경 전략에는 조건부 체결을 주입하지 않는다.
 - `2df38c2a`의 [프로세스 시험](https://github.com/hyophyop/qmtl/blob/next/verification/m5-process.json)에서 원본 준비 도중 한 전제씩 바꿨다. 정상만 소비 1회, 11개 차단 사례는 모두 0회였다. 대기 시작부터 변경 적용, 준비 완료, 소비 또는 거부 확정까지의 누적 시간을 ns로 남긴다. 로컬 소켓에 339바이트 중 0·169·339바이트를 쓴 뒤 각각 SIGKILL을 보냈다. 중단 요청부터 종료·복원·재시도 확인까지가 각 행의 세 시각이다. 재고 0, 미확정 예약 10, 재발행 0회였다. 대기 후 재검사는 합성 시각이고 영속화와 소켓은 실제 경로다.
@@ -158,3 +158,15 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [정책 진단](services.md) `4304e9a8`에서 모드마다 D3 25건과 D4 4건, D5 6건을 비교했다. 작성자 승인, 계정 범위 이탈, 만료, 반영된 철회와 상한 미확인의 사유를 분리했다. 일반 자격, 내부 서비스 자격과 진단이 꺼진 운영자 호출은 실패했다. 모든 성공 판정도 거래 권한을 생성하지 않는다.
 
 `4136b623`에서 M의 시작 주문 P7을 Y에 복원했다. X와 Y는 서로 다른 미체결 수량과 체결 이력을 가지며 계정 한도를 함께 쓴다. Y의 시작 주문은 재발행하지 않는다. X·Y에 같은 체결 번호가 와도 주문별로 한 번씩 적용한다. 주문과 시장이 일치하지 않는 중복 통지와 시작 이후의 원주문 삽입은 거부한다. 두 언어의 설치 시험은 로컬·분리 실행, 실행기 중단 뒤 M과 등록 연산의 복원을 포함한다.
+
+## M6 · 전략 검토와 월드 원장
+
+[마일스톤 11](https://github.com/hyophyop/qmtl/milestone/11)의 [승인·철회 실습](campaign.md)에 작성자·운영자 명령과 여섯 가설의 결론이 있다. 입력과 독립 기대값은 [원장·배분·기여](https://github.com/hyophyop/qmtl/tree/c323e102/contracts/fixtures)와 [세 실행의 비교](https://github.com/hyophyop/qmtl/blob/c323e102/contracts/fixtures/campaign.json)로 구분한다.
+
+- [설치 기록](https://github.com/hyophyop/qmtl/tree/next/verification/m6-campaign)은 `9b6a62c2`에서 만든 같은 설치의 Python·Rust × 로컬·외부 × 정상·지연 8회다. `uv run --locked python -m scripts.campaign_trial verify verification/m6-campaign`으로 각 실행의 전략·입력·판단·원장과 첫 차이를 검산한다. 원본 추적은 `raw.json.gz`에 있다. 타이밍은 새 빌드로 이월하지 않는다.
+- `tests/runtime/test_campaign.py`는 승인과 활성화 사이, 적용·대사와 첫 기록 사이, O8 이후의 중단을 구분한다. 사후 F8, 미응답, 같은 저장소의 재시작과 다른 소유자로의 이전, 손상된 기록, 12개 한도의 중복 사용을 검사한다. 승인과 중단은 운영자 요청이다. 실행기의 적용은 `resume`으로 진행한다.
+- `tests/runtime/test_world_book.py`와 `tests/runtime/test_portfolio_service.py`에서 합성 명세 재수신과 정정 이후에도 미상 의무를 보존한다. 입력 이력, 정책, 평가, 한도, 실행기와 계정 상태를 고정한 시험이다. 실전 승격, 고가용성이나 실제 거래소 대사는 지원하지 않는다.
+- [검토 후 재실행](https://github.com/hyophyop/qmtl/tree/next/verification/m6-review)은 [독립 경계 사례](https://github.com/hyophyop/qmtl/commit/5872da94)와 `4e7a4bbb`의 설치본을 사용했다. 다른 계정의 승인 이력이 손상돼도 대상 계정 두 실행의 중단이 확정된다. 수수료를 반영해 가용 현금이 −10센트인 명세는 잔액 일치 후에도 미확정이다. 마지막 2개 체결을 전량 취소한 사례에서 먼저 체결한 1개와 1,005센트의 지급액, 미결 2개를 보존했다. 수정 전 실패한 회귀 시험 5건과 8개 설치 조합을 재검산했다.
+- `f4281f3e`의 시험은 위와 같은 실행 파일로 M4·M5에서 시작해 네 저널 중 둘만 바뀐 시점에 멈춘다. 재개 후의 수신 내역·확인 위치와 구버전의 쓰기 차단을 비교한다. M5의 미결 명령에는 원래 예약을 유지하고 철회 후에도 추가 명령은 허용하지 않는다. 전체 Git 이력과 [검증 환경](services.md)을 준비한 뒤 `uv run --locked python -m scripts.upgrade_trial --from-stage M5`를 실행한다. M4의 경우 마지막 인자를 `M4`로 바꾼다. `uv run --locked python -m pytest -q tests/scripts/test_campaign_evidence.py`는 저장한 두 시험과 설치본의 지문·결과를 검산한다.
+
+[M7](../roadmap.md)은 [#2139](https://github.com/hyophyop/qmtl/issues/2139)의 관측 순서·세션 정리·저장소 복구와 [#2137](https://github.com/hyophyop/qmtl/issues/2137)에서 라벨·추론·판단의 미연결 경로를 확인한 뒤 [#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 같은 판본의 설치·복구·대사를 검토한다.

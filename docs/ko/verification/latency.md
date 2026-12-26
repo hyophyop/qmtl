@@ -4,6 +4,8 @@
 
 [원시 시각과 지문](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency)은 커널 e65418b5 한 빌드의 53개 회차다. macOS 26.5.2 arm64, Apple M1 Max, GHC 9.14.1, `-O1 -threaded +RTS -T -N2`, CPU 고정 없이 다른 개발 작업이 있던 호스트에서 측정했다. 파일의 단위는 ns이며 관측된 시각 해상도는 1μs다. 각 언어의 예제 프로그램이 동일한 선언을 직렬화했다. 프로세스 시작, 제출용 선언, 입력 해석과 60봉 준비는 별도다. 비교에는 커널 진입 이후의 경로를 사용했다. 호가마다 SDK 호출은 0회였다.
 
+**컴파일러 표기 정정** — M5 지연·계정 행동·한도 시험의 원시 `ghc` 값 9.14.2는 셸 기본값이었다. 당시 [프로젝트 설정](https://github.com/hyophyop/qmtl/blob/276cfb1a/cabal.project)과 빌드는 9.14.1을 사용했다. 원본 파일은 그대로 보존한다. [수집기 수정](https://github.com/hyophyop/qmtl/blob/9b6a62c2/scripts/build_identity.py) 이후에는 Cabal이 지정한 컴파일러와 측정 대상 파일의 빌드 일치를 함께 확인한다.
+
 ## 판단과 전송
 
 한 시장에서 B1에 호가 200개를 50ms 간격으로 주었다. 아래 시간은 μs이며 매 회차 첫 사건도 포함한다. 직접 호출은 고정 선언, Python과 Rust는 그 언어에서 생성한 선언이다. STM과 링은 Python 선언에 용량 64의 전달 단계를 추가했다. 독립 생산자는 이전 판단 완료를 기다리지 않는다. 예정 시각, 실제 수신, 전달 시작, 인출과 처리를 별도로 기록했다.

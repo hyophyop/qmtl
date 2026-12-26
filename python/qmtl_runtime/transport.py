@@ -15,6 +15,21 @@ from urllib.parse import urlsplit
 LIMIT = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 REMEDIES = {
+    "missing_history": "Supply observed final bars for the missing close times and submit a new campaign.",
+    "missing_approval": "Review the original evidence and authorize the account bound to that run.",
+    "evaluation_failed": "Review the first failed or unavailable decision and the minimum observation count.",
+    "self_approval": "Use a separate authorized reviewer.",
+    "insufficient_capacity": "Reconcile outstanding holds or request a smaller allocation.",
+    "outside_approval": "Request a review for the specific account and required exposure.",
+    "version_conflict": "Read the current version and inspect intervening decisions before applying a new change.",
+    "authority_changed": "Preserve existing obligations. Use a new campaign under the current owner.",
+    "recheck_required": "Resume to verify the execution prefix, then have the operator recheck the authority.",
+    "replay_only": "This historical cut is excluded from the current world.",
+    "slot_in_use": "Select an unused slot. Existing obligations remain charged to the original run.",
+    "expired": "Obtain a fresh review. A restart cannot extend an expired permission.",
+    "different_lineage": "Compare the run, observation cut, policy and build before continuing.",
+    "incompatible_schema": "Check currency, quantity, scale, rounding, scope and allocation rule.",
+    "unreconciled": "Preserve open obligations and reconcile against the original statement.",
     "unauthorized": "Check credentials and the target project.",
     "forbidden": "Select an operation authorized for this world.",
     "unqualified": "Verify the requested load and fault scope before activation. Only exploratory replay is available here.",

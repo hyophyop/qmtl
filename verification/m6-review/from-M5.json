@@ -1,0 +1,61 @@
+{
+  "ack": 20,
+  "applied": 20,
+  "baseline": "276cfb1a03346feee1f628afe948bfa2067c6011",
+  "baseline_kernel": "94afc0817c9bbf6d239a2a990e8a74227aed2c325546652a7c8ecd555fedad3e",
+  "before": {
+    "dag": 3,
+    "events": 3,
+    "gateway": 3,
+    "world": 3
+  },
+  "final": {
+    "dag": 4,
+    "events": 4,
+    "gateway": 4,
+    "world": 4
+  },
+  "generations": [
+    1,
+    3
+  ],
+  "history_matching": true,
+  "interrupted_after_us": 12525209,
+  "kernel": "6942d7deb905102de28d55474bce789c08a3e22c5a64162828b8cc63fcd5f2d7",
+  "mixed_build": {
+    "code": "configuration_mismatch",
+    "stage": "artifact"
+  },
+  "new_artifact": "a18611a14dd633afae08c05912eb773288b39bfc6ff907e8b988f21de58b094f",
+  "obligations": {
+    "simulation": {
+      "before_withdrawal": "artifact_mismatch",
+      "extra_commands": 0,
+      "orders": 1,
+      "post_stop": "artifact_mismatch",
+      "receipt_matching": true,
+      "reserved": 1
+    }
+  },
+  "old_artifact": "0b980a35b6bab286438ca516b82fe11b354c33b6731fe1bcbb8e0bf15a741e2b",
+  "origin": "M5",
+  "partial": {
+    "dag": 3,
+    "events": 4,
+    "gateway": 3,
+    "world": 4
+  },
+  "partial_rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "world"
+  },
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "receipt_matching": true,
+  "restored_us": 13494033,
+  "revision": "f4281f3e5c05aae805061c3bdca595b69d97aa49",
+  "rollback": {
+    "reason": "configuration_mismatch",
+    "stage": "schema"
+  },
+  "trade": false
+}

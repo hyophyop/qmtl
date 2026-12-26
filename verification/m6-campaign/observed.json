@@ -1,0 +1,490 @@
+{
+  "controls": {
+    "II": {
+      "first_difference": [
+        null,
+        null
+      ],
+      "observations": "40b068b88f2a3bcb021ead4ce01de2e9530a27d416f82d88ff11e6d63bb59657",
+      "rows": [
+        23,
+        23
+      ],
+      "work": {
+        "A": {
+          "range": 0,
+          "spread": 1
+        },
+        "B": {
+          "range": 0,
+          "spread": 1
+        },
+        "inventory": [
+          2,
+          2
+        ],
+        "producer": {
+          "range": 1,
+          "spread": 20
+        },
+        "total": {
+          "range": 1,
+          "spread": 22
+        }
+      }
+    },
+    "LL": {
+      "first_difference": [
+        null,
+        null
+      ],
+      "observations": "40b068b88f2a3bcb021ead4ce01de2e9530a27d416f82d88ff11e6d63bb59657",
+      "rows": [
+        23,
+        23
+      ],
+      "work": {
+        "A": {
+          "range": 1,
+          "spread": 21
+        },
+        "B": {
+          "range": 1,
+          "spread": 21
+        },
+        "inventory": [
+          2,
+          2
+        ],
+        "producer": {
+          "range": 0,
+          "spread": 0
+        },
+        "total": {
+          "range": 2,
+          "spread": 42
+        }
+      }
+    }
+  },
+  "deadline": "unspecified",
+  "external_orders": 0,
+  "host_loss_verified": false,
+  "paired": {
+    "incident": {
+      "allocation": {
+        "available": 9,
+        "by_slot": {
+          "A": 2,
+          "B": 1
+        },
+        "charged": 3
+      },
+      "first_difference": 22,
+      "frames": [
+        "40b068b88f2a3bcb021ead4ce01de2e9530a27d416f82d88ff11e6d63bb59657",
+        "2e8376d6a61ee17adfdf15ac0a7fa47484c9cb24127bc3aed734c80e1b9191c9",
+        "2d938a173f311e03ab6b1e3e114701847f2b85618524604b160410f543c438f1"
+      ],
+      "ledger": {
+        "audit_count": 23,
+        "book": [
+          99590,
+          3,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0
+        ],
+        "by_owner": {
+          "A": [
+            2,
+            -410,
+            0,
+            0,
+            10,
+            -10
+          ],
+          "B": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "can_reserve": true,
+        "cash_available": 99590,
+        "differences": [],
+        "nav": 100790,
+        "outstanding": {},
+        "reconciled": true,
+        "valuation": 400,
+        "world": [
+          3,
+          -410,
+          0,
+          0,
+          10,
+          -10
+        ]
+      },
+      "statement": {
+        "audit_count": 15,
+        "book": [
+          106300,
+          5,
+          1,
+          0,
+          0,
+          1104,
+          104,
+          10000
+        ],
+        "by_owner": {
+          "A": [
+            2,
+            -1660,
+            400,
+            300,
+            60,
+            640
+          ],
+          "B": [
+            2,
+            -2020,
+            0,
+            300,
+            20,
+            280
+          ],
+          "common": [
+            0,
+            -20,
+            0,
+            0,
+            20,
+            -20
+          ],
+          "unassigned": [
+            1,
+            -1104,
+            0,
+            50,
+            4,
+            46
+          ]
+        },
+        "can_reserve": false,
+        "cash_available": 104096,
+        "differences": [
+          {
+            "delta": [
+              0,
+              0,
+              1,
+              0,
+              1
+            ],
+            "id": "E1",
+            "source": "exchange"
+          },
+          {
+            "delta": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "id": "E2",
+            "source": "exchange"
+          }
+        ],
+        "nav": 110946,
+        "outstanding": {
+          "U0": 1
+        },
+        "reconciled": false,
+        "valuation": 1150,
+        "world": [
+          5,
+          -4804,
+          400,
+          650,
+          104,
+          946
+        ]
+      }
+    },
+    "normal": {
+      "allocation": {
+        "available": 8,
+        "by_slot": {
+          "A": 2,
+          "B": 2
+        },
+        "charged": 4
+      },
+      "first_difference": null,
+      "frames": [
+        "40b068b88f2a3bcb021ead4ce01de2e9530a27d416f82d88ff11e6d63bb59657",
+        "40b068b88f2a3bcb021ead4ce01de2e9530a27d416f82d88ff11e6d63bb59657",
+        "2d938a173f311e03ab6b1e3e114701847f2b85618524604b160410f543c438f1"
+      ],
+      "ledger": {
+        "audit_count": 46,
+        "book": [
+          99180,
+          4,
+          0,
+          0,
+          0,
+          0,
+          20,
+          0
+        ],
+        "by_owner": {
+          "A": [
+            2,
+            -410,
+            0,
+            0,
+            10,
+            -10
+          ],
+          "B": [
+            2,
+            -410,
+            0,
+            0,
+            10,
+            -10
+          ]
+        },
+        "can_reserve": true,
+        "cash_available": 99180,
+        "differences": [],
+        "nav": 100780,
+        "outstanding": {},
+        "reconciled": true,
+        "valuation": 400,
+        "world": [
+          4,
+          -820,
+          0,
+          0,
+          20,
+          -20
+        ]
+      },
+      "statement": {
+        "audit_count": 15,
+        "book": [
+          106300,
+          5,
+          1,
+          0,
+          0,
+          1104,
+          104,
+          10000
+        ],
+        "by_owner": {
+          "A": [
+            2,
+            -1660,
+            400,
+            300,
+            60,
+            640
+          ],
+          "B": [
+            2,
+            -2020,
+            0,
+            300,
+            20,
+            280
+          ],
+          "common": [
+            0,
+            -20,
+            0,
+            0,
+            20,
+            -20
+          ],
+          "unassigned": [
+            1,
+            -1104,
+            0,
+            50,
+            4,
+            46
+          ]
+        },
+        "can_reserve": false,
+        "cash_available": 104096,
+        "differences": [
+          {
+            "delta": [
+              0,
+              0,
+              1,
+              0,
+              1
+            ],
+            "id": "E1",
+            "source": "exchange"
+          },
+          {
+            "delta": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "id": "E2",
+            "source": "exchange"
+          }
+        ],
+        "nav": 110946,
+        "outstanding": {
+          "U0": 1
+        },
+        "reconciled": false,
+        "valuation": 1150,
+        "world": [
+          5,
+          -4804,
+          400,
+          650,
+          104,
+          946
+        ]
+      }
+    }
+  },
+  "raw_sha256": "9de8b6c27ac6b9e7360a9d9a4d748310c82508aa27a211609304f794037a68bb",
+  "timing": {
+    "qmtl-rs/distributed/incident": {
+      "declare_us": 12670,
+      "first_us": 92476,
+      "ready_us": 61232,
+      "submit_to_judgment_us": {
+        "A": 30803,
+        "B": 83039,
+        "C": 17570,
+        "warm": 31176
+      }
+    },
+    "qmtl-rs/distributed/normal": {
+      "declare_us": 12405,
+      "first_us": 203752,
+      "ready_us": 171367,
+      "submit_to_judgment_us": {
+        "A": 32013,
+        "B": 44290,
+        "C": 54417,
+        "warm": 91870
+      }
+    },
+    "qmtl-rs/pseudo-distributed/incident": {
+      "declare_us": 8637,
+      "first_us": 13786147,
+      "ready_us": 13671990,
+      "submit_to_judgment_us": {
+        "A": 113737,
+        "B": 55637,
+        "C": 20210,
+        "warm": 54786
+      }
+    },
+    "qmtl-rs/pseudo-distributed/normal": {
+      "declare_us": 9547,
+      "first_us": 14856618,
+      "ready_us": 14831047,
+      "submit_to_judgment_us": {
+        "A": 24578,
+        "B": 46743,
+        "C": 21514,
+        "warm": 9949
+      }
+    },
+    "qmtl/distributed/incident": {
+      "declare_us": 2968,
+      "first_us": 85687,
+      "ready_us": 47373,
+      "submit_to_judgment_us": {
+        "A": 36195,
+        "B": 42448,
+        "C": 17704,
+        "warm": 27140
+      }
+    },
+    "qmtl/distributed/normal": {
+      "declare_us": 3125,
+      "first_us": 97853,
+      "ready_us": 23587,
+      "submit_to_judgment_us": {
+        "A": 72936,
+        "B": 21254,
+        "C": 15120,
+        "warm": 38012
+      }
+    },
+    "qmtl/pseudo-distributed/incident": {
+      "declare_us": 2518,
+      "first_us": 16224570,
+      "ready_us": 16163359,
+      "submit_to_judgment_us": {
+        "A": 60750,
+        "B": 32629,
+        "C": 56077,
+        "warm": 32659
+      }
+    },
+    "qmtl/pseudo-distributed/normal": {
+      "declare_us": 3765,
+      "first_us": 12544455,
+      "ready_us": 12523701,
+      "submit_to_judgment_us": {
+        "A": 20339,
+        "B": 32039,
+        "C": 78806,
+        "warm": 5604
+      }
+    }
+  },
+  "version": {
+    "arch": "arm64",
+    "artifact": "186a18fe9c4931be406e02ae9eef7238ce2b5b679e511a050af9d0b8d5367f50",
+    "cabal": "3.18.2.0",
+    "commit": "9b6a62c24aef04cf323d5028bc531e96315fcd5e",
+    "compiler_abi": "ghc-9.14.1-bcbf",
+    "ghc": "9.14.1",
+    "modified": "",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)",
+    "sha256": {
+      "campaign.json": "8f578e79f39536e13ce0305ec33d149e1c4c3fe3582174e92fc0480a0620cf06",
+      "campaign.py": "11789d8f598b21aa86f191d3d2989199a7113ad6ba2809b402ac8824f6836771",
+      "contribution.json": "fdc861b8ba27eb268d18b22cdc76905c77f8c60d9a34996afb307ec357835c3b",
+      "qmtl-campaign": "0272a4bd2d276bdd29ee1f3e2fdaf94cbc8e9e5ad925cad2e6028bd9059014e5",
+      "qmtl-kernel": "34af55a102c368f2ec62e7a4103bfb1e372f2d906c3788a9d43d8bbeac2077b3",
+      "qmtl-sdk-0.1.0.crate": "2072740414253cb65982694f67f7954f90b4b0a6be88a6a10c486d2e5ce5e611",
+      "qmtl_research-0.1.0-py3-none-macosx_26_0_arm64.whl": "cbda5e043b354dff5272716d162fbd2e6e963ca51886e72a99ff9c8a2600bc31",
+      "questdb.jar": "401538522e84038280537b8436001ff1e4886a4e81df3b2f9a9ac635c34bf2e6",
+      "rebalancing.json": "1a647e962c811342160524932041c3438807892ce8088a362d065a83af6abf9e",
+      "strategies.py": "d13864ad5f72a422a9fbc02d68e1f2e09213583c1d0b6c7912c723cbfbfa7e2b",
+      "world_book.json": "54373a38809be0fe2b100baf8997afd42a74470e95b654928956756168f982c1"
+    },
+    "system": "Darwin"
+  }
+}

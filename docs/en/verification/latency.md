@@ -4,6 +4,8 @@
 
 [Raw timestamps and fingerprints](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency) cover 53 runs on one e65418b5 kernel build. The host ran macOS 26.5.2 arm64, Apple M1 Max, GHC 9.14.1, `-O1 -threaded +RTS -T -N2`, OS scheduling and concurrent development work. Files use ns with observed clock granularity of 1μs. Each SDK example serialized the same declaration. Startup, declaration, input parsing and preparation with 60 bars have separate costs. The comparison starts within the kernel. There were zero SDK crossings per quote.
 
+**Compiler correction** — The raw M5 latency, account action and limit samples recorded shell default 9.14.2 under `ghc`. The [project](https://github.com/hyophyop/qmtl/blob/276cfb1a/cabal.project) and builds used 9.14.1. Preserve the raw files. The [updated collector](https://github.com/hyophyop/qmtl/blob/9b6a62c2/scripts/build_identity.py) checks the Cabal compiler and matches the measured bytes against that build.
+
 ## Decisions and dispatch
 
 One market delivered 200 B1 quotes at 50ms spacing. Times in μs include the first event. Direct uses the fixed declaration. Python and Rust use declarations created by their respective SDKs. STM and ring add a handoff of capacity 64 to the Python path. An independent producer runs without waiting for previous decisions. The trace separates schedule, receipt, handoff start, dequeue and processing.

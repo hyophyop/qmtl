@@ -1,4 +1,4 @@
-"""M4 service upgrade rehearsal. Requires the complete repository history."""
+"""M4 and M5 service upgrade rehearsal. Requires the complete repository history."""
 
 from __future__ import annotations
 
@@ -15,7 +15,10 @@ import sys
 import tempfile
 from time import monotonic, monotonic_ns, sleep
 
-BASELINE = "31d0532a3ed8647a9562b51bcfce3cab38d46f32"
+BASELINES = {
+    "M4": ("31d0532a3ed8647a9562b51bcfce3cab38d46f32", 2),
+    "M5": ("276cfb1a03346feee1f628afe948bfa2067c6011", 3),
+}
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -43,18 +46,75 @@ def schemas(root):
     return result
 
 
-def old_process(root, exe, op):
+def seed_obligations(owner, schema):
+    if schema == 2:
+        return {}
+    # Imports here come from the archived client and its own fixed fixtures.
+    from scripts.strategy_cases import DEFINITIONS, main_case
+
+    call = owner.client().call
+    owner.operate("dag", dict(op="hold_stage", stage="first_record"))
+    body = dict(
+        kind="simulate",
+        strategy=DEFINITIONS["B1"],
+        recording=main_case(),
+        placement="local",
+        latency="exploratory",
+        artifact="current",
+    )
+    recording = call(dict(op="submit", request_id="in_flight", world="paper", dag=body))
+    status = recording["progress"]
+    assert len(status["orders"]) == status["rows"][-1]["reserved"] == 1 and not status["complete"]
+    assert status["snapshot"] is None
+    return {"simulation": recording}
+
+
+def verify_obligations(owner, originals):
+    if not originals:
+        return {}
+    call = owner.client().call
+    old = originals["simulation"]
+    target = old["receipt"]["run"]
+    for op in ("trace", "resume", "resume"):
+        got = call(dict(op=op, run=target))
+        assert got["receipt"] == old["receipt"]
+        p = got["progress"]
+        assert p["state"] == "artifact_mismatch" and not p["allowed"], p["state"]
+        assert p["orders"] == old["progress"]["orders"] and p["rows"][-1]["reserved"] == 1
+    withdraw = dict(
+        op="submit", request_id="halt", world="paper", dag=dict(kind="withdraw", target=target)
+    )
+    halt = call(withdraw)
+    assert call(withdraw) == halt
+    held = call(dict(op="resume", run=target))["progress"]
+    assert held["orders"] == old["progress"]["orders"] and held["rows"][-1]["reserved"] == 1
+    assert halt["progress"]["complete"] and halt["progress"]["snapshot"]["reserved"] == 1
+    assert not held["allowed"] and not halt["progress"]["allowed"] and not halt["progress"]["orders"]
+    results = {
+        "simulation": dict(
+            receipt_matching=True,
+            orders=len(p["orders"]),
+            reserved=p["rows"][-1]["reserved"],
+            before_withdrawal=p["state"],
+            post_stop=held["state"],
+            extra_commands=0,
+        )
+    }
+    return results
+
+
+def old_process(root, exe, op, expected):
     from qmtl_runtime.deployment import Deployment
     from qmtl_runtime.transport import Failure
     from qmtl_runtime.journal import SCHEMA
 
-    assert SCHEMA == 2
+    assert SCHEMA == expected
     if op == "seed":
-        dags = json.loads((ROOT / "contracts/fixtures/data_dag.json").read_bytes())["input"]
-        with Deployment(root, exe, mode="pseudo-distributed") as owner:
+        dags = json.loads((Path.cwd() / "contracts/fixtures/data_dag.json").read_bytes())["input"]
+        with Deployment(root, exe, mode="pseudo-distributed", diagnostics=SCHEMA >= 3) as owner:
             for key in ("publish", "analyze"):
                 owner.client().call(dict(op="submit", request_id=key, world="research", dag=dags[key]))
-            return trace(owner)
+            return {"data": trace(owner), "obligations": seed_obligations(owner, SCHEMA)}
     try:
         with Deployment(root, exe, mode="pseudo-distributed"):
             raise AssertionError("rollback reopened a migrated journal")
@@ -63,13 +123,15 @@ def old_process(root, exe, op):
         return {"reason": failure.code, "stage": failure.stage}
 
 
-def legacy(source):
+def legacy(source, base):
     source.mkdir()
     export = subprocess.check_output(
         [
             "git",
             "archive",
-            BASELINE,
+            base,
+            "scripts",
+            "contracts/fixtures",
             "python",
             "core",
             "app",
@@ -87,13 +149,16 @@ def legacy(source):
     return Path(read("cabal", "list-bin", "exe:qmtl-kernel", cwd=source))
 
 
-def check(directory, path):
+def check(directory, path, stage="M4"):
     from qmtl_runtime.deployment import Deployment
     from qmtl_runtime.journal import SCHEMA
     from qmtl_runtime.transport import Failure
 
-    source = directory / "M4"
-    old = legacy(source)
+    base, expected = BASELINES[stage]
+    if SCHEMA <= expected:
+        raise ValueError("The target must use a newer journal schema")
+    source = directory / stage
+    old = legacy(source, base)
     project = directory / "runs"
 
     def old_client(action):
@@ -102,6 +167,8 @@ def check(directory, path):
                 sys.executable,
                 "-P",
                 Path(__file__).resolve(),
+                "--from-stage",
+                stage,
                 "--legacy",
                 action,
                 "--project",
@@ -110,16 +177,21 @@ def check(directory, path):
                 old,
             ],
             cwd=source,
-            env={**os.environ, "PYTHONPATH": str(source / "python"), "QMTL_KERNEL": str(old)},
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join((str(source / "python"), str(source))),
+                "QMTL_KERNEL": str(old),
+            },
         )
         return json.loads(output)
 
     def elapsed(ns):
         return (monotonic_ns() - ns) // 1000
 
-    initial = old_client("seed")
+    baseline = old_client("seed")
+    initial = baseline["data"]
     before = schemas(project)
-    assert set(before.values()) == {2}
+    assert set(before.values()) == {expected}
 
     class StopAfterEvents(Deployment):
         def start(self, role):
@@ -135,11 +207,11 @@ def check(directory, path):
         assert failure.code == "cancelled" and failure.stage == "cut"
     delay = elapsed(start)
     middle = schemas(project)
-    assert middle == {"world": SCHEMA, "events": SCHEMA, "dag": 2, "gateway": 2}
+    assert middle == {"world": SCHEMA, "events": SCHEMA, "dag": expected, "gateway": expected}
     partial_rollback = old_client("refuse")
     assert schemas(project) == middle
     start = monotonic_ns()
-    with Deployment(project, path, mode="distributed") as active:
+    with Deployment(project, path, mode="distributed", diagnostics=True) as active:
         after = trace(active)
         restored = elapsed(start)
         left, right = [a["progress"]["trace"] for a in (initial, after)]
@@ -148,6 +220,7 @@ def check(directory, path):
         assert left["current_artifact"] != right["current_artifact"]
         assert right["applied"] == right["ack"] == 20
         assert not active.client().call(dict(op="ready"))["trading"]
+        holds = verify_obligations(active, baseline["obligations"])
         current = active.kernel
         active.stop("world")
         active.kernel = old
@@ -165,8 +238,10 @@ def check(directory, path):
     rollback = old_client("refuse")
     assert schemas(project) == final
     return dict(
-        baseline=BASELINE,
-        revision=read("git", "rev-parse", "HEAD"),
+        baseline=base,
+        origin=stage,
+        obligations=holds,
+        revision=read("git", "rev-parse", "HEAD", cwd=ROOT),
         platform=platform.platform(),
         baseline_kernel=sha256(old.read_bytes()).hexdigest(),
         kernel=sha256(path.read_bytes()).hexdigest(),
@@ -193,16 +268,27 @@ def main():
     if not __debug__:
         raise RuntimeError("rehearsal requires assertions")
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--from-stage", choices=tuple(BASELINES), default="M4")
     p.add_argument("--legacy", choices=["seed", "refuse"])
     p.add_argument("--project", type=Path)
     p.add_argument("--kernel", type=Path)
     options = p.parse_args()
     if options.legacy:
-        print(json.dumps(old_process(options.project, options.kernel, options.legacy)))
+        print(
+            json.dumps(
+                old_process(
+                    options.project, options.kernel, options.legacy, BASELINES[options.from_stage][1]
+                )
+            )
+        )
     else:
         path = options.kernel or Path(os.environ["QMTL_KERNEL"])
         with tempfile.TemporaryDirectory() as folder:
-            print(json.dumps(check(Path(folder).resolve(), path), sort_keys=True, indent=2))
+            print(
+                json.dumps(
+                    check(Path(folder).resolve(), path, options.from_stage), sort_keys=True, indent=2
+                )
+            )
 
 
 if __name__ == "__main__":

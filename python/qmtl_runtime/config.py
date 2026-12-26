@@ -11,12 +11,22 @@ from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
 PROTOCOL = 2
-FEATURES = ("d1@1", "trace@1", "generation@1", "strategy@2", "recording@1")
+FEATURES = ("d1@1", "trace@1", "generation@1", "strategy@2", "recording@1", "campaign@1", "portfolio@1")
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
 MODES = ("pseudo-distributed", "distributed")
 NEEDS = {"gateway": ("dag", "world"), "dag": ("events", "world"), "events": ("questdb",), "world": ()}
-ACTIONS = {"publish", "analyze", "lookup", "promote", "order", "evaluate", "simulate", "withdraw"}
+ACTIONS = {
+    "publish",
+    "analyze",
+    "lookup",
+    "promote",
+    "order",
+    "evaluate",
+    "simulate",
+    "withdraw",
+    "campaign",
+}
 
 
 def mode_name(mode: str) -> str:

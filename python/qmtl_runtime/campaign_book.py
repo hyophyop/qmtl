@@ -1,0 +1,236 @@
+"""Reconcile the actions actually recorded by a campaign against the world book."""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+
+from .assessment import CASH, FEE, MAX_LOTS, PRICE_SCALE
+from .campaign_store import File, require, retained
+from .kernel import Kernel
+from .recording import fingerprint
+from .transport import Failure, decode, encode
+
+
+def scope(account: str) -> dict:
+    return dict(
+        account=account,
+        world="paper",
+        market="X",
+        currency="USD",
+        scale=100,
+        lot=1,
+        schema=1,
+        rule=1,
+        round="per_lot",
+    )
+
+
+def prepared(file: File):
+    sim = file.evidence["report"].get("simulation")
+    retained(sim is not None and file.evidence["binding"]["execution"] == "paper")
+    return sim["postings"]
+
+
+def first_bid(file: File) -> int:
+    price = next((entry[2] for entry in prepared(file) if entry[1] == "mark"), 0)
+    retained(price > 0)
+    return price * PRICE_SCALE
+
+
+def enroll(db: sqlite3.Connection, file: File):
+    assignment = db.execute(
+        "select run from assignments where account=? and slot=?", (file.account, file.slot)
+    ).fetchone()
+    if assignment:
+        if assignment["run"] != file.run:
+            raise Failure("slot_in_use", stage="allocation")
+        return
+    db.execute(
+        "insert into assignments values(?,?,?,?,0,?)",
+        (file.run, file.account, file.slot, time.time_ns(), file.proof),
+    )
+
+
+def journal(db: sqlite3.Connection, file: File) -> list[dict]:
+    membership = db.execute("select * from assignments where run=?", (file.run,)).fetchone()
+    if not membership:
+        retained(not any(event["action"][0] == "activate" for event in file.history))
+        return []
+    retained(membership["account"] == file.account and membership["slot"] == file.slot)
+    retained(any(event["action"][0] == "activate" for event in file.history))
+    possible = prepared(file)
+    entries = []
+    head = file.proof
+    for row in db.execute("select * from recording_log where run=? order by seq", (file.run,)):
+        n = row["n"]
+        data = decode(row["record"])
+        retained(0 <= n < len(possible) and possible[n] == data)
+        retained(row["kind"] in ("record", "notice") and row["revision"] <= file.version)
+        if row["kind"] == "record":
+            retained(n == len(entries))
+        else:
+            retained(data[1] in ("fill", "released"))
+        head = fingerprint([head, row["seq"], n, row["revision"], row["kind"], data, row["at_ns"]])
+        retained(head == row["seal"])
+        entries.append({**dict(row), "record": data})
+    retained(head == membership["head"] and len(entries) == membership["posted"])
+    return entries
+
+
+def record(db: sqlite3.Connection, file: File, numbers: list[int], *, late=False):
+    if not numbers:
+        return
+    history = journal(db, file)
+    existing = {entry["n"] for entry in history}
+    possible = prepared(file)
+    head = history[-1]["seal"] if history else file.proof
+    kind = "notice" if late else "record"
+    seq = db.execute("select coalesce(max(seq),0) from recording_log").fetchone()[0]
+    for n in numbers:
+        seq += 1
+        retained(n not in existing and 0 <= n < len(possible))
+        row = possible[n]
+        if late:
+            retained(row[1] in ("fill", "released"))
+        else:
+            retained(n == len(existing))
+        now = time.time_ns()
+        head = fingerprint([head, seq, n, file.version, kind, row, now])
+        db.execute(
+            "insert into recording_log(seq,run,n,revision,kind,record,at_ns,seal) values(?,?,?,?,?,?,?,?)",
+            (seq, file.run, n, file.version, kind, encode(row), now, head),
+        )
+        existing.add(n)
+    changed = db.execute(
+        "update assignments set posted=?,head=? where run=?", (len(existing), head, file.run)
+    )
+    retained(changed.rowcount == 1)
+
+
+def late_notice(db: sqlite3.Connection, file: File, notice: str) -> bool:
+    entries = journal(db, file)
+    matches = [
+        (i, entry)
+        for i, entry in enumerate(prepared(file))
+        if entry[1] in ("fill", "released") and entry[2] == notice
+    ]
+    if len(matches) != 1:
+        raise Failure("unknown_fill", stage="notice")
+    n, entry = matches[0]
+    if any(row["n"] == n for row in entries):
+        return False
+    # Locate the actual recording command. Neither a simulated order nor
+    # another run's identical local order id can provide the evidence.
+    target = entry[3] if entry[1] == "fill" else entry[2]
+    required = "new" if entry[1] == "fill" else "cancel"
+    if not any(r["n"] < n and r["record"][1:3] == [required, target] for r in entries):
+        raise Failure("invalid_order", stage="notice")
+    record(db, file, [n], late=True)
+    return True
+
+
+def project(entries: list[dict], slots: dict[str, str]) -> tuple[list[list], list[dict]]:
+    """Translate stable, run-local command and receipt names to book references."""
+    orders = {}
+    cancellations = {}
+    rows = []
+    links = []
+    for entry in entries:
+        frame, op, *payload = entry["record"]
+        run = entry["run"]
+        slot = slots[run]
+        key = f"R{entry['seq']}"
+        events = []
+        if op == "mark":
+            events.append(["mark", key, payload[0] * PRICE_SCALE])
+        elif op == "new":
+            order, price, n = payload
+            retained((run, order) not in orders)
+            orders[(run, order)] = (key, price * PRICE_SCALE)
+            events.append(["reserve", key, "buy", [[slot, n]], price * PRICE_SCALE, FEE])
+        elif op == "fill":
+            _, order, n = payload
+            retained((run, order) in orders)
+            reference, price = orders[(run, order)]
+            events.extend(
+                [["fill", key, reference, n, price, n * FEE], ["settle", f"S{entry['seq']}", key]]
+            )
+        elif op == "cancel":
+            ident, order = payload
+            retained((run, order) in orders)
+            cancellations[(run, ident)] = orders[(run, order)][0]
+        elif op == "released":
+            ident, cumulative = payload
+            retained((run, ident) in cancellations)
+            events.append(["cancel", key, cancellations[(run, ident)], cumulative])
+        else:
+            raise Failure("recovery_required", stage="campaign_book")
+        rows.extend(events)
+        if op != "mark":
+            links.append(
+                dict(
+                    run=run,
+                    slot=slot,
+                    frame=frame,
+                    action=op,
+                    reference=payload[0],
+                    entries=events,
+                    version=entry["revision"],
+                    recorded_ns=entry["at_ns"],
+                    late=entry["kind"] == "notice",
+                )
+            )
+    return rows, links
+
+
+def assignment(file: File) -> tuple[str, int, bool]:
+    actions = [e["action"] for e in file.history]
+    ceilings = [action[3] for action in actions if action[0] == "approve"]
+    retained(len(ceilings) == 1)
+    # A stop always creates a distinct target. Apply and reconcile cannot
+    # have occurred before that target, even after a prior recheck.
+    closed = [act[0] for act in actions[-3:]] == ["stop", "apply", "reconcile"]
+    return file.slot, ceilings[0], closed
+
+
+def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
+    members = [
+        require(db, r[0])
+        for r in db.execute("select run from assignments where account=? order by slot", (account,))
+    ]
+    active = db.execute(
+        "select distinct c.run from campaigns c join reviews r on c.run=r.run where c.account=?",
+        (account,),
+    )
+    for row in active:
+        file = require(db, row[0])
+        if any(event["action"][0] == "activate" for event in file.history):
+            retained(file in members)
+    opening = [[f.slot, f.evidence["opening"], first_bid(f)] for f in members]
+    records = sorted((r for f in members for r in journal(db, f)), key=lambda r: r["seq"])
+    rows, links = project(records, {file.run: file.slot for file in members})
+    if opening and not any(row[0] == "mark" for row in rows):
+        rows.insert(0, ["mark", "opening", opening[0][2]])
+    projected = kernel(
+        "campaignBook",
+        assignments=[assignment(m) for m in members],
+        scope=scope(account),
+        domain="recording",
+        cash=CASH,
+        capacity=MAX_LOTS,
+        opening=opening,
+        events=rows,
+    )
+    result = projected["ledger"]
+    cash, lots, reserved, _, _, _, fees, _ = result["book"]
+    count = sum(link["action"] in ("new", "cancel") for link in links)
+    fills = sum(link["action"] == "fill" for link in links)
+    return dict(
+        ledger=result,
+        allocation=projected["allocation"],
+        links=links,
+        opening=opening,
+        members=[{"slot": f.slot, "run": f.run, "proof": f.proof} for f in members],
+        summary=[count, fills, reserved, cash, lots, fees, result["world"][-1], result["nav"]],
+    )

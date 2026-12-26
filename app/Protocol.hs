@@ -20,6 +20,9 @@ import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
 import ReplayWire (replayRequest)
 import PolicyWire (policy)
+import qualified BookWire
+import qualified RebalanceWire
+import qualified CampaignWire
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -34,7 +37,7 @@ respond bs = case eitherDecodeStrict' bs >>= parseEither request of
       _ -> "invalid_input"
 
 publicErrors :: [Text]
-publicErrors = SW.errors ++
+publicErrors = SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
@@ -109,6 +112,7 @@ parseAction action = case action of
   "evaluate" -> pure Evaluate
   "simulate" -> pure Simulate
   "withdraw" -> pure Withdraw
+  "campaign" -> pure Campaign
   "promote" -> pure Promote
   "order" -> pure Order
   _ -> fail "invalid_action"
@@ -236,6 +240,14 @@ request o = do
     "accountReplay" -> dispatchRequest o
     "strategyReplay" -> replayRequest o
     "policyCheck" -> policy o
+    "book" -> BookWire.replay o
+    "campaignBook" -> BookWire.chargedBook o
+    "rebalance" -> RebalanceWire.preview o
+    "campaignPrepare" -> CampaignWire.evaluateCut True o
+    "campaignAssess" -> CampaignWire.evaluateCut False o
+    "campaignGate" -> CampaignWire.gate o
+    "campaignShare" -> CampaignWire.share o
+    "contribution" -> BookWire.experiment o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]

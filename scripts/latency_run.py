@@ -11,6 +11,7 @@ from pathlib import Path
 import platform
 import subprocess
 
+from .build_identity import compiler_metadata
 from .latency_check import compare
 from .latency_inputs import LOAD, actions, b1, burst, control, market, normal, operation, quotes_at
 from .latency_io import declarations, digest, invoke, kernel_path, wire
@@ -106,7 +107,7 @@ def main():
     metadata = {
         "utc": datetime.now(timezone.utc).isoformat(),
         "revision": read("git", "rev-parse", "HEAD"),
-        "ghc": read("ghc", "--numeric-version"),
+        **compiler_metadata(kernel),
         "machine": platform.machine(),
         "os": platform.system(),
         "release": platform.release(),

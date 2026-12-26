@@ -10,8 +10,8 @@ import sqlite3
 from .config import Settings
 from .transport import Failure
 
-SCHEMA = 3
-READABLE_SCHEMAS = frozenset({1, 2, SCHEMA})
+SCHEMA = 4
+READABLE_SCHEMAS = frozenset({1, 2, 3, SCHEMA})
 
 
 @contextmanager

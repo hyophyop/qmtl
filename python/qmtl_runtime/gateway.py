@@ -120,6 +120,19 @@ class Gateway:
                 "mean@1",
                 "questdb@1",
             ],
+            "campaign": {
+                "policy": "institutional@1",
+                "world": "paper",
+                "market": "X",
+                "order_effect": "recording",
+                "requires_review": True,
+                "latency": "exploratory",
+                "automatic_promotion": False,
+                "max_events": 64,
+                "warmup": 60,
+                "available": services,
+                "trade": False,
+            },
             "recording": {
                 "world": "paper",
                 "trading": False,
@@ -172,7 +185,7 @@ class Gateway:
         if paper:
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
-            else:
+            elif isinstance(body, recording.Withdrawal):
                 target = self._lookup(subject, {"op": "lookup", "run": body.target})
                 if decode(target["identity"])["action"] != "simulate":
                     raise Failure("wrong_scope", stage="activation")
@@ -191,7 +204,7 @@ class Gateway:
             self.db.execute(
                 "insert into acceptance values(?,?,?,null)", (run, self.settings.artifact, accepted)
             )
-            if paper and plan["kind"] == "simulate":
+            if paper and plan["kind"] in ("simulate", "campaign"):
                 self.db.execute(
                     "insert into simulation_owner values(?,?)", (run, self.settings.custody)
                 )
@@ -237,7 +250,7 @@ class Gateway:
         try:
             if paper:
                 owner_matches = (
-                    identity["action"] != "simulate"
+                    identity["action"] not in ("simulate", "campaign")
                     or self.db.execute(
                         "select 1 from simulation_owner where run=? and custody=?",
                         (row["run"], self.settings.custody),
@@ -246,12 +259,20 @@ class Gateway:
                 )
                 # An immutable receipt can cross a custody transfer. Even if
                 # interrupted before commitment it never becomes a new grant.
-                inspect = op in ("lookup", "trace") or not owner_matches
+                campaign = identity["action"] == "campaign"
+                # Under transferred custody only a pre-existing campaign can
+                # acknowledge reductions. New activations remain fenced.
+                inspect = op in ("lookup", "trace") or (not owner_matches and not campaign)
                 if self.pause == "accepted" and not inspect:
                     inspect = True
                 progress = self.dag.call(
                     {
-                        "op": "paper",
+                        "op": "campaign" if campaign else "paper",
+                        **(
+                            {"accepted_ns": proof["accepted_ns"], "original_owner": owner_matches}
+                            if campaign
+                            else {}
+                        ),
                         "operation": "lookup" if inspect else "run",
                         **query,
                         "plan": identity["plan"],
@@ -259,7 +280,7 @@ class Gateway:
                         **({} if inspect else {"dag": decode(row["dag"])}),
                     }
                 )
-                if not owner_matches:
+                if not owner_matches and not campaign:
                     progress = recording.prior_owner(progress)
             elif op in ("lookup", "trace"):
                 progress = self.dag.call({"op": "trace" if op == "trace" else "result", **query})

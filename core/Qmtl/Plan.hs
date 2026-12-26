@@ -54,7 +54,7 @@ difference (Ports l r) q = value l - value r
 -- Each constructor fixes the source, unit, time and operation versions checked
 -- at the wire boundary. No address, authentication value or active membership.
 data DataPlan = PublishDemo !Tags | ObserveThree !Tags !Ports deriving (Eq, Ord, Show)
-data Action = Append | Analyze | Lookup | Promote | Order | Evaluate | Simulate | Withdraw deriving (Eq, Ord, Show)
+data Action = Append | Analyze | Lookup | Promote | Order | Evaluate | Simulate | Withdraw | Campaign deriving (Eq, Ord, Show)
 
 required :: DataPlan -> Action
 required (PublishDemo _) = Append
@@ -89,6 +89,7 @@ readiness _ Lookup = Ready
 readiness _ Evaluate = Ready
 readiness _ Simulate = Ready
 readiness _ Withdraw = Ready
+readiness _ Campaign = Ready
 readiness EventsUnavailable _ = Blocked "events_unavailable"
 readiness StorageUnavailable _ = Blocked "storage_unavailable"
 readiness (Progress pub h) action
@@ -108,6 +109,7 @@ authorize world hasRead action
       Evaluate -> needs "paper"
       Simulate -> needs "paper"
       Withdraw -> needs "paper"
+      Campaign -> needs "paper"
       Append -> needs "research"
       Analyze -> needs "research"
   where

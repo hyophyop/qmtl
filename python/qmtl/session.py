@@ -18,6 +18,7 @@ from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fie
 
 from .graph import DataDag, ObserveThree, PublishDemo
 from .strategy import Trial
+from .campaign import Campaign, response_matches
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -109,7 +110,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         receipt, grant, progress = value["receipt"], value["grant"], value["progress"]
         key = "request_id" if "request_id" in request else "run"
         action = receipt["action"]
-        paper = action in ("evaluate", "simulate", "withdraw")
+        paper = action in ("evaluate", "simulate", "withdraw", "campaign")
         world, domain = ("paper", "recording") if paper else ("research", "research_data")
         if paper:
             identifier(receipt["artifact"])
@@ -136,7 +137,11 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and type(grant["version"]) is int
             and grant["version"] >= 1
             and type(done) is bool
-            and (state in ("complete", "history_ready") if done else state != "complete")
+            and (
+                response_matches(progress, receipt)
+                if action == "campaign"
+                else (state in ("complete", "history_ready") if done else state != "complete")
+            )
         )
     except (TypeError, KeyError, Failure):
         valid = False
@@ -154,6 +159,7 @@ class Session:
         supported = peer.get("features")
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
+        self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
 
     @classmethod
@@ -217,12 +223,19 @@ class Session:
             raise Failure("invalid_input", stage="strategy")
         return self.submit_wire(trial.wire(), request_id=request_id, world="paper")
 
+    def submit_campaign(self, campaign: Campaign, *, request_id: str) -> dict:
+        if not isinstance(campaign, Campaign):
+            raise Failure("invalid_input", stage="campaign")
+        return self.submit_wire(campaign.wire(), request_id=request_id, world="paper")
+
     def withdraw(self, run: str, *, request_id: str) -> dict:
         return self.submit_wire(
             {"kind": "withdraw", "target": identifier(run)}, request_id=request_id, world="paper"
         )
 
     def submit_wire(self, dag: dict, *, request_id: str, world: str = "research") -> dict:
+        if isinstance(dag, dict) and dag.get("kind") == "campaign" and not self._has_campaign:
+            raise Failure("unsupported_capability", stage="campaign")
         if world == "paper" and not self._has_paper:
             raise Failure("unsupported_capability", stage="strategy")
         return self._call(
@@ -292,8 +305,12 @@ class AsyncSession:
         self.session = session
 
     @classmethod
-    async def local(cls, project: str | Path, *, feed: str = "guided") -> AsyncSession:
-        pending = asyncio.create_task(asyncio.to_thread(Session.local, project, feed=feed))
+    async def local(
+        cls, project: str | Path, *, feed: str = "guided", control: Path | None = None
+    ) -> AsyncSession:
+        pending = asyncio.create_task(
+            asyncio.to_thread(Session.local, project, feed=feed, control=control)
+        )
         try:
             return cls(await asyncio.shield(pending))
         except asyncio.CancelledError:
@@ -314,6 +331,9 @@ class AsyncSession:
 
     async def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.run_strategy, trial, request_id=request_id)
+
+    async def submit_campaign(self, campaign: Campaign, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.submit_campaign, campaign, request_id=request_id)
 
     async def withdraw(self, run: str, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.withdraw, run, request_id=request_id)
