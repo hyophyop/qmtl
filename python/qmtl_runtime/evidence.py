@@ -85,17 +85,44 @@ class Applications:
         self.db = db
         db.executescript(DDL)
 
+    def _rows(self, run: str):
+        for i, (n, raw) in enumerate(
+            self.db.execute("select n,result from applied where run=? order by n", (run,)), 1
+        ):
+            if n != i or not isinstance(raw, bytes):
+                raise Failure("invalid_checkpoint", stage="application")
+            yield raw
+
     def effects(self, run: str) -> list:
-        return [
-            decode(r[0])
-            for r in self.db.execute("select result from applied where run=? order by n", (run,))
-        ]
+        try:
+            effects = [decode(raw) for raw in self._rows(run)]
+        except Failure:
+            raise Failure("invalid_checkpoint", stage="application") from None
+        if any(
+            not isinstance(row, list)
+            or len(row) != 3
+            or row[0] != n
+            or type(row[0]) is not int
+            or type(row[1]) is not int
+            or (row[2] is not None and type(row[2]) is not int)
+            for n, row in enumerate(effects, 1)
+        ):
+            raise Failure("invalid_checkpoint", stage="application")
+        return effects
+
+    def verify(self, run: str, expected: list) -> None:
+        # Compare the actual keys and canonical results, including the prior prefix.
+        if b"[" + b",".join(self._rows(run)) + b"]" != encode(expected):
+            raise Failure("invalid_checkpoint", stage="application")
 
     def deliveries(self, run: str) -> list:
         records = self.db.execute("select * from observations where run=? order by n", (run,))
         return [{**dict(row), "input": decode(row["input"])} for row in records]
 
-    def record(self, run: str, delivery: dict, received: int, previous: int, fresh: list) -> None:
+    def record(
+        self, run: str, delivery: dict, received: int, previous: int, expected: list
+    ) -> None:
+        fresh = expected[previous:]
         incoming = delivery["history"] + delivery["live"]
         old = {r["n"]: r["input"] for r in self.deliveries(run)}
         if any(r[0] in old and old[r[0]] != r for r in incoming):
@@ -111,6 +138,8 @@ class Applications:
             self.db.executemany(
                 "insert into applied values(?,?,?)", ((run, r[0], encode(r)) for r in fresh)
             )
+            if new or fresh:
+                self.verify(run, expected)
         if fresh:
             observed = time.time_ns()
             with self.db:
@@ -118,3 +147,6 @@ class Applications:
                     "update observations set applied_ns=? where run=? and n between ? and ?",
                     (observed, run, fresh[0][0], fresh[-1][0]),
                 )
+                # This is the last local write before ACK. A missing time is
+                # unmeasured, but no side effect may invalidate an applied row.
+                self.verify(run, expected)

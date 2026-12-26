@@ -320,6 +320,9 @@ class Events:
         if op == "delivery":
             fields(request, {"op", "feed", "run"})
             return self._delivery(feed, identifier(request["run"]))
+        if op == "checkpoint":
+            fields(request, {"op", "feed", "run"})
+            return self.log.checkpoint(feed, identifier(request["run"]))
         if op == "ack":
             fields(request, {"op", "feed", "run", "position"})
             n = natural(request["position"])

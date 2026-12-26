@@ -548,3 +548,144 @@ def test_overlapping_stops_retain_cross_scope_acknowledgements(tmp_path, kernel_
         assert observe("C")["progress"]["state"] == "withdrawn"
         with pytest.raises(Failure, match="recovery_required"):
             owner.operate("world", groups[1][0])
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_operator_commit_recovery_and_secondary_membership(tmp_path, kernel_path, mode):
+    from scripts.dispatch_cases import case
+
+    sample, expected = case("campaign_consistency")
+    damaged = expected["damaged"]
+
+    def change(query, *args):
+        with closing(sqlite3.connect(tmp_path / "world/state.sqlite")) as db, db:
+            return db.execute(query, args).fetchall()
+
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        call = owner.client().call
+        pause(owner, "first_record")
+        a = call(submission("a", "A"))
+        run = a["receipt"]["run"]
+        decision = approval(a, "approve_a")
+        for table in ["campaign_receipts", "reviews"]:
+            change(f"create trigger lose before insert on {table} begin select raise(ignore); end")
+            with pytest.raises(Failure, match=damaged):
+                owner.operate("world", decision)
+            change("drop trigger lose")
+            assert change("select revision from campaigns where run=?", run) == [(1,)]
+            assert not change("select * from reviews")
+            assert not change("select * from campaign_receipts")
+            assert validate(call(query(a)))["state"] == "candidate"
+
+        receipt = act(owner, decision)
+        approved = call(query(a))
+        enable = review(approved, "activate", "enable_a")
+        old = change("select * from campaign_receipts where id=?", decision["id"])[0]
+        change("delete from campaign_receipts where id=?", decision["id"])
+        owner.stop("world", crash=True)
+        owner.start("world")
+        outside = submission("outside", "Z")
+        outside["dag"]["account"] = "separate"
+        z = call(outside)
+        for attempt in (decision, enable, approval(z, decision["id"])):
+            with pytest.raises(Failure, match=damaged):
+                owner.operate("world", attempt)
+        p = call(query(a, "resume"))["progress"]
+        assert p["state"] == damaged and not p["allowed"]
+        assert not change("select * from assignments")
+        assert not act(owner, review(z, "stop", "separate_stop", scope="account"))["trade"]
+        change("insert into campaign_receipts values (?,?,?,?)", *old)
+        assert act(owner, decision) == receipt
+        with pytest.raises(Failure, match="request_conflict"):
+            owner.operate("world", {**decision, "maximum": 1})
+        with pytest.raises(Failure, match="recheck_required"):
+            owner.operate("world", enable)
+        assert not validate(call(query(a, "resume")))["allowed"]
+        act(owner, enable)
+        a = call(query(a, "resume"))
+        b = call(query(permit(owner, call(submission("b", "B"))), "resume"))
+        assert all(len(validate(row)["orders"]) == 1 for row in (a, b))
+
+        first, second = sample["stops"]
+        act(owner, review(a, "stop", "only_a", scope=first[0]))
+        a = call(query(a, "resume"))
+        both = review(a, "stop", "both", scope=second[0])
+        response = act(owner, both)
+        assert response["pending"] == [b["receipt"]["run"]]
+
+        def pending():
+            return [item["slot"] for item in call(query(a))["progress"]["stops"] if item["pending"]]
+
+        assert pending() == expected["pending"]
+        for table in ("stop_members", "operator_targets"):
+            saved = change(f"select * from {table} where run=? and cause='both'", run)[0]
+            change(f"delete from {table} where run=? and cause='both'", run)
+            owner.stop("world", crash=True)
+            owner.start("world")
+            for who in (a, b):
+                status = call(query(who))["progress"]
+                assert status["state"] == damaged and not status["allowed"]
+            with pytest.raises(Failure, match=damaged):
+                owner.operate("world", both)
+            assert call(query(z))["progress"]["state"] == "withdrawn"
+            change(f"insert into {table} values ({','.join('?' for _ in saved)})", *saved)
+            assert act(owner, both) == response and pending() == expected["pending"]
+        pause(owner, None)
+        stopped = call(query(b, "resume"))
+        assert not pending()
+        late = review(stopped, "notice", "late_b", notice=sample["notice"][1])
+        assert act(owner, late)["notice_applied"]
+        account = validate(call(query(b)))["account"]
+        assert account["summary"][1:3] == [1, 1]
+        assert account["ledger"]["book"][1] == 3
+        assert (
+            len(validate(call(query(b, "resume")))["orders"]) == 1 + expected["new_orders_on_retry"]
+        )
+
+
+@pytest.mark.parametrize("damage", ["omitted_member", "changed_request", "changed_outcome"])
+def test_migration_keeps_old_version_on_unverified_receipt(tmp_path, kernel_path, damage):
+    from types import SimpleNamespace
+    from qmtl_runtime.journal import journal
+    from qmtl_runtime.transport import decode, encode
+    from scripts.dispatch_cases import case
+
+    source, expected = case("operator_upgrade")
+    with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
+        call = owner.client().call
+        own = call(submission("old"))
+        act(owner, approval(own, "old_approval"))
+        act(owner, review(call(query(own)), "stop", "first", scope="strategy"))
+        both = review(call(query(own)), "stop", "again", scope="account")
+        act(owner, both)
+
+    root = tmp_path / "world"
+    with closing(sqlite3.connect(root / "state.sqlite")) as db, db:
+        db.execute("drop table operator_targets")
+        db.execute("update identity set schema_no=?", (source["schema"],))
+        project = db.execute("select project from identity").fetchone()[0]
+        if damage == "omitted_member":
+            original = db.execute("select * from stop_members where cause='again'").fetchone()
+            db.execute("delete from stop_members where cause='again'")
+            restore = ("insert into stop_members values(?,?,?,?)", original)
+        else:
+            body, outcome = db.execute("select body,outcome from campaign_receipts where id='old_approval'").fetchone()
+            request, answer = decode(body), decode(outcome)
+            if damage == "changed_request":
+                request["maximum"] += 1
+            else:
+                answer["decisions"][0]["expires"] += 1
+            change = "update campaign_receipts set body=?,outcome=? where id='old_approval'"
+            db.execute(change, (encode(request), encode(answer)))
+            restore = (change, (body, outcome))
+    settings = SimpleNamespace(role="world", root=root, project=project)
+    with pytest.raises(Failure, match="recovery_required"), journal(settings):
+        pytest.fail("opened a partially indexed journal")
+    with closing(sqlite3.connect(root / "state.sqlite")) as db, db:
+        assert db.execute("select schema_no from identity").fetchone()[0] == expected["on_error"]
+        assert not db.execute("select 1 from sqlite_master where name='operator_targets'").fetchone()
+        db.execute(*restore)
+    for _ in range(2):
+        with journal(settings) as db:
+            assert db.execute("select schema_no from identity").fetchone()[0] == expected["final"][0]
+            assert db.execute("select count(*) from operator_targets").fetchone()[0] == 3

@@ -7,13 +7,14 @@ import fcntl
 from pathlib import Path
 import sqlite3
 
-from . import permissions, receipts
+from . import campaign_store, permissions, receipts
 from .config import Settings
 from .transport import Failure
 
 ACCEPTANCE_SCHEMA = 6
 PERMISSION_SCHEMA = 7
-SCHEMA = PERMISSION_SCHEMA
+OPERATOR_SCHEMA = 8
+SCHEMA = OPERATOR_SCHEMA
 READABLE_SCHEMAS = frozenset(range(1, SCHEMA + 1))
 
 
@@ -44,7 +45,7 @@ def journal(settings: Settings):
                     "create table if not exists identity (id integer primary key check(id=1), "
                     "role text, project text, schema_no integer)"
                 )
-                db.execute(
+                created = db.execute(
                     "insert or ignore into identity values(1,?,?,?)",
                     (settings.role, settings.project, SCHEMA),
                 )
@@ -61,6 +62,9 @@ def journal(settings: Settings):
                     receipts.initialize(db, settings.project, migrating=saved[2] < ACCEPTANCE_SCHEMA)
                 elif settings.role == "world":
                     permissions.initialize(db, migrating=saved[2] < PERMISSION_SCHEMA)
+                    campaign_store.initialize(
+                        db, create_index=created.rowcount == 1 or saved[2] < OPERATOR_SCHEMA
+                    )
             yield db
         finally:
             db.close()

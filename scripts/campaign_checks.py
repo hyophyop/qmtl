@@ -16,12 +16,19 @@ from .portfolio_cases import inspect_statement, preview, statement_requests
 from .sdk_conformance import Installed, control, emit, external, read_json
 
 
-def prepare(path: Path, incident: bool):
+def prepare(path: Path, incident: bool, *, closing_bid: int | None = None):
     path.mkdir(mode=0o700)
     backfill = body()["backfill"]
     for slot in ("A", "B", "C"):
         campaign = body(slot, past=slot == "C", incident=incident and slot == "B")
         assert backfill == campaign["backfill"]
+        if closing_bid is not None:
+            events = campaign["recording"]["events"]
+            if slot == "C":
+                events.append({**events[0], "at": [0, 100, 100]})
+            else:
+                end = next(event for event in reversed(events) if event["type"] == "quote")
+                end.update(bid=closing_bid, ask=closing_bid + 5)
         (path / f"{slot}.json").write_text(json.dumps(campaign["recording"]))
     (path / "backfill.json").write_text(json.dumps(backfill))
 
@@ -48,7 +55,14 @@ class Lab:
         path = self.install.root / "review.json"
         path.write_text(json.dumps(request))
         proc = subprocess.run(
-            [self.install.tools / "qmtl-runtime", "review", "--file", path, "--control", self.socket],
+            [
+                self.install.tools / "qmtl-runtime",
+                "review",
+                "--file",
+                path,
+                "--control",
+                self.socket,
+            ],
             env=self.install.env,
             cwd=self.install.root,
             timeout=30,
@@ -85,9 +99,9 @@ class Lab:
 
 
 @contextmanager
-def author(install: Installed, sdk, mode, pki, label, *, incident=False):
+def author(install: Installed, sdk, mode, pki, label, *, incident=False, closing_bid=None):
     directory = install.root / (label + "-data")
-    prepare(directory, incident)
+    prepare(directory, incident, closing_bid=closing_bid)
     process_args = (
         [install.tools / "python", "campaign.py"]
         if sdk == "qmtl"
@@ -164,7 +178,9 @@ def portfolios(lab: Lab):
         delta = book["differences"][-1]["delta"]
         assert delta == expected["differences"][version - 1]
         assert not book["can_reserve"] and book["outstanding"] == {"U0": 1}
-        intake.append({key: cut[key] for key in ["head", "receipt", "received", "unique", "ledger"]})
+        intake.append(
+            {key: cut[key] for key in ["head", "receipt", "received", "unique", "ledger"]}
+        )
     return {
         "recording": statement,
         "intake": intake,
@@ -237,11 +253,16 @@ def exercise(lab: Lab, incident: bool):
             trace=p["trace"],
             stops=p["stops"],
         )
-    changes = next((i for i, (x, y) in enumerate(zip(first["rows"], last["rows"]), 1) if x != y), None)
+    changes = next(
+        (i for i, (x, y) in enumerate(zip(first["rows"], last["rows"]), 1) if x != y), None
+    )
     assert changes == (22 if incident else None)
     if incident:
         assert len(last["rows"]) == len(first["rows"]) + 1
-        assert last["rows"][changes - 1]["automatic"] and last["rows"][changes - 1]["event"]["id"] == 59
+        assert (
+            last["rows"][changes - 1]["automatic"]
+            and last["rows"][changes - 1]["event"]["id"] == 59
+        )
     reuse = {
         r["snapshot"]["slot"]: r
         for r in first["reuse"]["comparisons"]
@@ -280,3 +301,40 @@ def validate_campaign(install: Installed, sdk: str, mode: str, pki, *, incident=
         observations={key: r["observations"] for key, r in result["reports"].items()},
     )
     return result
+
+
+def validate_valuation(install: Installed, sdk: str, mode: str, pki):
+    """A posts a higher bid before B stops on the old quote and receives a late fill."""
+    sample, expected = case("campaign_consistency")
+    bid = next(price for name, price, _ in sample["cases"] if name == "rise")
+    with author(install, sdk, mode, pki, f"{sdk}-marks-{mode}", closing_bid=bid) as lab:
+        replay = validate(lab.author("submit", "C"))
+        assert replay["state"] == "replay_only"
+        assert replay["support"]["scope"]["observed"]["positions"] == expected["received"][1]
+        assert replay["applied_positions"] == expected["applied"]
+        assert replay["reuse"]["snapshot"]["position"] == expected["applied"][0][1]
+        for slot in sample["slots"]:
+            lab.commit(lab.author("submit", slot))
+        lab.author("resume", "A")
+        control(lab.socket, "hold_stage", service="dag", stage="first_record")
+        partial = lab.author("resume", "B")
+        lab.operate(review(partial, "stop", "withdraw", scope="strategy"))
+        control(lab.socket, "hold_stage", service="dag", stage=None)
+        stopped = lab.author("resume", "B")
+        assert validate(stopped)["account"]["summary"][:6] == expected["before_late_fill"]
+        late = review(stopped, "notice", "late", notice=sample["notice"][1])
+        receipt = lab.operate(late)
+        assert receipt["notice_applied"] and receipt == lab.operate(late)
+        account = validate(lab.author("trace", "A"))["account"]
+        assert account == validate(lab.author("lookup", "B"))["account"]
+        assert account["summary"] == expected["balance"] + expected["net_nav"]["rise"]
+        assert account["valuation_source"] == expected["position"]
+        assert account["ledger"]["reconciled"]
+        emit(
+            stage="valuation",
+            sdk=sdk,
+            mode=mode,
+            summary=account["summary"],
+            source=account["valuation_source"],
+            applied=replay["applied_positions"],
+        )

@@ -31,6 +31,7 @@ bash scripts/run_ci_local.sh
 | M4 | [#2135](https://github.com/hyophyop/qmtl/pull/2135) | [31d0532a](https://github.com/hyophyop/qmtl/commit/31d0532a3ed8647a9562b51bcfce3cab38d46f32) | [저장과 인계](services.md) |
 | M5 | [#2136](https://github.com/hyophyop/qmtl/pull/2136) | [276cfb1a](https://github.com/hyophyop/qmtl/commit/276cfb1a03346feee1f628afe948bfa2067c6011) | [기한과 배치](latency.md) |
 | M6 | [#2138](https://github.com/hyophyop/qmtl/pull/2138) | [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | [월드 원장과 여섯 가설](campaign.md) |
+| M7 | [#2151](https://github.com/hyophyop/qmtl/pull/2151) | [fc497900](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac) | [설치와 대사](product.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -207,3 +208,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 - [전송량을 줄이는 두 실험](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098437957)에서 응답 버퍼링을 제외했다. [서버 버전 헤더를 뺀 구현](https://github.com/hyophyop/qmtl/commit/3e14758d)은 요청 로그와 본문 유형·길이·날짜를 유지한다. [추가 비교](https://github.com/hyophyop/qmtl/commit/c4da3415)는 첫 관측을 보존하고 두 빌드 모두 새로 측정한 구간만 모은다.
 - [#2150](https://github.com/hyophyop/qmtl/issues/2150)에서 [누락된 근거](https://github.com/hyophyop/qmtl/issues/2150#issuecomment-8099061220)와 [한쪽에서만 일치한 결과](https://github.com/hyophyop/qmtl/issues/2150#issuecomment-8099524643)를 재현했다. [계보 대조](https://github.com/hyophyop/qmtl/commit/0e8caeb6)와 [판정 순서](https://github.com/hyophyop/qmtl/commit/2a6bd65b)를 고쳐 앞선 기록이 맞을 때까지 새 요청과 기존 조회를 보류했다. [같은 ID로 복구하는 방법](forecast.md)을 확인한다.
 - [연구 조회 비용](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099593270)을 분리해 [확인된 성공 응답](https://github.com/hyophyop/qmtl/commit/4dd12adf)의 본문을 줄이고 [연결 한 개](https://github.com/hyophyop/qmtl/commit/4651ce11)를 이어 썼다. [양쪽 방향의 HTTP 전송량](https://github.com/hyophyop/qmtl/commit/e037e119)과 [추가 32쌍의 측정 조건](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099675371)을 [제품 검토](product.md)에 연결했다.
+
+## M8 · 계정 평가와 복구
+
+[이전 및 비교 실험](consistency.md)은 독립 기대값과 두 번의 비용 측정을 보관한다. 위 조회 결과에서 M8의 병합 커밋과 미해결 항목을 확인한 뒤 [M9](../roadmap.md#m9)의 전송 지연 조사로 이어간다.

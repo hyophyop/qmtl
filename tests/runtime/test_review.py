@@ -154,6 +154,14 @@ def test_public_calculation_is_versioned_even_for_identical_declarations(native)
             "campaignShare", producer=a, reader={**a, "slot": "B", **changes}, private=private
         )
 
+    variants = [{}, {"read": False}, {"position": 59}, {"order": 22}, {"artifact": "b"}]
+    readers = [{**a, "slot": "B", **changes} for changes in variants]
+    assert native("campaignCompare", producer=a, readers=readers) == [
+        {"calculation": check(**change), "strategy_state": check(private=True, **change)}
+        for change in variants
+    ]
+    with pytest.raises(Failure, match="buffer_limit"):
+        native("campaignCompare", producer=a, readers=readers[:1]*33)
     assert check()["eligible"]
     assert check(private=True)["reason"] == "private_state"
     assert check(read=False)["reason"] == "read_revoked"

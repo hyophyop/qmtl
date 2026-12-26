@@ -10,7 +10,11 @@ def observation(file: File, access: dict, owner: str, build: str) -> dict | None
         return None
     sim = evidence["report"]["simulation"]
     binding = evidence["binding"]
-    quotes = [r["event"] for r in sim["rows"] if r["event"]["type"] == "quote"]
+    last = sim["rows"][-1]
+    market = binding["load"]["market"]
+    positions = dict(last["positions"])
+    if market not in positions:
+        return None
     permitted = (
         access["read"]
         and access["version"] == binding["revision"]
@@ -23,10 +27,10 @@ def observation(file: File, access: dict, owner: str, build: str) -> dict | None
         "artifact": binding["artifact"],
         "world": binding["world"],
         "domain": binding["execution"],
-        "as_of": sim["rows"][-1]["event"]["at"][2],
+        "as_of": last["event"]["at"][2],
         "feed": binding["load"]["feed"],
-        "market": binding["load"]["market"],
-        "position": quotes[-1]["seq"],
+        "market": market,
+        "position": positions[market],
         "input": binding["input"],
         "read": permitted,
         "revision": binding["revision"],
@@ -34,13 +38,15 @@ def observation(file: File, access: dict, owner: str, build: str) -> dict | None
     }
 
 
-def compare(kernel: Kernel, producer: dict, reader: dict) -> dict:
-    same = dict(producer=producer, reader=reader)
-    public = kernel("campaignShare", **same, private=False)
-    private = kernel("campaignShare", **same, private=True)
-    return {
-        "calculation": public,
-        "strategy_state": private,
-        "selected": False,
-        "reason": public["reason"] or "unverified_savings",
-    }
+def compare(kernel: Kernel, producer: dict, readers: list[tuple[str, dict]]) -> list[dict]:
+    decisions = kernel("campaignCompare", producer=producer, readers=[row for _, row in readers])
+    return [
+        dict(
+            run=run,
+            snapshot=reader,
+            **decision,
+            selected=False,
+            reason=decision["calculation"]["reason"] or "unverified_savings",
+        )
+        for (run, reader), decision in zip(readers, decisions, strict=True)
+    ]

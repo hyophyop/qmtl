@@ -1,4 +1,4 @@
-"""Service upgrade rehearsal from M4–M6 or a preview journal. Requires the complete repository history."""
+"""Service upgrade rehearsal from M4–M7 or a preview journal. Requires the complete repository history."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ BASELINES = {
     "V6": ("31697ff2b5304291f29f6c0d9687ea1fdc7da334", 6),
 }
 ROOT = Path(__file__).resolve().parents[1]
+# The archived M7 report covers only BASELINES.
+UPGRADES = {**BASELINES, "M7": ("fc497900a21e7e6b2b736f8ee44f324ef6ab45ac", 7)}
 
 
 def read(*cmd, cwd=ROOT):
@@ -117,25 +119,25 @@ def seed_obligations(owner, schema):
     from scripts.portfolio_cases import inspect_statement, statement_requests
     from time import time_ns
 
-    candidate = call(submission("desk_a"))
-    owner.operate(
-        "world",
-        review(
-            candidate,
-            "approve",
-            "approve_A",
-            account="desk",
-            maximum=2,
-            expires=time_ns() + 600_000_000_000,
-        ),
-    )
-    owner.operate("world", review(call(query(candidate)), "activate", "activate_A"))
-    campaign = call(query(candidate, "resume"))
+    def begin(slot):
+        candidate = call(submission("desk_" + slot.lower(), slot))
+        approval = review(candidate, "approve", "approve_" + slot, account="desk",
+                          maximum=2, expires=time_ns() + 600_000_000_000)
+        proof = owner.operate("world", approval)
+        owner.operate("world", review(call(query(candidate)), "activate", "activate_" + slot))
+        return call(query(candidate, "resume")), [approval, proof]
+
+    campaign, approved = begin("A")
     assert campaign["progress"]["account"]["summary"][:3] == [1, 0, 1]
     assert campaign["progress"]["allowed"] and not campaign["progress"]["complete"]
     owner.operate("world", next(statement_requests()))
     statement = owner.operate("world", inspect_statement())
     prior = dict(simulation=recording, campaign=campaign, statement=statement)
+    if schema >= 7:
+        second, _ = begin("B")
+        stop = review(second, "stop", "stop_B", scope="strategy")
+        withdrawn = owner.operate("world", stop)
+        prior.update(second=second, operator=[approved, [stop, withdrawn]])
     if schema >= 5:
         prior["study"] = seed_study(call)
     return prior
@@ -180,24 +182,49 @@ def verify_obligations(owner, originals):
     from scripts.portfolio_cases import inspect_statement, statement_requests
 
     previous = originals["campaign"]
+    slots = 2 if "second" in originals else 1
     for op in ("trace", "resume", "resume"):
         candidate = call(query(previous, op))
         state = candidate["progress"]
         assert candidate["receipt"] == previous["receipt"]
         assert state["proof"] == previous["progress"]["proof"] and not state["allowed"]
         assert state["state"] == "artifact_mismatch", state["state"]
-        assert state["account"]["summary"][:3] == [1, 0, 1]
+        assert state["account"]["summary"][:3] == [slots, 0, slots]
+    if "second" in originals:
+        for body, receipt in originals["operator"]:
+            assert owner.operate("world", body) == receipt
+        second = originals["second"]
+        before = call(query(second, "trace"))["progress"]
+        assert not before["allowed"] and before["orders"] == second["progress"]["orders"]
+        assert before["stops"][0]["requests"] == ["stop_B"] and before["stops"][0]["pending"]
+        mark = state["account"]["valuation_source"]
+        results["operator"] = dict(
+            receipts=[body["id"] for body, _ in originals["operator"]],
+            position=[mark["seq"], mark["at_ms"], state["account"]["ledger"]["valuation"] // 100],
+            allowed=state["allowed"] or before["allowed"],
+            reservations=[state["account"]["summary"][2]],
+        )
     request = review(candidate, "stop", "stop_A", scope="account")
     ack = owner.operate("world", request)
     assert ack == owner.operate("world", request)
     stopped = call(query(previous, "resume"))
     assert stopped["progress"]["state"] == "withdrawn" and stopped["progress"]["complete"]
-    assert stopped["progress"]["account"]["summary"][:3] == [1, 0, 1]
-    late = review(stopped, "notice", "late_A", notice="F8")
+    assert stopped["progress"]["account"]["summary"][:3] == [slots, 0, slots]
+    if "second" in originals:
+        stopped = call(query(second, "resume"))
+        assert stopped["progress"]["complete"] and not stopped["progress"]["allowed"]
+        assert stopped["progress"]["orders"] == second["progress"]["orders"]
+        results["operator"]["reservations"].append(stopped["progress"]["account"]["summary"][2])
+    late = review(stopped, "notice", "late_fill", notice="F8")
     recorded = owner.operate("world", late)
     assert owner.operate("world", late) == recorded
     final = call(query(previous, "trace"))["progress"]
-    assert final["account"]["summary"][:3] == [1, 1, 0] and not final["allowed"]
+    assert final["account"]["summary"][:3] == [slots, 1, slots-1] and not final["allowed"]
+    assert final["orders"] == previous["progress"]["orders"]
+    if "second" in originals:
+        assert final["account"] == call(query(second, "trace"))["progress"]["account"]
+        assert not any(entry["pending"] for entry in final["stops"])
+        results["operator"]["reservations"].append(final["account"]["summary"][2])
     original = owner.operate("world", inspect_statement())
     assert original == originals["statement"]
     initial, correction = statement_requests()
@@ -343,7 +370,7 @@ def check(directory, path, stage="M4"):
     from qmtl_runtime.journal import SCHEMA
     from qmtl_runtime.transport import Failure
 
-    base, expected = BASELINES[stage]
+    base, expected = UPGRADES[stage]
     if SCHEMA <= expected:
         raise ValueError("The target must use a newer journal schema")
     source = directory / stage
@@ -450,7 +477,7 @@ def main():
     if not __debug__:
         raise RuntimeError("rehearsal requires assertions")
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--from-stage", choices=tuple(BASELINES), default="M4")
+    p.add_argument("--from-stage", choices=tuple(UPGRADES), default="M4")
     p.add_argument("--legacy", choices=["seed", "refuse"])
     p.add_argument("--project", type=Path)
     p.add_argument("--kernel", type=Path)
@@ -459,7 +486,7 @@ def main():
         print(
             json.dumps(
                 old_process(
-                    options.project, options.kernel, options.legacy, BASELINES[options.from_stage][1]
+                    options.project, options.kernel, options.legacy, UPGRADES[options.from_stage][1]
                 )
             )
         )
