@@ -17,6 +17,7 @@ from . import (
     receipt_checks,
     response_checks,
     startup_checks,
+    study_append,
 )
 from .campaign_cases import WANT
 from .campaign_trial import SDKS, MODES
@@ -111,6 +112,7 @@ def pair(rows, artifact, sdk, mode):
     forecast_repair.verify(info["source_recovery"])
     forecast_windows.verify(info["source_windows"])
     confirmation_checks.verify(info["confirmations"])
+    study_append.verify(info["lineage"])
     receipt_checks.verify(info["receipts"])
     permission_checks.verify(info["permissions"])
     response_checks.verify(info["responses"])
@@ -135,6 +137,7 @@ def pair(rows, artifact, sdk, mode):
         source_recovery=info["source_recovery"],
         source_windows=info["source_windows"],
         confirmations=info["confirmations"],
+        lineage=info["lineage"],
         receipts=info["receipts"],
         permissions=info["permissions"],
         responses=info["responses"],

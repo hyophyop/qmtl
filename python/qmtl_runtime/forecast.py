@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 import sqlite3
 from typing import NamedTuple
@@ -44,6 +46,18 @@ def study_binding(project: str, submission: dict) -> dict:
     return dict(**identity, project=project, plan=submission["plan"])
 
 
+@contextmanager
+def _append(db: sqlite3.Connection, *, rows: int) -> Iterator[None]:
+    """These owner transactions only INSERT new rows on a single connection."""
+    with db:
+        before = db.total_changes
+        yield
+        # The caller reads back the exact new rows. Additional changes, including
+        # a trigger modifying a parent, would invalidate the evidence it used.
+        if db.total_changes - before != rows:
+            raise recovery()
+
+
 def _confirmed_digest(db: sqlite3.Connection, run: str) -> str | None:
     row = db.execute("select digest from research_reports where run=?", (run,)).fetchone()
     return row[0] if row else None
@@ -79,7 +93,7 @@ def recover_or_run(
     if report["state"] != "accepted":
         summary = {name: value for name, value in report.items() if name != "trace"}
         digest = fingerprint([submission, summary])
-        with db:
+        with _append(db, rows=1):
             db.execute("insert into research_reports values(?,?)", (run, digest))
             if _confirmed_digest(db, run) != digest:
                 raise recovery()
@@ -323,12 +337,13 @@ class Studies:
     def _commit(self, pending: Commitment) -> Record:
         record, admission = pending.record, pending.admission
         identity = record.identity
-        with self.db:
+        additions = admission.additions if admission else ()
+        with _append(self.db, rows=1 + len(additions)):
             self.db.execute("insert into research_runs values(?,?,?,?,?,?)", identity)
-            if admission and admission.additions:
+            if additions:
                 self.db.executemany(
                     "insert into research_rows values(?,?,?,?,?,?)",
-                    ((*record.source, point.seq, point.digest) for point in admission.additions),
+                    ((*record.source, point.seq, point.digest) for point in additions),
                 )
             # Verify what will survive this transaction before publishing the history.
             row = self._row(identity[0], identity[1])

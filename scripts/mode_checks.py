@@ -17,6 +17,7 @@ from . import (
     receipt_checks,
     response_checks,
     startup_checks,
+    study_append,
 )
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
@@ -382,6 +383,7 @@ def matrix(install: Installed):
                 windows = forecast_windows.exercise(c, c.operate, install.root / label)
                 forecast_windows.verify(windows)
                 confirmations = confirmation_checks.exercise(c, c.operate, install.root / label)
+                lineage = study_append.exercise(c, c.operate, install.root / label)
                 choices = handoff(c)
                 recovery = interrupted(c)
             receiving = label + "-receipts"
@@ -420,6 +422,7 @@ def matrix(install: Installed):
                 source_recovery=repairs,
                 source_windows=windows,
                 confirmations=confirmations,
+                lineage=lineage,
                 receipts=receipt_evidence,
                 permissions=permissions,
                 responses=responses,

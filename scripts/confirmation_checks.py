@@ -29,9 +29,9 @@ TRIGGERS = {
 
 
 @contextmanager
-def partial_write(database, fault):
+def partial_write(database, statement):
     with connect(database) as db:
-        db.execute("create trigger incomplete_write " + TRIGGERS[fault])
+        db.execute("create trigger incomplete_write " + statement)
         try:
             yield
         finally:
@@ -72,7 +72,7 @@ def recording(kernel, fault):
         path = Path(folder) / "journal"
         with Journal(path, kernel, config(limit=sample["limit"]), create=True) as owner:
             record(owner, prepared(order))
-            with partial_write(path, fault):
+            with partial_write(path, TRIGGERS[fault]):
                 attempt(owner)
             attempt(owner)
             attempt(owner)
@@ -139,7 +139,7 @@ def exercise(client, control, project):
         for fault in TRIAL[owner]:
             series = "partial-" + fault
             sample = {**training(), "series": series}
-            with partial_write(project / owner / "state.sqlite", fault):
+            with partial_write(project / owner / "state.sqlite", TRIGGERS[fault]):
                 reply = client.call("submit", request_id=series, dag=sample)
                 assert not reply["progress"]["complete"], f"{fault}: unconfirmed study result"
             rows = [observed(project, series, reply)]

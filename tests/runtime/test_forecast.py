@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 
-from scripts import confirmation_checks as checks, receipt_checks
+from scripts import confirmation_checks as checks, receipt_checks, study_append
 
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.transport import Failure
@@ -478,3 +478,10 @@ def test_receipts_are_bound_to_plans_and_definitions(tmp_path, kernel_path, mode
     with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
         client = ResearchClient(owner)
         receipt_checks.exercise(client, client.control, tmp_path)
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_earlier_study_evidence_survives_later_writes(tmp_path, kernel_path, mode):
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        study_append.exercise(client, client.control, owner.data)
