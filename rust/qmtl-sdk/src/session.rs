@@ -3,12 +3,16 @@ use crate::{Campaign, Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Child;
+#[cfg(unix)]
+use std::process::{Command, Stdio};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
+
+#[cfg(unix)]
+mod handshake;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
@@ -210,6 +214,16 @@ fn response(data: &[u8]) -> Result<Value> {
 struct Owner(Option<Child>);
 
 impl Owner {
+    #[cfg(not(unix))]
+    fn open(_project: &Path, _feed: Feed, _control: Option<&Path>) -> Result<(Self, Profile)> {
+        Err(Failure::at(
+            "launcher",
+            "unsupported_capability",
+            "Local supervision needs POSIX pipes. Connect with a deployment profile.",
+        ))
+    }
+
+    #[cfg(unix)]
     fn open(project: &Path, feed: Feed, control: Option<&Path>) -> Result<(Self, Profile)> {
         let mut command = Command::new("qmtl-runtime");
         command
@@ -221,11 +235,8 @@ impl Owner {
         if let Some(socket) = control {
             command.arg("--control").arg(socket);
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -234,14 +245,7 @@ impl Owner {
         let pipe = child.stdout.take();
         let owner = Self(Some(child));
         let pipe = pipe.ok_or_else(Failure::startup)?;
-        let mut line = Vec::new();
-        BufReader::new(pipe)
-            .take(LIMIT + 1)
-            .read_until(b'\n', &mut line)
-            .map_err(|_| Failure::startup())?;
-        if line.is_empty() {
-            return Err(Failure::startup());
-        }
+        let line = handshake::read(pipe, Duration::from_secs(120))?;
         let profile = serde_json::from_value(response(&line)?).map_err(|_| Failure::settings())?;
         Ok((owner, profile))
     }

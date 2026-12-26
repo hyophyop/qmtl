@@ -7,6 +7,7 @@ from contextlib import suppress
 from contextvars import copy_context
 from functools import partial
 import math
+import os
 from importlib.util import find_spec
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import TypeVar
 import weakref
 
 from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
@@ -77,39 +79,69 @@ def _release_abandoned(owner: subprocess.Popen) -> None:
         _close_owner(owner)
 
 
+def _owner_profile(line: bytes) -> dict:
+    try:
+        reply = decode(line)
+        if reply.get("ok") is True and isinstance(reply.get("value"), dict):
+            return reply["value"]
+        if reply.get("ok") is False:
+            error = identifier(reply["error"])
+            stage = identifier(reply["stage"])
+        else:
+            raise Failure("invalid_response")
+    except (KeyError, AttributeError, Failure) as exc:
+        raise Failure("invalid_response", stage="launcher") from exc
+    raise Failure(error, stage=stage)
+
+
+def _owner_response(stream) -> dict:
+    startup = Startup.started("launcher", time.monotonic_ns())
+    line = bytearray()
+    with DefaultSelector() as selector:
+        selector.register(stream, EVENT_READ)
+        while len(line) <= LIMIT:
+            timeout = startup.remaining(time.monotonic_ns(), Observation.WAITING)
+            if not selector.select(timeout):
+                continue
+            chunk = os.read(stream.fileno(), min(8192, LIMIT + 1 - len(line)))
+            if not chunk:
+                raise Failure("startup_failed", stage="launcher")
+            line.extend(chunk)
+            if b"\n" in chunk:
+                startup.remaining(time.monotonic_ns(), Observation.READY)
+                if not line.endswith(b"\n") or len(line) > LIMIT:
+                    break
+                return _owner_profile(bytes(line))
+    raise Failure("invalid_response", stage="launcher")
+
+
 def _open_local(root: Path, feed: str, control: Path | None) -> tuple[Target, subprocess.Popen]:
     if find_spec("qmtl_runtime.owner") is None:
         raise Failure("runtime_required", stage="launcher")
     if feed not in ("guided", "continuous"):
         raise Failure("invalid_configuration", stage="feed")
-    owner = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "qmtl_runtime.owner",
-            "local",
-            "--project",
-            str(root.resolve()),
-            "--feed",
-            feed,
-            *(["--control", str(control)] if control else []),
-        ],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        start_new_session=True,
-    )
     try:
-        with DefaultSelector() as selector:
-            selector.register(owner.stdout, EVENT_READ)
-            if not selector.select(120):
-                raise Failure("startup_failed", stage="launcher")
-        line = owner.stdout.readline(LIMIT + 1)
-        if not line:
-            raise Failure("startup_failed", stage="launcher")
-        reply = decode(line)
-        if reply.get("ok") is not True:
-            raise Failure(identifier(reply["error"]), stage=identifier(reply["stage"]))
-        return Target.parse(reply["value"], required=MODES[0]), owner
+        owner = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "qmtl_runtime.owner",
+                "local",
+                "--project",
+                str(root.resolve()),
+                "--feed",
+                feed,
+                *(["--control", str(control)] if control else []),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise Failure("startup_failed", stage="launcher") from exc
+    try:
+        profile = _owner_response(owner.stdout)
+        return Target.parse(profile, required=MODES[0]), owner
     except BaseException:
         _close_owner(owner)
         raise

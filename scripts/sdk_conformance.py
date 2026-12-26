@@ -231,7 +231,10 @@ class Client:
         if not self.process.stdin.closed:
             self.process.stdin.close()
         try:
-            assert self.process.wait(timeout=65) == 0
+            code = self.process.wait(timeout=65)
+            # Preserve the actual startup or request failure during cleanup.
+            if sys.exc_info()[0] is None:
+                assert code == 0, code
         finally:
             self.process.stdout.close()
 

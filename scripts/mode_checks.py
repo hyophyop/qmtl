@@ -8,7 +8,14 @@ import socket
 import subprocess
 import time
 
-from . import confirmation_checks, forecast_checks, forecast_repair, forecast_windows, receipt_checks
+from . import (
+    confirmation_checks,
+    forecast_checks,
+    forecast_repair,
+    forecast_windows,
+    receipt_checks,
+    startup_checks,
+)
 from .private_ca import issuer
 from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
@@ -352,6 +359,7 @@ def matrix(install: Installed):
                     typed_client(install, sdk, "connect", install.root / (label + ".json"))
                     forecast_checks.typed(install, sdk, "connect", install.root / (label + ".json"))
                     assert c.operate("status") == before
+            startup = dict(retained=startup_checks.early_exit(install, sdk, mode, label, retained=True))
             start = now()
             with run_client(install, sdk, label, mode, trust) as c:
                 assert c.call("lookup", request_id="publish")["receipt"] == first
@@ -375,6 +383,8 @@ def matrix(install: Installed):
                 choices = handoff(c)
                 recovery = interrupted(c)
             receiving = label + "-receipts"
+            startup["fresh"] = startup_checks.early_exit(install, sdk, mode, receiving, retained=False)
+            startup_checks.verify(startup)
             with run_client(install, sdk, receiving, mode, trust) as c:
                 receipt_evidence = receipt_checks.exercise(c, c.operate, install.root / receiving)
             reviewed = validate_campaign(install, sdk, mode, trust)
@@ -406,6 +416,7 @@ def matrix(install: Installed):
                 source_windows=windows,
                 confirmations=confirmations,
                 receipts=receipt_evidence,
+                startup=startup,
                 skipped=[],
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))

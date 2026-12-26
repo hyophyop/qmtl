@@ -231,7 +231,7 @@ def test_startup_rollback(tmp_path, kernel_path):
     # A failed DAG Manager cannot own the preceding services indefinitely.
     (tmp_path / "dag").write_text("unrelated file")
     owner = Deployment(tmp_path, kernel_path, mode=MODES[0])
-    with pytest.raises(Failure, match="dag / startup_failed") as failed:
+    with pytest.raises(Failure, match="dag / startup_exited") as failed:
         with owner:
             pytest.fail("blocked path accepted")
     assert owner.owned == ()

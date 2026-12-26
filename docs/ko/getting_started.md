@@ -47,7 +47,10 @@ qmtl-rs trace --project .qmtl/rust --id analyze
 
 | 관측 | 다음 조치 |
 | --- | --- |
-| `stage`와 `startup_failed`, `project_busy` | 실패한 서비스의 경로·포트와 실행 파일을 확인한다. 같은 프로젝트가 이미 열려 있으면 해당 세션을 사용하거나 별도 경로를 쓴다. |
+| `address_in_use`, `project_busy` | 먼저 연 소유자와 포트·프로젝트를 확인한다. 기존 세션을 이용하거나 별도 경로를 쓴다. |
+| `startup_failed`, `startup_exited` | `stage`의 실행 파일과 디렉터리 권한을 확인한다. 시작 후 종료됐다면 해당 서비스 로그를 확인한다. |
+| `startup_timeout` | [준비 기한](architecture/architecture.md)까지 응답을 확인하지 못했다. 호스트 부하와 대상 서비스 상태를 확인한다. 소유자 정리가 끝나면 같은 경로를 열고 기존 ID를 조회한다. |
+| `recovery_required`와 `stage=receipt` | [원래 접수](contracts/core_loop.md)의 증거와 제출 정의를 대사한다. 원본을 복구한 뒤 같은 ID로 재개한다. |
 | `waiting_history`, `gap`, `conflict` | 발행·연속·적용 위치와 빠진 번호를 확인한다. 같은 원본을 복구해 재개한다. 다른 세션의 데이터로 채우지 않는다. |
 | `ambiguous`, `waiting_input` | 태그를 좁혀 새 정의와 ID를 사용하거나 읽을 수 있는 수집 결과를 기다린다. |
 | `outcome_unknown`, `request_conflict` | 원래 ID를 조회하고 원래 정의로 재시도한다. 새 ID로 미확정 효과를 반복하지 않는다. |
