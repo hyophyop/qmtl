@@ -591,6 +591,33 @@ def test_rebalancing_freezes_and_shrinkage() -> None:
     assert want["rows"][-2][2:] == [1,3,0,1]
 
 
+def test_account_boundaries_and_statement_repairs() -> None:
+    request, result = case("campaign")
+    scope = request["scoped_damage"]
+    assert result["scoped_stop"]["committed"] == [
+        slot for slot, account, _ in scope["runs"] if account == scope["target"]
+    ]
+    assert all(account != scope["target"] for _, account, seal in scope["runs"] if seal == "damaged")
+    data, expected = case("world_book")
+    held = data["repairs"]["held_fee"]
+    order, cost, statement = held["events"]
+    cash = held["cash"] - cost[2]
+    assert statement[3:] == [cash, 0, cost[2], 0, 0]
+    assert expected["repairs"]["held_fee"]["cash_available"] == cash - order[3] * order[4] < 0
+    reversal = data["repairs"]["reversal"]
+    request, prior, bust, mark, correction, statement = reversal["events"]
+    assert correction[2] == bust[1] and correction[5::2] == [0, 0]
+    due = prior[3] * prior[4] + prior[5]
+    remainder = request[3][0][1] - prior[3]
+    assert statement[3:] == [reversal["cash"], prior[3], prior[5], 0, due]
+    assert expected["repairs"]["reversal"] == {
+        "book": [reversal["cash"], prior[3], remainder, 0, 0, due, prior[5], 0],
+        "outstanding": {request[1]: remainder},
+        "cash_available": reversal["cash"] - due - remainder * (request[4] + request[5]),
+        "nav": reversal["cash"] - due + prior[3] * mark[2],
+    }
+
+
 def test_book_transfer_and_settlement() -> None:
     data, want = case("world_book")
     assert len(data["events"]) == len(want["rows"])
