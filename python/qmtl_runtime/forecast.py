@@ -39,6 +39,11 @@ def prepare(kernel: Kernel, dag: dict) -> dict:
     return {**kernel("researchPlan", dag=dag), "input": fingerprint(dag)}
 
 
+def study_binding(project: str, submission: dict) -> dict:
+    identity = {k: identifier(submission[k]) for k in ("subject", "world", "run", "artifact")}
+    return dict(**identity, project=project, plan=submission["plan"])
+
+
 def recover_or_run(
     db: sqlite3.Connection,
     dag: Channel,
@@ -53,15 +58,22 @@ def recover_or_run(
     """
     run = submission["run"]
     known = db.execute("select digest from research_reports where run=?", (run,)).fetchone()
-    if known and operation == "run":
-        operation = "lookup"
-    report = dag.call(dict(op="study", operation=operation, **submission))
-    summary = {name: value for name, value in report.items() if name != "trace"}
-    digest = fingerprint([submission, summary])
     if known:
-        if known[0] != digest:
+        # Bind the short request to the exact submission and outcome that
+        # crossed this boundary. It never carries instructions to recompute.
+        identity = {k: submission[k] for k in ("run", "world", "subject")}
+        report = dag.call(dict(op="study", operation="confirm", expected=known[0], **identity))
+        if fingerprint([submission, report]) != known[0]:
             raise recovery()
-    elif report["state"] != "accepted":
+        if operation == "trace":
+            trace = dict(input=submission["dag"], binding=study_binding(dag.project, submission))
+            return {**report, "trace": trace}
+        return report
+
+    report = dag.call(dict(op="study", operation=operation, **submission))
+    if report["state"] != "accepted":
+        summary = {name: value for name, value in report.items() if name != "trace"}
+        digest = fingerprint([submission, summary])
         with db:
             db.execute("insert into research_reports values(?,?)", (run, digest))
     return report
@@ -300,12 +312,31 @@ class Studies:
             self.originals.histories[record.source] = admission.history
         return record
 
+    def _verified(self, stored: Record) -> dict:
+        if stored.outcome["complete"]:
+            self._verified_inputs(stored)
+        return stored.outcome
+
+    def _confirm(self, request: dict) -> dict:
+        fields(request, {"op", "operation", "world", "run", "subject", "expected"})
+        stored = self._load(identifier(request["run"]), identifier(request["subject"]))
+        if not stored:
+            raise recovery()
+        submission = {k: v for k, v in stored.binding.items() if k != "project"}
+        submission["dag"] = stored.dag
+        if request["expected"] != fingerprint([submission, stored.outcome]):
+            raise recovery()
+        return self._verified(stored)
+
     def handle(self, request: dict) -> dict:
-        fields(request, {"op", "operation", "subject", "world", "run", "artifact", "plan", "dag"})
-        if request["world"] != "research" or request["operation"] not in ("run", "lookup", "trace"):
+        if request.get("world") != "research":
             raise Failure("forbidden", stage="research")
-        binding = {k: identifier(request[k]) for k in ("subject", "world", "run", "artifact")}
-        binding.update(project=self.project, plan=request["plan"])
+        if request.get("operation") == "confirm":
+            return self._confirm(request)
+        fields(request, {"op", "operation", "subject", "world", "run", "artifact", "plan", "dag"})
+        if request["operation"] not in ("run", "lookup", "trace"):
+            raise Failure("forbidden", stage="research")
+        binding = study_binding(self.project, request)
         dag = request["dag"]
         if not supports(dag) or not supports(binding["plan"]):
             raise recovery()
@@ -315,8 +346,7 @@ class Studies:
         if stored:
             if encode(binding) != encode(stored.binding) or encode(dag) != encode(stored.dag):
                 raise recovery()
-            if stored.outcome["complete"]:
-                self._verified_inputs(stored)
+            self._verified(stored)
         elif request["operation"] == "run":
             stored = self._commit(self._evaluate(binding, dag))
         else:

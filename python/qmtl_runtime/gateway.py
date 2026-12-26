@@ -99,21 +99,18 @@ class Gateway:
                 contiguous=h or 0,
             )
 
-        positions = status["positions"]
-        actions = (
-            readiness(positions[0]["published"], positions[0]["contiguous"])
-            if len(positions) == 1
-            else readiness(0, 0)
-        )
+        streams = [
+            {**pos, "actions": readiness(pos["published"], pos["contiguous"])}
+            for pos in status["positions"]
+        ]
+        actions = streams[0]["actions"] if len(streams) == 1 else readiness(0, 0)
         return {
             **identity,
             "alive": True,
             "actions": actions,
             "service_error": reason,
             "capabilities": capability_report(identity["owner"], health),
-            "streams": [
-                {**pos, "actions": readiness(pos["published"], pos["contiguous"])} for pos in positions
-            ],
+            "streams": streams,
             "supported": [
                 "market@1",
                 "publish@1",

@@ -1,10 +1,12 @@
 {-# LANGUAGE OverloadedStrings #-}
 -- | Internal offline protocol. No address, credential or live adapter is
 -- accepted. The caller supplies an ordered history and gets inert receipts.
-module DispatchWire (dispatchRequest) where
+module DispatchWire (dispatchRequest, continueJournal) where
 
 import Control.Monad (when)
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
+import Data.List (foldl')
 import Data.Aeson.Types (Parser,Pair)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -176,9 +178,36 @@ frame (Step state effect) = object $ result effect ++
    "mixed" .= mixed state,"projection" .= projected state,"orders" .= map orderRow (orderList a)]
   where a = current state
 
-dispatchRequest :: Object -> Parser Value
-dispatchRequest o = do
+history :: Object -> Parser (State,[Step])
+history o = do
   strict o ["op","config","events"]
   initialState <- o .: "config" >>= settings
   inputs <- o .: "events" >>= mapM event
-  pure (toJSON (map frame (replay initialState inputs)))
+  pure (initialState, replay initialState inputs)
+
+dispatchRequest :: Object -> Parser Value
+dispatchRequest o = toJSON . map frame . snd <$> history o
+
+-- One private pipe belongs to one journal. This is a calculation only:
+-- the owner must commit a step before it may continue from that position.
+data Cursor = Cursor !Natural !State
+
+continueJournal :: Maybe Cursor -> Object -> Parser (Cursor,Value)
+continueJournal prior o = do
+  op <- o .: "op" :: Parser Text
+  when (op /= "accountReplay") (fail "unsupported_operation")
+  if KM.member "after" o then do
+    strict o ["op","after","event"]
+    case prior of
+      Nothing -> fail "invalid_checkpoint"
+      Just (Cursor n state) -> do
+        expected <- o .: "after"
+        when (expected /= n) (fail "invalid_checkpoint")
+        input <- o .: "event" >>= event
+        let step@(Step next _) = transition state input
+        pure (Cursor (n+1) next, toJSON [frame step])
+  else do
+    (initial,steps) <- history o
+    let advance (Cursor n _) (Step next _) = Cursor (n+1) next
+        restored = foldl' advance (Cursor 0 initial) steps
+    restored `seq` pure (restored, toJSON (map frame steps))

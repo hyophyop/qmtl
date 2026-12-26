@@ -17,6 +17,9 @@ class World:
         self.diagnostics = settings.diagnostics
         self.db = db
         self.kernel = kernel
+        # Only positive rows of this live build's pure authorize(world, read,
+        # action) table. Every request reads its subject and policy version.
+        self._rules: set[tuple[str, bool, str]] = set()
         self.portfolio = Portfolio(db, kernel)
         self.paper = Authority(db, settings.custody)
         self.campaigns = CampaignAuthority(settings, db, kernel, self._grant)
@@ -61,12 +64,12 @@ class World:
         if request["op"] != "admit":
             raise Failure("unsupported_operation")
         grant = self._grant(identifier(request["subject"]))
-        self.kernel(
-            "admit",
-            world=identifier(request["world"]),
-            action=identifier(request["action"]),
-            read=grant["read"],
-        )
+        world = identifier(request["world"])
+        action = identifier(request["action"])
+        rule = (world, grant["read"], action)
+        if rule not in self._rules or not self.kernel.alive():
+            self.kernel("admit", world=world, action=action, read=grant["read"])
+            self._rules.add(rule)
         return {
             **grant,
             "world": request["world"],

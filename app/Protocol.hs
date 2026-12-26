@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module Protocol (respond) where
+module Protocol (respond, respondWith) where
 
 import Control.Monad (unless)
 import Data.Aeson hiding (pairs)
@@ -28,9 +28,13 @@ import qualified CampaignWire
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
 respond :: BS.ByteString -> Value
-respond bs = case eitherDecodeStrict' bs >>= parseEither request of
-  Right value -> object ["ok" .= True, "value" .= value]
-  Left err -> object ["ok" .= False, "error" .= code err]
+respond = snd . respondWith (\o -> (,) () <$> request o)
+
+-- A refused request invalidates any provisional journal state.
+respondWith :: (Object -> Parser (a,Value)) -> BS.ByteString -> (Maybe a,Value)
+respondWith parseInput bs = case eitherDecodeStrict' bs >>= parseEither parseInput of
+  Right (next,value) -> (Just next, object ["ok" .= True, "value" .= value])
+  Left err -> (Nothing, object ["ok" .= False, "error" .= code err])
   where
     -- Never echo raw JSON, credentials, parser messages or secret values.
     code err = case T.stripPrefix "Error in $: " (T.pack err) of
