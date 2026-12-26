@@ -104,6 +104,7 @@ data Message
   = Price !Text !Q.Quote
   | Bar !Text !Candle
   | Trade !Text !Text !Text !Natural !Bool
+  | CancelledAt !Text !Natural
   | Alarm !Natural
   | SignalValue !Natural !Integer !Integer
   | Restore
@@ -141,6 +142,7 @@ datum s m = do
       unless (validName market && t==s) (Left "invalid_bar")
     Trade market order ident size _ ->
       unless (all validName [market,order,ident] && size>0) (Left "invalid_fill")
+    CancelledAt ident _ -> unless (validName ident) (Left "invalid_order")
     Alarm ident -> unless (ident>0) (Left "invalid_time")
     SignalValue ver value expires -> do
       unless (ver>0 && expires>occurred s) (Left "invalid_time")

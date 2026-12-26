@@ -18,7 +18,8 @@ errors :: [Text]
 errors = ["unsupported_schema","duplicate_field","unauthorized_effect","invalid_port",
           "no_artifact","unsupported_trigger","type_mismatch","invalid_size","overflow",
           "unsupported_state_version","invalid_time","invalid_bar","invalid_fill",
-          "unsupported_alignment","invalid_clock","invalid_sequence","invalid_order","recovery_required"]
+          "unsupported_alignment","invalid_clock","invalid_sequence","invalid_order","recovery_required","wrong_scope","early_timer","pending_input",
+          "noncausal_input","foreign_state","unsupported_market","invalid_scope","invalid_reservation"]
 
 strict :: Object -> [Key] -> Parser ()
 strict o keys = unless (all (`elem` keys) (KM.keys o)) (fail "unsupported_schema")

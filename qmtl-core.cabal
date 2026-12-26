@@ -15,7 +15,7 @@ library
   hs-source-dirs: core
   exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input,
                    Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State,
-                   Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic
+                   Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay
   other-modules: Qmtl.Bar.Eligibility
 
 test-suite contracts
@@ -30,6 +30,6 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, StrategyWire
+  other-modules: Protocol, StrategyWire, ReplayWire
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   ghc-options: -rtsopts

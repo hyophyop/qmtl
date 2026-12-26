@@ -15,6 +15,7 @@ import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
 import qualified StrategyWire as SW
+import ReplayWire (replayRequest)
 
 -- The gateway rejects duplicate JSON object members before transport. The
 -- domain boundary below also rejects unknown fields and operation versions.
@@ -222,6 +223,7 @@ request o = do
   op <- o .: "op" :: Parser Text
   case op of
     "strategyPlan" -> SW.compileRequest o
+    "strategyReplay" -> replayRequest o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do
       only o ["op","world","read","action"]

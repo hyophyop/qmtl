@@ -158,6 +158,7 @@ advance owned event original = do
     Trade market _ _ _ _ -> do
       inScope market
       if OnFill `elem` triggers p then judge owned s else skip "no_trigger"
+    CancelledAt _ _ -> skip "no_trigger"
     Alarm ident -> case (timer s,decision p) of
       (Just (n,end),Quotes x _ _ _ _ _ _ _) | ident==n && at>=end ->
         pure (s {timer=Nothing,books=M.delete x (books s)}, Judged (Withdraw x) Nothing Nothing)
