@@ -19,7 +19,7 @@ library
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
-                   Qmtl.Portfolio.Allocation
+                   Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget
   other-modules: Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity
 
 test-suite contracts
@@ -27,7 +27,7 @@ test-suite contracts
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
-  other-modules: Time, Support, Plan, Execution, Placement, Allocation, Joint
+  other-modules: Time, Support, Plan, Execution, Placement, Allocation, Joint, Budget
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring, QuickCheck >= 2.15 && < 2.20
 
 executable qmtl-kernel
