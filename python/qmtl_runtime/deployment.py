@@ -40,6 +40,7 @@ class Project:
     project: str
     keys: dict[str, str]
     operator: str
+    custody: str
 
     @classmethod
     def create(cls, root: Path, project: str) -> Project:
@@ -52,6 +53,7 @@ class Project:
                 "project": identifier(project),
                 "keys": {k: secrets.token_urlsafe(32) for k in SERVICES},
                 "operator": secrets.token_urlsafe(32),
+                "custody": secrets.token_hex(24),
             },
         )
         return cls.open(root)
@@ -63,13 +65,15 @@ class Project:
             return cls.create(root, secrets.token_hex(16))
         if path.is_symlink() or path.stat().st_mode & 0o077:
             raise Failure("invalid_configuration", stage="private_file")
-        raw = fields(decode(path.read_bytes()), {"project", "keys", "operator"})
+        raw = fields(decode(path.read_bytes()), {"project", "keys", "operator"}, {"custody"})
         keys = fields(raw["keys"], set(SERVICES))
         return cls(
             root,
             identifier(raw["project"]),
             {k: credential(v) for k, v in keys.items()},
             credential(raw["operator"]),
+            # Legacy projects predate paper execution and use their stable initial ID.
+            identifier(raw.get("custody", raw["project"])),
         )
 
 
@@ -167,6 +171,7 @@ class Deployment:
         cfg = {
             "role": role,
             "project": project.project,
+            "custody": project.custody,
             "mode": self.mode,
             "root": str(self.data / role),
             "kernel": str(self.kernel),

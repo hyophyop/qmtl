@@ -14,7 +14,7 @@ class World:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
         self.db = db
         self.kernel = kernel
-        self.paper = Authority(db)
+        self.paper = Authority(db, settings.custody)
         with db:
             db.execute(
                 "create table if not exists policy (subject text primary key, "

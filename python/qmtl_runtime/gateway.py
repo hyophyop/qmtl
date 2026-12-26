@@ -20,6 +20,9 @@ create table if not exists receipts (
 create table if not exists acceptance (
  run text primary key references receipts(run),artifact text not null, accepted_ns integer not null,durable_ns integer
 );
+create table if not exists simulation_owner(
+ run text primary key references acceptance(run), custody text not null
+);
 """
 
 
@@ -188,6 +191,10 @@ class Gateway:
             self.db.execute(
                 "insert into acceptance values(?,?,?,null)", (run, self.settings.artifact, accepted)
             )
+            if paper and plan["kind"] == "simulate":
+                self.db.execute(
+                    "insert into simulation_owner values(?,?)", (run, self.settings.custody)
+                )
         with self.db:
             self.db.execute("update acceptance set durable_ns=? where run=?", (time.time_ns(), run))
         return self._lookup(subject, {"op": "lookup", "request_id": req})
@@ -229,7 +236,17 @@ class Gateway:
         query = {"run": row["run"], "subject": subject, "world": identity["world"]}
         try:
             if paper:
-                inspect = op in ("lookup", "trace")
+                owner_matches = (
+                    identity["action"] != "simulate"
+                    or self.db.execute(
+                        "select 1 from simulation_owner where run=? and custody=?",
+                        (row["run"], self.settings.custody),
+                    ).fetchone()
+                    is not None
+                )
+                # An immutable receipt can cross a custody transfer. Even if
+                # interrupted before commitment it never becomes a new grant.
+                inspect = op in ("lookup", "trace") or not owner_matches
                 if self.pause == "accepted" and not inspect:
                     inspect = True
                 progress = self.dag.call(
@@ -242,6 +259,8 @@ class Gateway:
                         **({} if inspect else {"dag": decode(row["dag"])}),
                     }
                 )
+                if not owner_matches:
+                    progress = recording.prior_owner(progress)
             elif op in ("lookup", "trace"):
                 progress = self.dag.call({"op": "trace" if op == "trace" else "result", **query})
             else:

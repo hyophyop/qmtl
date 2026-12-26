@@ -44,6 +44,7 @@ class Settings:
     keys: dict[str, str]
     feed: str
     operator: str | None
+    custody: str
     tls: ServerCertificate | None = None
     artifact: str | None = None
 
@@ -54,6 +55,7 @@ class Settings:
             {
                 "role",
                 "project",
+                "custody",
                 "mode",
                 "root",
                 "kernel",
@@ -97,6 +99,7 @@ class Settings:
             keys,
             raw["feed"],
             operator,
+            identifier(raw["custody"]),
             tls,
         )
 

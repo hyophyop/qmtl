@@ -8,6 +8,7 @@ import pytest
 
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.transport import Failure
+from qmtl_runtime.snapshots import backup, relocate
 from scripts.strategy_cases import DEFINITIONS, EXPECTED, FIXTURES, assert_replay, main_case
 
 CONTRACT = json.loads((FIXTURES / "recording_service.json").read_bytes())
@@ -177,3 +178,45 @@ def test_pending_withdrawal_and_lost_evidence(tmp_path, kernel_path):
         for k in ["torn", "missing"]:
             result = call(submission(k))["progress"]
             assert result["state"] == "recovery_required" and result["orders"] == []
+
+
+def test_new_owner_has_history_and_obligations_without_prior_execution_grants(tmp_path, kernel_path):
+    root = tmp_path / "source"
+    old = {}
+    with Deployment(root, kernel_path, mode="pseudo-distributed", diagnostics=True) as original:
+        for key in DATA["stops"]:
+            role = stop_at(original, key)
+            old[key] = original.client().call(submission(key))
+            original.operate(role, dict(op="hold_stage", stage=None))
+        # Stable custody across a service restart is covered by the regular
+        # recovery trial. Move the same durable prefix to a new authority here.
+    checkpoint = tmp_path / "check"
+    destination = tmp_path / "moved"
+    backup(root, checkpoint)
+    relocate(root, checkpoint, destination)
+    expected = WANT["after_relocation"]
+    with Deployment(destination, kernel_path, mode="distributed") as replacement:
+        call = replacement.client().call
+        for i, (key, before) in enumerate(old.items()):
+            run = before["receipt"]["run"]
+            for req in [dict(op="lookup", run=run), dict(op="resume", request_id=key), submission(key)]:
+                after = call(req)
+                assert before["receipt"] == after["receipt"]
+                status = after["progress"]
+                assert status["state"] == expected["state"][i], (key, req["op"], status)
+                assert (
+                    status["allowed"] == expected["allowed"][i]
+                    and status["trading"] == expected["trade"]
+                )
+                assert status.get("rows") == before["progress"].get("rows")
+                assert status["orders"] == before["progress"]["orders"]
+                assert len(status["orders"]) == expected["commands"][i]
+            halted = withdraw(call, run, "halt_" + key)
+            assert halted["progress"]["complete"]
+            assert halted["progress"]["snapshot"]["reserved"] == expected["retained_at_withdrawal"][i]
+        fresh = call(submission("fresh"))
+        assert len(assert_run(fresh)["orders"]) == expected["new_commands"]
+    with Deployment(destination, kernel_path, mode="distributed") as restart:
+        current = restart.client().call(dict(op="lookup", request_id="fresh"))
+        assert current["progress"]["allowed"] and current["receipt"] == fresh["receipt"]
+        assert not restart.client().call(submission("first_record"))["progress"]["allowed"]

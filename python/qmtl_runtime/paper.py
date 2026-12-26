@@ -20,6 +20,7 @@ from .recording import (
     fingerprint,
     parse,
     placement_plan,
+    prior_owner,
     remaining_prefix,
 )
 from .transport import Failure, REMEDIES, decode, encode, fields, identifier
@@ -87,6 +88,8 @@ class Paper:
                 eligibility(body, build)
         grant = self.world.call({"op": "inspect_paper", **key})
         job = self._job(run, digest)
+        if not grant["same_owner"]:
+            return prior_owner(self._status(job, plan, grant, run, build))
         # Once complete, a retry is a read even under a different build.
         if inspect or (job and job["finalized"]):
             return self._status(job, plan, grant, run, build)
@@ -94,6 +97,8 @@ class Paper:
             return hold(self._status(job, plan, grant, run, build), "artifact_mismatch")
         grant = self.world.call({"op": "commit_paper", **key, "kind": kind, "digest": digest})
         decision = grant["decision"]
+        if not grant["same_owner"]:
+            return prior_owner(self._status(job, plan, grant, run, build))
         if self.pause == "committed":
             return self._status(job, plan, grant, run, build)
         if grant["current"] != decision["version"]:

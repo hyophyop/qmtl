@@ -114,6 +114,17 @@ def accepted() -> dict:
     }
 
 
+def prior_owner(progress: dict) -> dict:
+    immutable = {**progress, "allowed": False}
+    if progress.get("complete") or progress.get("state") in ("recovery_required", "withdrawn"):
+        return immutable
+    return {
+        **immutable,
+        "state": "authority_changed",
+        "next": "Inspect outstanding commitments and withdraw the old run. Submit a new simulation under current authority.",
+    }
+
+
 def commitments(activation: dict | None, applied: int | None, verified: bool) -> str:
     if activation is None:
         return "accepted"
