@@ -36,8 +36,8 @@ traceability:
   - {concept_id: CONTRACT-FIRST-RUN, source_doc: first_run.md, status: planned}
   - {concept_id: CAP-RUNTIME-MODES, source_doc: architecture.md, status: planned}
   - {concept_id: GRAPH-TAGQUERY, source_doc: computation.md, status: planned}
-  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: planned}
-  - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: normative-only}
+  - {concept_id: TIME-HISTORY-HANDOFF, source_doc: time.md, status: partial, code: [core/Qmtl/Stream.hs], tests: [test/Time.hs, contracts/fixtures/first_run.json]}
+  - {concept_id: PRIN-LANGUAGE-GUARANTEES, source_doc: design_principles.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Bar/Eligibility.hs], tests: [scripts/check_language.sh, test/compile]}
   - {concept_id: CAP-OBSERVATION, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-FEATURE-EXTRACTION, source_doc: architecture.md, status: planned}
   - {concept_id: CAP-LABELING, source_doc: architecture.md, status: planned}
@@ -69,13 +69,13 @@ traceability:
   - {concept_id: CTRL-REBALANCING-SCHEMA-HANDSHAKE, source_doc: portfolio.md, status: planned}
   - {concept_id: PORTFOLIO-CONTRIBUTION, source_doc: portfolio.md, status: planned}
   - {concept_id: SDK-STRATEGY-IR, source_doc: sdk.md, status: planned}
-  - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: planned}
+  - {concept_id: SEM-CAUSAL-STREAM, source_doc: semantic_types.md, status: partial, code: [core/Qmtl/Observation.hs, core/Qmtl/Stream.hs], tests: [test/Time.hs, test/compile/haskell/CoreMixed.hs, test/compile/haskell/CoreCoerce.hs]}
   - {concept_id: SEM-DELAYED-STREAM, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-IMMUTABLE-ARTIFACT, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-MUTABLE-EXECUTION-STATE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-DECISION-VALUE, source_doc: semantic_types.md, status: planned}
   - {concept_id: SEM-COMMAND-VALUE, source_doc: semantic_types.md, status: planned}
-  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: planned}
+  - {concept_id: TIME-OBSERVATION, source_doc: time.md, status: partial, code: [core/Qmtl/Bar.hs, core/Qmtl/Bar/Eligibility.hs, core/Qmtl/Observation.hs], tests: [test/Time.hs, contracts/fixtures/bar_selection.json, contracts/fixtures/d3_boundaries.json, contracts/fixtures/frozen_quote.json, tests/test_contract_fixtures.py]}
   - {concept_id: CONTRACT-CORE-LOOP-GOLDEN-PATH, source_doc: core_loop.md, status: planned}
   - {concept_id: CONTRACT-WORLD-LIFECYCLE, source_doc: core_loop.md, status: planned}
   - {concept_id: CTRL-CAMPAIGN-TICK, source_doc: core_loop.md, status: planned}

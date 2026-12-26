@@ -10,3 +10,6 @@ uv run --locked python -m pytest -p no:cacheprovider -q -W error tests
 site_dir="$(mktemp -d)"
 trap 'rm -rf "$site_dir"' EXIT
 uv run --locked mkdocs build --strict --site-dir "$site_dir"
+cabal build all
+cabal test all --test-show-details=direct
+bash scripts/check_language.sh
