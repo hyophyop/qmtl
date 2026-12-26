@@ -258,6 +258,7 @@ request o = do
     "campaignAssess" -> CampaignWire.evaluateCut False o
     "campaignGate" -> CampaignWire.gate o
     "campaignShare" -> CampaignWire.share o
+    "campaignCompare" -> CampaignWire.comparisons o
     "contribution" -> BookWire.experiment o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do

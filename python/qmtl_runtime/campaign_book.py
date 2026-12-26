@@ -199,26 +199,47 @@ def assignment(file: File) -> tuple[str, int, bool]:
     return file.slot, ceilings[0], closed
 
 
-def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
+class View:
+    """Reuse verified inputs only during one read on the single World writer."""
+
+    def __init__(self, db: sqlite3.Connection, current: File | None = None):
+        self.db = db
+        self.files = {current.run: current} if current else {}
+        self.entries: dict[str, list[dict]] = {}
+
+    def file(self, run: str) -> File:
+        if run not in self.files:
+            self.files[run] = require(self.db, run)
+        return self.files[run]
+
+    def records(self, file: File) -> list[dict]:
+        if file.run not in self.entries:
+            self.entries[file.run] = journal(self.db, file)
+        return self.entries[file.run]
+
+
+def reconcile(view: View, kernel: Kernel, account: str) -> dict:
     members = [
-        require(db, r[0])
-        for r in db.execute("select run from assignments where account=? order by slot", (account,))
+        view.file(r[0])
+        for r in view.db.execute(
+            "select run from assignments where account=? order by slot", (account,)
+        )
     ]
-    active = db.execute(
+    by_run = {member.run: member for member in members}
+    active = view.db.execute(
         "select distinct c.run from campaigns c join reviews r on c.run=r.run where c.account=?",
         (account,),
     )
-    for row in active:
-        file = require(db, row[0])
-        if any(event["action"][0] == "activate" for event in file.history):
-            retained(file in members)
+    for (run,) in active:
+        if run not in by_run:
+            retained(not any(e["action"][0] == "activate" for e in view.file(run).history))
     first = [opening_quote(f) for f in members]
     opening = [
         [f.slot, f.evidence["opening"], q.bid * PRICE_SCALE]
         for f, q in zip(members, first, strict=True)
     ]
-    records = sorted((r for f in members for r in journal(db, f)), key=lambda r: r["seq"])
-    rows, links, quotes = project(records, {f.run: f for f in members})
+    records = sorted((r for f in members for r in view.records(f)), key=lambda r: r["seq"])
+    rows, links, quotes = project(records, by_run)
     source = None
     if members:
         price = latest(quotes or first)

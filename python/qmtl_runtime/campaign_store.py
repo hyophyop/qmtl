@@ -117,7 +117,8 @@ def load(db: sqlite3.Connection, run: str) -> File | None:
     head = fingerprint([run, row["subject"], row["custody"], row["digest"], evidence])
     retained(head == row["seal"])
     retained(
-        row["slot"] == evidence["binding"]["slot"] and row["account"] == evidence["binding"]["account"]
+        row["slot"] == evidence["binding"]["slot"]
+        and row["account"] == evidence["binding"]["account"]
     )
     history = []
     causes = []
@@ -153,7 +154,9 @@ def require(db: sqlite3.Connection, run: str) -> File:
 def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
     head = fingerprint([file.head, cause, event])
     version = file.version + 1
-    db.execute("insert into reviews values(?,?,?,?,?)", (file.run, version, cause, encode(event), head))
+    db.execute(
+        "insert into reviews values(?,?,?,?,?)", (file.run, version, cause, encode(event), head)
+    )
     changed = db.execute(
         "update campaigns set head=?,revision=? where run=? and head=? and revision=?",
         (head, version, file.run, file.head, file.version),
@@ -179,7 +182,9 @@ class Operation:
             retained(action == result["action"] and result["actor"] == "operator")
             retained(request["id"] == result["id"] == key and result["trade"] is False)
             retained(request["run"] == result["run"] in members)
-            retained(all(isinstance(run, str) for run in members) and len(set(members)) == len(members))
+            retained(
+                all(isinstance(run, str) for run in members) and len(set(members)) == len(members)
+            )
             if action == "stop":
                 retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
             else:
@@ -199,10 +204,14 @@ class Operation:
 
     def verify(self, db: sqlite3.Connection):
         expected = set(self.entries())
-        rows = db.execute("select run,cause,seal from operator_targets where cause=?", (self.cause,))
+        rows = db.execute(
+            "select run,cause,seal from operator_targets where cause=?", (self.cause,)
+        )
         retained({tuple(row) for row in rows} == expected)
         if self.action == "stop":
-            rows = db.execute("select run,cause,seal from stop_members where cause=?", (self.cause,))
+            rows = db.execute(
+                "select run,cause,seal from stop_members where cause=?", (self.cause,)
+            )
             retained({tuple(row) for row in rows} == expected)
 
     def check_transition(self, file: File, decision: dict):
@@ -247,7 +256,9 @@ def initialize(db: sqlite3.Connection, *, create_index: bool):
             cause text not null references campaign_receipts(id),seal text not null,
             primary key(cause,run))""")
         db.execute("create index operator_targets_by_run on operator_targets(run)")
-    for key, body, outcome in db.execute("select id,body,outcome from campaign_receipts order by rowid"):
+    for key, body, outcome in db.execute(
+        "select id,body,outcome from campaign_receipts order by rowid"
+    ):
         operation = Operation.parse(key, _read(body), _read(outcome))
         operation.index(db, targets, stops)
         operation.verify(db)
@@ -259,9 +270,14 @@ def receipt(db: sqlite3.Connection, key: str, request: dict) -> dict | None:
     prior = db.execute("select body,outcome from campaign_receipts where id=?", (key,)).fetchone()
     if not prior:
         # Loss of the original bytes is never permission to reassign an ID.
-        retained(not db.execute("""select 1 from operator_targets where cause=?
+        retained(
+            not db.execute(
+                """select 1 from operator_targets where cause=?
             union all select 1 from stop_members where cause=?
-            union all select 1 from reviews where cause=? limit 1""", (key, key, key)).fetchone())
+            union all select 1 from reviews where cause=? limit 1""",
+                (key, key, key),
+            ).fetchone()
+        )
         return None
     result = _read(prior["outcome"])
     operation = Operation.parse(key, _read(prior["body"]), result)
@@ -286,8 +302,11 @@ def save(db: sqlite3.Connection, key: str, body: dict, result: dict):
 
 def stop_groups(db: sqlite3.Connection, file: File) -> dict[str, list[str]]:
     """Verify this run's operator history, then project all its stop requests."""
-    needed = {key for key, event in zip(file.causes, file.history, strict=True)
-              if event["action"][0] not in ("apply", "reconcile")}
+    needed = {
+        key
+        for key, event in zip(file.causes, file.history, strict=True)
+        if event["action"][0] not in ("apply", "reconcile")
+    }
     groups: dict[str, list[str]] = {}
     for key, raw, answer in db.execute(
         """select t.cause,r.body,r.outcome from operator_targets t

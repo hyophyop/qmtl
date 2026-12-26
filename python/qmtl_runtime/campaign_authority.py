@@ -102,7 +102,10 @@ class CampaignAuthority:
 
     def _transition(self, file: store.File, worker: str, action: list, cause: str) -> store.File:
         event = dict(
-            action=action, proof=file.proof, revision=file.version, env=self._environment(file, worker)
+            action=action,
+            proof=file.proof,
+            revision=file.version,
+            env=self._environment(file, worker),
         )
         self._decision(file, worker, event=event)
         store.append(self.db, file, cause, event)
@@ -113,11 +116,13 @@ class CampaignAuthority:
             return [file]
         # A broken seal outside the requested account must not veto its stop.
         rows = (
-            self.db.execute("select run from campaigns where account=? order by run", (file.account,))
+            self.db.execute(
+                "select run from campaigns where account=? order by run", (file.account,)
+            )
             if scope == "account"
             else self.db.execute("select run from campaigns order by run")
         )
-        files = (store.require(self.db, r[0]) for r in rows)
+        files = (file if run == file.run else store.require(self.db, run) for (run,) in rows)
         return [other for other in files if select(scope, file, other)]
 
     def operate(self, actor: str, request: dict) -> dict:
@@ -168,7 +173,7 @@ class CampaignAuthority:
             balances = {}
             for account in accounts:
                 try:
-                    state = book.reconcile(self.db, self.kernel, account)
+                    state = book.reconcile(book.View(self.db), self.kernel, account)
                     balances[account] = {
                         "summary": state["summary"],
                         "allocation": state["allocation"],
@@ -192,10 +197,10 @@ class CampaignAuthority:
             store.save(self.db, key, request, result)
         return result
 
-    def _stops(self, file: store.File) -> list[dict]:
+    def _stops(self, file: store.File, view: book.View) -> list[dict]:
         details = []
         for run, requests in sorted(store.stop_groups(self.db, file).items()):
-            other = file if run == file.run else store.require(self.db, run)
+            other = view.file(run)
             d = self._decision(other, other.worker)
             store.retained(d["goal"] == "stop")
             applied = next(
@@ -219,7 +224,7 @@ class CampaignAuthority:
             )
         return details
 
-    def _reuse(self, file: store.File) -> dict:
+    def _reuse(self, file: store.File, view: book.View) -> dict:
         # Diagnostics only. Limit comparisons to the caller's own account
         # and a bounded recent window. No authority is derived from the list.
         scope = (self.grant(file.subject), self.settings.custody, self.settings.artifact)
@@ -232,22 +237,23 @@ class CampaignAuthority:
                 (file.subject, file.account, file.run),
             ).fetchall()
             more = len(rows) > 32
-            for row in rows[:32]:
-                other = store.require(self.db, row[0])
-                reader = reuse.observation(other, *scope)
-                if reader is None:
-                    continue
-                comparisons.append(
-                    dict(run=other.run, snapshot=reader, **reuse.compare(self.kernel, producer, reader))
-                )
+            readers = [
+                (run, snapshot)
+                for (run,) in rows[:32]
+                if (snapshot := reuse.observation(view.file(run), *scope)) is not None
+            ]
+            if readers:
+                comparisons = reuse.compare(self.kernel, producer, readers)
         return dict(snapshot=producer, comparisons=comparisons, more=more, execution="independent")
 
     def _status(self, file: store.File, worker: str, original: bool) -> dict:
         authority = self._decision(file, worker)
         if not original and authority["goal"] != "stop":
             authority = {**authority, "active": False, "reason": "authority_changed"}
-        history = book.journal(self.db, file)
-        ledger = book.reconcile(self.db, self.kernel, file.account)
+        view = book.View(self.db, file)
+        stops = self._stops(file, view)
+        history = view.records(file)
+        ledger = book.reconcile(view, self.kernel, file.account)
         commands = []
         for row in history:
             i, op, *_ = row["record"]
@@ -255,13 +261,13 @@ class CampaignAuthority:
                 commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
         return dict(
             decision=authority,
-            reuse=self._reuse(file),
+            reuse=self._reuse(file, view),
             checks=original and file.checked == self._epoch(worker),
             recorded=len(history),
             journal=[row["record"] for row in history],
             orders=commands,
             book=ledger,
-            stops=self._stops(file),
+            stops=stops,
             history=[dict(cause=k, **e) for k, e in zip(file.causes, file.history, strict=True)],
             proof=file.proof,
             head=file.head,
@@ -341,7 +347,7 @@ class CampaignAuthority:
                     raise Failure("different_result", stage="assessment")
                 if decision["reason"] not in (None, "missing_approval", "recheck_required"):
                     raise Failure(decision["reason"], stage="assessment")
-                book.reconcile(self.db, self.kernel, file.account)
+                book.reconcile(book.View(self.db, file), self.kernel, file.account)
                 self.db.execute(
                     "update campaigns set worker=?,checked=? where run=?",
                     (worker, self._epoch(worker), run),

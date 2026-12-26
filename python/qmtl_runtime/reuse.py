@@ -38,13 +38,15 @@ def observation(file: File, access: dict, owner: str, build: str) -> dict | None
     }
 
 
-def compare(kernel: Kernel, producer: dict, reader: dict) -> dict:
-    same = dict(producer=producer, reader=reader)
-    public = kernel("campaignShare", **same, private=False)
-    private = kernel("campaignShare", **same, private=True)
-    return {
-        "calculation": public,
-        "strategy_state": private,
-        "selected": False,
-        "reason": public["reason"] or "unverified_savings",
-    }
+def compare(kernel: Kernel, producer: dict, readers: list[tuple[str, dict]]) -> list[dict]:
+    decisions = kernel("campaignCompare", producer=producer, readers=[row for _, row in readers])
+    return [
+        dict(
+            run=run,
+            snapshot=reader,
+            **decision,
+            selected=False,
+            reason=decision["calculation"]["reason"] or "unverified_savings",
+        )
+        for (run, reader), decision in zip(readers, decisions, strict=True)
+    ]

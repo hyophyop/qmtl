@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module CampaignWire (errors, evaluateCut, gate, share) where
+module CampaignWire (errors, evaluateCut, gate, share, comparisons) where
 
 import Control.Monad (when)
 import Data.Aeson
@@ -115,8 +115,26 @@ share o = do
   strict o ["op","producer","reader","private"]
   private <- o .: "private"
   let work=if private then I.PrivateState else I.Immutable
-  source@(I.Access _ _ x) <- o .: "producer" >>= reader work
-  consumer@(I.Access _ _ y) <- o .: "reader" >>= reader work
+  comparison <$> (o .: "producer" >>= reader work) <*> (o .: "reader" >>= reader work)
+
+-- Use the same per-reader checks for both types of work in one bounded exchange.
+comparisons :: Object -> Parser Value
+comparisons o = do
+  strict o ["op","producer","readers"]
+  origin <- o .: "producer"
+  targets <- o .: "readers"
+  when (length targets>32) (fail "buffer_limit")
+  public <- reader I.Immutable origin
+  private <- reader I.PrivateState origin
+  let check target = do
+        shared <- reader I.Immutable target
+        local <- reader I.PrivateState target
+        pure (object ["calculation" .= comparison public shared,
+                      "strategy_state" .= comparison private local])
+  toJSON <$> mapM check (targets :: [Object])
+
+comparison :: I.Access -> I.Access -> Value
+comparison source@(I.Access _ _ x) consumer@(I.Access _ _ y) =
   let outcome=I.reuse source [consumer]
-  pure (object ["identical" .= (x==y),"eligible" .= either (const False) (const True) outcome,
-                "reason" .= either Just (const Nothing) outcome])
+  in object ["identical" .= (x==y),"eligible" .= either (const False) (const True) outcome,
+             "reason" .= either Just (const Nothing) outcome]
