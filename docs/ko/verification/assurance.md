@@ -1,6 +1,6 @@
 # 명세 변경과 순수 규칙의 검증
 
-설계가 바뀌면 세 가지를 따로 확인한다. 요구가 충분한가, 대상 함수가 그 요구를 지키는가, 실제 실행 경로가 같은 입력과 상태를 함수에 전달하는가. 첫 대상은 [시간 계약](../architecture/time.md)의 완료 봉 선택이다. 체결 귀속의 유한 검산 결과는 아래에 별도로 기록했다. 실제 구현의 동등성, 성능과 형식 증명은 미검증이다.
+설계가 바뀌면 세 가지를 따로 확인한다. 요구가 충분한가, 대상 함수가 그 요구를 지키는가, 실제 실행 경로가 같은 입력과 상태를 함수에 전달하는가. 첫 대상은 [시간 계약](../architecture/time.md)의 완료 봉 선택이다. 체결 귀속의 유한 검산 결과는 아래에 별도로 기록했다. 실제 코어의 동등성, 성능과 형식 증명은 미검증이다.
 
 ## 한 규칙의 근거를 연결하는 방법
 
@@ -28,28 +28,61 @@
 
 이 실험이 측정하는 명세 주도 개발(SDD)의 효과는 변경 영향 발견이다. 언어별 테스트 통과율은 아래 실험에서 다룬다.
 
-## 언어가 기본으로 막아 주는 변경
+## Haskell · Rust · Elixir · Roc
 
-[언어 선택](../design/README.md)은 **공개 함수의 타입을 유지한 채 구현을 잘못 바꿨을 때** 컴파일러가 거부하는 범위로 평가한다. 특히 같은 관측을 재생하려면 판단 함수가 외부 시각이나 환경에 몰래 의존하지 않아야 한다. Haskell의 일반적인 입출력은 `IO`가 타입에 드러난다. 시각과 외부 값은 경계에서 읽어 적용 순서와 함께 기록하고 [순수 전이](../architecture/architecture.md)에 전달한다.
+[코어 언어 선택](../design/README.md#haskell-liquidhaskell)에서는 **공개 함수의 타입을 유지하면서 구현만 잘못 바꿨을 때 어떤 오류를 거부하는지** 비교했다. 2026-12-14에 macOS arm64에서 GHC 9.14.1, rustc 1.100.1, Elixir 1.20.5(OTP 28), Roc 0.1.0으로 독립 예제를 검사했다. Rust는 `unsafe`를 금지했고 Elixir는 `@spec`과 가드를 유지했다. Roc은 효과와 분기에 `roc build`, 권한·산술·중단에 `roc check`를 사용했다.
 
-GHC 9.4.8 기본 설정, 여기에 `-XSafe`와 `-Werror=incomplete-patterns`를 적용한 설정, rustc 1.91.1에서 `unsafe`를 금지한 설정을 비교했다. 명시적 입력만 읽는 대조군은 셋 다 허용했다. 거부를 확인할 때는 빌드 자체의 오류를 제외하고 의도한 타입·분기 진단을 대조한다.
+### 기본 검사에서 거부한 변경
 
-| 주입한 변경 | 기본 검사에서 관측한 결과 | 추가 조건 또는 남은 검증 |
+네 언어 모두 명시한 입력만 쓰는 정상 대조군을 허용했다. 아래에서 거부는 해당 오류에 대한 진단과 실패 종료 코드를 함께 확인한 경우다. 허용은 컴파일 또는 정적 검사를 통과했다는 뜻이다.
+
+| 주입한 변경 | Haskell | Rust | Elixir | Roc |
+| --- | --- | --- | --- | --- |
+| 판단 함수에서 현재 시각을 직접 읽음 | 거부 | 허용 | 허용 | 거부 |
+| 판단 함수에서 환경 변수를 직접 읽음 | 거부 | 허용 | 허용 | 거부 |
+| 철회를 추가한 뒤 명시적 분기에서 누락 | 허용 | 거부 | 허용 | 거부 |
+| 같은 권한 값을 두 명령에 전달 | 허용 | 거부 | 허용 | 허용 |
+| 잔량을 `cap − used + 1`로 계산 | 허용 | 허용 | 허용 | 허용 |
+| 일부 입력에서 명시적으로 중단 | 허용 | 허용 | 허용 | 허용 |
+
+- **재생** — GHC는 `Plan` 자리에 `IO Plan`이 오는 것을, [Roc](https://www.roc-lang.org/functional)은 순수 함수 `Bool -> Plan`에 효과 함수 `Bool => Plan`을 넣는 것을 거부했다. Rust와 Elixir에서는 같은 `decide(true)`에 환경 변수 `QMTL_PROBE`만 0에서 1로 바꾸자 보류가 제출로 바뀌었다. 판단 결과만 출력했고 주문은 보내지 않았다.
+- **철회** — [Rust의 열거형](https://doc.rust-lang.org/error_codes/E0004.html)과 [Roc의 닫힌 사건 집합](https://www.roc-lang.org/docs/stable/langref/pattern-matching/)에서는 누락이 오류였다. [Elixir](https://hexdocs.pm/elixir/1.20.5/gradual-set-theoretic-types.html)는 세 사건을 가드에 열거하고 `--warnings-as-errors`를 적용해도 통과했으며 `:revoke`에서 `CaseClauseError`가 났다.
+- **배포** — Roc의 세 빌드 오류 모두 종료 코드가 1인데도 실행 파일이 남았다. 철회 분기가 빠진 파일은 일반 사건에서 성공하고 철회에서 중단됐다. [오류가 있는 코드의 실행 방식](https://www.roc-lang.org/docs/stable/langref/compile-time/)을 고려해 산출물을 채택하려면 빌드 성공을 확인해야 한다.
+- **권한** — Rust는 `Copy`와 `Clone`이 없는 값의 [두 번째 이동](https://doc.rust-lang.org/error_codes/E0382.html)을 거부했다. 이 검사는 권한 재발급이나 재시작 후 중복 전송을 다루지 않는다.
+
+### 추가 설정과 타입 설계가 막은 오류
+
+GHC 기본 설정은 `unsafePerformIO`를 통한 우회를 허용했다. [Safe Haskell](https://downloads.haskell.org/ghc/9.14.1/docs/users_guide/exts/safe_haskell.html)의 `-XSafe`는 `System.IO.Unsafe`를 직접 가져오는 코드를, `-Werror=incomplete-patterns`는 철회 분기 누락을 거부했다. [선형 인자](https://downloads.haskell.org/ghc/9.14.1/docs/users_guide/exts/linear_types.html) `%1 ->`는 권한 중복 사용을 거부했다. 신뢰할 모듈과 의존성을 명시하고 포괄 분기가 철회를 잘못 처리하는 경우는 전이 시험으로 확인한다.
+
+[Q41과 Q42](../architecture/time.md)의 스프레드가 모두 5틱인 상황에서 관측·파생값·재고의 출처를 세 표지로 단순화했다. 같은 입력의 조합을 대조군으로 두고 Q42 판단에 Q41 파생값을 넣어 `[42, 41, 42]`가 가능한지 검사했다.
+
+| 언어 | 혼합이 허용된 조건 | 혼합을 막은 조건 |
 | --- | --- | --- |
-| `Bool -> Plan` 또는 `fn(bool) -> Plan` 안에서 시각·환경 변수를 읽어 판단 변경 | GHC는 `Plan`이 필요한 자리에 `IO Plan`이 와서 거부했다. Rust는 두 변경을 허용했다. | GHC 기본 설정은 `unsafePerformIO`를 통한 우회를 허용했다. [Safe Haskell](https://downloads.haskell.org/ghc/9.4.8/docs/users_guide/exts/safe_haskell.html)은 해당 직접 가져오기를 거부했다. 신뢰할 모듈과 의존성을 명시한다. |
-| 사건에 철회를 추가하고 기존 명시적 분기에서 누락 | GHC는 허용했고 Rust의 열거형 [패턴 검사](https://doc.rust-lang.org/error_codes/E0004.html)는 거부했다. | GHC `-Werror=incomplete-patterns`로 거부했다. 포괄 분기가 잘못 처리하는 경우에는 전이 시험이 필요하다. |
-| 같은 권한 값을 두 명령에 넣음 | Haskell 일반 인자는 허용했다. Rust는 복제하지 않는 값의 [두 번째 이동](https://doc.rust-lang.org/error_codes/E0382.html)을 거부했다. | GHC에서 [선형 인자](https://downloads.haskell.org/ghc/9.4.8/docs/users_guide/exts/linear_types.html) `%1 ->`는 중복 사용을 거부했다. 재시작 뒤 중복 전송은 별도 시험이다. |
-| 잔량 `cap − used + 1` 또는 일부 입력에서 중단 | 두 언어 모두 일반 정수 산술과 명시적 중단을 허용했다. | 산술 관계와 유효 입력 전체의 결과를 검증한다. [LiquidHaskell](https://github.com/ucsd-progsys/liquidhaskell) 명세와 플러그인의 실행 근거가 필요하다. |
+| Haskell | 일반 레코드. 이전 GHC 9.4.8 실험에서는 추론된 역할로 `coerce`를 통한 혼합도 가능했다. | [고정마다 새 타입 범위와 숨긴 생성자](../architecture/semantic_types.md)로 직접 혼합을, [역할](https://downloads.haskell.org/ghc/9.14.1/docs/users_guide/exts/roles.html) `nominal`로 `coerce`를 통한 혼합까지 거부했다. |
+| Rust | `for<'c> FnOnce(Cut<'c>) -> R`로 범위를 만들어도 공변 표지는 허용했다. | [불변 표지](https://doc.rust-lang.org/reference/subtyping.html) `PhantomData<fn(&'c ()) -> &'c ()>`에서 거부했다. |
+| Elixir | 구조가 같은 레코드는 서로 다른 번호를 허용했다. | 세 입력의 번호가 일치해야 하는 패턴으로 실행 중 거부했다. |
+| Roc | 불투명한 `View(c)`도 실행 중 받은 두 번호의 타입은 모두 `U64`였다. | 미리 구별한 두 타입은 정적으로 거부했다. 동적 번호는 명시적 비교를 추가해 `Err(MixedCut)`을 반환했다. |
 
-[입력 고정 표지](../architecture/semantic_types.md)는 타입 설계의 효과를 별도로 본다. 숨긴 생성자와 고정마다 다른 범위에서 Q41 파생값을 Q42에 직접 섞으면 GHC가 거부했다. `coerce`를 거친 혼합은 기본 표지에서 허용됐고 [역할](https://downloads.haskell.org/ghc/9.4.8/docs/users_guide/exts/roles.html)을 `nominal`로 제한하자 거부됐다. Rust에서도 `for<'c> FnOnce(Cut<'c>) -> R`로 범위를 만들었을 때 공변 표지는 혼합을 허용했다. [불변 표지](https://doc.rust-lang.org/reference/subtyping.html) `PhantomData<fn(&'c ()) -> &'c ()>`에서는 혼합을 거부했다. 동일 시점의 정상 조합은 양쪽 모두 허용했다.
+[Roc 타입 명세](https://www.roc-lang.org/docs/stable/langref/types/)는 고차 다형성을 지원하지 않아 Haskell의 `forall c`를 받는 방식은 그대로 옮길 수 없다. 어느 언어든 프로세스를 건너온 공유 결과는 입력 지문·포트·빌드를 확인한 뒤에만 해당 입력에 연결한다.
 
-코어의 제안 기준은 외부 값을 읽는 함수를 순수 판단에 직접 넣거나 명시적 사건 분기를 빠뜨리면 빌드가 실패하는 것이다. 새 상태 전이마다 정상 구현과 이 두 오류를 주입한 구현을 함께 검사한다. 사용자 연산이 언어 경계를 넘을 때는 [SDK의 효과 선언과 입력 기록](../architecture/sdk.md)을 별도로 확인한다.
+### LiquidHaskell이 추가로 검출한 오류
 
-실제 코어에 적용할 때는 컴파일러 기본 검사, 타입 설계, 선택한 빌드 제한, 정제 타입 증명과 실제 실행 시험의 결과를 나눠 보관한다. 이 예제만으로 코어 빌드, 외부 입력 검증, 증명이나 실시간 동작의 완료를 주장할 수 없다.
+GHC가 허용한 두 구현에 같은 [LiquidHaskell](https://github.com/ucsd-progsys/liquidhaskell) 명세를 적용했다. `0 ≤ used ≤ cap`에서 잔량은 음수가 될 수 없고 사용량과의 합은 한도와 같아야 한다.
+
+```haskell
+{-@ remaining :: cap:Int -> used:{v:Int | 0 <= v && v <= cap}
+              -> {n:Int | n + used == cap && 0 <= n} @-}
+remaining :: Int -> Int -> Int
+remaining cap used = cap - used
+```
+
+LiquidHaskell 0.9.14.1.2와 Z3 5.5.0에서 위 함수는 `SAFE`, 마지막 식만 `cap - used + 1`로 바꾸면 `UNSAFE`였다. 예를 들어 한도와 사용량이 모두 5일 때 오류 구현은 잔량 1을 반환한다. 플러그인 검사는 Safe Haskell 검사와 별도로 수행했다. 이 결과의 범위는 위 함수와 전제까지다.
+
+**코어에 제안하는 검증 기준**은 새 순수 전이마다 정상 구현을 허용하고 외부 읽기와 명시적 사건 분기 누락을 각각 주입하면 빌드가 실패하는 것이다. [SDK 효과 선언과 입력 기록](../architecture/sdk.md)은 별도로 확인한다. 실제 코어의 빌드, 완료 봉과 원장의 증명, 부하에서의 누락·적체·회복·기한은 미검증이다.
 
 ## 증명 주도 개발로 확인할 명제
 
-잠정 구현 기준은 Haskell이고 주 검증 수단은 LiquidHaskell이다. 증명 주도 개발(PDD)의 첫 단위는 명시적으로 받은 관측 이력과 판단 기준에서 봉 또는 미준비 사유를 반환하는 순수 함수다.
+코어에서 증명 주도 개발(PDD)을 처음 적용할 대상은 명시적으로 받은 관측 이력과 판단 기준에서 봉 또는 미준비 사유를 반환하는 순수 함수다.
 
 - **선택의 안전성** — [D3](../architecture/time.md)의 기본 정책에서는 선택한 봉의 종료 시각이 달력으로 구한 요구 시각과 같아야 한다. 대체를 허용한 경우에는 최신 적격 봉의 나이가 명시한 상한 이하여야 한다. 두 경우 모두 수신·적용·확정이 입력 범위 안에 있어야 한다.
 - **선택의 완전성** — 허용된 후보가 존재하고 다른 필수 조건도 충족되면 실제로 하나를 반환해야 한다. 미준비 결과에는 해당 실패 조건의 근거가 필요하다.

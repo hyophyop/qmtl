@@ -12,7 +12,7 @@ spec_version: v2.0
 | --- | --- |
 | [첫 두 DAG](../contracts/first_run.md) · [두 모드](architecture.md) | `CONTRACT-FIRST-RUN` · `CAP-RUNTIME-MODES` — 양 SDK·두 모드에서 [세션 격리와 복구](../verification/replay.md), 중복 제출·철회 후 조회와 외부 자원 보존을 대조한다. 로컬 통과와 원격 인계 결과를 구분한다. 실제 제출과 승격 차단은 미검증이다. |
 | [입력 발견](computation.md) · [이력 연결](time.md) | `GRAPH-TAGQUERY` · `TIME-HISTORY-HANDOFF` — 매칭 방식의 혼입, 입력 교체, 12번 공백과 이력 중복을 [독립 사례](../verification/replay.md)로 대조한다. |
-| [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [컴파일 사례](../verification/assurance.md)에서 시계·외부 상태·철회 분기·권한 중복·시점 혼합을 비교한다. 실제 빌드와 증명은 별도다. |
+| [언어 선택](design_principles.md) | `PRIN-LANGUAGE-GUARANTEES` — [네 언어의 독립 예제](../verification/assurance.md#haskell-rust-elixir-roc)에서 외부 읽기·철회 누락·권한 중복·시점 혼합을 비교하고 LiquidHaskell로 잔량 반례를 검출했다. 실제 코어에서는 정상 전이와 오류 변형을 다시 빌드하고 D3 완료 봉 선택부터 검증한다. |
 | [원칙](design_principles.md) · [기능과 소유자](architecture.md) | 계산을 합쳐도 예약과 전송 주체가 바뀌지 않는다. |
 | [의미 타입](semantic_types.md) · [시간](time.md) | `SEM-CAUSAL-STREAM` · `TIME-OBSERVATION` — Q41 고정 뒤 완성한 스프레드와 독립 외부 피처를 구분한다. 기한 경계·초과, Q42 혼입, 철회 사례를 대조한다. |
 | [SDK](sdk.md) · [판단](decision_algebra.md) | `SDK-STRATEGY-IR` · `DEC-QUOTE-INTENT` — A·B·B1·M의 입력 연결, 체결 트리거, 동시각 타이머와 복구 후 상태를 양 SDK에서 확인한다. 체결이 절반만 반영된 판단과 대응 주문이 없는 변경 전략에 원래 체결을 주입한 모의 실행은 실패다. |

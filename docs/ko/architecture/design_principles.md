@@ -19,7 +19,7 @@ spec_version: v2.0
 
 | 원칙 | 변경을 검토할 때 묻는 질문 |
 | --- | --- |
-| 언어의 강제성 · Concept ID: `PRIN-LANGUAGE-GUARANTEES` | 공개 타입을 유지한 채 잘못된 구현을 넣으면 무엇이 기본적으로 거부되는가? [타입 설계·추가 설정·증명·실행 검사](../verification/assurance.md)의 책임을 구분했는가? |
+| 언어의 강제성 · Concept ID: `PRIN-LANGUAGE-GUARANTEES` | 공개 타입을 유지한 채 잘못된 구현을 넣으면 무엇이 기본적으로 거부되는가? [타입 설계·추가 설정·증명·실행 검사](../verification/assurance.md#haskell-rust-elixir-roc)의 책임을 구분했는가? |
 | 명시적 경계 · Concept ID: `PRIN-EXPLICIT-BOUNDARIES` | 시각·입력·상태를 명시하면 순수 함수의 결정을 재생할 수 있는가? 외부 효과와 실패는 누가 처리하는가? |
 | 확장에는 계약 추가 · Concept ID: `PRIN-EXTENSION-ADDS-CONTRACTS` | 새 연산이나 시장이 지원 범위, 거부 사유, 버전과 독립 기대값을 제공하는가? |
 | 예시의 범위 · Concept ID: `PRIN-PROFILES-ARE-EXAMPLES` | 예시 수치와 특정 부하의 측정값을 기본값이나 모든 사용자에 대한 보장으로 오해할 여지가 있는가? |

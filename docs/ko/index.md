@@ -2,7 +2,7 @@
 
 전략 작성자는 **무엇을 관측하고 어떤 결과를 원하는지** 한 번 정의한다. QMTL은 연산을 어디서 수행할지 정하고, 전략을 평가해 허용한 범위에서 실행하며, 여러 전략이 함께 사용한 자본과 그 결과를 설명한다.
 
-새 구현의 설계 기준은 `v2.0`이다. **Haskell로 코어를 구현하고 LiquidHaskell로 핵심 불변식을 검사한다. 첫 공개 SDK 언어는 Python과 Rust로 잠정 고정한다.** 구현 완료와 지연 보장은 각각 [구현 추적표](architecture/implementation_traceability.md)와 [실행 시험](verification/replay.md)에서 근거를 확인한다.
+새 구현의 설계 기준은 `v2.0`이다. 첫 구현에서는 [Haskell 코어와 LiquidHaskell 검증](design/README.md#haskell-liquidhaskell)을 주력으로 삼는다. 첫 공개 SDK 언어는 Python과 Rust로 잠정 고정한다. 구현 완료와 지연 보장은 각각 [구현 추적표](architecture/implementation_traceability.md)와 [실행 시험](verification/replay.md)에서 근거를 확인한다.
 
 [Phase 2 결정 기록](design/README.md)에서 승인된 D1~D5의 정본, 이슈별 계약과 구현 중 검증할 가설을 확인한다.
 

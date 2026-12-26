@@ -19,7 +19,7 @@ Authors should be able to explain the same decision across changes to placement,
 
 | Principle | Review question |
 | --- | --- |
-| Language enforcement · Concept ID: `PRIN-LANGUAGE-GUARANTEES` | Which invalid changes to an implementation fail by default under an unchanged public type? Are the roles of [type design, extra settings, proofs and runtime checks](../verification/assurance.md) explicit? |
+| Language enforcement · Concept ID: `PRIN-LANGUAGE-GUARANTEES` | Which invalid changes to an implementation fail by default under an unchanged public type? Are the roles of [type design, extra settings, proofs and runtime checks](../verification/assurance.md#haskell-rust-elixir-roc) explicit? |
 | Explicit boundaries · Concept ID: `PRIN-EXPLICIT-BOUNDARIES` | Can a decision be replayed with explicit time, inputs and state? Who handles effects and failures? |
 | Extensions add contracts · Concept ID: `PRIN-EXTENSION-ADDS-CONTRACTS` | Does a new operation or market specify support, rejection reasons, versions and independent expectations? |
 | Profiles are examples · Concept ID: `PRIN-PROFILES-ARE-EXAMPLES` | Could illustrative numbers or results under a particular load be mistaken for defaults or universal guarantees? |

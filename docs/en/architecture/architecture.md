@@ -109,6 +109,6 @@ Review dependencies by identifying what must change together. Adapters turn exte
 
 ## Implementation and verification boundaries
 
-The provisional primary implementation is Haskell with LiquidHaskell for refinement types and property checks. Pure executor transitions take validated events, explicit time, policy and prior state and return the next state and actions or rejection reasons. The caller performs effects, checks version conflicts and records results. Link assumptions and coverage to [specifications and proofs](../verification/assurance.md).
+Following the [language decision for the first implementation](../design/README.md#why-haskell-and-liquidhaskell), write transitions in Haskell and check critical invariants with LiquidHaskell. Pure executor transitions take validated events, explicit time, policy and prior state and return the next state and actions or rejection reasons. The caller performs effects, checks version conflicts and records results. Link assumptions and coverage to [specifications and proofs](../verification/assurance.md).
 
 Per-event synchronization with a remote queue or policy service is optional. Serialize only where required for input ordering, conflicting account resources and transfers of publication or dispatch authority. Limits that the executor cannot establish independently require an authoritative reservation before use. Check both modes for equivalence and measure path costs in [replay trials](../verification/replay.md).

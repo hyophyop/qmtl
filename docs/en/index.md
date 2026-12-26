@@ -2,7 +2,7 @@
 
 A strategy author defines **what to observe and what outcome to seek** once. QMTL chooses where to compute, evaluates and runs strategies within their grants, and accounts for capital used and results earned together.
 
-Design revision `v2.0` guides the new implementation. **The provisional baseline is a Haskell core with LiquidHaskell checks of critical invariants and initial public SDKs in Python and Rust.** See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
+Design revision `v2.0` guides the new implementation. The first implementation targets [Haskell for the core and LiquidHaskell for verification](design/README.md#why-haskell-and-liquidhaskell). Python and Rust are the provisional choices for the first public SDKs. See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
 
 The [Phase 2 decision record](design/README.md) identifies the sources for approved D1–D5, the contracts by issue and the hypotheses to test during implementation.
 

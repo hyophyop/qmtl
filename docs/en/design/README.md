@@ -3,8 +3,22 @@
 **Phase 2 complete · design revision `v2.0`** — The product owner approved D1–D5 on 2026-12-13. The tag `next-design-v1` identifies this revision. We compared the [design map](../index.md) against both epics, covering 25 issues and 137 acceptance criteria in 23 children. The count excludes epic links to children.
 
 - **Final retirement** — The [previous full Rust port](https://github.com/hyophyop/qmtl/issues/2018) is discontinued. The Rust SDK and language comparisons continue.
-- **Existing direction** — Both modes use the same real services and submission path. A Haskell core, LiquidHaskell checks and Python and Rust SDKs remain provisional for the first implementation. Compare [what each language enforces by default](../architecture/design_principles.md) first.
+- **Existing direction** — Both modes use the same real services and submission path. Python and Rust remain the provisional choices for the first public SDKs.
 - **Approval scope** — The contracts below fix observable outcomes and prohibited transitions for the new implementation. The linked sources own the rules. Six implementation hypotheses and operating budgets remain open. Update [implementation coverage](../architecture/implementation_traceability.md) from build and execution evidence.
+
+## Why Haskell and LiquidHaskell
+
+Our provisional choices for the first implementation are **Haskell** for the core and **LiquidHaskell** for checking critical invariants. We first compared [what each language rejects by default](../architecture/design_principles.md), then assessed which guarantees we could add to the same transition function.
+
+1. **Replayable decisions** — Ordinary clock and environment reads introduce `IO` into a Haskell function's result. The [executor](../architecture/architecture.md) can record external values and their application order, then pass them to a pure function, giving replay the same inputs.
+2. **Combining values from one cut** — Q41 and Q42 are distinct observations even when both spreads are five ticks. A [fresh type marker for each cut](../architecture/semantic_types.md) lets the compiler reject code that mixes derivations from different cuts within the validated boundary.
+3. **Relations between values** — Remaining and used capacity can both be integers yet fail to sum to the limit. Specifying that relation on the same function let LiquidHaskell detect an extra unit of capacity.
+
+In the [four-language experiments](../verification/assurance.md#haskell-rust-elixir-roc), Roc rejected hidden effects and missing revocation branches by default. Rust rejected a second move of a grant and, with additional type design, mixed cuts. In the Roc example both runtime cut IDs had the same type and required an explicit comparison. In Rust and Elixir, changing only an environment variable changed the decision for identical inputs.
+
+We chose Haskell because we can apply the three checks above to one transition function in stages. Making omitted branches a build error requires a separate compiler option. We have yet to measure the combined cost of the checks in the actual core.
+
+Roc remains a candidate for user operations on frozen inputs and Elixir [OTP supervision trees](https://hexdocs.pm/elixir/Supervisor.html) a reference for isolating collector failures. Neither language is a dependency of the first implementation. Use additional faults detected and maintenance cost on D3 closed-bar selection to decide how far to extend proofs. Evaluate deadlines and recovery in [trials of the same strategy](../verification/replay.md).
 
 ## Approved product decisions
 
