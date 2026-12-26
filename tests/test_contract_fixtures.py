@@ -618,6 +618,26 @@ def test_account_boundaries_and_statement_repairs() -> None:
     }
 
 
+def test_imported_transfers_preserve_a_cash_shortfall() -> None:
+    data, expected = case("world_book")
+    assert data["repairs"]["partial_funding"]["events"][:3] == data["repairs"]["held_fee"]["events"]
+    for name in ("partial_funding", "withdrawal"):
+        sample = data["repairs"][name]
+        order, *earlier, transfer, statement = sample["events"]
+        fees = sum(entry[2] for entry in earlier if entry[0] == "fee")
+        change = transfer[2]
+        cash = sample["cash"] + change - fees
+        assert statement[3:] == [cash, 0, fees, 0, 0]
+        available = cash - order[3] * order[4]
+        assert available < 0 and change != 0
+        assert expected["repairs"][name] == {
+            "book": [cash, 0, order[3], 0, 0, 0, fees, change],
+            "nav": cash,
+            "cash_available": available,
+            "outstanding": {order[1]: order[3]},
+        }
+
+
 def test_book_transfer_and_settlement() -> None:
     data, want = case("world_book")
     assert len(data["events"]) == len(want["rows"])
