@@ -12,6 +12,7 @@ KINDS = ("fit", "forecast", "grade")
 
 def bodies(chain, candidate):
     for op in OPS:
+        previous = []
         for kind in KINDS:
             evidence = chain[kind]["progress"]
             outcome = {k: v for k, v in evidence.items() if k != "trace"}
@@ -28,6 +29,9 @@ def bodies(chain, candidate):
                     **identity,
                     expected=digest([submission, outcome]),
                 )
+                if previous:
+                    query["parents"] = previous[0] if kind == "forecast" else digest(previous)
+                previous.append(query["expected"])
             else:
                 query = dict(
                     op="study", operation="trace" if op == "trace" else "lookup", **submission

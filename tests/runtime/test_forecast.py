@@ -485,3 +485,51 @@ def test_earlier_study_evidence_survives_later_writes(tmp_path, kernel_path, mod
     with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
         client = ResearchClient(owner)
         study_append.exercise(client, client.control, owner.data)
+
+
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_existing_and_new_descendants_require_the_same_parent_evidence(tmp_path, kernel_path, mode):
+    from scripts import study_lineage
+
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        client = ResearchClient(owner)
+        study_lineage.exercise(client, client.control, owner.data)
+
+
+def test_reconfirm_original_receipt_before_resuming_held_children(tmp_path, kernel_path):
+    from scripts.study_lineage import WANT as expected
+
+    with Deployment(tmp_path, kernel_path, mode="distributed") as owner:
+        client = ResearchClient(owner)
+        model, forecast = three(client)
+        source = model["reference"]
+        children = [
+            ("forecast", source, decision),
+            ("grade", forecast["reference"], grading),
+        ]
+        for stage, ref, make in children:
+            for key, altered in (("missing", {"run": "0" * 32}), ("wrong", {"digest": "0" * 64})):
+                name = key + "-" + stage
+                refused = client.submit(name, make({**ref, **altered}))
+                assert refused["state"] == expected["unknown_or_foreign"][stage]
+                assert client.call("resume", request_id=name)["progress"] == refused
+
+        owner.stop("gateway")
+        with closing(sqlite3.connect(owner.data / "gateway/state.sqlite")) as db, db:
+            assert db.execute(
+                "delete from research_reports where run=?", (source["run"],)
+            ).rowcount == 1
+        owner.start("gateway")
+        held = client.call("submit", request_id="new-grade", dag=grading(forecast["reference"]))
+        assert held["progress"]["state"] == expected["held"]
+        assert client.call("lookup", request_id="study-grade")["progress"]["state"] == expected["held"]
+        # Use the original receipt. There is no manual rewrite or new training run.
+        assert client.call("resume", run=source["run"])["progress"] == model
+        original = client.call("trace", request_id="study-grade")["progress"]
+        restored = client.call("resume", request_id="new-grade")
+        assert restored["receipt"] == held["receipt"]
+        assert restored["progress"]["result"] == original["result"]
+        assert restored["progress"]["reference"]["run"] != original["reference"]["run"]
+        lookup = client.call("lookup", request_id="new-grade")
+        assert restored["grant"]["action"] == "grade"
+        assert lookup == {**restored, "grant": {**restored["grant"], "action": "lookup"}}

@@ -84,6 +84,7 @@ def volume(owner, chain):
         patch.object(HTTPConnection, "request", outbound),
         patch.object(HTTPResponse, "read", inbound),
     ):
+        proofs.row_factory = sqlite3.Row
         for op, kind in requests():
             expected = chain[kind]
             trace = expected["progress"]["trace"]

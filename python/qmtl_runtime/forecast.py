@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 import sqlite3
 from typing import NamedTuple
@@ -13,6 +11,16 @@ from .config import Settings
 from .forecast_history import Admission, History, Inconsistent, Observation, Refusal, evaluate, restore
 from .kernel import Kernel
 from .recording import fingerprint
+from .receipts import Receipts
+from .study_reports import (
+    PARENT,
+    append,
+    combine,
+    confirmed_digest,
+    previous,
+    recovery,
+    study_binding,
+)
 from .transport import Channel, Failure, decode, encode, fields, identifier
 
 DDL = """
@@ -27,7 +35,6 @@ create table if not exists research_rows (
 );
 """
 
-PARENT = {"forecast": ("model", "fit"), "grade": ("prediction", "forecast")}
 ACTIONS = ("fit", "forecast", "grade")
 TRANSIENT = ("kernel_unavailable", "connection_failed", "outcome_unknown")
 UNAUTHORIZED = ("read_revoked", "forbidden", "unauthorized")
@@ -39,28 +46,6 @@ def supports(dag: object) -> bool:
 
 def prepare(kernel: Kernel, dag: dict) -> dict:
     return {**kernel("researchPlan", dag=dag), "input": fingerprint(dag)}
-
-
-def study_binding(project: str, submission: dict) -> dict:
-    identity = {k: identifier(submission[k]) for k in ("subject", "world", "run", "artifact")}
-    return dict(**identity, project=project, plan=submission["plan"])
-
-
-@contextmanager
-def _append(db: sqlite3.Connection, *, rows: int) -> Iterator[None]:
-    """These owner transactions only INSERT new rows on a single connection."""
-    with db:
-        before = db.total_changes
-        yield
-        # The caller reads back the exact new rows. Additional changes, including
-        # a trigger modifying a parent, would invalidate the evidence it used.
-        if db.total_changes - before != rows:
-            raise recovery()
-
-
-def _confirmed_digest(db: sqlite3.Connection, run: str) -> str | None:
-    row = db.execute("select digest from research_reports where run=?", (run,)).fetchone()
-    return row[0] if row else None
 
 
 def recover_or_run(
@@ -76,12 +61,16 @@ def recover_or_run(
     confirmed here, the absence of that row means damage, never a fresh request.
     """
     run = submission["run"]
-    known = _confirmed_digest(db, run)
+    known = confirmed_digest(db, run)
+    ancestor = previous(Receipts(db, dag.project), submission["subject"], submission["plan"])
+    proof = {"parents": ancestor} if ancestor is not None else {}
     if known is not None:
         # Bind the short request to the exact submission and outcome that
         # crossed this boundary. It never carries instructions to recompute.
         identity = {k: submission[k] for k in ("run", "world", "subject")}
-        report = dag.call(dict(op="study", operation="confirm", expected=known, **identity))
+        report = dag.call(
+            dict(op="study", operation="confirm", expected=known, **identity, **proof)
+        )
         if fingerprint([submission, report]) != known:
             raise recovery()
         if operation == "trace":
@@ -89,13 +78,13 @@ def recover_or_run(
             return {**report, "trace": trace}
         return report
 
-    report = dag.call(dict(op="study", operation=operation, **submission))
+    report = dag.call(dict(op="study", operation=operation, **submission, **proof))
     if report["state"] != "accepted":
         summary = {name: value for name, value in report.items() if name != "trace"}
         digest = fingerprint([submission, summary])
-        with _append(db, rows=1):
+        with append(db, rows=1):
             db.execute("insert into research_reports values(?,?)", (run, digest))
-            if _confirmed_digest(db, run) != digest:
+            if confirmed_digest(db, run) != digest:
                 raise recovery()
     return report
 
@@ -109,10 +98,6 @@ def blocked(error: Failure) -> dict:
         trading=False,
         orders=[],
     )
-
-
-def recovery() -> Failure:
-    return Failure("recovery_required", stage="research_journal")
 
 
 def reference(binding: dict, result: dict) -> dict:
@@ -153,6 +138,11 @@ class Record:
             encode(self.outcome),
             fingerprint([self.binding, self.dag, self.outcome]),
         )
+
+    def confirmation(self) -> str:
+        submission = {k: v for k, v in self.binding.items() if k != "project"}
+        submission["dag"] = self.dag
+        return fingerprint([submission, self.outcome])
 
     @property
     def source(self) -> Source:
@@ -279,13 +269,15 @@ class Studies:
         row = self._row(run, subject)
         return Record.restore(row, self.project) if row else None
 
-    def _ancestors(self, binding: dict) -> list[dict]:
+    def _ancestors(self, binding: dict, *, confirmed: bool) -> tuple[Record, ...]:
         plan = binding["plan"]
         if plan["kind"] == "fit":
-            return []
+            return ()
         key, stage = PARENT[plan["kind"]]
         ref = plan[key]
         parent = self._load(ref["run"], binding["subject"])
+        if parent is None and confirmed:
+            raise recovery()
         if (
             not parent
             or parent.dag["kind"] != stage
@@ -297,25 +289,31 @@ class Studies:
             raise Failure("artifact_mismatch", stage="research_parent")
         if any(plan[k] != parent.dag[k] for k in ("market", "series", "version")):
             raise Failure("different_lineage", stage="research_parent")
-        return [*self._verified_inputs(parent), parent.dag]
+        return (*self._verified_inputs(parent), parent)
 
-    def _verified_inputs(self, stored: Record) -> list[dict]:
+    def _verified_inputs(self, stored: Record) -> tuple[Record, ...]:
         # A missing ancestor of a committed prediction indicates damage.
         # Never turn that into a new permission to fit a replacement model.
         try:
             self.originals.inspect(stored, committed=True)
-            return self._ancestors(stored.binding)
+            return self._ancestors(stored.binding, confirmed=True)
         except Failure:
             raise recovery() from None
 
-    def _evaluate(self, binding: dict, dag: dict) -> Commitment:
+    @staticmethod
+    def _check_lineage(parents: tuple[Record, ...], expected: str | None) -> None:
+        if combine(record.confirmation() for record in parents) != expected:
+            raise recovery()
+
+    def _evaluate(self, binding: dict, dag: dict, proof: str | None) -> Commitment:
         if binding["artifact"] != self.artifact:
             raise Failure("artifact_mismatch", stage="research_build")
         if encode(prepare(self.kernel, dag)) != encode(binding["plan"]):
             raise recovery()
         try:
-            parents = self._ancestors(binding)
-            result = self.kernel("researchRun", dag=dag, parents=parents)
+            parents = self._ancestors(binding, confirmed=proof is not None)
+            self._check_lineage(parents, proof)
+            result = self.kernel("researchRun", dag=dag, parents=[p.dag for p in parents])
             outcome = Record(binding, dag, complete(binding, result))
             return Commitment(outcome, self.originals.inspect(outcome, committed=False))
         except Failure as error:
@@ -338,7 +336,7 @@ class Studies:
         record, admission = pending.record, pending.admission
         identity = record.identity
         additions = admission.additions if admission else ()
-        with _append(self.db, rows=1 + len(additions)):
+        with append(self.db, rows=1 + len(additions)):
             self.db.execute("insert into research_runs values(?,?,?,?,?,?)", identity)
             if additions:
                 self.db.executemany(
@@ -355,27 +353,29 @@ class Studies:
             self.originals.histories[record.source] = admission.history
         return record
 
-    def _verified(self, stored: Record) -> dict:
+    def _verified(self, stored: Record, proof: str | None) -> dict:
         if stored.outcome["complete"]:
-            self._verified_inputs(stored)
+            self._check_lineage(self._verified_inputs(stored), proof)
         return stored.outcome
 
-    def _confirm(self, request: dict) -> dict:
+    def _confirm(self, request: dict, proof: str | None) -> dict:
         fields(request, {"op", "operation", "world", "run", "subject", "expected"})
         stored = self._load(identifier(request["run"]), identifier(request["subject"]))
         if not stored:
             raise recovery()
-        submission = {k: v for k, v in stored.binding.items() if k != "project"}
-        submission["dag"] = stored.dag
-        if request["expected"] != fingerprint([submission, stored.outcome]):
+        if request["expected"] != stored.confirmation():
             raise recovery()
-        return self._verified(stored)
+        return self._verified(stored, proof)
 
     def handle(self, request: dict) -> dict:
         if request.get("world") != "research":
             raise Failure("forbidden", stage="research")
+        proof = None
+        if "parents" in request:
+            request = request.copy()
+            proof = identifier(request.pop("parents"))
         if request.get("operation") == "confirm":
-            return self._confirm(request)
+            return self._confirm(request, proof)
         fields(request, {"op", "operation", "subject", "world", "run", "artifact", "plan", "dag"})
         if request["operation"] not in ("run", "lookup", "trace"):
             raise Failure("forbidden", stage="research")
@@ -389,9 +389,9 @@ class Studies:
         if stored:
             if encode(binding) != encode(stored.binding) or encode(dag) != encode(stored.dag):
                 raise recovery()
-            self._verified(stored)
+            self._verified(stored, proof)
         elif request["operation"] == "run":
-            stored = self._commit(self._evaluate(binding, dag))
+            stored = self._commit(self._evaluate(binding, dag, proof))
         else:
             return blocked(Failure("accepted", stage="accepted"))
         if request["operation"] == "trace":
