@@ -42,3 +42,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 ## 데이터 DAG 제출
 
 [데이터 DAG](fixtures/data_dag.json)는 [D2 연산](../docs/ko/architecture/sdk.md)을 두 모드에서 같은 본문으로 제출하는 첫 전송 형식이다. `ports`의 각 변형은 분석의 뺄셈에 독립 적용하고 `same_graph`는 원래 분석 정의와 비교한다. `dependencies`는 다른 권한과 서비스가 준비된 경우의 실제 발행·분석 가능 조건이다. 재시도는 같은 ID로 최초 제출, 동일한 정규 요청 재접수, 다른 내용을 순서대로 보낸다. [접수 계약](../docs/ko/contracts/core_loop.md)과 [저장 경계](../docs/ko/architecture/time.md)를 함께 확인한다.
+
+## 저장과 생산권 인계
+
+[인계 사례](fixtures/storage_handoff.json)는 [원천별 증거와 인계 시험](../docs/ko/verification/services.md)의 독립 기대값이다. `writes`는 첫 실행의 호가 13개를 기록한 뒤 순서대로 적용한다. `append` 인자는 세대, 원천 번호, 원본 매도호가에 더할 틱 수다. `transfer`는 현재 세대를 지정한다. `recover`는 별도 실행이다. 시각 쌍은 같은 호스트에서 앞의 확인이 뒤보다 늦지 않아야 함을 뜻한다. 개별 행의 조회와 실시간 전달 사이에는 일괄 순서를 가정하지 않는다.

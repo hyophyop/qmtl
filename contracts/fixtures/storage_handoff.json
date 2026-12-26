@@ -1,0 +1,36 @@
+{
+  "concepts": ["CAP-RUNTIME-MODES", "CONTRACT-FIRST-RUN", "TIME-HISTORY-HANDOFF", "CAP-OBSERVATION"],
+  "input": {
+    "fixture": "first_run",
+    "sdk": ["qmtl", "qmtl-rs"],
+    "modes": ["pseudo-distributed", "distributed"],
+    "guided": {"prefix": 13, "delay_storage": 12, "omit_delivery": 14, "conflict_delivery": 13},
+    "writes": [
+      ["append", 1, 13, 0],
+      ["append", 1, 13, 1],
+      ["append", 1, 15, 0],
+      ["transfer", 1],
+      ["append", 1, 14, 0],
+      ["transfer", 1],
+      ["restart"],
+      ["append", 2, 14, 0],
+      ["append", 3, 14, 0],
+      ["append", 3, 14, 0]
+    ],
+    "recover": {"stop_after_application_before_ack": 13, "last_ack": 0},
+    "clock_unit": "ns"
+  },
+  "expected": {
+    "pairs": 4,
+    "actions": ["duplicate", "conflict", "gap", "transferred", "ownership_lost", "ownership_lost", "restarted", "ownership_lost", "appended", "duplicate"],
+    "generations": [1,1,1,2,2,2,3,3,3,3],
+    "published": [13,13,13,13,13,13,13,13,14,14],
+    "recovered": {"applied": 20, "ack": 20, "unique_effects": 20, "subscriptions": 1},
+    "causal_edges": [
+      ["accepted_ns","durable_ns"], ["durable_ns","query_ns"],
+      ["durable_ns","delivered_ns"], ["delivered_ns","applied_ns"], ["applied_ns","ack_ns"]
+    ],
+    "delayed": {"published": 13, "stored_count": 12, "max_seen": 13, "contiguous": 11},
+    "denied": {"new_subscription": 0, "new_application": 0, "fallback": 0, "trade": false}
+  }
+}
