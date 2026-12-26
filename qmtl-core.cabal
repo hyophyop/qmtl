@@ -15,7 +15,7 @@ library
   hs-source-dirs: core
   exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input,
                    Qmtl.Placement.Pair, Qmtl.Placement.Identity, Qmtl.Placement.Buffer, Qmtl.Placement.Choice, Qmtl.Placement.Feature,
-                   Qmtl.Execution.Context, Qmtl.Execution.Dispatch,
+                   Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
                    Qmtl.Portfolio.Allocation
@@ -26,7 +26,7 @@ test-suite contracts
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
-  other-modules: Time, Support, Plan, Execution, Placement, Allocation
+  other-modules: Time, Support, Plan, Execution, Placement, Allocation, Joint
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring, QuickCheck >= 2.15 && < 2.20
 
 executable qmtl-kernel
