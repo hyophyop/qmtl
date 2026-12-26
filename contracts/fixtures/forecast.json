@@ -39,6 +39,18 @@
       "faults":["missing_check","altered_check","missing_result"],
       "extensions":[[11,600,602,604,103,104],[12,650,652,655,104,105]]
     },
+    "windows":{
+      "left":[[9,500,501,502,100,104],[10,550,560,575,100,105]],
+      "right":[[13,700,704,706,104,106],[14,750,752,755,106,107]],
+      "middle":[[11,600,602,604,103,104],[12,650,652,655,104,105]],
+      "shifted":[[11,650,652,654,103,104],[12,700,703,705,104,105]],
+      "slow_receive":[[9,500,501,502,100,104],[10,550,603,604,100,105]],
+      "slow_apply":[[9,500,501,502,100,104],[10,550,560,700,100,105]],
+      "past_receive":[[11,600,602,604,103,104],[12,650,705,706,104,105]],
+      "past_apply":[[11,600,602,604,103,104],[12,650,652,707,104,105]],
+      "tie":[[11,600,602,604,103,104],[12,650,704,706,104,105]],
+      "completed_ms":800
+    },
     "threshold_ties":[
       [1000,3500,5000,"increase"],
       [1000,5000,6500,"decrease"],
@@ -77,6 +89,12 @@
       "unverified":"recovery_required","new_rows":0,"orders":[],
       "unaffected":"complete","restored":[2,3],
       "changed_when_healthy":"source_conflict","revised":[1,3]
+    },
+    "window_checks":{
+      "admitted":[["right","left","middle"],["left","right","tie"],["middle","left","right"]],
+      "conflicts":[["left","shifted"],["shifted","left"],["slow_receive","middle"],["slow_apply","middle"],["left","right","past_receive"],["left","right","past_apply"]],
+      "state":"source_conflict","stage":"research_time","new_rows":0,
+      "missing_neighbour":"recovery_required","inconsistent_edition":"recovery_required"
     },
     "by_spread_without_orders":[
       [1,[2,3],"increase",8,"buy",5],

@@ -23,6 +23,14 @@ Pin project and reader, market, series and version, run and original build, inpu
 - On completion return the computation in `progress.result` and run ID and digest in `progress.reference`. Use `trace` to inspect the original input. Digests use SHA-256 over compact JSON with sorted keys. They bind identifiers, inputs and results for comparison. The service checks permissions separately. Validate predecessors when reading or reusing a result.
 - `fit`, `forecast` and `grade` freeze each quote by sequence within the same source market, series, version and reader. A decision can skip positions if event time advances by exactly 50ms per sequence. Receipt and application times cannot precede those of the prior step.
 
+### History submitted in separate windows
+
+Within one project, reader, market, series and revision, the same time rules hold when reading all committed and proposed quotes in sequence order. Submission order is irrelevant. For each new sequence, compare with the nearest committed quotes on either side when present. Event time advances by 50ms per sequence. Receipt and application times are each nondecreasing, allowing ties. Do not fill gaps or use missing observations as labels.
+
+Even if quotes 11 and 12 are internally consistent, they cannot be at 650 and 700ms after quote 10 at 550ms. A mismatch at either boundary returns `source_conflict` at stage `research_time` after acceptance. Commit no new sequence, even from a valid portion. Check original times and submit correct data with a new request. Conflicting content on a known sequence has stage `research_rows`.
+
+If a missing original or check prevents comparison at a boundary, hold that insertion with `recovery_required`. Results using only healthy existing quotes remain readable. If verified observations already conflict in time within one revision from an older installation, hold reads and computations in that scope. Submission order cannot select a winner. Compare originals with a backup and restore a consistent revision or submit a new revision. Other series, readers and revisions remain independent.
+
 ### Damaged source evidence
 
 Return `source_conflict` if the original can be verified and the proposed content differs. If either the committed quote or its per-sequence check is lost, or the two disagree, select neither. Hold the affected sequence and dependent decisions with `recovery_required` even on a fresh ID, an identical retry or a submission including other valid inputs. Damage takes priority over an ordinary conflict.
