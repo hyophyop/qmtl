@@ -19,7 +19,7 @@
     "computations":{"full":2400,"independent_cold":2,"shared_cold":1,"independent_warm":0,"shared_warm":0},
     "decision_counts":[1200,1200],"private_states":2,"independent_when_subscription_only":0,
     "isolate_on_change":[true,true,true,true,true,true,true,true,true,true,true],
-    "bounded":{"isolated":{"A":8,"B":2,"restore":[3,4,5,6,7,8]},"insufficient":{"A":6,"B":2,"next":7},"optional":{"A":8,"lost":[3,4,5,6]}},
+    "bounded":{"isolated":{"A":8,"B":2,"restore":[3,4,5,6,7,8]},"insufficient":{"A":6,"B":2,"next":7},"optional":{"A":8,"lost":[3,4],"retained":[5,6,7,8]}},
     "snapshot":[[41,42,43],[43],[41,42,43],[41,42,43],[41,42,43],[41,42,43]],
     "feature":[null,null,20,20,null,null,30,null],"fallback":[9,9,20,20,9,9,30,9]
   }
