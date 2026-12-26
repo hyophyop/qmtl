@@ -7,10 +7,11 @@ import Data.Text (Text)
 import Qmtl.Execution.Account
 import Qmtl.Execution.Authority
 import Qmtl.Execution.Planner
+import qualified Qmtl.Execution.Venue as V
 import Support
 
 tests :: IO ()
-tests = shared >> boundaries >> amendment
+tests = shared >> boundaries >> amendment >> venueRules
 
 check :: Evidence
 check = Evidence 4 5 1 True True True (Just Process) Process True
@@ -162,3 +163,35 @@ amendment = do
   expect "contradictory first result" (Left "conflict") (applyNotice (AmendFinal "M") i)
   j <- apply i (AmendFinal "M2")
   expect "confirmed" (Just (5,6)) (working <$> order "O" j)
+
+venueRules :: IO ()
+venueRules = do
+  (input,expected) <- fixture "dispatch_recovery"
+  spec <- field input "rule"
+  productName <- field spec "product"
+  api <- field spec "api"
+  rev <- field spec "version"
+  let adapter = V.rules "X" productName api
+  r <- must (adapter rev)
+  remaining <- must (adapter 2)
+  expect "unknown semantics" (Left "unsupported_rule") (adapter 3)
+  activation <- field input "activation"
+  start <- field activation "received_us"
+  times' <- field activation "check_us"
+  ordinary <- must (V.accepted r start V.Ordinary)
+  exception <- must (V.accepted r start V.PostOnly)
+  field expected "active" >>= expect "activation delay" (map (V.activeAt ordinary) times')
+  field expected "exception_active" >>= expect "post-only exception" (map (V.activeAt exception) times')
+  field expected "cancellable" >>= expect "cancel window" (map (V.cancellableAt ordinary) times')
+  expect "previous effective during amendment" True (V.effectiveWhilePending ordinary (start+21))
+  cancellation <- field input "cancel"
+  prior <- field cancellation "applied_fill"
+  rest <- field cancellation "requested_remaining"
+  field expected "amend_total" >>= \n -> expect "total" (Right n) (V.amendment r prior rest)
+  field expected "amend_leaves" >>= \n -> expect "leaves" (Right n) (V.amendment remaining prior rest)
+  budget <- field expected "budget"
+  timeLeft <- field budget "remaining_us"
+  margin <- field budget "margin_us"
+  costs <- field budget "external_us"
+  expect "deadline evidence" [V.Internal 1000, V.Infeasible, V.Infeasible,V.Unmeasured]
+    (map (V.internalBudget timeLeft margin) costs)

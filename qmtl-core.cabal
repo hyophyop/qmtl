@@ -14,7 +14,7 @@ library
   default-extensions: Safe
   hs-source-dirs: core
   exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input,
-                   Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State,
+                   Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay
   other-modules: Qmtl.Bar.Eligibility
 
