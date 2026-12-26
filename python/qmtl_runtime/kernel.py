@@ -1,14 +1,18 @@
-"""A single request/response stream per owning service."""
+"""One complete request and response at a time on a service's private kernel pipe."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from selectors import DefaultSelector, EVENT_READ
+from selectors import DefaultSelector, EVENT_READ, EVENT_WRITE
 from subprocess import Popen, PIPE, TimeoutExpired
 from threading import Lock
-from typing import Any, NamedTuple
+from time import monotonic_ns
+from typing import Any, BinaryIO, NamedTuple
 
 from .transport import Failure, LIMIT, decode, encode, identifier
+
+BUDGET_NS = 5_000_000_000
 
 
 class Reply(NamedTuple):
@@ -17,14 +21,82 @@ class Reply(NamedTuple):
     response_bytes: int
 
 
+class Refusal(NamedTuple):
+    code: str
+
+
+def remaining_ns(deadline: int, now: int) -> int | None:
+    return deadline - now if now < deadline else None
+
+
+def _timeout(deadline: int) -> float:
+    budget = remaining_ns(deadline, monotonic_ns())
+    if budget is None:
+        raise TimeoutError
+    return budget / 1_000_000_000
+
+
+def _answer(line: bytes, request_bytes: int) -> Reply | Refusal:
+    result = decode(line)
+    match result:
+        case {"ok": True, "value": value} if len(result) == 2:
+            return Reply(value, request_bytes, len(line))
+        case {"ok": False, "error": error} if len(result) == 2:
+            return Refusal(identifier(error))
+        case _:
+            raise ValueError("invalid kernel reply")
+
+
+def _send(pipe: BinaryIO, payload: bytes, deadline: int) -> None:
+    # Small requests normally complete in one nonblocking write. Only register
+    # a writable descriptor when a larger request fills the pipe.
+    sent = pipe.write(payload) or 0
+    if sent == len(payload):
+        return
+    with DefaultSelector() as writable:
+        writable.register(pipe, EVENT_WRITE)
+        data = memoryview(payload)
+        while sent < len(data):
+            if not writable.select(_timeout(deadline)):
+                raise TimeoutError
+            _timeout(deadline)
+            sent += pipe.write(data[sent:]) or 0
+
+
+def _receive(pipe: BinaryIO, readable: DefaultSelector, deadline: int) -> bytes:
+    line = bytearray()
+    while len(line) <= LIMIT:
+        if not readable.select(_timeout(deadline)):
+            raise TimeoutError
+        chunk = pipe.read(min(65536, LIMIT + 1 - len(line)))
+        if chunk is None:
+            continue
+        if not chunk:
+            raise BrokenPipeError
+        end = chunk.find(b"\n")
+        if end >= 0:
+            _timeout(deadline)
+            if end != len(chunk) - 1:
+                raise ValueError("unexpected bytes after kernel reply")
+            if not line:
+                return chunk
+            line.extend(chunk)
+            return bytes(line)
+        line.extend(chunk)
+    raise ValueError("missing kernel reply delimiter")
+
+
 class Kernel:
     def __init__(self, path: Path, *, journal: bool = False):
         command = [str(path), "--journal"] if journal else [str(path)]
-        # One response per line. Simultaneous callers cannot exchange replies.
+        # No request IDs on this pipe. Hold one turn through validation or retirement.
         self._pipe = Lock()
         self._selector = DefaultSelector()
         try:
-            self._process = Popen(command, stdin=PIPE, stdout=PIPE)
+            self._process = Popen(command, stdin=PIPE, stdout=PIPE, bufsize=0)
+            # Raw nonblocking pipes return None when the OS would block.
+            os.set_blocking(self._process.stdin.fileno(), False)
+            os.set_blocking(self._process.stdout.fileno(), False)
             self._selector.register(self._process.stdout, EVENT_READ)
         except BaseException:
             if hasattr(self, "_process"):
@@ -39,31 +111,38 @@ class Kernel:
     def exchange(self, op: str, **parameters) -> Reply:
         payload = encode({"op": op, **parameters}) + b"\n"
         with self._pipe:
-            if self._process.poll() is not None:
+            if not self.alive():
                 raise Failure("kernel_unavailable", stage="kernel")
             try:
-                self._process.stdin.write(payload)
-                self._process.stdin.flush()
-                if not self._selector.select(5):
-                    self.close()
-                    raise Failure("kernel_unavailable", stage="kernel")
-                line = self._process.stdout.readline(LIMIT + 1)
-                if not line.endswith(b"\n"):
-                    self.close()
-                    raise Failure("kernel_unavailable", stage="kernel")
-                result = decode(line)
-            except (OSError, ValueError):
-                raise Failure("kernel_unavailable", stage="kernel") from None
-        if not result["ok"]:
-            raise Failure(identifier(result["error"]), stage=op)
-        # Requests are bounded before the newline, responses include it.
-        return Reply(result["value"], len(payload) - 1, len(line))
+                deadline = monotonic_ns() + BUDGET_NS
+                _send(self._process.stdin, payload, deadline)
+                line = _receive(self._process.stdout, self._selector, deadline)
+                # Requests are bounded before the newline, responses include it.
+                result = _answer(line, len(payload) - 1)
+            except BaseException as exc:
+                # The child can still answer after a failed read. A different
+                # caller must never consume that result, even after cancellation.
+                self._shutdown()
+                if isinstance(exc, Failure) and exc.code == "message_limit":
+                    raise
+                if isinstance(exc, (OSError, ValueError, Failure)):
+                    raise Failure("kernel_unavailable", stage="kernel") from None
+                raise
+        if isinstance(result, Refusal):
+            raise Failure(result.code, stage=op)
+        return result
 
     def alive(self) -> bool:
-        return self._process.poll() is None
+        return not self._process.stdin.closed and self._process.poll() is None
 
     def close(self):
+        with self._pipe:
+            self._shutdown()
+
+    def _shutdown(self):
         self._selector.close()
+        self._process.stdin.close()
+        self._process.stdout.close()
         if self._process.poll() is None:
             self._process.terminate()
             try:
@@ -71,8 +150,6 @@ class Kernel:
             except TimeoutExpired:
                 self._process.kill()
                 self._process.wait()
-        self._process.stdin.close()
-        self._process.stdout.close()
 
     def __enter__(self):
         return self

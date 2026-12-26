@@ -57,6 +57,8 @@ def version(install: Installed):
         ROOT / "contracts/fixtures/receipt_confirmation.json",
         ROOT / "contracts/fixtures/read_permission.json",
         ROOT / "contracts/fixtures/startup.json",
+        ROOT / "contracts/fixtures/response_completion.json",
+        ROOT / "contracts/fixtures/kernel_exchange.json",
         install.root / "forecast.py",
         install.tools / "qmtl-forecast",
         install.tools / "qmtl-strategies",

@@ -27,14 +27,24 @@ class Counter:
 
     def write(self, data):
         count = self.pipe.write(data)
-        self.size += count
-        self.calls += 1
+        if count:
+            self._record(bytes(data[:count]))
         return count
+
+    def _record(self, data):
+        # Raw nonblocking transfers may split a message across calls.
+        self.size += len(data)
+        self.calls += data.count(b"\n")
+
+    def read(self, limit):
+        data = self.pipe.read(limit)
+        if data:
+            self._record(data)
+        return data
 
     def readline(self, limit):
         data = self.pipe.readline(limit)
-        self.size += len(data)
-        self.calls += 1
+        self._record(data)
         return data
 
 
