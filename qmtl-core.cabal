@@ -13,7 +13,8 @@ library
   import: settings
   default-extensions: Safe
   hs-source-dirs: core
-  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input
+  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input,
+                   Qmtl.Execution.Authority, Qmtl.Execution.Account
   other-modules: Qmtl.Bar.Eligibility
 
 test-suite contracts
@@ -21,7 +22,7 @@ test-suite contracts
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
-  other-modules: Time, Support, Plan
+  other-modules: Time, Support, Plan, Execution
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring, QuickCheck >= 2.15 && < 2.20
 
 executable qmtl-kernel
