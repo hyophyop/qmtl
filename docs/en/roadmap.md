@@ -81,9 +81,9 @@ Link missing behavior between the epics to issues. Fix and retest defects on req
 
 ## M8
 
-**[Account valuation and consistent recovery](https://github.com/hyophyop/qmtl/milestone/13)** · [#2153](https://github.com/hyophyop/qmtl/issues/2153) · [#2154](https://github.com/hyophyop/qmtl/issues/2154) · [#2155](https://github.com/hyophyop/qmtl/issues/2155) · [#2156](https://github.com/hyophyop/qmtl/issues/2156)
+**[Account valuation and consistent recovery](https://github.com/hyophyop/qmtl/milestone/13)** · [#2153](https://github.com/hyophyop/qmtl/issues/2153) · [#2154](https://github.com/hyophyop/qmtl/issues/2154) · [#2155](https://github.com/hyophyop/qmtl/issues/2155) · [#2156](https://github.com/hyophyop/qmtl/issues/2156) · [#2163](https://github.com/hyophyop/qmtl/issues/2163)
 
-Distinguish the last arrival, actual application and price used to value the account in the [recording exercise](contracts/core_loop.md). Reverse the resume order and compare valuation and attribution after withdrawal and a late fill. Prevent false completion and expanded grants when overlapping stop records, approval receipts or [first analysis](contracts/first_run.md) results are missing. Recover the same request.
+Distinguish the last arrival, actual application and price used to value the account in the [recording exercise](contracts/core_loop.md). Reverse the resume order and compare valuation and attribution after withdrawal and a late fill. Prevent false completion and expanded grants when overlapping stop records, approval receipts or [first analysis](contracts/first_run.md) results are missing. Recover the same request. Interrupt and resume [journal migration](verification/services.md) and check for new grants and duplicate orders.
 
 ## M9
 
