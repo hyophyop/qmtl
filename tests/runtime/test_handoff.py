@@ -62,10 +62,11 @@ def test_transfer(tmp_path, kernel_path, examples):
         assert not t["complete_evidence"]
 
 
-def test_application_survives_interrupted_ack(tmp_path, kernel_path, examples):
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_application_survives_interrupted_ack(tmp_path, kernel_path, examples, mode):
     dag, sample = examples
     before = INPUT["recover"]
-    with Deployment(tmp_path, kernel_path, mode="distributed", diagnostics=True) as owner:
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
         peer = owner.client()
         owner.operate("events", {"op": "interrupt", "fault": {"delay": 12}})
         submit(peer, "publish", dag["input"]["publish"])
@@ -106,7 +107,7 @@ def test_application_survives_interrupted_ack(tmp_path, kernel_path, examples):
         owner.operate("world", {"op": "permission", "subject": "researcher", "read": False})
         with pytest.raises(Failure, match="read_revoked"):
             trace(peer, "analyze")
-    with Deployment(tmp_path, kernel_path, mode="distributed") as replacement:
+    with Deployment(tmp_path, kernel_path, mode=mode) as replacement:
         fresh = replacement.client()
         with pytest.raises(Failure, match="read_revoked"):
             trace(fresh, "analyze")

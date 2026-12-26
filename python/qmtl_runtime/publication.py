@@ -204,6 +204,8 @@ class Publications:
                 "update acknowledgements set ack_ns=? where run=? and n between ? and ?",
                 (time.time_ns(), run, previous + 1, n),
             )
+            if self.checkpoint(feed, run)["ack"] != n:
+                raise Failure("invalid_checkpoint", stage="ack")
         return n
 
     def trace(self, feed: str, run: str) -> dict:

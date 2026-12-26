@@ -68,13 +68,10 @@ def verify_completion(result: dict, position: dict | None) -> None:
         result.get("ack") != len(results)
         or result.get("contiguous") != len(results)
         or result.get("applied") != sequence
-        or (
-            position is not None
-            and (
-                position.get("ack") != result["ack"]
-                or position.get("boundary") != result.get("boundary")
-            )
-        )
+    ):
+        raise Failure("invalid_checkpoint", stage="application")
+    if position is not None and (
+        position.get("ack") != result["ack"] or position.get("boundary") != result.get("boundary")
     ):
         raise Failure("invalid_checkpoint", stage="ack")
 

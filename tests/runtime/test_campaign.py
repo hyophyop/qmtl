@@ -643,16 +643,19 @@ def test_operator_commit_recovery_and_secondary_membership(tmp_path, kernel_path
         )
 
 
-def test_migration_keeps_old_version_on_incomplete_receipt_scope(tmp_path, kernel_path):
+@pytest.mark.parametrize("damage", ["omitted_member", "changed_request", "changed_outcome"])
+def test_migration_keeps_old_version_on_unverified_receipt(tmp_path, kernel_path, damage):
     from types import SimpleNamespace
     from qmtl_runtime.journal import journal
+    from qmtl_runtime.transport import decode, encode
     from scripts.dispatch_cases import case
 
     source, expected = case("operator_upgrade")
     with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
         call = owner.client().call
         own = call(submission("old"))
-        act(owner, review(own, "stop", "first", scope="strategy"))
+        act(owner, approval(own, "old_approval"))
+        act(owner, review(call(query(own)), "stop", "first", scope="strategy"))
         both = review(call(query(own)), "stop", "again", scope="account")
         act(owner, both)
 
@@ -661,16 +664,28 @@ def test_migration_keeps_old_version_on_incomplete_receipt_scope(tmp_path, kerne
         db.execute("drop table operator_targets")
         db.execute("update identity set schema_no=?", (source["schema"],))
         project = db.execute("select project from identity").fetchone()[0]
-        original = db.execute("select * from stop_members where cause='again'").fetchone()
-        db.execute("delete from stop_members where cause='again'")
+        if damage == "omitted_member":
+            original = db.execute("select * from stop_members where cause='again'").fetchone()
+            db.execute("delete from stop_members where cause='again'")
+            restore = ("insert into stop_members values(?,?,?,?)", original)
+        else:
+            body, outcome = db.execute("select body,outcome from campaign_receipts where id='old_approval'").fetchone()
+            request, answer = decode(body), decode(outcome)
+            if damage == "changed_request":
+                request["maximum"] += 1
+            else:
+                answer["decisions"][0]["expires"] += 1
+            change = "update campaign_receipts set body=?,outcome=? where id='old_approval'"
+            db.execute(change, (encode(request), encode(answer)))
+            restore = (change, (body, outcome))
     settings = SimpleNamespace(role="world", root=root, project=project)
     with pytest.raises(Failure, match="recovery_required"), journal(settings):
         pytest.fail("opened a partially indexed journal")
     with closing(sqlite3.connect(root / "state.sqlite")) as db, db:
         assert db.execute("select schema_no from identity").fetchone()[0] == expected["on_error"]
         assert not db.execute("select 1 from sqlite_master where name='operator_targets'").fetchone()
-        db.execute("insert into stop_members values(?,?,?,?)", original)
+        db.execute(*restore)
     for _ in range(2):
         with journal(settings) as db:
             assert db.execute("select schema_no from identity").fetchone()[0] == expected["final"][0]
-            assert db.execute("select count(*) from operator_targets").fetchone()[0] == 2
+            assert db.execute("select count(*) from operator_targets").fetchone()[0] == 3

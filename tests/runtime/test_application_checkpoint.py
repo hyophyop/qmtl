@@ -64,6 +64,8 @@ def test_readback_before_ack_and_cached_completion(tmp_path, kernel_path, exampl
             [
                 *omissions,
                 alteration,
+                """after update of applied_ns on observations when new.n=20 begin
+                    delete from applied where run=new.run and n=new.n; end""",
                 "before update of ack on subscriptions begin select raise(ignore); end",
             ]
         ):
@@ -77,7 +79,7 @@ def test_readback_before_ack_and_cached_completion(tmp_path, kernel_path, exampl
                 (WANT["ack_on_failed_batch"],)
             ]
             assert sql("dag", "select count(*) from applied where run=?", run) == [
-                (0 if role == "dag" else WANT["effects"],)
+                (0 if role == "dag" and "observations" not in trigger else WANT["effects"],)
             ]
             sql(role, "drop trigger drop_result")
             retry = call(dict(op="resume", run=run))

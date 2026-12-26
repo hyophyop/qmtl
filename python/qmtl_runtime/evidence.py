@@ -99,7 +99,12 @@ class Applications:
         except Failure:
             raise Failure("invalid_checkpoint", stage="application") from None
         if any(
-            not isinstance(row, list) or len(row) != 3 or type(row[0]) is not int or row[0] != n
+            not isinstance(row, list)
+            or len(row) != 3
+            or row[0] != n
+            or type(row[0]) is not int
+            or type(row[1]) is not int
+            or (row[2] is not None and type(row[2]) is not int)
             for n, row in enumerate(effects, 1)
         ):
             raise Failure("invalid_checkpoint", stage="application")
@@ -142,3 +147,6 @@ class Applications:
                     "update observations set applied_ns=? where run=? and n between ? and ?",
                     (observed, run, fresh[0][0], fresh[-1][0]),
                 )
+                # This is the last local write before ACK. A missing time is
+                # unmeasured, but no side effect may invalidate an applied row.
+                self.verify(run, expected)

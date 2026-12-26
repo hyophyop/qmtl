@@ -7,7 +7,7 @@ import sqlite3
 import time
 
 from .recording import fingerprint
-from .transport import Failure, decode, encode
+from .transport import Failure, decode, encode, fields, identifier, natural
 
 DDL = """
 create table if not exists campaigns(
@@ -164,19 +164,57 @@ def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
     retained(changed.rowcount == 1)
 
 
+def instruction(actor: str, body: dict) -> list:
+    action = identifier(body.get("action"))
+    expected = {"op", "action", "id", "run", "revision", "proof"}
+    if action == "approve":
+        fields(body, expected | {"account", "maximum", "expires"})
+        return [
+            action,
+            actor,
+            identifier(body["account"]),
+            natural(body["maximum"]),
+            natural(body["expires"]),
+        ]
+    if action in ("activate", "recheck"):
+        fields(body, expected)
+        return [action, actor]
+    if action == "stop":
+        fields(body, expected | {"scope"})
+        if body["scope"] not in ("strategy", "account", "world"):
+            raise Failure("invalid_scope", stage="review")
+        return [action, actor, body["scope"]]
+    if action == "notice":
+        fields(body, expected | {"notice"})
+        return [action, actor, identifier(body["notice"])]
+    raise Failure("unsupported_operation", stage="review")
+
+
 @dataclass(frozen=True, slots=True)
 class Operation:
     """A receipt can cover several runs, including ones already stopped."""
 
     cause: str
-    action: str
+    target: str
+    proof: str
+    revision: int
+    choice: tuple
     members: tuple[str, ...]
     seal: str
+
+    @property
+    def action(self) -> str:
+        return self.choice[0]
 
     @classmethod
     def parse(cls, key: str, request: dict, result: dict) -> Operation:
         try:
-            action = request["action"]
+            choice = tuple(instruction("operator", request))
+            retained(request["op"] == "review")
+            target = identifier(request["run"])
+            proof = identifier(request["proof"])
+            revision = natural(request["revision"])
+            action = choice[0]
             rows = result["decisions"]
             members = tuple(row["run"] for row in rows)
             retained(action == result["action"] and result["actor"] == "operator")
@@ -189,9 +227,11 @@ class Operation:
                 retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
             else:
                 retained(action in ("approve", "activate", "recheck", "notice") and len(rows) == 1)
-        except (KeyError, TypeError):
+            retained(result["pending"] == [d["run"] for d in rows if d["unacknowledged"]])
+        except (KeyError, TypeError, Failure):
             raise Failure("recovery_required", stage="campaign_journal") from None
-        return cls(key, action, members, fingerprint([fingerprint(request), fingerprint(result)]))
+        seal = fingerprint([fingerprint(request), fingerprint(result)])
+        return cls(key, target, proof, revision, choice, members, seal)
 
     def entries(self):
         return [(run, self.cause, self.seal) for run in self.members]
@@ -220,8 +260,21 @@ class Operation:
         stop = self.action in ("stop", "notice")
         version = decision.get("target_version" if stop else "revision")
         retained(type(version) is int and 2 <= version <= file.version)
-        retained(file.history[version - 2]["action"][0] == ("stop" if stop else self.action))
-        retained(stop or file.causes[version - 2] == self.cause)
+        retained(decision.get("account") == file.account and decision.get("slot") == file.slot)
+        event = file.history[version - 2]
+        changed = file.causes[version - 2] == self.cause
+        if changed:
+            retained(tuple(event["action"]) == self.choice and event["proof"] == file.proof)
+            retained(decision.get("revision") == version)
+        else:
+            retained(stop and event["action"][0] == "stop")
+        if file.run == self.target:
+            retained(
+                self.proof == file.proof
+                and decision.get("revision") == self.revision + int(changed)
+            )
+        if self.action == "approve":
+            retained((decision.get("maximum"), decision.get("expires")) == self.choice[3:])
 
 
 def _read(raw: bytes) -> dict:

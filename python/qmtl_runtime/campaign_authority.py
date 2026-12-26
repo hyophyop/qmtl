@@ -30,32 +30,6 @@ def proposal(file: store.File) -> dict:
     )
 
 
-def instruction(actor: str, body: dict) -> list:
-    action = identifier(body.get("action"))
-    expected = {"op", "action", "id", "run", "revision", "proof"}
-    if action == "approve":
-        fields(body, expected | {"account", "maximum", "expires"})
-        return [
-            action,
-            actor,
-            identifier(body["account"]),
-            natural(body["maximum"]),
-            natural(body["expires"]),
-        ]
-    if action in ("activate", "recheck"):
-        fields(body, expected)
-        return [action, actor]
-    if action == "stop":
-        fields(body, expected | {"scope"})
-        if body["scope"] not in ("strategy", "account", "world"):
-            raise Failure("invalid_scope", stage="review")
-        return [action, actor, body["scope"]]
-    if action == "notice":
-        fields(body, expected | {"notice"})
-        return [action, actor, identifier(body["notice"])]
-    raise Failure("unsupported_operation", stage="review")
-
-
 def select(scope: str, file: store.File, other: store.File) -> bool:
     if file.run == other.run:
         return True
@@ -128,7 +102,7 @@ class CampaignAuthority:
     def operate(self, actor: str, request: dict) -> dict:
         if actor != "operator":
             raise Failure("forbidden", stage="review")
-        action = instruction(actor, request)
+        action = store.instruction(actor, request)
         run, key = identifier(request["run"]), identifier(request["id"])
         version, proof = natural(request["revision"]), identifier(request["proof"])
         with self.db:
