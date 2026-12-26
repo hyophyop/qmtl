@@ -6,6 +6,7 @@ import sqlite3
 import time
 
 from .assessment import CASH, FEE, MAX_LOTS, PRICE_SCALE
+from .campaign_prices import Hold, Quote, latest
 from .campaign_store import File, require, retained
 from .kernel import Kernel
 from .recording import fingerprint
@@ -32,10 +33,10 @@ def prepared(file: File):
     return sim["postings"]
 
 
-def first_bid(file: File) -> int:
-    price = next((entry[2] for entry in prepared(file) if entry[1] == "mark"), 0)
-    retained(price > 0)
-    return price * PRICE_SCALE
+def opening_quote(file: File) -> Quote:
+    posting = next((entry for entry in prepared(file) if entry[1] == "mark"), None)
+    retained(posting is not None)
+    return Quote.posted(file, posting)
 
 
 def enroll(db: sqlite3.Connection, file: File):
@@ -130,21 +131,26 @@ def late_notice(db: sqlite3.Connection, file: File, notice: str) -> bool:
     return True
 
 
-def project(entries: list[dict], slots: dict[str, str]) -> tuple[list[list], list[dict]]:
+def project(
+    entries: list[dict], members: dict[str, File]
+) -> tuple[list[list], list[dict], list[Quote]]:
     """Translate stable, run-local command and receipt names to book references."""
     orders = {}
     cancellations = {}
     rows = []
     links = []
+    quotes = []
     for entry in entries:
         frame, op, *payload = entry["record"]
         run = entry["run"]
-        slot = slots[run]
+        file = members[run]
+        if op == "mark":
+            quotes.append(Quote.posted(file, entry["record"]))
+            continue
+        slot = file.slot
         key = f"R{entry['seq']}"
         events = []
-        if op == "mark":
-            events.append(["mark", key, payload[0] * PRICE_SCALE])
-        elif op == "new":
+        if op == "new":
             order, price, n = payload
             retained((run, order) not in orders)
             orders[(run, order)] = (key, price * PRICE_SCALE)
@@ -167,21 +173,20 @@ def project(entries: list[dict], slots: dict[str, str]) -> tuple[list[list], lis
         else:
             raise Failure("recovery_required", stage="campaign_book")
         rows.extend(events)
-        if op != "mark":
-            links.append(
-                dict(
-                    run=run,
-                    slot=slot,
-                    frame=frame,
-                    action=op,
-                    reference=payload[0],
-                    entries=events,
-                    version=entry["revision"],
-                    recorded_ns=entry["at_ns"],
-                    late=entry["kind"] == "notice",
-                )
+        links.append(
+            dict(
+                run=run,
+                slot=slot,
+                frame=frame,
+                action=op,
+                reference=payload[0],
+                entries=events,
+                version=entry["revision"],
+                recorded_ns=entry["at_ns"],
+                late=entry["kind"] == "notice",
             )
-    return rows, links
+        )
+    return rows, links, quotes
 
 
 def assignment(file: File) -> tuple[str, int, bool]:
@@ -207,11 +212,21 @@ def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
         file = require(db, row[0])
         if any(event["action"][0] == "activate" for event in file.history):
             retained(file in members)
-    opening = [[f.slot, f.evidence["opening"], first_bid(f)] for f in members]
+    first = [opening_quote(f) for f in members]
+    opening = [
+        [f.slot, f.evidence["opening"], q.bid * PRICE_SCALE]
+        for f, q in zip(members, first, strict=True)
+    ]
     records = sorted((r for f in members for r in journal(db, f)), key=lambda r: r["seq"])
-    rows, links = project(records, {file.run: file.slot for file in members})
-    if opening and not any(row[0] == "mark" for row in rows):
-        rows.insert(0, ["mark", "opening", opening[0][2]])
+    rows, links, quotes = project(records, {f.run: f for f in members})
+    source = None
+    if members:
+        price = latest(quotes or first)
+        if isinstance(price, Hold):
+            source = {"reason": price.value}
+        else:
+            source = price.describe("recorded" if quotes else "opening")
+            rows.append(["mark", "valuation", price.bid * PRICE_SCALE])
     projected = kernel(
         "campaignBook",
         assignments=[assignment(m) for m in members],
@@ -226,11 +241,13 @@ def reconcile(db: sqlite3.Connection, kernel: Kernel, account: str) -> dict:
     cash, lots, reserved, _, _, _, fees, _ = result["book"]
     count = sum(link["action"] in ("new", "cancel") for link in links)
     fills = sum(link["action"] == "fill" for link in links)
+    net = result["world"][-1] if "world" in result else None
     return dict(
         ledger=result,
+        valuation_source=source,
         allocation=projected["allocation"],
         links=links,
         opening=opening,
         members=[{"slot": f.slot, "run": f.run, "proof": f.proof} for f in members],
-        summary=[count, fills, reserved, cash, lots, fees, result["world"][-1], result["nav"]],
+        summary=[count, fills, reserved, cash, lots, fees, net, result.get("nav")],
     )

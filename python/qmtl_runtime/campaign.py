@@ -92,6 +92,7 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
         "first_difference": evidence["report"]["first_difference"],
         "simulation": evidence["simulation"],
         "rows": sim["rows"] if sim else [],
+        "applied_positions": sim["rows"][-1]["positions"] if sim and sim["rows"] else [],
         "execution": execution,
         "orders": world["orders"],
         "posted": world["journal"],

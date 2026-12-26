@@ -21,7 +21,7 @@ from . import (
     study_lineage,
 )
 from .private_ca import issuer
-from .campaign_checks import validate_campaign
+from .campaign_checks import validate_campaign, validate_valuation
 from .paper_checks import verify_paper, typed_client
 from .sdk_conformance import (
     D1,
@@ -397,6 +397,7 @@ def matrix(install: Installed):
                 permissions = permission_checks.exercise(c, receipt_project)
                 responses = response_checks.exercise(c, receipt_project)
             reviewed = validate_campaign(install, sdk, mode, trust)
+            validate_valuation(install, sdk, mode, trust)
             completed[sdk, mode]["campaign"] = {
                 "observations": {k: r["observations"] for k, r in reviewed["reports"].items()},
                 "summary": reviewed["world"]["summary"],
