@@ -1,26 +1,9 @@
 //! Use declare or (local PROJECT | connect PROFILE) INPUT.json NAME ID.
-use qmtl::{
-    Expression, Failure, Feed, Id, Placement, Primitive, Recording, Reference, Registration,
-    Session, Strategy, Trial, TrialKind,
-};
+mod common;
+use common::declarations;
+use qmtl::{Failure, Feed, Id, Placement, Recording, Reference, Session, Trial, TrialKind};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, time::Instant};
-
-fn declarations() -> Result<BTreeMap<&'static str, Strategy>, Failure> {
-    let b1 = Strategy::quotes("X", 5, 12, 2, 1, Some(100))?;
-    let penalty = Expression::Signal.combine(Primitive::Max, Expression::Constant(0));
-    let edge = Expression::Spread.combine(Primitive::Subtract, penalty);
-    Ok(BTreeMap::from([
-        ("A", Strategy::target("X", 9, 8)?),
-        ("B", Strategy::quotes("X", 5, 12, 2, 1, None)?),
-        ("B1", b1.clone()),
-        ("M", Strategy::cross("X", "Y", 2, 1, 100)?),
-        (
-            "registered",
-            b1.with_operation(Registration::v1("netEdge", edge)?)?,
-        ),
-    ]))
-}
 
 fn execute(args: &[String]) -> Result<Value, Failure> {
     let start = Instant::now();

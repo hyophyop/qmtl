@@ -643,8 +643,15 @@ impl Session {
             .map_err(|_| Failure::startup())
     }
     pub fn local(root: impl AsRef<Path>, feed: Feed) -> Result<Self> {
+        Self::local_configured(root, feed, None)
+    }
+    pub fn local_configured(
+        root: impl AsRef<Path>,
+        feed: Feed,
+        control: Option<std::path::PathBuf>,
+    ) -> Result<Self> {
         let runtime = Self::runtime()?;
-        let client = runtime.block_on(AsyncSession::local(root, feed))?;
+        let client = runtime.block_on(AsyncSession::local_configured(root, feed, control))?;
         Ok(Self { client, runtime })
     }
     pub fn connect(profile: impl AsRef<Path>) -> Result<Self> {

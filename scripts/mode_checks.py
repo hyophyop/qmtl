@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from .private_ca import issuer
+from .campaign_checks import validate_campaign
 from .paper_checks import verify_paper, typed_client
 from .sdk_conformance import (
     D1,
@@ -358,6 +359,13 @@ def matrix(install: Installed):
                 reboot = elapsed(start)
                 choices = handoff(c)
                 recovery = interrupted(c)
+            reviewed = validate_campaign(install, sdk, mode, trust)
+            completed[sdk, mode]["campaign"] = {
+                "observations": {k: r["observations"] for k, r in reviewed["reports"].items()},
+                "summary": reviewed["world"]["summary"],
+                "statement": reviewed["portfolios"]["intake"][-1]["ledger"],
+                "marginal": reviewed["portfolios"]["fixed_offers"]["by_owner"],
+            }
             with run_client(install, sdk, label + "-errors", mode, trust) as c:
                 pub, second = recover(c, mode)
                 check_trace(c, pub["run"], mode)

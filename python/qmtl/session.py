@@ -305,8 +305,12 @@ class AsyncSession:
         self.session = session
 
     @classmethod
-    async def local(cls, project: str | Path, *, feed: str = "guided") -> AsyncSession:
-        pending = asyncio.create_task(asyncio.to_thread(Session.local, project, feed=feed))
+    async def local(
+        cls, project: str | Path, *, feed: str = "guided", control: Path | None = None
+    ) -> AsyncSession:
+        pending = asyncio.create_task(
+            asyncio.to_thread(Session.local, project, feed=feed, control=control)
+        )
         try:
             return cls(await asyncio.shield(pending))
         except asyncio.CancelledError:
