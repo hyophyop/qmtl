@@ -6,6 +6,8 @@ Design revision `v2.0` guides the new implementation. The first implementation t
 
 The [Phase 2 decision record](design/README.md) identifies the sources for approved D1–D5, the contracts by issue and the hypotheses to test during implementation.
 
+The [implementation roadmap](roadmap.md) links the M1–M7 sequence to verification steps and GitHub issues.
+
 ## Start with two DAG submissions
 
 The [first-run design](contracts/first_run.md) publishes quotes, records them in QuestDB and uses TagQuery to compute across history and new quotes. [Both modes](architecture/architecture.md) use the same service path. Explicit subscription and automatic elimination of duplicate work are separate capabilities. The strategy example below adds decisions and account responsibilities.

@@ -1,0 +1,70 @@
+# 구현 로드맵
+
+전략을 한 번 작성해 연구와 실행에서 같은 판단을 재현하고, 여러 전략이 사용한 자본과 성과를 설명하는 것이 목표다. 첫 사용자 검증은 **M3의 두 DAG 제출과 복구**다. 이후 같은 제출물을 분산 환경과 주문 모사로 확장하고, M7에서 설치부터 월드 원장까지 다시 확인한다.
+
+[실행 환경 #2106](https://github.com/hyophyop/qmtl/issues/2106)과 [도메인 설계 #2121](https://github.com/hyophyop/qmtl/issues/2121)을 함께 진행한다. [결정 기록](design/README.md)의 D1~D5를 유지하고 여섯 가설은 비교 결과로 판단한다. [구현 추적표](architecture/implementation_traceability.md)에서 실제 지원 근거를 확인한다.
+
+## 진행 방법
+
+[GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)은 **이슈의 전체 완료 기준을 확인할 단계**를 나타낸다. 각 단계의 제목을 따라가면 배정된 이슈를 볼 수 있다. 앞 단계에서 시작할 부분은 본문에 연결했다. 예를 들어 [#2124](https://github.com/hyophyop/qmtl/issues/2124)의 입력 선택은 M1에서 구현하고 공유 결과와 전송 경계까지 검증하는 M5에 이슈를 배정한다.
+
+1. 재개할 때는 두 브랜치의 변경, 진행 중인 PR, 이슈의 남은 기준과 추적표를 대조한다. 다음 단계의 선행 조건을 충족하는 가장 작은 사용자 동작을 고른다. 외부 자원이나 결정이 필요하면 의존하지 않는 작업을 먼저 진행한다.
+2. [독립 기대값](https://github.com/hyophyop/qmtl/tree/next/contracts)으로 정상·거부·복구를 비교한다. 실제 구현의 빌드와 시험을 CI에 연결하고, 최초 불일치와 검증하지 못한 조건을 남긴다. 지연과 적체는 측정할 수 있는 경로가 생길 때부터 기록한다.
+3. 이슈에 검증한 기준, 커밋 또는 PR, 재현 방법과 다음 미완료 동작을 남긴다. 추적표에는 해당 Concept ID에 구현과 시험을 연결한다. 통합 중 드러난 공백은 관련 이슈를 보완하거나 별도 이슈로 연결한다.
+4. [브랜치 운영 지침](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md)에 따라 설계 변경은 `next`에서 확정하고 구현은 `codex/next-core`에서 검증한다. 단계별 결과와 배정 이슈의 완료 근거를 확인한 뒤 `next` 대상 PR로 통합한다. 다음 단계에 걸친 이슈는 남은 기준을 보존하고 계속 진행한다.
+
+## M1
+
+**[코어와 시간 계약](https://github.com/hyophyop/qmtl/milestone/6)** · [#2122](https://github.com/hyophyop/qmtl/issues/2122) · [#2125](https://github.com/hyophyop/qmtl/issues/2125)
+
+첫 작업은 [#2124](https://github.com/hyophyop/qmtl/issues/2124)·[#2125](https://github.com/hyophyop/qmtl/issues/2125)의 Haskell 패키지와 시험이다. GHC 9.14.1로 같은 초에 들어온 호가 20건을 순서대로 한 번씩 적용하고 1초 간격 대조군과 비교한다. 이어 [D3 완료 봉과 입력 고정](architecture/time.md)을 `bar_selection.json`과 `frozen_quote.json`으로 검증한다.
+
+정상 입력을 허용하고 늦은 봉과 Q41·Q42 혼합을 검출한다. 같은 함수에서 타입, 속성 시험과 [LiquidHaskell 검증](verification/assurance.md)이 각각 찾아낸 오류와 비용을 기록한다. [#2122](https://github.com/hyophyop/qmtl/issues/2122)에서 이 결정을 정본부터 시험까지 추적한다.
+
+## M2
+
+**[전략 정의와 공통 실행 환경](https://github.com/hyophyop/qmtl/milestone/7)** · [#2107](https://github.com/hyophyop/qmtl/issues/2107) · [#2109](https://github.com/hyophyop/qmtl/issues/2109)
+
+M1의 시간 규칙을 [#2126](https://github.com/hyophyop/qmtl/issues/2126)의 [버전 지정 내장 연산](architecture/sdk.md)과 [#2123](https://github.com/hyophyop/qmtl/issues/2123)의 명명된 포트·고정 TagQuery에 연결한다. [#2108](https://github.com/hyophyop/qmtl/issues/2108)의 데이터 제출과 [#2110](https://github.com/hyophyop/qmtl/issues/2110)의 공통 비교 시험을 시작한다.
+
+두 모드에서 같은 DAG를 읽고 실제 서비스의 기동·준비·종료를 확인한다. 응답 유실 뒤 같은 요청은 원래 실행을 찾고 내용이 다르면 거부한다. 저장 지연과 기능 누락을 구분하고 지원하지 않는 동작의 이유를 표시한다.
+
+## M3
+
+**[두 DAG로 첫 실행과 복구](https://github.com/hyophyop/qmtl/milestone/8)** · [#2111](https://github.com/hyophyop/qmtl/issues/2111) · [#2112](https://github.com/hyophyop/qmtl/issues/2112) · [#2113](https://github.com/hyophyop/qmtl/issues/2113) · [#2114](https://github.com/hyophyop/qmtl/issues/2114) · [#2120](https://github.com/hyophyop/qmtl/issues/2120)
+
+M2의 서비스와 [#2115](https://github.com/hyophyop/qmtl/issues/2115)의 연속 조회 위치를 사용한다. 깨끗한 설치에서 Python과 Rust SDK 각각으로 [두 DAG](contracts/first_run.md)를 실제 `pseudo-distributed` 환경에 제출한다. QuestDB 저장과 고정 구독을 자동으로 준비한다.
+
+이력과 구독의 중복 2건을 제거해 스프레드 20개와 평균 18개를 얻는다. 저장 지연, 응답 유실과 재시작 뒤 같은 실행과 구독을 복구한다. [#2129](https://github.com/hyophyop/qmtl/issues/2129)의 첫 결과와 오류 진단을 확인하고 연구용 실행에서 주문과 승격을 차단한다.
+
+## M4
+
+**[저장·복구와 분산 운영](https://github.com/hyophyop/qmtl/milestone/9)** · [#2110](https://github.com/hyophyop/qmtl/issues/2110) · [#2115](https://github.com/hyophyop/qmtl/issues/2115) · [#2116](https://github.com/hyophyop/qmtl/issues/2116) · [#2118](https://github.com/hyophyop/qmtl/issues/2118)
+
+M3의 표본을 [두 모드](architecture/architecture.md)와 두 SDK의 네 조합에 적용한다. 실제 저장·전달·적용 위치와 재시작 결과를 대조한다. 원격 연결 실패 시 로컬로 전환하지 않고 종료 후에도 외부 자원을 보존한다.
+
+[#2117](https://github.com/hyophyop/qmtl/issues/2117)·[#2119](https://github.com/hyophyop/qmtl/issues/2119)의 중단, 세대 교체와 이전 절차를 데이터 경로부터 시험한다. 단일 호스트와 다중 호스트에서 확인한 범위를 나눈다. 전송 중단과 미확정 주문의 인계는 M5의 실행기에서 검증한다.
+
+## M5
+
+**[전략 실행과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/10)** · [#2106](https://github.com/hyophyop/qmtl/issues/2106) · [#2108](https://github.com/hyophyop/qmtl/issues/2108) · [#2117](https://github.com/hyophyop/qmtl/issues/2117) · [#2119](https://github.com/hyophyop/qmtl/issues/2119) · [#2123](https://github.com/hyophyop/qmtl/issues/2123) · [#2124](https://github.com/hyophyop/qmtl/issues/2124) · [#2126](https://github.com/hyophyop/qmtl/issues/2126) · [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2128](https://github.com/hyophyop/qmtl/issues/2128)
+
+M1~M4를 연결해 완료 봉, 상태 보유 호가, 다중 시장 전략과 등록한 사용자 연산을 시험한다. 양 SDK에서 작성한 B1을 수동 재작성 없이 [재생과 기록용 전송](verification/replay.md)에 사용한다. [로컬 증분 계산과 공유](architecture/placement.md)의 결과·격리·기한을 먼저 확인한 뒤 전체 비용을 비교한다.
+
+[권한과 예약](architecture/execution.md)을 전송 직전에 확인하고 프로세스 중단과 호스트 유실 뒤 중복 전송 없이 대사한다. 필수 사건 누락·중복, 적체·회복, 행동별 기한을 별도로 판정한다. 50ms는 입력 간격이다. 기한을 지정하지 않은 측정은 탐색 결과로 남긴다. [#2106](https://github.com/hyophyop/qmtl/issues/2106)에서 환경별 지원 근거를 종합한다.
+
+## M6
+
+**[전략 생애주기와 포트폴리오 운용](https://github.com/hyophyop/qmtl/milestone/11)** · [#2121](https://github.com/hyophyop/qmtl/issues/2121) · [#2129](https://github.com/hyophyop/qmtl/issues/2129) · [#2130](https://github.com/hyophyop/qmtl/issues/2130)
+
+M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_loop.md)에 연결한다. 승인 범위, 실행기 적용, 철회 뒤 남은 의무와 재개 조건을 작성자와 운영자가 확인할 수 있게 한다.
+
+[월드 원장](architecture/portfolio.md)에서 배분·예약·부분 체결·비용·미배분 잔액을 대사한다. 전략별 확정 귀속과 전략 제외 재생의 추정 효과를 구별한다. [#2121](https://github.com/hyophyop/qmtl/issues/2121)에서 각 가설의 채택·보류·기각 근거를 기록한다.
+
+## M7
+
+**[제품 완결성 검토](https://github.com/hyophyop/qmtl/milestone/12)** · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
+
+[#2131](https://github.com/hyophyop/qmtl/issues/2131)에서 M1~M6의 결과를 같은 빌드로 다시 확인한다. 새 사용자는 설치부터 첫 결과와 장애 복구까지, 운영자는 같은 전략의 입력부터 판단·권한·성과 대사까지 따라갈 수 있어야 한다.
+
+두 에픽 사이에서 빠진 동작을 이슈로 연결하고 필수 경로의 결함은 수정 후 재검증한다. 실제 지원 범위, 제약과 재검증 조건을 양 언어로 공개한다. 시험은 실제 주문 없이 수행하며 실전 승인은 별도다.

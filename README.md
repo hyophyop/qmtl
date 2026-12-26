@@ -4,6 +4,8 @@
 
 **[한국어 설계 지도](docs/ko/index.md) · [English design map](docs/en/index.md)**
 
+[구현 로드맵](docs/ko/roadmap.md) · [Implementation roadmap](docs/en/roadmap.md) · [GitHub 마일스톤](https://github.com/hyophyop/qmtl/milestones)
+
 [설계 판본 `v2.0`](docs/ko/design/README.md)에서 D1~D5를 확정했습니다. 첫 구현은 Haskell 코어와 LiquidHaskell 검증을 주력으로 삼고, 첫 공개 SDK 언어를 Python과 Rust로 잠정 고정합니다. 구현과 부하 시험의 진행 상태는 [구현 추적표](docs/ko/architecture/implementation_traceability.md)에서 구분합니다.
 
 - [첫 두 번의 DAG 제출](docs/ko/contracts/first_run.md)은 호가를 QuestDB에 기록하고 TagQuery로 찾아 이력과 새 호가를 이어서 계산합니다. 양 SDK에서 실제 로컬 서비스로 이 경로를 실행하고 장애 후 복구하는 것이 첫 완료 기준입니다.

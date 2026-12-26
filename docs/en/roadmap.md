@@ -1,0 +1,70 @@
+# Implementation roadmap
+
+Write a strategy once, reproduce its decisions in research and execution, and explain capital use and performance across strategies. The first user milestone is **M3, two DAG submissions and recovery**. Extend the same submissions to distributed services and simulated orders, then repeat the journey from installation to the world ledger in M7.
+
+Work on [runtime environments #2106](https://github.com/hyophyop/qmtl/issues/2106) and [domain design #2121](https://github.com/hyophyop/qmtl/issues/2121) together. Preserve D1–D5 in the [decision record](design/README.md) and evaluate the six hypotheses through comparisons. Check [implementation coverage](architecture/implementation_traceability.md) for evidence of support.
+
+## How to proceed
+
+[GitHub milestones](https://github.com/hyophyop/qmtl/milestones) indicate **when to verify all acceptance criteria for an issue**. Follow each stage title to see its assigned issues. The text links to work that starts earlier. For example, implement input selection for [#2124](https://github.com/hyophyop/qmtl/issues/2124) in M1 and finish the issue in M5 when shared results and the send boundary can be tested.
+
+1. When resuming, compare changes on both branches, active PRs, outstanding criteria and the coverage table. Choose the smallest observable behavior that unlocks the next step. If a decision or external resource is pending, continue independent work.
+2. Compare success, refusal and recovery with [independent expectations](https://github.com/hyophyop/qmtl/tree/next/contracts). Connect builds and implementation tests to CI. Record the first divergence and untested conditions. Measure latency and backlog as soon as a path can be exercised.
+3. Record verified criteria, commit or PR, reproduction steps and the next unfinished behavior in the issue. Link code and tests to the Concept ID in the coverage table. Expand the relevant issue or link a follow-up for gaps found during integration.
+4. Follow the [branch workflow](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md). Settle design changes on `next` and verify implementations on `codex/next-core`. Check stage outcomes and evidence for assigned issues before integrating through a PR targeting `next`. Carry outstanding criteria into later stages and continue.
+
+## M1
+
+**[Core and time contracts](https://github.com/hyophyop/qmtl/milestone/6)** · [#2122](https://github.com/hyophyop/qmtl/issues/2122) · [#2125](https://github.com/hyophyop/qmtl/issues/2125)
+
+Start with a Haskell package and tests for [#2124](https://github.com/hyophyop/qmtl/issues/2124) and [#2125](https://github.com/hyophyop/qmtl/issues/2125). Using GHC 9.14.1, apply 20 quotes within one second exactly once in order and compare with a one-second interval control. Then test [D3 bar selection and input freezing](architecture/time.md) with `bar_selection.json` and `frozen_quote.json`.
+
+Accept valid inputs and detect late bars and mixed Q41/Q42 observations. Compare the defects caught and costs of types, property tests and [LiquidHaskell verification](verification/assurance.md) on the same function. Trace the decision from source to test in [#2122](https://github.com/hyophyop/qmtl/issues/2122).
+
+## M2
+
+**[Strategy definition and common runtime](https://github.com/hyophyop/qmtl/milestone/7)** · [#2107](https://github.com/hyophyop/qmtl/issues/2107) · [#2109](https://github.com/hyophyop/qmtl/issues/2109)
+
+Connect M1 time rules to [versioned built-ins](architecture/sdk.md) in [#2126](https://github.com/hyophyop/qmtl/issues/2126) and named ports and fixed TagQuery in [#2123](https://github.com/hyophyop/qmtl/issues/2123). Start data submissions for [#2108](https://github.com/hyophyop/qmtl/issues/2108) and the common comparison suite for [#2110](https://github.com/hyophyop/qmtl/issues/2110).
+
+Read the same DAG in both modes and check real service startup, readiness and shutdown. After a lost response, retrying the same request recovers the original run and a conflicting payload is rejected. Distinguish storage lag from missing capabilities and explain unsupported actions.
+
+## M3
+
+**[First run and recovery with two DAGs](https://github.com/hyophyop/qmtl/milestone/8)** · [#2111](https://github.com/hyophyop/qmtl/issues/2111) · [#2112](https://github.com/hyophyop/qmtl/issues/2112) · [#2113](https://github.com/hyophyop/qmtl/issues/2113) · [#2114](https://github.com/hyophyop/qmtl/issues/2114) · [#2120](https://github.com/hyophyop/qmtl/issues/2120)
+
+Use M2 services and the contiguous read position from [#2115](https://github.com/hyophyop/qmtl/issues/2115). From a clean installation, submit [two DAGs](contracts/first_run.md) with each of the Python and Rust SDKs in a real `pseudo-distributed` environment. Prepare QuestDB storage and the fixed subscription automatically.
+
+Remove two overlaps between history and subscription to obtain 20 spreads and 18 averages. Recover the same run and subscription after storage delays, lost responses and restarts. Check first results and error diagnosis for [#2129](https://github.com/hyophyop/qmtl/issues/2129) and block orders and promotion in research runs.
+
+## M4
+
+**[Storage, recovery and distributed operation](https://github.com/hyophyop/qmtl/milestone/9)** · [#2110](https://github.com/hyophyop/qmtl/issues/2110) · [#2115](https://github.com/hyophyop/qmtl/issues/2115) · [#2116](https://github.com/hyophyop/qmtl/issues/2116) · [#2118](https://github.com/hyophyop/qmtl/issues/2118)
+
+Run the M3 sample across the four combinations of [two modes](architecture/architecture.md) and two SDKs. Compare actual storage, delivery and application positions and restart outcomes. Prevent local fallback after a remote connection failure and preserve external resources on shutdown.
+
+Start interruption, ownership generation changes and migration tests for [#2117](https://github.com/hyophyop/qmtl/issues/2117) and [#2119](https://github.com/hyophyop/qmtl/issues/2119) on the data path. Report single-host and multi-host coverage separately. Test interrupted sends and handover of uncertain orders with the executor in M5.
+
+## M5
+
+**[Strategy execution and latency validation](https://github.com/hyophyop/qmtl/milestone/10)** · [#2106](https://github.com/hyophyop/qmtl/issues/2106) · [#2108](https://github.com/hyophyop/qmtl/issues/2108) · [#2117](https://github.com/hyophyop/qmtl/issues/2117) · [#2119](https://github.com/hyophyop/qmtl/issues/2119) · [#2123](https://github.com/hyophyop/qmtl/issues/2123) · [#2124](https://github.com/hyophyop/qmtl/issues/2124) · [#2126](https://github.com/hyophyop/qmtl/issues/2126) · [#2127](https://github.com/hyophyop/qmtl/issues/2127) · [#2128](https://github.com/hyophyop/qmtl/issues/2128)
+
+Combine M1–M4 to test completed-bar, stateful quote and multi-market strategies and a registered user operation. Use the B1 submission from each SDK for [replay and recording-only sends](verification/replay.md) without rewriting it. Verify results, isolation and deadlines before comparing the total cost of [local incremental and shared computation](architecture/placement.md).
+
+Check [authority and reservations](architecture/execution.md) just before sending. Reconcile after process interruption and host loss without duplicate sends. Assess missing and duplicate required events, backlog and recovery, and per-action deadlines separately. The 50ms interval describes the input. Measurements without a specified deadline are exploratory. Summarize support evidence by environment in [#2106](https://github.com/hyophyop/qmtl/issues/2106).
+
+## M6
+
+**[Strategy lifecycle and portfolio operations](https://github.com/hyophyop/qmtl/milestone/11)** · [#2121](https://github.com/hyophyop/qmtl/issues/2121) · [#2129](https://github.com/hyophyop/qmtl/issues/2129) · [#2130](https://github.com/hyophyop/qmtl/issues/2130)
+
+Connect M5 support evidence to [evaluation, simulation, approval and suspension](contracts/core_loop.md). Let authors and operators inspect approval scope, executor application, remaining obligations after revocation and conditions for resuming.
+
+Reconcile allocations, reservations, partial fills, costs and unallocated balances in the [world ledger](architecture/portfolio.md). Distinguish confirmed attribution from the estimated effect of excluding a strategy in replay. Record the reasons to adopt, defer or reject each hypothesis in [#2121](https://github.com/hyophyop/qmtl/issues/2121).
+
+## M7
+
+**[Product completeness review](https://github.com/hyophyop/qmtl/milestone/12)** · [#2131](https://github.com/hyophyop/qmtl/issues/2131)
+
+Recheck M1–M6 on the same build in [#2131](https://github.com/hyophyop/qmtl/issues/2131). New users should be able to follow installation through the first result and recovery. Operators should be able to trace the same strategy from inputs to decisions, authority and performance reconciliation.
+
+Link missing behavior between the epics to issues. Fix and retest defects on required paths. Publish verified coverage, limitations and revalidation conditions in both languages. Run tests without live orders. Live approval remains separate.
