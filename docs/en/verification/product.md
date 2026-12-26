@@ -23,7 +23,7 @@ Run in a checkout with the [verification tools](https://github.com/hyophyop/qmtl
 
 References such as `pairs[].startup` name a field under each SDK and mode in `observed.json`. For example, `pairs["qmtl-rs/distributed"]["startup"]` shows startup failures for Rust with external services. In `raw.json.gz` the `matrix` array holds the original observations. Look for the entry with `stage` equal to `matrix` and the same `sdk` and `mode`.
 
-The verifier serializes paths and SHA-256 digests as sorted JSON and checks its digest against `f28bf0c73c4e…`. It can detect a change to the manifest itself without Git history.
+The verifier serializes paths and SHA-256 digests as sorted JSON and checks its digest against `f28bf0c73c4e…`. It can detect a change to the manifest itself without Git history. It rejects duplicate fields and changes of value type in `index.json`. The live eligibility flag `false` and the external order count `0` are distinct.
 
 `--compare-source` checks 259 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
 

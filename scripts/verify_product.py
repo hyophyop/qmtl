@@ -57,8 +57,15 @@ SOURCES = (
 )
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field in evidence")
+    return fields
+
+
 def read(path: Path):
-    return json.loads(path.read_bytes())
+    return json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
 
 
 def valid_digest(value: str):
@@ -664,20 +671,26 @@ def document(directory: Path, sources):
     )
 
 
+def compare_index(recorded: dict, expected: dict) -> None:
+    # Python container equality equates false, 0 and 0.0.
+    if wire(recorded) != wire(expected):
+        raise ValueError("Index differs from the verified observations")
+
+
 def review(directory=REVIEW, *, seal=False, compare_source=False):
     index = directory / "index.json"
     if seal:
         recorded = document(directory, measured_files())
     else:
         recorded = read(index)
-        assert document(directory, recorded["sources"]) == recorded
+        compare_index(recorded, document(directory, recorded["sources"]))
     if compare_source:
         changed = changed_sources(recorded["sources"], source_files())
         if changed:
             raise ValueError("Inputs differ from M7: " + ", ".join(changed))
     if seal:
         product_trial.save(index, recorded)
-        assert read(index) == recorded
+        compare_index(read(index), recorded)
     return recorded
 
 

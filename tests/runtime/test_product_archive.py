@@ -17,6 +17,7 @@ from scripts.verify_product import (
     REVIEW,
     REVISION,
     changed_sources,
+    compare_index,
     execution_cases,
     future_outcome,
     placement_outcomes,
@@ -141,6 +142,24 @@ def test_the_two_sides_of_a_replay_cannot_move_together(change):
             run["cost"][label + "_digest"] = digest(stream)
     with pytest.raises(ValueError):
         verify_replay(control, run)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '"eligible_live": 0, "external_orders": 0',
+        '"eligible_live": true, "eligible_live": false, "external_orders": 0',
+        '"eligible_live": false, "external_orders": false',
+        '"eligible_live": false, "external_orders": 0.0',
+    ],
+)
+def test_index_preserves_unique_fields_and_json_types(tmp_path, fields):
+    expected = {"evidence": {"external_orders": 0, "eligible_live": False}}
+    index = tmp_path / "index.json"
+    index.write_text('{"evidence": {' + fields + '}}')
+    assert json.loads(index.read_bytes()) == expected
+    with pytest.raises(ValueError, match="Duplicate field|Index differs"):
+        compare_index(read(index), expected)
 
 
 def test_index_cannot_replace_the_measured_sources_even_without_git_history():
