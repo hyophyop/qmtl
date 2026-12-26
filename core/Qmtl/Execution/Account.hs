@@ -7,7 +7,7 @@ module Qmtl.Execution.Account
   , Status(..), Close(..), Order, order, offer, leaves, status, filled, working
   , Command(..), commandId, commandOrder, Issued, instruction, issuedVersion
   , reserve, consume, discardUnsent, Notice(..), Update(..), applyNotice
-  , positionDelta, consumed
+  , positionDelta, consumed, orderList
   ) where
 
 import Control.Monad (unless, when)
@@ -103,6 +103,9 @@ reserved = sum . fmap leaves . orders
 
 available :: Account -> Integer
 available a = toInteger (capacity a) - toInteger (used a) - toInteger (reserved a)
+
+orderList :: Account -> [Order]
+orderList = M.elems . orders
 
 order :: Text -> Account -> Maybe Order
 order ident a = M.lookup ident (orders a)
@@ -218,7 +221,8 @@ applyNotice notice a = case notice of
     (Open _,Closed Rejected) -> Right (p,state)
     (Cancel _ _,Cancelling pending known) | pending==ident -> Right (p,if known || n>0 then Live else Uncertain)
     (Reprice _ _ _,Amending pending _) | pending==ident -> Right (p,Live)
-    (_,Closed Filled) -> Right (p,state)
+    (Cancel _ _,Closed Filled) -> Right (p,state)
+    (Reprice _ _ _,Closed Filled) -> Right (p,state)
     _ -> Left "recovery_required"
   CancelFinal ident cumulative -> modifyIssued ident $ \cmd p n state -> case (cmd,state) of
     (Cancel _ _,Cancelling pending _) | pending==ident && cumulative==n -> Right (p,Closed Cancelled)
@@ -226,7 +230,7 @@ applyNotice notice a = case notice of
     _ -> Left "recovery_required"
   AmendFinal ident -> modifyIssued ident $ \cmd p _ state -> case (cmd,state) of
     (Reprice _ _ proposed,Amending pending newPrice) | pending==ident && proposed==newPrice -> Right (proposed,Live)
-    (_,Closed Filled) -> Right (p,state)
+    (Reprice _ _ _,Closed Filled) -> Right (p,state)
     _ -> Left "recovery_required"
   where
     modifyIssued ident f

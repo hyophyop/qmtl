@@ -15,6 +15,7 @@ import Qmtl.Plan
 import qualified Qmtl.Publication as P
 import Qmtl.Stream
 import qualified StrategyWire as SW
+import DispatchWire (dispatchRequest)
 import ReplayWire (replayRequest)
 
 -- The gateway rejects duplicate JSON object members before transport. The
@@ -36,7 +37,7 @@ publicErrors = SW.errors ++
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
    "unknown_world","invalid_quote","conflict","wrong_session","buffer_limit","invalid_source",
    "invalid_checkpoint","invalid_observation","invalid_position","ambiguous","waiting_input",
-   "invalid_action","invalid_catalog","ownership_lost","invalid_generation","gap"]
+   "invalid_action","invalid_catalog","ownership_lost","unsupported_rule","invalid_generation","gap"]
 
 only :: Object -> [Key] -> Parser ()
 only o allowed = unless (all (`elem` allowed) (KM.keys o)) (fail "unknown_field")
@@ -226,6 +227,7 @@ request o = do
   op <- o .: "op" :: Parser Text
   case op of
     "strategyPlan" -> SW.compileRequest o
+    "accountReplay" -> dispatchRequest o
     "strategyReplay" -> replayRequest o
     "plan" -> only o ["op","dag"] >> (logical <$> (o .: "dag" >>= parsePlan))
     "admit" -> do

@@ -20,7 +20,7 @@ scope world strategy account market
 coordinates :: Scope -> (Text,Text,Text,Text)
 coordinates (Scope w s a m) = (w,s,a,m)
 
-data Activity = Exposure | Reduction !Text | Inquiry | Reconciliation deriving (Eq,Show)
+data Activity = Exposure | Reduction !Text | Inquiry | Reconciliation deriving (Eq,Ord,Show)
 data Coverage = Process | Host deriving (Eq,Ord,Show)
 data Guard = Unproven | Bounded !Natural !Natural deriving (Eq,Show)
 -- Bounded maximum tolerated gap, worst-case clock error, in the same unit

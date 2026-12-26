@@ -14,6 +14,7 @@ library
   default-extensions: Safe
   hs-source-dirs: core
   exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Strategy.Definition, Qmtl.Strategy.Input,
+                   Qmtl.Execution.Context, Qmtl.Execution.Dispatch,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State,
                    Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay
   other-modules: Qmtl.Bar.Eligibility
@@ -30,6 +31,6 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, StrategyWire, ReplayWire
+  other-modules: Protocol, StrategyWire, ReplayWire, DispatchWire
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   ghc-options: -rtsopts
