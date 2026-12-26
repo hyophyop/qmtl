@@ -17,15 +17,16 @@ library
                    Qmtl.Placement.Pair, Qmtl.Placement.Identity, Qmtl.Placement.Buffer, Qmtl.Placement.Choice, Qmtl.Placement.Feature,
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
-                   Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay
-  other-modules: Qmtl.Bar.Eligibility
+                   Qmtl.Execution.Planner, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
+                   Qmtl.Portfolio.Allocation
+  other-modules: Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity
 
 test-suite contracts
   import: settings
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
-  other-modules: Time, Support, Plan, Execution, Placement
+  other-modules: Time, Support, Plan, Execution, Placement, Allocation
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring, QuickCheck >= 2.15 && < 2.20
 
 executable qmtl-kernel

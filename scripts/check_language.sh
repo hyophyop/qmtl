@@ -43,6 +43,10 @@ cp "$root/core/Qmtl/Execution/Arithmetic.hs" "$out/Arithmetic.hs"
 check 0 "LIQUID: SAFE" lh_check Arithmetic.hs
 sed "s/= size - done - delta$/= size - done/" Arithmetic.hs > Fault.hs
 check 1 "LIQUID: UNSAFE" lh_check Fault.hs
+cp "$root/core/Qmtl/Portfolio/Quantity.hs" "$out/Quantity.hs"
+check 0 "LIQUID: SAFE" lh_check Quantity.hs
+sed "s/(old + delta, free - delta)/(old + delta, free)/" Quantity.hs > Double.hs
+check 1 "LIQUID: UNSAFE" lh_check Double.hs
 reject 'LIQUID: UNSAFE' lh_check OffByOne.hs
 lib() { rustc --edition=2024 --crate-type=lib --emit=metadata "$1"; }
 for f in control clock complete distinct remaining off_by_one partial; do ok lib "$f.rs"; done
