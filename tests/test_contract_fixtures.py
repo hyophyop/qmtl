@@ -520,3 +520,26 @@ def test_delegation_precharges_then_releases_only_reconciled_liability() -> None
     assert n - r["line"] == want["open_available"] == want["after_fill"]["available_parent"]
     assert r["locked"] - r["fill"] == want["after_fill"]["pending"]
     assert n - r["fill"] == want["after_reconciliation"]["available_parent"]
+
+
+def test_cross_restores_one_confirmed_order_without_issuing_it() -> None:
+    data, want = case("strategy")
+    initial, expected = data["standing"], want["standing"]
+    limit, confined = initial["risk_limits"]
+    assert confined == initial["start"]["lots"]
+    assert len(expected["commands"]) == 1 and expected["commands"][0][2] == "X"
+    assert 0 == expected["confined"]["available"] == confined - initial["start"]["lots"]
+    old = expected["after_x"]
+    applied = set()
+    for (market, order, fill, qty, _), row, result in zip(
+        initial["fills"], expected["after_fills"], expected["notices"], strict=True
+    ):
+        identity = (market, order, fill)
+        amount = 0 if identity in applied else qty
+        assert result == ("duplicate" if not amount else "no_trigger")
+        applied.add(identity)
+        i = 2 * int(market=="Y")
+        assert row[i] == old[i] + amount and row[i+1] == old[i+1] - amount
+        assert row[4] == old[4] + amount and row[5] == row[1]+row[3]
+        assert sum(row[4:]) == limit
+        old = row

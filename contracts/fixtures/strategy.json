@@ -46,6 +46,12 @@
       "updates": [["X",42,50,4,9], ["Y",102,50,4,8]],
       "orders": [[0,1],[1,0]], "late": ["X",43,151,4,9]
     },
+    "standing": {
+      "strategy":"M","risk_limits":[3,2],
+      "start":{"type":"standing","at":[0,0,0],"market":"Y","order":"P7","price":4,"lots":2},
+      "fills":[["Y","P7","F8",1,55],["Y","P7","F8",1,56],["X","O8","F8",1,57],["Y","P7","F9",1,58]],
+      "restore_ms":50,"family":"confirmed_working","trade":false
+    },
     "variants": [
       ["duplicate_alias","version",2], ["schema","ir",3], ["unknown","scope","test"],
       ["input","lhs","quote.close"], ["unit","owned","ticks"], ["input","lhs","label.close"],
@@ -67,6 +73,15 @@
     "B": {"intents": ["bid","no_trigger","duplicate","empty"], "inventory": 2},
     "tie": [["empty","withdraw"], ["withdraw","unavailable"]],
     "resume": [{"remaining_ms":20,"fired":0}, {"remaining_ms":0,"fired":1}],
+    "standing":{
+      "commands":[["O8","new","X",4,1]],
+      "columns":["x_inventory","x_leaves","y_inventory","y_leaves","used","reserved","available"],
+      "start":[1,0,0,2,0,2,1],"after_x":[1,1,0,2,0,3,0],
+      "after_fills":[[1,1,1,1,1,2,0],[1,1,1,1,1,2,0],[2,0,1,1,2,1,0],[2,0,2,0,3,0,0]],
+      "notices":["no_trigger","duplicate","no_trigger","no_trigger"],
+      "confined":{"reason":"insufficient_limit","orders":[],"reserved":2,"available":0},
+      "wrong_market":"wrong_scope","after_start":"invalid_checkpoint","missing_order":"recovery_required"
+    },
     "cross": {"updates": [["bid","unchanged"], ["unchanged","unchanged"]], "proposals": [1,0], "late":"unavailable"},
     "registered": ["unavailable","bid","empty","bid"],
     "binding": {"order_reversed": [true,5], "values_swapped": [false,-5]},
