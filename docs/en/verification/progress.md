@@ -6,6 +6,8 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 ```sh
 git fetch origin next codex/next-core
+git ls-remote --heads origin 'codex/m*'
+gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core
 gh pr list --base next --state all --limit 10
 gh issue list --state open --limit 100 --json number,title,milestone
@@ -103,3 +105,25 @@ Startup includes opening the owner and client through the readiness reply. Reope
 - The Linux 7.0.14-linuxkit aarch64 guest contacted services on the Mac via TLS. After discarding the first client container, reconnecting, comparing the receipt, input and effects and exiting took 721ms for Python and 441ms for Rust. Five processes remained. Wrong CA, project, credential, mode, feature and address did not start local services.
 - A copy of real M3 schema 1 data retained the run and ack 20 through migration to 2. All five additional timestamp series stayed empty. The prior binary could not start. Separate tests rejected a pre-revocation backup, tampered copy, interrupted handoff and old credentials, restoring the original policy and inputs at the new location.
 - These research services share one physical host. External orders, host loss, high availability and live authorization remain outside this trial. [M5](../roadmap.md) starts with the independent strategy and load cases at ff998b54.
+
+## M5 · Recording execution and dispatch recovery
+
+See [milestone 10](https://github.com/hyophyop/qmtl/milestone/10) for remaining work. Compare `codex/m5-strategies` with `codex/next-core` and use the verified build on the integration PR. All transports here are recording-only.
+
+- At `41b7f7ec` installed Python and Rust packages independently declared A, B, B1, M and the registered expression. `scripts/paper_checks.py` reuses each IR in local and isolated processes in both modes. Neither SDK requires a language rewrite. Interrupt acceptance, commit, propagation, first record and reconciliation separately. A changed strategy receives no contingent fill without the corresponding order.
+- The [process trial](https://github.com/hyophyop/qmtl/blob/next/verification/m5-process.json) at `2df38c2a` varied one prerequisite during preparation. Only the control consumed once. All 11 blocked cases consumed zero. Cumulative times in ns since waiting began cover application of changes, preparation and commitment or refusal. SIGKILL followed 0, 169 and 339 of 339 bytes on a local socket. The three times run from the interruption request through exit, restoration and retry checks. Each left zero inventory, 10 uncertain reserved lots and zero resends. Recheck uses synthetic time, storage and socket operations use the real paths.
+- [Sender loss](https://github.com/hyophyop/qmtl/blob/next/verification/m5-host.json) at `de74ca28` separated a macOS arm64 record owner from a Linux aarch64 sender. After independent consumption and TLS recording, remove the sender container and temporary filesystem before reply. Cumulative times mark commitment, receipt, removal, journal restoration and replacement verification. This single trial took about 734ms through verification. Recover the digest, order and reservation, transfer to epoch 2, and reject the old sender with zero resends. Sender-local recovery alone blocked transmission. Separate physical failures, regions and high availability remain unverified.
+- The [channel report](https://github.com/hyophyop/qmtl/blob/next/verification/market_channels.json) at `2851d7e2` checks 114,612,189 rows across eight files. Clipping final quote freshness at UTC midnight reduced the July `quotes` discrepancy from 19,739μs to zero. Keep file order for collector ties in the [observation study](replay.md). Inter-venue application order and fills are unknown.
+
+### Reproducing recordings
+
+```sh
+bash scripts/check_install.sh
+export PYTHONPATH="$PWD/python"
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)"
+uv run --locked python -m scripts.strategy_cases > recording.json
+uv run --locked python -m pytest -q -W error tests/runtime/test_{dispatch,paper,strategy,decisions}.py
+uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
+uv run --locked python -m scripts.check_guest
+uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
+```

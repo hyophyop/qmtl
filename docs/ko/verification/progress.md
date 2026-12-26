@@ -6,6 +6,8 @@
 
 ```sh
 git fetch origin next codex/next-core
+git ls-remote --heads origin 'codex/m*'
+gh run list --limit 10
 git log --left-right --oneline origin/next...origin/codex/next-core
 gh pr list --base next --state all --limit 10
 gh issue list --state open --limit 100 --json number,title,milestone
@@ -103,3 +105,25 @@ uv run --locked python -m scripts.service_record installed.log guest.log > servi
 - TLS로 Linux 7.0.14-linuxkit aarch64 게스트에서 Mac의 서비스에 접속했다. 일시적인 클라이언트 컨테이너를 없애고 재접속해 같은 접수와 원문·효과를 대조하고 종료하는 데 Python 721ms·Rust 441ms가 걸렸다. 서비스 5개가 유지됐다. 잘못된 CA·프로젝트·인증·모드·지원 기능·주소에서 로컬을 시작하지 않았다.
 - M3의 실제 스키마 1 자료 사본은 실행과 확인 20을 유지한 채 2로 전진했다. 새로 추가한 다섯 종류의 시각은 각각 0건이다. 구버전 기동을 거부했다. 별도 시험에서 철회 전 백업·변조본·미완료 인계·이전 자격을 거부하고 새 경로에서 원래 정책과 입력을 복원했다.
 - 동일 물리 호스트의 연구용 서비스가 대상이다. 외부 주문 전송·호스트 유실·고가용성·실전 승인은 검증 범위 밖이다. [M5](../roadmap.md)는 ff998b54의 독립 전략·부하 사례에서 시작한다.
+
+## M5 · 기록 실행과 전송 복구
+
+[마일스톤 10](https://github.com/hyophyop/qmtl/milestone/10)에서 미완료 범위를 확인한다. 작업 브랜치 `codex/m5-strategies`와 `codex/next-core`의 차이를 확인한 뒤 병합 PR의 검증 빌드를 기준으로 삼는다. 모든 전송 시험은 기록 전용이다.
+
+- `41b7f7ec`에서 Python과 Rust가 각자 선언한 A·B·B1·M과 등록 계산을 설치한 패키지로 확인했다. `scripts/paper_checks.py`가 두 모드의 로컬·격리 프로세스에서 같은 IR을 재사용한다. SDK별 추가 언어 재작성은 0회다. 접수, 확정, 전파, 첫 기록, 대사의 중단과 철회를 따로 시험한다. 원래 명령이 없는 변경 전략에는 조건부 체결을 주입하지 않는다.
+- `2df38c2a`의 [프로세스 시험](https://github.com/hyophyop/qmtl/blob/next/verification/m5-process.json)에서 원본 준비 도중 한 전제씩 바꿨다. 정상만 소비 1회, 11개 차단 사례는 모두 0회였다. 대기 시작부터 변경 적용, 준비 완료, 소비 또는 거부 확정까지의 누적 시간을 ns로 남긴다. 로컬 소켓에 339바이트 중 0·169·339바이트를 쓴 뒤 각각 SIGKILL을 보냈다. 중단 요청부터 종료·복원·재시도 확인까지가 각 행의 세 시각이다. 재고 0, 미확정 예약 10, 재발행 0회였다. 대기 후 재검사는 합성 시각이고 영속화와 소켓은 실제 경로다.
+- `de74ca28`의 [송신 환경 유실](https://github.com/hyophyop/qmtl/blob/next/verification/m5-host.json)에서는 macOS arm64 기록 소유자와 Linux aarch64 송신 환경을 분리했다. 독립 소유자에 소비를 확정한 뒤 TLS로 기록용 명령을 보내고 응답 전 송신 컨테이너와 임시 파일시스템을 제거했다. 누적 시각은 확정·기록 수신·제거·원본 복원·대체 환경 확인 순이다. 이 1회는 마지막 확인까지 약 734ms였다. 지문, 원주문과 예약을 복원해 2세대로 넘겼다. 재발행은 없었고 옛 세대의 요청을 거부했다. 프로세스 범위 기록만으로는 송신 전 차단했다. 별도 물리 장비·리전 유실과 고가용성은 미검증이다.
+- `2851d7e2`의 [채널 기록](https://github.com/hyophyop/qmtl/blob/next/verification/market_channels.json)은 8개 파일 114,612,189행을 대조한다. UTC 자정을 넘겨 마지막 호가 유효시간을 늘렸던 오류를 고쳐 7월 `quotes`의 차이가 19,739μs에서 0이 됐다. [관측 구간](replay.md)의 수집 시각 동률은 파일 순서로 유지한다. 두 거래소의 실제 적용 선후와 체결은 알 수 없다.
+
+### 기록 재현
+
+```sh
+bash scripts/check_install.sh
+export PYTHONPATH="$PWD/python"
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)"
+uv run --locked python -m scripts.strategy_cases > recording.json
+uv run --locked python -m pytest -q -W error tests/runtime/test_{dispatch,paper,strategy,decisions}.py
+uv run --locked python -m scripts.dispatch_trial --kernel "$QMTL_KERNEL"
+uv run --locked python -m scripts.check_guest
+uv run --locked python -m scripts.market_observations /tmp/qmtl-observed --fetch
+```

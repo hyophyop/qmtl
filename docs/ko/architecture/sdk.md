@@ -73,8 +73,8 @@ M 인스턴스는 자기 트리거의 적용 순서, X·Y별 고정 위치와 �
 
 | 작성 경로 | 제출·재생 시험 대상 | 미지원 시 돌려줄 결과 |
 | --- | --- | --- |
-| Python SDK | A·B·B1·M의 선언, 고정 상태와 타이머 복구, 같은 IR의 기록용 전송까지 모두 미검증 | 트리거 누락 `unsupported_trigger`, 실행할 빌드가 없는 Python 함수 `no_artifact` |
-| Rust SDK | 같은 네 정의의 독립 제출, 상태 복원과 시장별 입력 지연, 기록용 전송까지 모두 미검증 | 복구 형식 불일치 `unsupported_state_version`, 여러 시장을 정렬할 수 없으면 `unsupported_alignment` |
+| Python SDK | A·B·B1·M과 등록 연산의 독립 선언, 타이머, 입력 지연, 기록과 재개를 [설치 시험](../verification/progress.md)에서 확인했다. 기한 적격성은 별도로 검사한다. | 트리거 누락 `unsupported_trigger`, 실행할 빌드가 없는 Python 함수 `no_artifact` |
+| Rust SDK | A·B·B1·M과 등록 연산의 독립 선언, 타이머, 입력 지연, 기록과 재개를 [설치 시험](../verification/progress.md)에서 확인했다. 기한 적격성은 별도로 검사한다. | 복구 형식 불일치 `unsupported_state_version`, 여러 시장을 정렬할 수 없으면 `unsupported_alignment` |
 
 거부 규칙은 양쪽에 공통이다. 각 형태를 두 SDK에서 각각 한 번 작성하고 재생·재시작·재배치에는 같은 제출물을 사용한다. 기능별로 코드·빌드와 통과·실패·미검증을 기록한다. 내장 연산만 검증했다면 그 범위를 표시한다. D2의 후속 시험에서 두 SDK에 필요한 빌드, 호출 경계, 재작성 횟수와 기한 충족 여부를 비교한다. 다른 언어로 수동 재작성한 실행은 지원 근거에서 제외한다.
 
