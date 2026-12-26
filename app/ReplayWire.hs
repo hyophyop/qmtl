@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module ReplayWire (replayRequest, recording, frame, config, eventRow, parseEvent) where
+module ReplayWire (replayRequest, recording, frame, command, config, eventRow, parseEvent) where
 
 import Control.Monad (unless,when)
 import Data.Aeson

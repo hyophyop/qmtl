@@ -3,6 +3,7 @@
 -- one immutable input feed fix the executable and observation identity.
 module Qmtl.Placement.Pair
   ( Pair, Snapshot(..), launchPair, paired, traces, counts, private
+  , Delivery, Second, deliver, stepA, stepB
   ) where
 
 import Control.Monad (unless)
@@ -10,7 +11,7 @@ import Data.Foldable (foldlM)
 import Data.Text (Text)
 import Qmtl.Placement.Choice
 import Qmtl.Strategy.Definition
-import Qmtl.Strategy.Features (Counts)
+import Qmtl.Strategy.Features (Counts,Values)
 import Qmtl.Strategy.Input
 import Qmtl.Strategy.Replay
 import Qmtl.Strategy.State (Evaluation(..),produced,supply)
@@ -37,12 +38,31 @@ private (Pair _ _ a b _) = (a,b)
 counts :: Pair -> (Counts,Counts,Counts)
 counts (Pair _ _ a b common) = (produced (view a),produced (view b),common)
 
-paired :: Pair -> Datum -> Either Text (Pair,Snapshot)
-paired (Pair price bars a b common) input = do
+-- The supply and the two applications share one immutable input. The
+-- continuation binds both to that cut even under instrumentation.
+data Delivery = Delivery !Pair !Datum !Values
+data Second = Second !Pair !Datum !Values
+
+deliver :: Pair -> Datum -> Either Text Delivery
+deliver (Pair price bars a b common) input = do
   (outputs,amount) <- supply price bars input (view a)
-  (a',first) <- applyWith outputs a input
-  (b',second) <- applyWith outputs b input
-  pure (Pair price bars a' b' (common<>amount),Snapshot first second)
+  pure (Delivery (Pair price bars a b (common<>amount)) input outputs)
+
+stepA :: Delivery -> Either Text (Second,[Frame])
+stepA (Delivery (Pair price bars a b common) input outputs) = do
+  (next,rows) <- applyWith outputs a input
+  pure (Second (Pair price bars next b common) input outputs,rows)
+
+stepB :: Second -> Either Text (Pair,[Frame])
+stepB (Second (Pair price bars a b common) input outputs) = do
+  (next,rows) <- applyWith outputs b input
+  pure (Pair price bars a next common,rows)
+
+paired :: Pair -> Datum -> Either Text (Pair,Snapshot)
+paired pair input = do
+  (other,a) <- deliver pair input >>= stepA
+  (after,b) <- stepB other
+  pure (after,Snapshot a b)
 
 traces :: Pair -> [Datum] -> Either Text (Pair,[Frame],[Frame])
 traces pair inputs = do

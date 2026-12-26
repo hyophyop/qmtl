@@ -3,6 +3,8 @@
 -- accessible to the program. Reservations and notices share one owner.
 module Qmtl.Strategy.Replay
   ( Config(..), Replay, Frame(..), Report(..), launch, launchFor, apply, applyWith, run
+  , Arrival, Recommendation, Staged, accept, recommend, stage, commit
+  , forceInput, forceProposal, forceReservation, forceFrame
   , view, ledger, inventory, slot
   ) where
 
@@ -74,30 +76,42 @@ launchFor name evaluation program config history = do
 -- A simulated venue accepts an open immediately, while cancellation remains
 -- pending until the recording supplies its cumulative final. A price change
 -- is confirmed separately, after it has been consumed and recorded.
-send :: Plan -> Replay -> Either Text (Replay,Report)
-send proposal r = case proposal of
-  Keep -> pure (r,Idle)
-  Reconcile why -> pure (r,Declined why)
+data Pending = Done !Report | Opening !Submission | Reducing !Text | Repricing !Text !Integer
+  deriving (Eq,Show)
+
+-- The reservation is part of the state carried to the last check. Holding a
+-- candidate is distinct from having authority to write its command.
+prepare :: Plan -> Replay -> Either Text (Replay,Pending)
+prepare proposal r = case proposal of
+  Keep -> pure (r,Done Idle)
+  Reconcile why -> pure (r,Done (Declined why))
   Create p n -> do
-    request <- buy ("O"<>suffix) (owner r) p n
-    let cmd = Open request
-    case reserve (version a) gen request a of
-      Left why -> pure (r,Declined why)
-      Right reservedBook -> do
-        let ident = orderId request
-        case issue Exposure reservedBook cmd of
-          Left why -> do
-            released <- discardUnsent gen ident reservedBook
-            pure (r {book=released,nextId=nextId r+1},Declined why)
-          Right (issued,receipt) -> do
-            (confirmedBook,_) <- applyNotice (Acknowledged ident) issued
-            pure (r {book=confirmedBook,currentOrder=Just ident,nextId=nextId r+1},Recorded receipt)
-  Stop ident -> case issue (Reduction ident) a (Cancel ("C"<>suffix) ident) of
+    request <- buy ("O"<>T.pack (show (nextId r))) (owner r) p n
+    let a = book r
+    case reserve (version a) (generation a) request a of
+      Left why -> pure (r,Done (Declined why))
+      Right reservedBook -> pure (r {book=reservedBook},Opening request)
+  Stop ident -> pure (r,Reducing ident)
+  Amend ident ticks' -> pure (r,Repricing ident ticks')
+
+send :: Pending -> Replay -> Either Text (Replay,Report)
+send proposal r = case proposal of
+  Done report' -> pure (r,report')
+  Opening request -> do
+    let ident = orderId request
+    case issue Exposure (Open request) of
+      Left why -> do
+        released <- discardUnsent gen ident a
+        pure (r {book=released,nextId=nextId r+1},Declined why)
+      Right (issued,receipt) -> do
+        (confirmedBook,_) <- applyNotice (Acknowledged ident) issued
+        pure (r {book=confirmedBook,currentOrder=Just ident,nextId=nextId r+1},Recorded receipt)
+  Reducing ident -> case issue (Reduction ident) (Cancel ("C"<>suffix) ident) of
     Left why -> pure (r,Declined why)
     Right (updated,receipt) -> pure (r {book=updated,nextId=nextId r+1},Recorded receipt)
-  Amend ident ticks' -> do
+  Repricing ident ticks' -> do
     let modifier = "M"<>suffix
-    case issue Exposure a (Reprice modifier ident ticks') of
+    case issue Exposure (Reprice modifier ident ticks') of
       Left why -> pure (r,Declined why)
       Right (issued,receipt) -> do
         (updated,_) <- applyNotice (AmendFinal modifier) issued
@@ -109,69 +123,125 @@ send proposal r = case proposal of
     now = clock (state r)
     (_,_,_,market) = coordinates (owner r)
     fresh = maybe False (\(t,_) -> now<received t+toInteger (maxAge (settings r))) (latest market (state r))
-    issue purpose' acc cmd =
-      let -- Reduction is separately authorized on the named simulated order.
-          until' = case purpose' of
+    issue purpose' cmd =
+      let until' = case purpose' of
             Reduction _ -> now+1
             _ -> policyEnd (settings r)
           bound = fromInteger (max 0 (until'-now))
           policy = Permit (owner r) purpose' gen until' (Bounded bound 0) Nothing Nothing
           proof = Evidence now now gen True fresh True (Just Process) Process True
-      in consume policy proof (version acc) cmd acc
+      in consume policy proof (version a) cmd a
 
-step :: F.Values -> Bool -> Datum -> Replay -> Either Text (Replay,[Frame])
-step values synthetic e original = do
+-- A matched fill and the position it changes have one logical application
+-- cut. Each intermediate type admits exactly the next processing stage.
+data Cause = Unmatched | Observed !Frozen | Settled !Step deriving (Eq,Show)
+data Arrival = Arrival !Bool !Datum !Replay !Cause deriving (Eq,Show)
+data Recommendation = Suppressed !Replay | Chosen !Bool !Datum !Replay !Step !Plan deriving (Eq,Show)
+data Staged = Silent !Replay | Prepared !Bool !Datum !Replay !Step !Plan !Pending deriving (Eq,Show)
+
+arrive :: Bool -> Replay -> Datum -> Either Text Arrival
+arrive synthetic original e = do
   s <- tick (time e) (state original)
   let r = original {state=s}
+      record next effect = pure (Arrival synthetic e next effect)
+      observe next = freeze e (state next) >>= record next . Observed
   case message e of
     Trade market k ident size conditional -> do
       let (_,_,_,name) = coordinates (owner r)
       unless (name==market) (Left "wrong_scope")
       if conditional && not (consumed k (book r))
-        then pure (r,[])
+        then record r Unmatched
         else do
           (updated,change) <- applyNotice (A.Trade k ident size) (book r)
           case change of
-            Duplicate -> finish r (Skipped "duplicate")
-            AppliedFill who _ | who==owner r -> judge r {book=updated}
+            Duplicate -> record r (Settled (Skipped "duplicate"))
+            AppliedFill who _ | who==owner r -> observe r {book=updated}
             _ -> Left "wrong_scope"
     CancelledAt ident cumulative -> do
       (updated,change) <- applyNotice (CancelFinal ident cumulative) (book r)
-      finish r {book=updated} (Skipped (if change==Duplicate then "duplicate" else "confirmed"))
-    _ -> judge r
-  where
-    judge r = do
-      (next,output) <- advanceWith values (inventory r) e (state r)
-      finish r {state=next} output
-    finish r output = do
-      let a = book r
-          (_,_,_,name) = coordinates (owner r)
-          best = Q.bid . snd <$> latest name (state r)
-      snap <- snapshot (version a,inventory r) (version a,slot r)
-      let change = plan snap best output
-      (next,record) <- send change r
-      let after = book next
-          active = case slot next of
-            Just existing | leaves existing>0 ->
-              let (p,n)=working existing in Just (orderId (offer existing),p,n)
-            _ -> Nothing
-          row = Frame e synthetic output change record (inventory next) (positions (state next))
-                (expiry (state next)) (version after) (used after) (reserved after) (available after)
-                active (signalPosition (state next))
-      pure (next,[row])
+      record r {book=updated} (Settled (Skipped (if change==Duplicate then "duplicate" else "confirmed")))
+    _ -> observe r
+
+recommend :: F.Values -> Arrival -> Either Text Recommendation
+recommend values (Arrival synthetic e r cause) = case cause of
+  Unmatched -> pure (Suppressed r)
+  Observed input -> decide values (inventory r) input >>= uncurry (select synthetic e r)
+  Settled step -> select synthetic e r (state r) step
+
+select :: Bool -> Datum -> Replay -> DecisionState -> Step -> Either Text Recommendation
+select synthetic e r next output = do
+  let a = book r
+      (_,_,_,name) = coordinates (owner r)
+      best = Q.bid . snd <$> latest name next
+  snap <- snapshot (version a,inventory r) (version a,slot r)
+  let selected = plan snap best output
+  pure (Chosen synthetic e r {state=next} output selected)
+
+stage :: Recommendation -> Either Text Staged
+stage (Suppressed r) = pure (Silent r)
+stage (Chosen synthetic e r output change) = do
+  (reservedBook,pending) <- prepare change r
+  pure (Prepared synthetic e reservedBook output change pending)
+
+commit :: Staged -> Either Text (Replay,[Frame])
+commit (Silent r) = pure (r,[])
+commit (Prepared synthetic e r output change pending) = do
+  (next,record) <- send pending r
+  let after = book next
+      active = case slot next of
+        Just existing | leaves existing>0 ->
+          let (p,n)=working existing in Just (orderId (offer existing),p,n)
+        _ -> Nothing
+      row = Frame e synthetic output change record (inventory next) (positions (state next))
+            (expiry (state next)) (version after) (used after) (reserved after) (available after)
+            active (signalPosition (state next))
+  pure (next,[row])
+
+-- Optional probes force observations explicitly, without traversing the
+-- entire retained input history. The default evaluation policy is unchanged.
+forceInput :: Arrival -> ()
+forceInput (Arrival _ _ r cause) =
+  let s = case cause of
+        Observed frozenInput -> frozen frozenInput
+        _ -> state r
+  in inventory r `seq` positions s `seq` clock s `seq` expiry s `seq` ()
+
+forceProposal :: Recommendation -> ()
+forceProposal (Suppressed _) = ()
+forceProposal (Chosen _ _ _ chosen proposal) =
+  proposal `seq` case chosen of
+    Skipped why -> why `seq` ()
+    Judged intent edge width ->
+      let forceNumber = maybe () (\n -> n `seq` ())
+      in intent `seq` forceNumber edge `seq` forceNumber width
+
+forceReservation :: Staged -> ()
+forceReservation (Silent _) = ()
+forceReservation (Prepared _ _ r _ _ pending) =
+  pending `seq` available (book r) `seq` reserved (book r) `seq` ()
+
+forceFrame :: Frame -> ()
+forceFrame row = report row `seq` held row `seq` using row `seq` locked row `seq` free row `seq` ()
+
+accept :: Replay -> Datum -> Either Text (Arrival,[Frame])
+accept r e = do
+  (before,expired) <- case due e (state r) of
+    Nothing -> pure (r,[])
+    Just (n,t) -> do
+      when (t<clock (state r)) (Left "recovery_required")
+      triggered <- stamp t t t >>= (\when' -> datum when' (Alarm n))
+      arrive True r triggered >>= recommend F.local >>= stage >>= commit
+  appliedInput <- arrive False before e
+  pure (appliedInput,expired)
 
 apply :: Replay -> Datum -> Either Text (Replay,[Frame])
 apply = applyWith F.local
 
 applyWith :: F.Values -> Replay -> Datum -> Either Text (Replay,[Frame])
-applyWith values r e = case due e (state r) of
-  Nothing -> step values False e r
-  Just (n,t) -> do
-    when (t<clock (state r)) (Left "recovery_required")
-    triggered <- stamp t t t >>= (\when' -> datum when' (Alarm n))
-    (before,expired) <- step F.local True triggered r
-    (after,rows) <- step values False e before
-    pure (after,expired++rows)
+applyWith values r e = do
+  (input,expired) <- accept r e
+  (after,rows) <- recommend values input >>= stage >>= commit
+  pure (after,expired++rows)
 
 run :: Replay -> [Datum] -> Either Text (Replay,[Frame])
 run initial events = do

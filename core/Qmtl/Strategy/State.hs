@@ -4,6 +4,7 @@
 module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
   , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
+  , Frozen, freeze, frozen, decide
   , signalPosition, barVersions
   ) where
 
@@ -152,7 +153,22 @@ advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
 advance = advanceWith F.local
 
 advanceWith :: F.Values -> Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
-advanceWith values owned event original = do
+advanceWith values owned event original = freeze event original >>= decide values owned
+
+-- Only the observation boundary produces a frozen input. In particular, a
+-- subsequently applied quote or fill cannot enter a delayed decision.
+data Frozen = Needs !DecisionState | Known !DecisionState !Step deriving (Eq,Show)
+
+frozen :: Frozen -> DecisionState
+frozen (Needs s) = s
+frozen (Known s _) = s
+
+decide :: F.Values -> Natural -> Frozen -> Either Text (DecisionState,Step)
+decide values owned (Needs s) = judge values owned s
+decide _ _ (Known s result) = pure (s,result)
+
+freeze :: Datum -> DecisionState -> Either Text Frozen
+freeze event original = do
   when (at < current original) (Left "invalid_time")
   case message event of
     Price market q -> do
@@ -172,21 +188,21 @@ advanceWith values owned event original = do
                        ,seen=M.insert (market,seqNo) q (seen s)
                        ,lastSequence=M.insert market (src,seqNo) (lastSequence s)}
           case decision p of
-            Target {} -> pure (next,Skipped "no_trigger")
+            Target {} -> pure (Known next (Skipped "no_trigger"))
             Quotes _ _ _ _ _ _ (Expiring ttl) _ -> do
               end <- bounded (received t+toInteger ttl)
               if at>=end
-                then pure (next {timer=Nothing,books=M.delete market (books next)},
-                           Judged (Unavailable "stale_quote" Nothing) Nothing Nothing)
-                else judge values owned next {timer=Just (seqNo,end)}
-            _ -> judge values owned next
+                then pure (Known next {timer=Nothing,books=M.delete market (books next)} (
+                           Judged (Unavailable "stale_quote" Nothing) Nothing Nothing))
+                else pure (Needs next {timer=Just (seqNo,end)})
+            _ -> pure (Needs next)
     Trade market _ _ _ _ -> do
       inScope market
-      if OnFill `elem` triggers p then judge values owned s else skip "no_trigger"
+      if OnFill `elem` triggers p then pure (Needs s) else skip "no_trigger"
     CancelledAt _ _ -> skip "no_trigger"
     Alarm ident -> case (timer s,decision p) of
       (Just (n,end),Quotes x _ _ _ _ _ _ _) | ident==n && at>=end ->
-        pure (s {timer=Nothing,books=M.delete x (books s)}, Judged (Withdraw x) Nothing Nothing)
+        pure (Known s {timer=Nothing,books=M.delete x (books s)} (Judged (Withdraw x) Nothing Nothing))
       (Just (n,_),_) | ident==n -> Left "early_timer"
       _ -> skip "superseded"
     Bar market b -> do
@@ -201,8 +217,8 @@ advanceWith values owned event original = do
           let next = s {history=bars,cached=Nothing}
           case decision p of
             Target x threshold size ->
-              pure (next,Judged (Desired x (if closePrice b>=threshold then size else 0)) Nothing Nothing)
-            _ -> pure (next,Skipped "no_trigger")
+              pure (Known next (Judged (Desired x (if closePrice b>=threshold then size else 0)) Nothing Nothing))
+            _ -> pure (Known next (Skipped "no_trigger"))
     SignalValue v value end -> do
       case decision p of
         Quotes _ _ _ _ _ _ _ (Just _) -> pure ()
@@ -212,7 +228,7 @@ advanceWith values owned event original = do
         Just prev@(SignalRow ver _ _ _)
           | ver==v -> if row==prev then skip "duplicate" else Left "conflict"
           | ver>v -> skip "outdated"
-        _ -> pure (s {signal=Just row},Skipped "no_trigger")
+        _ -> pure (Known s {signal=Just row} (Skipped "no_trigger"))
     Restore -> skip "restored"
   where
     t = time event
@@ -220,4 +236,4 @@ advanceWith values owned event original = do
     s = original {current=at}
     p = program s
     inScope m = unless (m `elem` marketNames p) (Left "wrong_scope")
-    skip label = pure (s,Skipped label)
+    skip label = pure (Known s (Skipped label))
