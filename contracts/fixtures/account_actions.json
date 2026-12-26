@@ -1,0 +1,19 @@
+{
+  "concepts":["EXEC-RESERVATION","CAP-EXECUTION-ADAPTERS","PLAN-COMPUTE-PLACEMENT"],
+  "input":{
+    "competitor":["B","Y",6,4],"initial":["O","X",4,4],"amend":["M",5],"cancel":"C","replacement":["R","X",5,6],
+    "fill":["F",1,2],"hedge":["H","Y",1,4],"units":"lot",
+    "paths":{"after_final":6,"overlap":9,"hedge":6,"withdrawn":6},
+    "sinks":["record","socket"],"runs_per_cell":128,"control":"serialized_synthetic",
+    "columns":["used","reserved","available","version"]
+  },
+  "expected":{
+    "after_final":{"commands":["O","M","C","R"],"at_cancel":[0,4,2,6],"at_fill":[1,3,2,7],"at_final":[1,0,5,8],"end":[1,5,0,10]},
+    "overlap":{"commands":["O","M","C","R"],"at_cancel":[0,4,5,6],"at_fill":[1,8,0,9],"at_final":[1,5,3,10],"end":[1,5,3,10]},
+    "hedge":{"commands":["O","H","C"],"at_fill":[1,3,2,4],"at_cancel":[1,4,1,7],"at_final":[1,1,4,8],"end":[1,1,4,8]},
+    "withdrawn":{"commands":["O","C"],"at_fill":[1,3,2,4],"at_cancel":[1,3,2,6],"at_final":[1,0,5,7],"end":[1,0,5,7]},
+    "additional":0,"triggers":[["O","F"]],"competition":["reservation_conflict","insufficient_limit"],
+    "before_final":"insufficient_limit","withdrawal":"revoked","ordinary_commands_per_sink":1408,"all_commands_per_sink":1664,
+    "justified_hedge_blocks_per_sink":128
+  }
+}
