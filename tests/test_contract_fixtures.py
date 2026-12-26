@@ -238,3 +238,36 @@ def test_rejected_amendment_retains_original_leaves_until_cancellation() -> None
     ):
         assert held + reserved + released == order["open"] == 10
         assert released == (6 if event == "cancel_final" else 0)
+
+
+def test_d3_boundary_reference_and_hypothetical_change() -> None:
+    data, expected = case("d3_boundaries")
+    changes = []
+    for index, ((cut, calendar, limit, rows), want) in enumerate(
+        zip(data["cases"], expected["selection_or_reason"], strict=True), start=1
+    ):
+        closes = {t for t in calendar if t <= cut}
+        eligible = {t for t, r, a, f in rows
+                    if t in closes and r is not None and r <= cut and a and f}
+        exact = max(closes, default=None)
+        if limit is None:
+            selected = exact if exact in eligible else None
+        else:
+            selected = max((t for t in eligible if cut - t <= limit), default=None)
+            if selected != max((t for t in eligible if cut - t < limit), default=None):
+                changes.append(index)
+        if selected is not None:
+            assert selected == want
+        elif not closes:
+            assert want == "no_close"
+        elif eligible and limit is not None:
+            assert want == "expired"
+        else:
+            received, applied, final = next(
+                (row[1:] for row in rows if row[0] == exact), (cut + 1, False, False)
+            )
+            assert want == (
+                "missing_receipt" if received is None else "not_received" if received > cut
+                else "not_applied" if not applied else "not_final" if not final else None
+            )
+    assert changes == expected["hypothetical_strict_changes"]

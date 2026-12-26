@@ -1,0 +1,33 @@
+{
+  "hypothesis": "Exclusive upper bound for explicitly permitted fallback, with all other conditions held fixed",
+  "rule": "TIME-OBSERVATION",
+  "budget_seconds_per_check": 30,
+  "review": [
+    "docs/ko/architecture/time.md",
+    "docs/en/architecture/time.md",
+    "docs/ko/architecture/sdk.md",
+    "docs/ko/architecture/computation.md",
+    "docs/ko/verification/assurance.md",
+    "docs/ko/verification/replay.md",
+    "docs/ko/design/README.md",
+    "contracts/fixtures/bar_selection.json",
+    "contracts/fixtures/d3_boundaries.json",
+    "tests/test_contract_fixtures.py",
+    "core/Qmtl/Bar.hs",
+    "core/Qmtl/Bar/Eligibility.hs",
+    "test/Time.hs",
+    "scripts/check_d3.py"
+  ],
+  "controls": [
+    "docs/ko/architecture/execution.md",
+    "docs/ko/architecture/portfolio.md",
+    "docs/ko/architecture/decision_algebra.md",
+    "docs/ko/contracts/first_run.md",
+    "contracts/fixtures/authority.json",
+    "contracts/fixtures/frozen_quote.json",
+    "contracts/fixtures/shared_account.json",
+    "contracts/fixtures/first_run.json",
+    "core/Qmtl/Stream.hs",
+    "core/Qmtl/Observation.hs"
+  ]
+}

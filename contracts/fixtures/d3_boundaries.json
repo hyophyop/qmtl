@@ -1,0 +1,26 @@
+{
+  "concepts": ["TIME-OBSERVATION", "GRAPH-REUSE", "SDK-STRATEGY-IR"],
+  "input": {
+    "columns": ["cut_ms", "scheduled_closes_ms", "max_age_ms", "evidence"],
+    "evidence_columns": ["close_ms", "received_ms", "applied_by_cut", "final_by_cut"],
+    "cases": [
+      [62000, [0,60000], null, [[0,1000,true,true],[60000,65000,false,false]]],
+      [62000, [0,60000], 62000, [[0,1000,true,true],[60000,65000,false,false]]],
+      [62001, [0,60000], 62000, [[0,1000,true,true]]],
+      [65000, [0,60000], null, [[60000,65000,false,true]]],
+      [65000, [0,60000], null, [[60000,65000,true,false]]],
+      [65000, [0,60000], null, [[60000,null,true,true]]],
+      [65000, [0,60000], 65000, [[60000,65000,true,true],[0,1000,true,true]]],
+      [65000, [0,120000], null, [[0,1000,true,true]]],
+      [60000, [60000], 0, [[60000,60000,true,true]]],
+      [70000, [60000,120000], null, [[120000,120001,false,false]]],
+      [70000, [60000,120000], null, []],
+      [59999, [60000], null, []],
+      [62000, [0,60000], 62000, [[0,1000,true,true],[60000,61000,true,false]]]
+    ]
+  },
+  "expected": {
+    "selection_or_reason": ["not_received",0,"expired","not_applied","not_final","missing_receipt",60000,0,60000,"not_received","not_received","no_close",0],
+    "hypothetical_strict_changes": [2,9,13]
+  }
+}
