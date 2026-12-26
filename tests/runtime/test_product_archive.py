@@ -9,6 +9,8 @@ from copy import deepcopy
 import pytest
 
 from scripts import check_guest, load_evidence, product_evidence, product_flow
+from scripts.latency_io import digest, wire
+from scripts.latency_report import unpack
 from scripts.placement_trial import controller, table
 from scripts.verify_product import (
     BASELINES,
@@ -16,10 +18,12 @@ from scripts.verify_product import (
     REVISION,
     changed_sources,
     execution_cases,
+    future_outcome,
     placement_outcomes,
     read,
     refusals,
     review,
+    verify_replay,
     verify_sources,
     verify_upgrade,
 )
@@ -84,6 +88,61 @@ def test_extracting_the_market_and_checking_the_aggregate_are_measured_inputs(tm
     ]
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        "quantity", "gap", "decision", "digest", "reorder", "version",
+        "bytes", "owner", "write", "flag", "overlap", "elapsed",
+    ],
+)
+def test_the_two_sides_of_a_replay_cannot_move_together(change):
+    prior = REVIEW.parent / "m5-latency/synthetic"
+    current = REVIEW / "load/first"
+    key = "normal-direct"
+    control, run = [
+        unpack(folder, key, read(folder / "manifest.json")["cases"][key])
+        for folder in (prior, current)
+    ]
+    verify_replay(control, run)
+    match change:
+        case "quantity" | "flag":
+            qty = 2 if change == "quantity" else True
+            run["commands"][0]["command"][-1] = qty
+            run["expected"][0][1][-1] = qty
+        case "write":
+            run["samples"][0]["consumers"][0]["writes"][0]["bytes"] -= 1
+        case "gap":
+            run["samples"][11]["i"] = 0
+        case "decision":
+            event = run["samples"][0]
+            event["consumers"][0]["decision"] = event["receipt"] - 1
+        case "digest":
+            run["cost"]["command_digest"] = "0" * 64
+        case "reorder":
+            run["quotes"].reverse()
+        case "version":
+            run["footer"]["runtime"]["ledger"] += 1
+        case "bytes":
+            run["cost"]["metrics_bytes"] -= 1
+        case "overlap":
+            run["samples"][0]["end"] = run["samples"][1]["dequeue"] + 1
+        case "elapsed":
+            run["cost"]["process_ns"] = 1
+        case "owner":
+            run["samples"][-1]["consumers"][0]["consumer"] = "B"
+    # A self-consistent replacement must still fail the independent checks.
+    if change not in ("bytes", "digest"):
+        for label, rows in (
+            ("command", run["commands"]),
+            ("metrics", [run["header"], *run["samples"], run["footer"]]),
+        ):
+            stream = b"".join(wire(row) + b"\n" for row in rows)
+            run["cost"][label + "_bytes"] = len(stream)
+            run["cost"][label + "_digest"] = digest(stream)
+    with pytest.raises(ValueError):
+        verify_replay(control, run)
+
+
 def test_index_cannot_replace_the_measured_sources_even_without_git_history():
     sources = read(REVIEW / "index.json")["sources"]
     verify_sources(dict(reversed(sources.items())))
@@ -109,10 +168,10 @@ def summary(checked):
 
 def test_review_restores_all_results_without_packages_or_private_inputs(checked):
     assert checked["revision"] == REVISION
-    assert len(checked["reports"]) == 7 + len(BASELINES)
-    assert {"cost/observed.json", "cost/repeat.json.gz", "cost/dispatch.json.gz"} <= set(
-        checked["reports"]
-    )
+    assert len(checked["reports"]) == 8 + len(BASELINES)
+    assert {
+        "cost/observed.json", "cost/repeat.json.gz", "cost/dispatch.json.gz", "cost/tail.json.gz"
+    } <= set(checked["reports"])
     measured = {
         "contracts/fixtures/campaign.json",
         "contracts/fixtures/confirmation_failures.json",
@@ -120,17 +179,24 @@ def test_review_restores_all_results_without_packages_or_private_inputs(checked)
         "contracts/fixtures/receipt_confirmation.json",
         "contracts/fixtures/startup.json",
         "contracts/fixtures/study_append.json",
+        "contracts/fixtures/study_lineage.json",
+        "contracts/fixtures/response_completion.json",
         "core/Qmtl/Forecast/Decision.hs",
         "python/qmtl_runtime/forecast_history.py",
         "python/qmtl_runtime/gateway.py",
         "python/qmtl_runtime/permissions.py",
         "python/qmtl_runtime/receipts.py",
+        "python/qmtl_runtime/study_reports.py",
+        "python/qmtl_runtime/admission.py",
         "rust/qmtl-sdk/src/session.rs",
         "rust/qmtl-sdk/src/session/handshake.rs",
         "scripts/forecast_windows.py",
         "scripts/permission_checks.py",
         "scripts/repeat_cost.py",
         "scripts/study_append.py",
+        "scripts/study_lineage.py",
+        "scripts/study_probe.py",
+        "scripts/study_cost.py",
         "verification/market_channels.json",
     }
     assert measured <= set(checked["sources"])
@@ -150,8 +216,8 @@ def test_measured_scope_separates_guided_runs_and_live_eligibility(summary):
 
 def test_placement_outcomes_exclude_holds_from_the_future_deadline_check(summary):
     assert summary["placements"] == {
-        "first": dict(keep=12, prepare=0, hold=24, positive=0, late=12),
-        "reverse": dict(keep=24, prepare=0, hold=12, positive=0, late=0),
+        "first": dict(keep=24, prepare=0, hold=12, positive=0, late=0),
+        "reverse": dict(keep=36, prepare=0, hold=0, positive=0, late=0),
     }
 
 
@@ -180,6 +246,65 @@ def test_placement_must_cover_every_policy_and_reconcile_later_windows(change):
         placement_outcomes(meta, plans, controls)
 
 
+@pytest.mark.parametrize(
+    "change", ["negative", "boolean", "matched", "net", "held_wait", "held_exit", "false_spike"]
+)
+def test_placement_cannot_invent_savings_or_future_observations(change):
+    folder = REVIEW / "load/first"
+    meta = read(folder / "manifest.json")
+    plans = read(folder / "placement.json")
+    policies = plans["policies"]
+    kept = next(p for p in policies if p["selected"]["kind"] == "keep")
+    held = next(p for p in policies if p["selected"]["kind"] == "hold")
+    match change:
+        case "negative":
+            kept.update(search_ns=-1, paired_net_ns=1)
+        case "boolean":
+            kept.update(search_ns=True, paired_net_ns=-1)
+        case "matched":
+            kept["matched_ns"] += 1
+        case "net":
+            kept["paired_net_ns"] += 1
+        case "held_wait":
+            held["queue_misses"] = 19
+        case "held_exit":
+            held["exit"] = None
+        case "false_spike":
+            next(p for p in policies if p["spikes"] == 0)["spikes"] = False
+    with pytest.raises(ValueError):
+        placement_outcomes(meta, plans, meta)
+
+
+@pytest.mark.parametrize("waiting", [0, 1])
+def test_switch_pays_for_setup_and_search_but_does_not_own_the_exit_window(waiting):
+    runs = {
+        "LL": {"windows": [dict(cost=80), dict(cost=70)]},
+        "II": {
+            "setup": 20,
+            "windows": [
+                dict(cost=50, misses=dict(A=0, B=0), queue_misses=waiting),
+                dict(cost=50, misses=dict(A=0, B=0), queue_misses=0),
+            ],
+        },
+        "one": {"windows": [None, None, dict(cost=90, misses={"A": 1})]},
+    }
+    entry = dict(
+        h=2,
+        selected=dict(kind="prepare", layout="II", gain=12),
+        switches=1,
+        search_ns=7,
+        matched_ns=50,
+        extra_setup_ns=20,
+        paired_net_ns=23,
+        violations=dict(A=0, B=0),
+        queue_misses=waiting,
+        exit=dict(remaining=1, violations={"A": 1}, reassess="one", common_cost_ns=90),
+    )
+    outcome = future_outcome(entry, runs, 0, 3)
+    assert outcome is not None and outcome.net_ns == 23
+    assert outcome.late is bool(waiting)
+
+
 def test_a_late_fill_changes_the_open_obligation(summary):
     assert summary["campaigns"]["incident"]["first_difference"] == 22
     assert summary["campaigns"]["normal"]["first_difference"] is None
@@ -198,6 +323,7 @@ def test_unconfirmed_observations_do_not_change_established_windows(summary):
         recording=4,
         studies=dict.fromkeys(summary["series"], 6),
         lineage=dict.fromkeys(summary["series"], 12),
+        parents=dict.fromkeys(summary["series"], 21),
     )
 
 
@@ -272,23 +398,31 @@ def test_extra_cost_trials_retain_all_original_denominators(summary):
         assert dispatch["intervals"]["drain_ns"][name]["n"] == 1024
         assert dispatch["intervals"]["event_ns"][name]["n"] == 20224
         assert sum(r["denominator"] for r in dispatch["required"][name].values()) == 2816
-    assert summary["followup"]["sessions"] == 8
-    for name, measurement in summary["followup"]["intervals"].items():
-        n = {"call_ns": 1152, "drain_ns": 128}.get(name, 384)
-        assert measurement["candidate"]["n"] == measurement["base"]["n"] == n
+    for key, count in [("followup", 8), ("tail", 32)]:
+        assert summary[key]["sessions"] == count
+        for name, measurement in summary[key]["intervals"].items():
+            n = count * {"call_ns": 144, "drain_ns": 16}.get(name, 48)
+            assert measurement["candidate"]["n"] == measurement["base"]["n"] == n
 
 
 def test_smaller_messages_preserve_every_permission_check(summary):
-    for name, opens in (("base", 36), ("candidate", 2)):
+    for name, opens, links in (("base", 36, 9), ("candidate", 2, 1)):
         counters = summary["paired"][name]["study"]["admissions"]
         assert counters["connections"] == opens
         assert counters["requests"] == counters["overflow_connections"] == 36
         assert counters["total"] == counters["sent"] + counters["received"]
+        body = summary["paired"][name]["study"]["body"]
+        http = body["http"]
+        assert http["requests"] == body["requests"] == http["overflow_connections"] == 9
+        assert http["connections"] == links
+        assert http["total"] == http["sent"] + http["received"] > body["total"]
     version = read(REVIEW / "observed.json")["version"]["python"]
     header = f"Server: BaseHTTP/0.6 Python/{version}\r\n".encode()
     old, new = (summary["paired"][k]["study"]["admissions"] for k in ("base", "candidate"))
     assert new["sent"] == old["sent"]
     assert old["received"] - new["received"] == old["requests"] * len(header)
+    old, new = (summary["paired"][k]["study"]["body"]["http"] for k in ("base", "candidate"))
+    assert new["total"] < old["total"]
     for group, key in [("recording", "pipe"), ("study", "body")]:
         old, new = (summary["paired"][k][group][key] for k in ("base", "candidate"))
         assert new["total"] < old["total"]
@@ -531,6 +665,29 @@ def test_a_failed_append_preserves_the_parent_and_prior_commits(archive, change)
             forecast["rows"][0]["held_stage"] = "accepted"
         case "revision":
             forecast["other_revision"] = "recovery_required"
+    with pytest.raises((AssertionError, ValueError)):
+        product_evidence.installed(rows, archive["version"]["artifact"])
+
+
+@pytest.mark.parametrize("matrix", range(4))
+@pytest.mark.parametrize("change", ["parent", "rejected", "accepted", "identity", "order", "writes"])
+def test_existing_and_new_receipts_wait_for_the_same_ancestors(archive, matrix, change):
+    rows = deepcopy(archive["matrix"])
+    tests = [r["parents"] for r in rows if r["stage"] == "matrix"][matrix]
+    trial = tests["fit/grade/replace_result"]
+    match change:
+        case "parent":
+            tests.pop("forecast/grade/lose_binding")
+        case "rejected":
+            trial["fresh"][0] = "prediction_not_allowed"
+        case "accepted":
+            trial["existing"][-1] = "complete"
+        case "identity":
+            trial["restored"][-1]["reference"]["run"] = trial["original"]
+        case "order":
+            trial["restored"][0]["orders"] += 1
+        case "writes":
+            trial["held_writes"]["reports"] += 1
     with pytest.raises((AssertionError, ValueError)):
         product_evidence.installed(rows, archive["version"]["artifact"])
 

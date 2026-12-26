@@ -48,6 +48,7 @@ Success returns `ok=true` and `value`. Submissions separate the original `receip
 | `kernel / kernel_unavailable` | Inspect the service log and [kernel exchange](../architecture/architecture.md). Reopen the owner and reconcile committed entries with the original request ID before resuming. |
 | `policy / permission_changed` | The response is withheld because access changed. A receipt may exist. Look up the same ID under the current permission first. |
 | `policy / recovery_required` | Restore the [decision and the current setting](../contracts/core_loop.md) together. Preserve existing revocations. |
+| `research_journal / recovery_required` | Compare the original receipts, confirmations and input records for [training, forecasting and grading](forecast.md). Preserve the held IDs and the original revision. |
 | `address_in_use` | Check the port and its owner. The runtime never switches ports automatically. |
 | `startup_failed`, `startup_exited` | Check the executable and directory permissions. For a child that started and then exited, inspect the logs of the reported `stage`. |
 | `startup_timeout` | Check [when readiness is confirmed](../architecture/architecture.md), host load and dependency health. After cleanup, use the original path and request ID for lookup. |

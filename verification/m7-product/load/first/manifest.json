@@ -27,7 +27,7 @@
       },
       "proof": "df7723262aede524bbf7a55a1b3f2241420da8799c593771e462476797fa08fa",
       "sdk": "python",
-      "sha256": "4532c24f4459287002e1c2ccf236623f416816cf6eb7e61b69b4c4e4308a1d64",
+      "sha256": "e68cc6d612b40c638ac6e100374e86e053ccf44c3f825a7ad1e6f944f525c3fa",
       "socket": false
     },
     "market-peak.book_ticker.1": {
@@ -50,7 +50,7 @@
       },
       "proof": "c1e592b7b4f5d067ad3ae007b3d7836c8435adfc52f600b149e5d9e3821360e6",
       "sdk": "python",
-      "sha256": "3969f806a231c502cf59e945ec5a9287370afbb2ac3663485953b551219da2ec",
+      "sha256": "f31036a33494ab19d150e1c3501d864d327c87bbf6f460be838c9a91dc047f2e",
       "socket": false
     },
     "market-peak.quotes.0": {
@@ -73,7 +73,7 @@
       },
       "proof": "aafcee5f10df32415ee9703d10e7529216341a7724ff5db35a77acd0115f5d98",
       "sdk": "python",
-      "sha256": "9f1aef39becfd032926f0f4256977815c913a71fd71f5f85b5cf6d3ec363e52f",
+      "sha256": "8aa91a880b4b8864a4890067ae5e16f730e9c4b0ba323941f9f6fc3d57ae792d",
       "socket": false
     },
     "market-peak.quotes.1": {
@@ -96,7 +96,7 @@
       },
       "proof": "22a0dfcdd92e6479bd0d118c159b06ac03195718fac119937ca3a3ec6029cee2",
       "sdk": "python",
-      "sha256": "c05155ec884dbc1950d4ef91420dd097f55c95f4a842bfed77a64d8c4d54819e",
+      "sha256": "1a573faa78ecfb02854d321c610d6dea8c7467b30c33104cfc579b148e1fabc4",
       "socket": false
     },
     "normal-b1": {
@@ -119,7 +119,7 @@
       },
       "proof": "3330abf5db319e47e1d24b5cccadd25fa766b339120da20ce30856e40992c856",
       "sdk": "rust",
-      "sha256": "057bbcb6d54a05c2882307e1bc7aa8d069ad41e62e5d22693928f01c2d0934ed",
+      "sha256": "a193c5c7df767ed642ca9afc08dcb2c8ec86a6c6e0c58b244b1daff26ac17892",
       "socket": true
     },
     "normal-control": {
@@ -142,7 +142,7 @@
       },
       "proof": "75721c58afb52ad32e6500437fb7b659d2be54ee0cc3b99d30c00f6406374218",
       "sdk": "python",
-      "sha256": "3c2d7f7fb30885c1d2d25aa26501c8389a95e0383a2a0f6a9913cf6b09fd7493",
+      "sha256": "01b9f78fcf338d45d06e642c6db95a645d46918df2c5c092dfeb074e66896833",
       "socket": false
     },
     "normal-direct": {
@@ -165,7 +165,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "fixture",
-      "sha256": "8f0e07d7947a5c4fbe606645d810e5e20e54331a6f2c7a808432453b39c72412",
+      "sha256": "caaff040aae2f677ff32ac15bbf18d0452fcdd689e523f6628aa9108817116e6",
       "socket": false
     },
     "normal-explicit": {
@@ -190,7 +190,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "d65aa7c73bfaeacab035038cb54ecfb7e5693ec0f85044f66c584a16d1917468",
+      "sha256": "0df6584cf459e65c791f800c91932b27124f68490de2a6c8c03f5190ba3e5602",
       "socket": false
     },
     "normal-flush": {
@@ -215,7 +215,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "8d35cd873558940c03d31abf3cdd1577b8464f5939d5657f14800762733e6a8e",
+      "sha256": "0fce6d47830d16ae898f1d6e5fed309cf3518c8c2d76be3ae22b64c60f93b65a",
       "socket": true
     },
     "normal-full": {
@@ -240,7 +240,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "80ef4b6047ca4735ac9f2fee87560986f7f20400f9645319b3ee0e2b5809d33d",
+      "sha256": "f404cd09ebc84e80a9f45ea048188d2a748b88b42a6b0af56b4e02af58dd1d61",
       "socket": false
     },
     "normal-ingress": {
@@ -261,7 +261,7 @@
       },
       "proof": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "sdk": "fixture",
-      "sha256": "00894bdef71d6e7a2abf4fd8c9b5b311b0a98245147b2d4eda685433164194ea",
+      "sha256": "f02631c5e12ef3c6e91c0d35485df36f1da6a11f2f55b6268290f8e5c919b611",
       "socket": false
     },
     "normal-python": {
@@ -284,7 +284,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "a01f2137aca935ecade0aa6ccf9dd165e5fd58d06181bec5ed66af79b6598223",
+      "sha256": "bb08804aa3d5ebf3925c9c795308ada5c40e809b2b0e825a2adb787badf967a0",
       "socket": false
     },
     "normal-queue": {
@@ -309,7 +309,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "990f2fa4bddb90c4dbe3ec1a3c28c1e6dab6e4fafacf9263a5e28178ef31020d",
+      "sha256": "8471957d90b3c116561122691eb85669390ac8be56cdb4528b8c41c80da14a18",
       "socket": false
     },
     "normal-ring": {
@@ -334,7 +334,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "f788b825a7443ee9afc412b8e2ee173f55a4dc7022bd36d724d83784a7468c16",
+      "sha256": "f71273e7db2b923f7de5494ca26de174eadf27ddb9c3b4d83c001068b92dcad3",
       "socket": false
     },
     "normal-rust": {
@@ -357,7 +357,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "rust",
-      "sha256": "484458bcd2cfd9ad2f9ce2f1346d8aedc9c68d0a9d586e8e4d95d9f9ecc39c8b",
+      "sha256": "c4e8d95a0bd928f067570cc454b10285dba0b995169105a536b2be796b42ca53",
       "socket": false
     },
     "normal-socket": {
@@ -380,7 +380,7 @@
       },
       "proof": "c9dc694247aceae6754de843c65e79612dfdccc7ac47ad134672cf8507cfbddc",
       "sdk": "python",
-      "sha256": "a1cdbe0a7e45dd171064174e439cfb4d98c6edcd21dfb3ee908f49f004176dbe",
+      "sha256": "189ec925ce4b1ebcdf7c9580151187b28ea13ac169c3d238291665c329701e19",
       "socket": true
     },
     "placement-II": {
@@ -415,7 +415,7 @@
       },
       "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
       "sdk": "rust",
-      "sha256": "7e0c3e67ded2fd3596a9198d8f52f274e2e2db24765c83534feba07dc823648a",
+      "sha256": "821a10560cb8b2280e57822674177f05a30e5aca87d2312aa3010b5000dd0895",
       "socket": false
     },
     "placement-IL": {
@@ -450,7 +450,7 @@
       },
       "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
       "sdk": "rust",
-      "sha256": "0167eabd69a5e8b43685a45b148f0cc29d2a2ee735a4b03a1ccb971dc57392ea",
+      "sha256": "a0fbeaca216bec577b99b47db595140fdd09ab25a2a1c07583e7f82eacd7b4cd",
       "socket": false
     },
     "placement-LI": {
@@ -485,7 +485,7 @@
       },
       "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
       "sdk": "rust",
-      "sha256": "40a11929f4e66b8a2a942f17bbedb1c09c7616796278d36f9b5710ab76cb74f2",
+      "sha256": "374b1acd9af72573496fd35d6edf3639146c1bd4e03643c5c7ea452bf1d0e811",
       "socket": false
     },
     "placement-LL": {
@@ -520,7 +520,7 @@
       },
       "proof": "97189f8b4a8bf066d9941183afe71a5a9486c2b40a9659bf3a58c3e92e60f59c",
       "sdk": "rust",
-      "sha256": "3c4ed97c06b8c654ef6505d5fcd81232a1bd55f9e09110e622044af101292940",
+      "sha256": "b50cab432b31cb9fa991e7bc9dddd8f10615bb96ee807f8baa547dd2f50fdf21",
       "socket": false
     },
     "placement-one": {
@@ -545,7 +545,7 @@
       },
       "proof": "ba980853aa656867baae37ce040c10a093d60c8aef32bd478d3215451be27c03",
       "sdk": "rust",
-      "sha256": "8ab2567530c220b136d7f23a2abbd328ec0433c7d60e6d2cd65cacbcf267664f",
+      "sha256": "51ef9df2fa9d5579fc125fdc6a6adaa65e7d8eaa5dc820256f7185888faa5762",
       "socket": false
     },
     "stress-base": {
@@ -570,7 +570,7 @@
       },
       "proof": "ab34652034dc50b5fe6318d6209106fe8266e508c44405d89849731745e06f07",
       "sdk": "python",
-      "sha256": "a0cbd62b1b9b41c2f2bc6c21ee1d84135692f6317db6c3c8633ff4fb4502677f",
+      "sha256": "986294c91561491c38477703579aba5c3538dac1b0b54064ac3caccec88ba409",
       "socket": false
     },
     "stress-commands": {
@@ -593,7 +593,7 @@
       },
       "proof": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
       "sdk": "rust",
-      "sha256": "033262ea75cda7e406f17cce1d3a97205e6b2961da763553b4f216475263b4eb",
+      "sha256": "f76c23f52272b40cefc55065d4813a927ca3b1f0da2496175f266d45e2994fa2",
       "socket": false
     },
     "stress-direct-0": {
@@ -627,7 +627,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "b1392cfb3f593a6f8ee6de28626f3617cb3972861b092787f65e43c47fb8a2e2",
+      "sha256": "ca4b67870b5fb8aacc8f527b26652dc05515063c09c415f9f7c9755cce06417a",
       "socket": false
     },
     "stress-direct-150000": {
@@ -661,7 +661,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "4b060b3153a39ddda345c7bbac7473a4e7fa5c7a289d143385e5b2c8d2b644b1",
+      "sha256": "50e55ec060bd947bc87943df9af28b10ebd7412add68a466365500d4ac58ee4c",
       "socket": false
     },
     "stress-flush": {
@@ -686,7 +686,7 @@
       },
       "proof": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
       "sdk": "rust",
-      "sha256": "9cbc81752f89f3f084512696f4d79743a1cb68046bf83130c566790c910892f1",
+      "sha256": "c423ad0d62e9867bf4bc42e1e25c1ea3d3113ee95855c90416b78607e54ff7d5",
       "socket": true
     },
     "stress-joint": {
@@ -719,7 +719,7 @@
       },
       "proof": "ab34652034dc50b5fe6318d6209106fe8266e508c44405d89849731745e06f07",
       "sdk": "python",
-      "sha256": "63f1070d4fb04ef002cadef2fe02b422a2f5edc2f8008424c28e7ddd31f5f1f0",
+      "sha256": "bc562197146312ab3936329e127646774a25eb13c317e9716cc02a6c29014278",
       "socket": false
     },
     "stress-log": {
@@ -752,7 +752,7 @@
       },
       "proof": "ab34652034dc50b5fe6318d6209106fe8266e508c44405d89849731745e06f07",
       "sdk": "python",
-      "sha256": "dfb56b2ed381f0dd69a5d351f26df12d693d44a89739910fc777d790f976a761",
+      "sha256": "8127f644bc1de351134e034594cc0986be0e327102b8dbab60848f865e556703",
       "socket": false
     },
     "stress-queue-0": {
@@ -786,7 +786,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "3e260c51af0b9b25368ac3855881de7170cc64acbf57d4b5c38e7ef504311324",
+      "sha256": "2ea7d8f10436c4486741f03d5034f56fea4a1ae601c1ec3a7213daea0572b4df",
       "socket": false
     },
     "stress-queue-150000": {
@@ -820,7 +820,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "c1ae7c9b0a4cbf2736933bf009058359391dfe774f8df1315c0e569ac59b848f",
+      "sha256": "fa300c55a7afaeb65dcfe60bef87bd6a25349371dfe67b3f034f8ca25045e300",
       "socket": false
     },
     "stress-reject": {
@@ -843,7 +843,7 @@
       },
       "proof": "14d18e1255068ecec0a4c0688b9398e479f591ab9942120b5dfedd66077730f8",
       "sdk": "rust",
-      "sha256": "99c62d529da4a28eda334589d411c8958916e46b720e424418eecc5017d332e7",
+      "sha256": "30ee674618bc06ea7ff1513fd56630b53f4173c9ed75fe951326f224d83134e0",
       "socket": false
     },
     "stress-ring-0": {
@@ -877,7 +877,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "8e834acb3bb887c920c7e7d77544170f4adc90b699f5d0498dd53bc823bfa9a5",
+      "sha256": "3f8cddd5c935d6b1e05a13977eb80578024c2330d033eccb59c4646c0b3c59a3",
       "socket": false
     },
     "stress-ring-150000": {
@@ -911,7 +911,7 @@
       },
       "proof": "99605aabb173b29e2dc730fb6be5be973ed6bcb94708169e3d9979e3f1c52170",
       "sdk": "python",
-      "sha256": "5ca915900c6504b64e21c9f605d0ed897a469a6eceb248f647fb7ba6fe1a0915",
+      "sha256": "6f6727750f15aac3c5ceb9570c584892e51a48a74ef2d1d0d0c2541b322397ac",
       "socket": false
     },
     "stress-send": {
@@ -944,7 +944,7 @@
       },
       "proof": "ab34652034dc50b5fe6318d6209106fe8266e508c44405d89849731745e06f07",
       "sdk": "python",
-      "sha256": "d9470946bd3552e9f2f2359d84c8a4f2518093d4842bef2b551f3f529a7d772a",
+      "sha256": "f3a37ba6c61ff93cdf41dad6b6d34208f2cc20967e52df4095cf738769d4e857",
       "socket": false
     },
     "stress-slow": {
@@ -977,7 +977,7 @@
       },
       "proof": "ab34652034dc50b5fe6318d6209106fe8266e508c44405d89849731745e06f07",
       "sdk": "python",
-      "sha256": "8761be02d32082f7e5d359e9dbecc1674171b8f1c50680c7397c215d9b406dc0",
+      "sha256": "b449e1f63c7bacdc08d8b4bb2614de3d744b33d26d1949367d284da247ef9163",
       "socket": false
     },
     "stress-socket": {
@@ -1000,7 +1000,7 @@
       },
       "proof": "55683beb2eb37cf5f671d36a18f9e1e4b96ec543a275c339bd9405e248f78946",
       "sdk": "rust",
-      "sha256": "6e8823ec4be6d9cd1c3b4e02710a870d1ca3dd75151fdfb622c43b3a3e8d1072",
+      "sha256": "6ce6e003b0a7c9e7274f32556e80c244dee894dd97d296c703f748ddc05af925",
       "socket": true
     }
   },
@@ -1099,9 +1099,9 @@
     "workload": "strategy/B1"
   },
   "load_average": [
-    50.544921875,
-    41.75927734375,
-    64.80810546875
+    7.8623046875,
+    9.0087890625,
+    9.734375
   ],
   "machine": "arm64",
   "margin_ns": 30000,
@@ -1115,7 +1115,7 @@
   "release": "25.5.0",
   "residence": 2,
   "reverse": false,
-  "revision": "c4da3415fc9f5cce23ae3113a7011127cc19606b",
+  "revision": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
   "rts": [
     "-T",
     "-N2"
@@ -1124,14 +1124,14 @@
     "fixture": {},
     "python": {
       "digest": "c54ecd1e4f0fa2aee65bd0d40a283409021364100a51734863fa05840b352d47",
-      "process_ns": 94709542,
+      "process_ns": 79715417,
       "program": "d13864ad5f72a422a9fbc02d68e1f2e09213583c1d0b6c7912c723cbfbfa7e2b",
       "serialized_bytes": 1482
     },
     "rust": {
       "digest": "e28fdbbaf0f08c27c4d058846e0d066f085ee8adb3210a2e1f5c39046a7d06e7",
-      "process_ns": 466410541,
-      "program": "82ba9e5d5bc883d5e378ab5c9a665230407808206f09abae4774bc0d3ef1c6e7",
+      "process_ns": 325329417,
+      "program": "5556541fa7d3f7cec1f848630a6004afdacdf4a60ac23fb8fb78359d8bf4b14e",
       "serialized_bytes": 1482
     }
   },
@@ -1140,6 +1140,6 @@
     65
   ],
   "units": "ns",
-  "utc": "2026-12-26T17:03:36.142310+00:00",
+  "utc": "2026-12-26T18:29:03.661614+00:00",
   "window_inputs": 16
 }

@@ -7,7 +7,7 @@ import pytest
 
 from scripts import recording_cost, repeat_cost
 from scripts.repeat_cost import repeated_recordings, repeated_studies
-from scripts.verify_product import REVIEW, paired_cost, read
+from scripts.verify_product import REVIEW, paired_cost, read, study_tail
 
 
 @pytest.fixture(scope="module")
@@ -121,6 +121,38 @@ def test_followup_requires_new_complete_runs_against_the_original_builds(change,
             samples[0]["blocks"][0]["answers"] = "0" * 64
     with pytest.raises(ValueError):
         repeated_studies(samples, cost, initial)
+
+
+@pytest.mark.parametrize("change", ["short", "first", "eight", "different_group", "clock", "body"])
+def test_more_studies_never_reuse_a_project_or_measurement(change, encoded):
+    previous = [
+        json.loads(encoded)["study"],
+        *repeat_cost.read(REVIEW / "cost/repeat.json.gz"),
+    ]
+    cost = read(REVIEW / "cost/observed.json")
+    sessions = repeat_cost.read(REVIEW / "cost/tail.json.gz")
+
+    def repeat_project(source, later):
+        # Retain valid fresh clocks and matching responses for the duplicated project.
+        later["volumes"] = source["volumes"]
+        for old, new in zip(source["blocks"], later["blocks"], strict=True):
+            new["answers"] = old["answers"]
+
+    match change:
+        case "short":
+            sessions.pop()
+        case "first":
+            repeat_project(previous[0], sessions[8])
+        case "eight":
+            repeat_project(previous[4], sessions[16])
+        case "different_group":
+            repeat_project(sessions[1], sessions[21])
+        case "clock":
+            sessions[8]["blocks"][0]["times"][0][0] = sessions[7]["blocks"][-1]["times"][-1][1]
+        case "body":
+            sessions[-1]["volumes"]["candidate"]["confirmations"][1][1] += 1
+    with pytest.raises(ValueError):
+        study_tail(sessions, cost, previous)
 
 
 @pytest.mark.parametrize("build", ["base", "candidate"])

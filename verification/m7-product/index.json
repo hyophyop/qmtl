@@ -1,20 +1,20 @@
 {
-  "artifact": "d48d4b47696f661327d3a3d327cce4ad5d1b864c0f1876e336aa73cf5e90806e",
+  "artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
   "evidence": {
     "account_required_ns": {
       "record": {
-        "max": 185341916,
-        "missed": 1355,
+        "max": 71102458,
+        "missed": 1357,
         "n": 1408,
-        "p50": 15023375,
-        "p99": 46111042
+        "p50": 14978291,
+        "p99": 49284792
       },
       "socket": {
-        "max": 83090083,
-        "missed": 1374,
+        "max": 67629958,
+        "missed": 1351,
         "n": 1408,
-        "p50": 14981708,
-        "p99": 47920708
+        "p50": 14908083,
+        "p99": 49182750
       }
     },
     "campaigns": {
@@ -38,9 +38,9 @@
       }
     },
     "custody_and_service_recovery_ms": {
-      "custody": 4748.64,
-      "dag": 523.81,
-      "world": 524.04
+      "custody": 3599.48,
+      "dag": 480.17,
+      "world": 464.34
     },
     "custody_transfer": {
       "late": {
@@ -78,74 +78,74 @@
       "intervals": {
         "drain_ns": {
           "base": {
-            "max": 798848958,
+            "max": 241127708,
             "n": 1024,
-            "p50": 153546250,
-            "p95": 263498084,
-            "p99": 337555083,
+            "p50": 127302667,
+            "p95": 151031709,
+            "p99": 173595250,
             "p999": null
           },
           "candidate": {
-            "max": 531569958,
+            "max": 180693708,
             "n": 1024,
-            "p50": 144281917,
-            "p95": 238692250,
-            "p99": 320674500,
+            "p50": 113569708,
+            "p95": 137237750,
+            "p99": 154562792,
             "p999": null
           },
           "lower": {
             "p50": 8,
-            "p99": 5
+            "p99": 7
           }
         },
         "event_ns": {
           "base": {
-            "max": 78981334,
+            "max": 56358000,
             "n": 20224,
-            "p50": 7714750,
-            "p95": 14350667,
-            "p99": 23706084,
-            "p999": 42783709
+            "p50": 6127834,
+            "p95": 8830167,
+            "p99": 11063250,
+            "p999": 15837917
           },
           "candidate": {
-            "max": 197818334,
+            "max": 22715542,
             "n": 20224,
-            "p50": 6465166,
-            "p95": 12976917,
-            "p99": 20756083,
-            "p999": 39944125
+            "p50": 5421666,
+            "p95": 8034792,
+            "p99": 10145125,
+            "p999": 13675916
           },
           "lower": {
             "p50": 8,
-            "p99": 5
+            "p99": 8
           }
         },
         "verified_ns": {
           "base": {
-            "max": 978878666,
+            "max": 315295042,
             "n": 1024,
-            "p50": 225102042,
-            "p95": 360277875,
-            "p99": 478014500,
+            "p50": 187150958,
+            "p95": 215856792,
+            "p99": 238359916,
             "p999": null
           },
           "candidate": {
-            "max": 729712375,
+            "max": 249441459,
             "n": 1024,
-            "p50": 212033083,
-            "p95": 327340875,
-            "p99": 430747791,
+            "p50": 171614167,
+            "p95": 198396458,
+            "p99": 218596708,
             "p999": null
           },
           "lower": {
             "p50": 8,
-            "p99": 5
+            "p99": 7
           }
         }
       },
       "load": [
-        7.44287109375,
-        67.1494140625
+        5.181640625,
+        12.27197265625
       ],
       "required": {
         "base": {
@@ -153,13 +153,13 @@
             "after_fraction": null,
             "after_next": 0,
             "denominator": 1408,
-            "max": 223131250,
-            "miss_fraction": 0.9992897727272727,
-            "missed": 1407,
+            "max": 84294833,
+            "miss_fraction": 1.0,
+            "missed": 1408,
             "n": 1408,
-            "p50": 20047458,
-            "p95": 67137666,
-            "p99": 104416125,
+            "p50": 17089875,
+            "p95": 53152250,
+            "p99": 60115959,
             "p999": null,
             "pending": 0,
             "unissued": 0,
@@ -169,13 +169,13 @@
             "after_fraction": null,
             "after_next": 0,
             "denominator": 1408,
-            "max": 234215375,
-            "miss_fraction": 0.9992897727272727,
-            "missed": 1407,
+            "max": 100603250,
+            "miss_fraction": 1.0,
+            "missed": 1408,
             "n": 1408,
-            "p50": 19639541,
-            "p95": 68152750,
-            "p99": 96366500,
+            "p50": 17056375,
+            "p95": 52816834,
+            "p99": 60244542,
             "p999": null,
             "pending": 0,
             "unissued": 0,
@@ -187,13 +187,13 @@
             "after_fraction": null,
             "after_next": 0,
             "denominator": 1408,
-            "max": 147423583,
-            "miss_fraction": 0.9808238636363636,
-            "missed": 1381,
+            "max": 66348375,
+            "miss_fraction": 0.9786931818181818,
+            "missed": 1378,
             "n": 1408,
-            "p50": 18391041,
-            "p95": 61621958,
-            "p99": 92276125,
+            "p50": 15968416,
+            "p95": 44996958,
+            "p99": 49404166,
             "p999": null,
             "pending": 0,
             "unissued": 0,
@@ -203,13 +203,13 @@
             "after_fraction": null,
             "after_next": 0,
             "denominator": 1408,
-            "max": 212034667,
-            "miss_fraction": 0.9829545454545454,
-            "missed": 1384,
+            "max": 69977375,
+            "miss_fraction": 0.9801136363636364,
+            "missed": 1380,
             "n": 1408,
-            "p50": 18036166,
-            "p95": 61001792,
-            "p99": 84208333,
+            "p50": 15810250,
+            "p95": 44906000,
+            "p99": 51195333,
             "p999": null,
             "pending": 0,
             "unissued": 0,
@@ -225,41 +225,41 @@
       "intervals": {
         "call_ns": {
           "base": {
-            "max": 25529459,
+            "max": 16701834,
             "n": 1152,
-            "p50": 5193833,
-            "p95": 9720875,
-            "p99": 15869583,
+            "p50": 3914166,
+            "p95": 4908708,
+            "p99": 6252625,
             "p999": null
           },
           "candidate": {
-            "max": 25045459,
+            "max": 79073917,
             "n": 1152,
-            "p50": 3832000,
-            "p95": 7388959,
-            "p99": 10056458,
+            "p50": 2887333,
+            "p95": 3768167,
+            "p99": 5429583,
             "p999": null
           },
           "lower": {
             "p50": 8,
-            "p99": 6
+            "p99": 7
           }
         },
         "drain_ns": {
           "base": {
-            "max": 117783209,
+            "max": 52579416,
             "n": 128,
-            "p50": 50253541,
-            "p95": 73494916,
-            "p99": 99020125,
+            "p50": 35464167,
+            "p95": 40219542,
+            "p99": 49724500,
             "p999": null
           },
           "candidate": {
-            "max": 95076209,
+            "max": 209404542,
             "n": 128,
-            "p50": 37276208,
-            "p95": 54673125,
-            "p99": 82823375,
+            "p50": 26092458,
+            "p95": 31387208,
+            "p99": 72677000,
             "p999": null
           },
           "lower": {
@@ -269,92 +269,92 @@
         },
         "lookup": {
           "base": {
-            "max": 22336833,
+            "max": 9613500,
             "n": 384,
-            "p50": 5254500,
-            "p95": 9690292,
-            "p99": 15676750,
+            "p50": 3961208,
+            "p95": 4898041,
+            "p99": 6896459,
             "p999": null
           },
           "candidate": {
-            "max": 14990708,
+            "max": 79073917,
             "n": 384,
-            "p50": 3918208,
-            "p95": 7677334,
-            "p99": 10566833,
+            "p50": 2920833,
+            "p95": 3832666,
+            "p99": 6477000,
             "p999": null
           },
           "lower": {
             "p50": 8,
-            "p99": 6
+            "p99": 7
           }
         },
         "resume": {
           "base": {
-            "max": 22681250,
+            "max": 16701834,
             "n": 384,
-            "p50": 5107000,
-            "p95": 10007875,
-            "p99": 21110875,
+            "p50": 3883875,
+            "p95": 4906500,
+            "p99": 7032875,
             "p999": null
           },
           "candidate": {
-            "max": 16694583,
+            "max": 42243041,
             "n": 384,
-            "p50": 3757334,
-            "p95": 6855333,
-            "p99": 9263833,
+            "p50": 2806333,
+            "p95": 3763000,
+            "p99": 5560000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 8,
+            "p99": 7
+          }
+        },
+        "trace": {
+          "base": {
+            "max": 6584916,
+            "n": 384,
+            "p50": 3911917,
+            "p95": 4935625,
+            "p99": 5640125,
+            "p999": null
+          },
+          "candidate": {
+            "max": 5451042,
+            "n": 384,
+            "p50": 2910708,
+            "p95": 3715584,
+            "p99": 4649458,
             "p999": null
           },
           "lower": {
             "p50": 8,
             "p99": 8
           }
-        },
-        "trace": {
-          "base": {
-            "max": 25529459,
-            "n": 384,
-            "p50": 5193833,
-            "p95": 9647834,
-            "p99": 16064709,
-            "p999": null
-          },
-          "candidate": {
-            "max": 25045459,
-            "n": 384,
-            "p50": 3881584,
-            "p95": 7437916,
-            "p99": 9855667,
-            "p999": null
-          },
-          "lower": {
-            "p50": 8,
-            "p99": 6
-          }
         }
       },
       "load": [
-        32.45361328125,
-        39.111328125
+        14.50927734375,
+        16.95458984375
       ],
       "sessions": 8
     },
     "guest_reconnect_ms": {
-      "qmtl": 373.16,
-      "qmtl-rs": 283.52
+      "qmtl": 235.92,
+      "qmtl-rs": 206.28
     },
     "guided_deadline": "unspecified",
     "installations": {
       "qmtl": {
-        "first_diagnosis_ms": 5863.84,
-        "first_mean_ms": 5861.27,
-        "installed_ms": 725.15
+        "first_diagnosis_ms": 3592.84,
+        "first_mean_ms": 3591.64,
+        "installed_ms": 254.92
       },
       "qmtl-rs": {
-        "first_diagnosis_ms": 27715.92,
-        "first_mean_ms": 27713.04,
-        "installed_ms": 20313.68
+        "first_diagnosis_ms": 17272.31,
+        "first_mean_ms": 17270.95,
+        "installed_ms": 13157.82
       }
     },
     "interruption": {
@@ -367,13 +367,13 @@
         "commands": 4570,
         "inputs": 27743,
         "internal": {
-          "failed": 22,
-          "passed": 9,
+          "failed": 17,
+          "passed": 14,
           "unassessed": 5
         },
         "queue": {
-          "above_limit": 7296,
-          "peak": 1013,
+          "above_limit": 2504,
+          "peak": 473,
           "recovery_checked": 6,
           "recovery_passed": 6
         },
@@ -383,12 +383,12 @@
         "commands": 8,
         "inputs": 1608,
         "internal": {
-          "failed": 0,
-          "passed": 4,
+          "failed": 2,
+          "passed": 2,
           "unassessed": 4
         },
         "queue": {
-          "above_limit": 0,
+          "above_limit": 1,
           "peak": 2,
           "recovery_checked": 0,
           "recovery_passed": 0
@@ -399,13 +399,13 @@
         "commands": 59,
         "inputs": 8083,
         "internal": {
-          "failed": 10,
-          "passed": 6,
+          "failed": 6,
+          "passed": 10,
           "unassessed": 1
         },
         "queue": {
-          "above_limit": 30,
-          "peak": 2,
+          "above_limit": 67,
+          "peak": 1,
           "recovery_checked": 0,
           "recovery_passed": 0
         },
@@ -416,19 +416,19 @@
       "base": {
         "recording": {
           "drain_ns": {
-            "max": 383938958,
+            "max": 214210708,
             "n": 128,
-            "p50": 122608458,
-            "p95": 216189500,
-            "p99": 382132291,
+            "p50": 133474625,
+            "p95": 162764750,
+            "p99": 190719125,
             "p999": null
           },
           "event_ns": {
-            "max": 163144792,
+            "max": 38044833,
             "n": 2528,
-            "p50": 5991042,
-            "p95": 11843792,
-            "p99": 16676584,
+            "p50": 6329792,
+            "p95": 9794083,
+            "p99": 12076041,
             "p999": null
           },
           "pipe": {
@@ -439,11 +439,11 @@
             "total": 598027
           },
           "verified_ns": {
-            "max": 468861083,
+            "max": 305699292,
             "n": 128,
-            "p50": 183477250,
-            "p95": 302145791,
-            "p99": 443649291,
+            "p50": 196408209,
+            "p95": 226633917,
+            "p99": 282705250,
             "p999": null
           }
         },
@@ -457,25 +457,33 @@
             "total": 23900
           },
           "body": {
+            "http": {
+              "connections": 9,
+              "overflow_connections": 9,
+              "received": 8230,
+              "requests": 9,
+              "sent": 10488,
+              "total": 18718
+            },
             "received": 6913,
             "requests": 9,
             "sent": 7569,
             "total": 14482
           },
           "call_ns": {
-            "max": 8619667,
+            "max": 7104041,
             "n": 144,
-            "p50": 3979833,
-            "p95": 6536041,
-            "p99": 8196250,
+            "p50": 3792916,
+            "p95": 4858917,
+            "p99": 6044000,
             "p999": null
           },
           "drain_ns": {
-            "max": 47966625,
+            "max": 39167667,
             "n": 16,
-            "p50": 36215541,
-            "p95": 47966625,
-            "p99": 47966625,
+            "p50": 34458500,
+            "p95": 39167667,
+            "p99": 39167667,
             "p999": null
           }
         }
@@ -483,19 +491,19 @@
       "candidate": {
         "recording": {
           "drain_ns": {
-            "max": 222615750,
+            "max": 308349584,
             "n": 128,
-            "p50": 103088417,
-            "p95": 133928333,
-            "p99": 164365541,
+            "p50": 118716584,
+            "p95": 151776583,
+            "p99": 191961167,
             "p999": null
           },
           "event_ns": {
-            "max": 43167375,
+            "max": 77482500,
             "n": 2528,
-            "p50": 5072375,
-            "p95": 7599000,
-            "p99": 11883792,
+            "p50": 5686000,
+            "p95": 9029500,
+            "p99": 11077625,
             "p999": null
           },
           "pipe": {
@@ -506,11 +514,11 @@
             "total": 37327
           },
           "verified_ns": {
-            "max": 291685542,
+            "max": 380357375,
             "n": 128,
-            "p50": 162968000,
-            "p95": 205555959,
-            "p99": 265082792,
+            "p50": 179545459,
+            "p95": 222907458,
+            "p99": 278729834,
             "p999": null
           }
         },
@@ -524,25 +532,33 @@
             "total": 22568
           },
           "body": {
-            "received": 4287,
+            "http": {
+              "connections": 1,
+              "overflow_connections": 9,
+              "received": 3522,
+              "requests": 9,
+              "sent": 5151,
+              "total": 8673
+            },
+            "received": 2541,
             "requests": 9,
-            "sent": 1773,
-            "total": 6060
+            "sent": 2235,
+            "total": 4776
           },
           "call_ns": {
-            "max": 6560709,
+            "max": 5084000,
             "n": 144,
-            "p50": 2954791,
-            "p95": 4902666,
-            "p99": 6509833,
+            "p50": 2826000,
+            "p95": 3816667,
+            "p99": 4466875,
             "p999": null
           },
           "drain_ns": {
-            "max": 33809333,
+            "max": 28817708,
             "n": 16,
-            "p50": 27973583,
-            "p95": 33809333,
-            "p99": 33809333,
+            "p50": 25876458,
+            "p95": 28817708,
+            "p99": 28817708,
             "p999": null
           }
         }
@@ -713,15 +729,15 @@
     "physical_host_loss": false,
     "placements": {
       "first": {
-        "hold": 24,
-        "keep": 12,
-        "late": 12,
+        "hold": 12,
+        "keep": 24,
+        "late": 0,
         "positive": 0,
         "prepare": 0
       },
       "reverse": {
-        "hold": 12,
-        "keep": 24,
+        "hold": 0,
+        "keep": 36,
         "late": 0,
         "positive": 0,
         "prepare": 0
@@ -1109,6 +1125,125 @@
         }
       }
     },
+    "tail": {
+      "intervals": {
+        "call_ns": {
+          "base": {
+            "max": 22420958,
+            "n": 4608,
+            "p50": 2988333,
+            "p95": 3983875,
+            "p99": 5393333,
+            "p999": null
+          },
+          "candidate": {
+            "max": 10599375,
+            "n": 4608,
+            "p50": 2226709,
+            "p95": 2976542,
+            "p99": 3778333,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 29
+          }
+        },
+        "drain_ns": {
+          "base": {
+            "max": 75481084,
+            "n": 512,
+            "p50": 27182875,
+            "p95": 35292291,
+            "p99": 48355333,
+            "p999": null
+          },
+          "candidate": {
+            "max": 41953458,
+            "n": 512,
+            "p50": 20191750,
+            "p95": 26110584,
+            "p99": 33445209,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 31
+          }
+        },
+        "lookup": {
+          "base": {
+            "max": 20057542,
+            "n": 1536,
+            "p50": 3074125,
+            "p95": 4086708,
+            "p99": 6540750,
+            "p999": null
+          },
+          "candidate": {
+            "max": 9657292,
+            "n": 1536,
+            "p50": 2277500,
+            "p95": 3031333,
+            "p99": 3830000,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 26
+          }
+        },
+        "resume": {
+          "base": {
+            "max": 22420958,
+            "n": 1536,
+            "p50": 2942042,
+            "p95": 3912917,
+            "p99": 5463667,
+            "p999": null
+          },
+          "candidate": {
+            "max": 10599375,
+            "n": 1536,
+            "p50": 2181042,
+            "p95": 2896291,
+            "p99": 3650584,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 29
+          }
+        },
+        "trace": {
+          "base": {
+            "max": 14699416,
+            "n": 1536,
+            "p50": 2960834,
+            "p95": 3938125,
+            "p99": 5144917,
+            "p999": null
+          },
+          "candidate": {
+            "max": 9090291,
+            "n": 1536,
+            "p50": 2229291,
+            "p95": 3033750,
+            "p99": 3868041,
+            "p999": null
+          },
+          "lower": {
+            "p50": 32,
+            "p99": 26
+          }
+        }
+      },
+      "load": [
+        6.52197265625,
+        9.12841796875
+      ],
+      "sessions": 32
+    },
     "withheld": {
       "host": [
         "unmatched_scope",
@@ -1125,6 +1260,12 @@
         "qmtl/distributed": 12,
         "qmtl/pseudo-distributed": 12
       },
+      "parents": {
+        "qmtl-rs/distributed": 21,
+        "qmtl-rs/pseudo-distributed": 21,
+        "qmtl/distributed": 21,
+        "qmtl/pseudo-distributed": 21
+      },
       "recording": 4,
       "studies": {
         "qmtl-rs/distributed": 6,
@@ -1135,20 +1276,21 @@
     }
   },
   "reports": {
-    "campaign/observed.json": "30f39dc9d94ce09f5ef810f9e0e9a1f76cf9153ec294ad3cd323e0da2996d588",
-    "cost/dispatch.json.gz": "bff11208fefeb2ba5359a27b68a5c66f6bfed12f72741ac93466cd17ef6d3815",
-    "cost/observed.json": "c2141ab49126a3f06b1caf5897582508090c1bb0d6c59a2fccbb92d2969f443d",
-    "cost/repeat.json.gz": "b9f739145402c056bac524f0155a819ff139c34a07b67e78cacd75d5bb1540cf",
-    "guest.json": "f4b6a2bdd2b5d3141b7044897d9f0a0e9ed11650f9c9997c10572d974b91daa6",
-    "load/observed.json": "daf05e9b5cf3df7379271b97cd9ee56fa4a9c1b202ccdf97b75c5292eba120ec",
-    "observed.json": "caf3ac990d8cf3cab37e3af142ec143f0fc2289524f98748dd334db1e0d9b7dd",
-    "upgrade/M4.json": "4fddd67948fa0cfa21981e723215c57e7f5c81844b7962b34ac6ded61f390573",
-    "upgrade/M5.json": "85e9c033897b205684a86c00855e59d343c6967f719fc2ee399c40e8abe6b737",
-    "upgrade/M6.json": "5b76c7f294ea5c6fbd7cd442e247695c53389a1fb6b37a4fd1a62b5471ca199b",
-    "upgrade/V5.json": "fdfbff861339dc151d3d056b405fef006326c71681aecb838a0a60e86642e3f5",
-    "upgrade/V6.json": "a6485947f377399e7ea15cfe55a5859f7549fb2d809d3fe8906c096836766b3d"
+    "campaign/observed.json": "f62e99bcde7797cfa8e665582d2241df4fe0e96c332927d72854caafc4f4f430",
+    "cost/dispatch.json.gz": "a4582b3481dd54b04c6a6918ed1daab79f50304aef483efc718122c02b7733b7",
+    "cost/observed.json": "73e10c356ca4bfaec5100356a7684f9308016930627962f38147d8c791559b55",
+    "cost/repeat.json.gz": "d7534d9df11ae5659c39e37d4c6a7e80ac5ea2ca034d85e6d9836983268f89eb",
+    "cost/tail.json.gz": "3b10b04de33026c11f4f04b2c5f6cb3455bd252c31c0ae43d3879745afa7d521",
+    "guest.json": "b3370479bee9ee58dc4f0de63c45d39f38b7f840d5498c7fadd4407271ad7799",
+    "load/observed.json": "409af841cead9a67758dfe958890961021086206d92cd94d0e594dca1f52e5c8",
+    "observed.json": "3667a244e5827d96005429d3a8f109a82160f17158c658f89b390f0f98e3aaaa",
+    "upgrade/M4.json": "eb2a142a3067c72584b7890aad3c95b9db5fba3818192a5d14e72101454f0636",
+    "upgrade/M5.json": "8c4b6e9f25155cd64371cd880e38b80ac1118c5835895cc177944de2777cac08",
+    "upgrade/M6.json": "6f2c375c197cbd50b969b92d67103c6a8a8327b4efd229e8f72dca71140fafa5",
+    "upgrade/V5.json": "2b813194bd8072e954e498222f2631617b1062f75266e7ab764c9cd699cf53a1",
+    "upgrade/V6.json": "53465e37dc72ca9ac6119af5fb32fb28a65051656f30d2bec40f0d16dc714c93"
   },
-  "revision": "c4da3415fc9f5cce23ae3113a7011127cc19606b",
+  "revision": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
   "sources": {
     "app/BookWire.hs": "3db3e16c422b40b0c99e0688248864286de53e04366353ca1b1c6a18b068b614",
     "app/CampaignWire.hs": "8d32d2b6ff4e2a91359ea43bf84b018c1e9c34f9bcad3cd2d13e6613e8cc723d",
@@ -1169,7 +1311,7 @@
     "app/SubscriptionWire.hs": "2f4e0d311bb74db9f7c869157aaa2ef44af0be78734d97e6366b815452b5c2f1",
     "cabal.project": "ccc43ceb7bc0fa0a8e78493f5a73bec862cab92281d78fbd6c13e32bb76aa32c",
     "cabal.project.freeze": "478f170fb25bcc93ffcc8bf0ca1155c097f49fbf2580db3ab6238ab788e1b869",
-    "contracts/README.md": "827c225527302249d9fa37aaad4e2f8ed010b62ebf3299a5e6d856255e75d55b",
+    "contracts/README.md": "075d3c48150a5217dd48acc3ab71a846f6c37b52ec6afe2c79364d2cfffd25f1",
     "contracts/architecture.toml": "d7683d6f5c8c7dfcb701d31d695cf794d2a0cad029d51379f2f9885b1e14843c",
     "contracts/d3-impact.json": "615b8db6092b3118fc819ba13a8729de8e59265fcfa970a564425ad06275f7d3",
     "contracts/fixtures/account_actions.json": "a81fe2f38a93bb493f0002455276c7cdfc7e941b098d7b505a5f6dd2ab837c54",
@@ -1195,13 +1337,14 @@
     "contracts/fixtures/receipt_confirmation.json": "b99188882a9838e8e0ea03c3aaa541330c7aebd0badbee124908f419cfe84fb8",
     "contracts/fixtures/recording_continuation.json": "5c989b8ca9a008b4cfc36baae118c6d3721eb6d41bcdf0b55fea758a0bcc7be3",
     "contracts/fixtures/recording_service.json": "eb4549ddb1c93f759aa8e815abf668f9d8f178639cd79d1ecaac16dd7bfa2e3f",
-    "contracts/fixtures/response_completion.json": "c54f3559c398e2a304c607bd14ff0b3f10ec516f3550db3f4c55da3a224e4784",
+    "contracts/fixtures/response_completion.json": "bc946142103ce0e0d3de9d56bc1094da057455630fdd5abe61c825796d857b50",
     "contracts/fixtures/shared_account.json": "2be9d76bcb3e4d1f2682e1793fd3479740cae321a9fa986d6a1e128267a382da",
     "contracts/fixtures/startup.json": "9160da399b2cffec4f1ab881a7c4ae4ac469893edd50b31bdcc4b6f4bbc5e768",
     "contracts/fixtures/storage_handoff.json": "2b6ab496120e182094e2ac28daaa9b8cd8007149af734c07ebc495e16867a23c",
     "contracts/fixtures/strategy.json": "ad70c1a63902e80c7e33efe3d4e3f3383a5d8bee6863cf3a6bf6c879468c17dd",
     "contracts/fixtures/strategy_load.json": "0a2bdd59343ecd144901c5fb30371cdfec8360902d5f58dabebb01a5ab2eb355",
     "contracts/fixtures/study_append.json": "516e1a91bcc45ed0051761bf1eb46efd2677bb5ad2934e8a4be9afe5827e475e",
+    "contracts/fixtures/study_lineage.json": "f77112790b77b22789786039a2724911dc822fb01fbf008eac8f34c503412e18",
     "contracts/fixtures/subscription.json": "8f2d7317619ab1dab48e8d40545e9b3dd475beb9ee38f5ce151cf9fdfb98ee16",
     "contracts/fixtures/tag_query.json": "2f4e4b0ee62a758bfe2c82902d770eabcb835e2aadf1932b4cf2dd066d27a9f0",
     "contracts/fixtures/world_book.json": "0c01eb396c9d6d5d7f4782ac4e1815462a6f74a3f15f81afabdd0a8b90c68991",
@@ -1264,7 +1407,7 @@
     "python/qmtl_runtime/__init__.py": "125d6f8c62cd6e603a9bd3c01cf2e9701ef8b663442079ff66624a5d3963e876",
     "python/qmtl_runtime/action_reference.py": "e3005fa0e93a3f02665385369e8f758ede9358140f8be049e6c6869ef2bb193d",
     "python/qmtl_runtime/activation.py": "f892786a780f68dce9572060a77d27951898bd734c502f1acb3e96f6a1980e45",
-    "python/qmtl_runtime/admission.py": "8866d19c9e9613ae9b2a8aa3bdb50c1315d0775a1faf66db8392b85f00abe1e1",
+    "python/qmtl_runtime/admission.py": "a78b587ca3622985ec692f1eeb1f61e82bef753cd56e2eeeaeb7cc0f4d14f190",
     "python/qmtl_runtime/artifact.py": "fe7e1386c3c76d78692e9444bf5e3b35c85a84e1b86ae89ec63ff0148b1eab8c",
     "python/qmtl_runtime/assessment.py": "0f6ccc63f2fb381c255e286ee5e8edf8862e1c88e57bb7c0774cf8802162ae3b",
     "python/qmtl_runtime/campaign.py": "58d16d34d4eb3ecf03bee2d7cd8e396bc3bb3a50850cffbb29f6d6ea851920bb",
@@ -1276,9 +1419,9 @@
     "python/qmtl_runtime/dispatch.py": "23f392d3339855c8b9f49e3d36983ecdcb6915e2bcb66cc4f2621bf804512fc3",
     "python/qmtl_runtime/events.py": "e90def16f4ea6eb220e03181a4876035d7b9945e092bf0064192be0ae9fce998",
     "python/qmtl_runtime/evidence.py": "4d0d8e8eb3df6b3fb6a7702a36eaf4468bf158a36abf59907b6d450d4d5ebcf2",
-    "python/qmtl_runtime/forecast.py": "0c65c48c370c88a76ed80644e3c3e6b761f4d0df5b0881732dceedcb36e0c4f6",
+    "python/qmtl_runtime/forecast.py": "a40cb514d220cc773aecb1aff76bdc2ee064632bae8bab3dbd8e04e051ca2316",
     "python/qmtl_runtime/forecast_history.py": "b26085132b28138257006ee01f1a82847252a07250a70d409f5e30ae0ce0fab7",
-    "python/qmtl_runtime/gateway.py": "55db2ef295d0380ef806d31122fddc59be3fed23aa155360f542a63897dbc3df",
+    "python/qmtl_runtime/gateway.py": "183bd73c003db2beb066fb101bc2231de27e3e4dfa3041404600ab99ea72706e",
     "python/qmtl_runtime/journal.py": "bf511da01d9a30551981059cf25fbb1856c762acc99a203fa8dcf1978c362ada",
     "python/qmtl_runtime/kernel.py": "2a9952697d91cce676d3305f2121adc5166728c8627581d47a326e6ffbab138c",
     "python/qmtl_runtime/layout.py": "e68183bc91b7e4d6d6ebdc90069c0ebeb0ccefd554914522d7c09cd54d8509a3",
@@ -1294,13 +1437,14 @@
     "python/qmtl_runtime/reply_loss.py": "8274a8b4fe7b1899cfc5e6a1b1c749d1ebabfb30a27de48010d24a225ec0e4c8",
     "python/qmtl_runtime/reuse.py": "7fd8143a9562067facd29be038bd9c0c6239601a8de90e027091ccf7602d0da0",
     "python/qmtl_runtime/runs.py": "699ebbb2cc75364437a343e37cbd0d79b3584d6d172b9e6eddc534cbf8fadbe7",
-    "python/qmtl_runtime/service.py": "368b593258de1fcd1c35f17a2975956c527a2d39c9324c95cb3de9cd91c7b06e",
+    "python/qmtl_runtime/service.py": "734aa1a46a311a2d2b2f295147b570390aaa29a51d7ee400b7cf1bc5d2ead155",
     "python/qmtl_runtime/snapshots.py": "4a3cb27a24c147872b2478c9d3772d91736bb0c908e1f63bc7033450e6181d54",
     "python/qmtl_runtime/startup.py": "6d62c156d29501c613a5d50d7b12f5ff730aaddc816fd3720256d90ad07235cd",
     "python/qmtl_runtime/storage.py": "867cc5ef0a5ed2c56b1afecc91671087dd8c05f4d9c592a57c3ee45077ccec99",
+    "python/qmtl_runtime/study_reports.py": "04dda679da270d31893681fc7bd339bd92536b6dc1f57f9a067656cb72974f59",
     "python/qmtl_runtime/subscriptions.py": "6d6a8de90df6f030496a3da7dc7949e9a1b20ccfa88e1bd7f86560dce06187e6",
     "python/qmtl_runtime/tls.py": "250e2396d4c65637f896809ee7456527d0ac001362e76082a61c858382c9f161",
-    "python/qmtl_runtime/transport.py": "5b8e66a04e238cc73ec01cc203d81a58d0f43bc40d2f0f004f9138ea7589b1a4",
+    "python/qmtl_runtime/transport.py": "e5954e390fe09f0e3af9b5800199820ee910104911355879bf3f2ce673ec8456",
     "python/qmtl_runtime/world.py": "bece9e012e37f72cc59bc8c5930e6317b5dd2bb2d7a567edae416643e120d9a4",
     "qmtl-core.cabal": "1e2951992e13e515a263548d5decc516f7bfca9c3db1b69de5234b17df9fe347",
     "rust/observations/main.rs": "21b60755517c1921f582bfc108cad0eaa00729c14388dad83fc5fbe935bd4b9d",
@@ -1335,7 +1479,7 @@
     "scripts/build_research_wheel.py": "e8bd8fea7d401092caabb34a92c76f6f7b8d2ef682fbd829968259471679741f",
     "scripts/campaign_cases.py": "f81948c206fdae1ef7c00af5e06b8af5d1e30fbd54a1b520f090425f472b0e77",
     "scripts/campaign_checks.py": "a31a79bf1c41e4c6cee5ef31ce156733fdbea14558d44f092fb35013b64bdb37",
-    "scripts/campaign_trial.py": "774cd8574e33ee20e9f657e9f9445c06dd37779e6b77173520b7bad99152ccbd",
+    "scripts/campaign_trial.py": "2e2582898af49b7d63a202a4d81c09d9307af5507df819aeee5219d1864ba604",
     "scripts/check_d3.py": "87e8d35c16a50157d497adafbe9bbb853bfa73739e4e52f091aed5f2e9342e15",
     "scripts/check_d3_impact.py": "0d1f8fd77a4c618405d1b8c4390459feb72bc6710906a740490ed41e4bd1532f",
     "scripts/check_design_drift.py": "ee9441ea97440be40097f0679a16503c3611eeba9b7042f6f2bb4fc9d5078b80",
@@ -1369,14 +1513,14 @@
     "scripts/lifetime_checks.py": "66541fd9d94bb6f82412eeb0cf1815129333edf22b77782c62903098d25d975b",
     "scripts/load_evidence.py": "aa5ff13fc36f112f09c8f82b628565daeee9bbd77ebe17a1d212854d9363b459",
     "scripts/market_observations.py": "f910fedd3dd1f8a8c9517070d054159442b8d28ae224e4bba6ba513410a85f78",
-    "scripts/mode_checks.py": "0f0e44cd813b3ab7fb688d68bf82aef9705d28a81063d78bc7ffb4bd0985afc8",
+    "scripts/mode_checks.py": "570279a63de056c8a2271fa90fdc02266214faf03a41f7078acfa301f7b285b8",
     "scripts/paper_checks.py": "65178e73288b76b4206cd2ea5d2a087bdbc195a8256a1638b867de2f97a9fad4",
     "scripts/permission_checks.py": "992538a363f17d9bf64c2bdaf94dc11b44357b2b7725d98b3f7c1ee0810304ff",
     "scripts/placement_trial.py": "017d9bdb729fa45598d05241ea056d7cd8ae3f6aa1e4f4b85b3f575a862da7ce",
     "scripts/policy_cases.py": "72ee91845d7c659b3f22d733541e9d4bf9e3680c3f66e2e012ed277746f5f8c4",
     "scripts/portfolio_cases.py": "9c3a8066389165203128bf0c41fbdc222ca09be5277b436d61b094f5ecdf00a6",
     "scripts/private_ca.py": "09b5abcb69433b859bd840f33131010543a634deaa623e9ea253bff78a06d009",
-    "scripts/product_evidence.py": "2e7f8fe6680c2bf2505a421ce4ac7f72a22ac8d848e4cc61f564f8f6a9c523c5",
+    "scripts/product_evidence.py": "14b33ec20d2b7627aad1e6acdb33880c75286f9ec20958106bfb2ae65b0ddfa6",
     "scripts/product_flow.py": "da41fb7d8dfbd7360d924107152dd0e847085d1bb1462c016e84423907902e83",
     "scripts/product_load.py": "c61f4fa18c72ea35b4a5b26d95a78f3a6161bd2ef0203810c2ebb65d4a662a97",
     "scripts/product_trial.py": "7999500475333849a73fedc033eed5b504bebf7545653469f45f4c4987e3e7aa",
@@ -1395,8 +1539,9 @@
     "scripts/startup_checks.py": "673c73854346d4b7a627795e57d194fd049ef0efbb5fda161969013e80047c34",
     "scripts/strategy_cases.py": "69c98d33a211296568eed7449232d737731bba43c91af30bc3cc7ff9a696cce5",
     "scripts/study_append.py": "3c50c822b26b7f6033d61210161ff928462704b23eb409da4211479bb0afc829",
-    "scripts/study_cost.py": "1efab3d13501e66ed4bcc7be41a3b3b174031452966f20648ed3b7cb23aff84e",
-    "scripts/study_probe.py": "80f5c8d285ab41b65b73f9ff904a7f5c68530b1a3828627b457afcfe50550d73",
+    "scripts/study_cost.py": "7c96a26a9e949641f15992e78babcf998b4a2d2c052c09873d5df187e51b758e",
+    "scripts/study_lineage.py": "6a232a61f1f588dc743557863b4cbc70c09d4578305ff05a1d451902002ca59f",
+    "scripts/study_probe.py": "5c5e459d2e60c5f2890ac76decfb41b06864841f0452643ea17768adf27a50e6",
     "scripts/time_first_run.py": "40a89d192821725a9de7a2e422f808241b8917ce9739fc2fad864e275203222b",
     "scripts/upgrade_trial.py": "0e1d8cdcba56f3eedb9cbdfdebfb28939f11a7a6222d615d3e960b1b6a300cb9",
     "uv.lock": "644df6b1f2ffcdef0d063be7a67ce3822aded5f440092fb4cac2d31a01fd1c6d",

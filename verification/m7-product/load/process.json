@@ -32,9 +32,9 @@
         "reserved": 10
       },
       "elapsed_ns": [
-        1818500,
-        45437833,
-        52870375
+        6112166,
+        75161833,
+        81218500
       ],
       "full": 339,
       "interruption": "before_first_byte",
@@ -98,9 +98,9 @@
         "reserved": 10
       },
       "elapsed_ns": [
-        1765250,
-        44952625,
-        49430292
+        1466958,
+        54122750,
+        61695791
       ],
       "full": 339,
       "interruption": "partial_write",
@@ -164,9 +164,9 @@
         "reserved": 10
       },
       "elapsed_ns": [
-        1866500,
-        46289625,
-        51265125
+        3982542,
+        54955584,
+        60106584
       ],
       "full": 339,
       "interruption": "accepted_reply_lost",
@@ -204,9 +204,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        357500,
-        708125,
-        6339250
+        521875,
+        1250459,
+        6999750
       ],
       "reason": "expired",
       "reserved": 10
@@ -215,9 +215,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        5911916,
-        6135333,
-        11045833
+        5534375,
+        5813959,
+        11947667
       ],
       "reason": "gap",
       "reserved": 10
@@ -226,9 +226,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        5512959,
-        5750000,
-        11524959
+        8460667,
+        8923375,
+        13797292
       ],
       "reason": "reservation_conflict",
       "reserved": 10
@@ -237,9 +237,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        627417,
-        817500,
-        6512709
+        412208,
+        636125,
+        5994375
       ],
       "reason": "channel_unavailable",
       "reserved": 10
@@ -248,9 +248,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        5367958,
-        5557375,
-        10372416
+        6729958,
+        7980958,
+        15895750
       ],
       "reason": "ownership_lost",
       "reserved": 10
@@ -259,9 +259,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        420584,
-        787125,
-        6884542
+        460084,
+        658875,
+        7043959
       ],
       "reason": "pending_input",
       "reserved": 10
@@ -270,9 +270,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        5042459,
-        5302667,
-        10150584
+        6113125,
+        6485917,
+        11764292
       ],
       "reason": "stale_quote",
       "reserved": 10
@@ -281,9 +281,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        5593625,
-        5878167,
-        10797334
+        5305500,
+        5870500,
+        11374542
       ],
       "reason": "revoked",
       "reserved": 10
@@ -292,9 +292,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        10935250,
-        11179625,
-        16880500
+        5481791,
+        5797583,
+        11811625
       ],
       "reason": "unbounded_revocation",
       "reserved": 10
@@ -303,9 +303,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        6141208,
-        6613875,
-        12355250
+        6559792,
+        7043250,
+        13646542
       ],
       "reason": "unbounded_revocation",
       "reserved": 10
@@ -314,9 +314,9 @@
       "bytes": 339,
       "consumed": 1,
       "elapsed_ns": [
-        604583,
-        840125,
-        8145041
+        597292,
+        843000,
+        8483042
       ],
       "reason": null,
       "reserved": 10
@@ -325,9 +325,9 @@
       "bytes": 0,
       "consumed": 0,
       "elapsed_ns": [
-        374875,
-        556584,
-        6327959
+        873833,
+        1070333,
+        6065167
       ],
       "reason": "recovery_required",
       "reserved": 10

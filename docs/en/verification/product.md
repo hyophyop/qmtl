@@ -7,10 +7,11 @@
 
 ## Verify retained results
 
-Run in a checkout with the [verification tools](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md). The first command recomputes results from the retained observations and compares the current sources. Omit `--compare-source` to check the historical results alone in another revision. Verification needs no new SDK installation, market download or executor startup.
+Run in a checkout with the [verification tools](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md). The first command recomputes results from the retained observations and compares the current sources. Omit `--compare-source` to check the historical results alone from an unpacked archive without Git metadata or from another revision. Verification needs no new SDK installation, market download or executor startup.
 
 ```sh
 (
+  set -eu
   export UV_PYTHON=3.11 PYTHONPATH="$PWD/python"
   uv run --locked python -m scripts.verify_product --compare-source --summary
   uv run --locked python -m scripts.latency_report verification/m7-product/load/first
@@ -22,11 +23,13 @@ Run in a checkout with the [verification tools](https://github.com/hyophyop/qmtl
 
 References such as `pairs[].startup` name a field under each SDK and mode in `observed.json`. For example, `pairs["qmtl-rs/distributed"]["startup"]` shows startup failures for Rust with external services. In `raw.json.gz` the `matrix` array holds the original observations. Look for the entry with `stage` equal to `matrix` and the same `sdk` and `mode`.
 
-The verifier serializes paths and SHA-256 digests as sorted JSON and checks its digest against `6262a706ef0c…`. It can detect a change to the manifest itself without Git history.
+The verifier serializes paths and SHA-256 digests as sorted JSON and checks its digest against `f28bf0c73c4e…`. It can detect a change to the manifest itself without Git history.
 
-`--compare-source` checks 256 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
+`--compare-source` checks 259 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
 
-The measured revision was [c4da3415](https://github.com/hyophyop/qmtl/commit/c4da3415). The host ran macOS 26.5.2 arm64 on a 10-core Apple M1 Max with GHC 9.14.1, Cabal 3.18.2.0, Python 3.11.18, Rust 1.100.1, JDK 25.0.2 and QuestDB 9.4.3. See `version` in `observed.json` for the full digests of runtime `d48d4b47696f`, kernel `6ae4b90f5cbe`, host wheel `c31bd3d9b0b9` and crate `76ab6919318b`. Digests establish which installation produced a result. Rebuilding can change the bytes.
+A [change to both required and observed quantities](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8100679252) passed the earlier file check. The verifier now reads all 61 [fixed M5 histories](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency) to compare relative arrival times, consumers, commands, refusals and final state. It checks M7 event ordering and reconstructs command and timing bytes to compare lengths and digests. The full observation log was checked at capture time. Its digest is retained.
+
+The measured revision was [2a6bd65b](https://github.com/hyophyop/qmtl/commit/2a6bd65b). The host ran macOS 26.5.2 arm64 on a 10-core Apple M1 Max with GHC 9.14.1, Cabal 3.18.2.0, Python 3.11.18, Rust 1.100.1, JDK 25.0.2 and QuestDB 9.4.3. See `version` in `observed.json` for the full digests of runtime `ed6d4d4191df`, kernel `6ae4b90f5cbe`, host wheel `c0563c2dbe09` and crate `4bb24869c8d0`. Digests establish which installation produced a result. Rebuilding can change the bytes.
 
 ## Comparison with earlier stages
 
@@ -51,21 +54,23 @@ Times below are **cumulative seconds** from the start of environment creation, o
 
 | SDK | Installed | First mean | Denial diagnosed |
 | --- | ---: | ---: | ---: |
-| Python | 0.725 | 5.861 | 5.864 |
-| Rust | 20.314 | 27.713 | 27.716 |
+| Python | 0.255 | 3.592 | 3.593 |
+| Rust | 13.158 | 17.271 | 17.272 |
 
 The next table is a separate observation per configuration in ms. Startup ends at the readiness response. Time to first mean starts with another `ready` call in a ready session and includes both submissions and the first read of the two-tick mean at sequence 3. Reopen includes checking the original run and trace. Acknowledgement recovery starts with a manager crash at 13 applied and zero acknowledged and ends at 20 acknowledged. The boundary is the last historical sequence during continuous input.
 
 | SDK | Mode | Startup | First mean | Reopen | Ack recovery | Boundary |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Python | `pseudo-distributed` | 4,906.84 | 343.64 | 3,512.40 | 467.10 | 4 |
-| Python | `distributed` | 3,647.20 | 258.21 | 3,239.14 | 405.55 | 5 |
-| Rust | `pseudo-distributed` | 4,864.97 | 119.48 | 2,995.90 | 345.69 | 5 |
-| Rust | `distributed` | 3,139.40 | 139.45 | 4,696.55 | 299.99 | 7 |
+| Python | `pseudo-distributed` | 3,616.30 | 79.64 | 2,696.84 | 361.69 | 4 |
+| Python | `distributed` | 2,660.41 | 94.92 | 2,671.85 | 336.02 | 5 |
+| Rust | `pseudo-distributed` | 3,100.09 | 72.07 | 2,505.23 | 340.59 | 5 |
+| Rust | `distributed` | 2,821.92 | 83.44 | 2,491.81 | 360.17 | 5 |
 
 All four configurations applied 12 and 13 once each across history 1–13 and subscription 12–20 in the [independent sample](../contracts/first_run.md). There were 20 spreads, 18 means, zero losses and zero duplicate effects. A storage gap at 12, a subscription gap at 14 and conflicting content at 13 prevented normal completion. Lost replies and restarts left one run and one subscription. The guided run had peaks of 14 and 14 waiting for application and acknowledgement respectively. These upper bounds count arrivals first for tied timestamps. The first exercise has no specified deadline.
 
 We also followed the [installation guide](../getting_started.md) from a fresh source checkout. The kernel, wheel and runtime build matched all three identifiers above. Both languages gave a three-tick mean at sequence 14 and retained their original receipts across resume. They returned identical training, forecast and grading traces on one project. In the [recording exercise](campaign.md), activating B after the fill for A preserved separate orders and attribution. A [regression test](https://github.com/hyophyop/qmtl/blob/next/tests/runtime/test_campaign.py) compares the account before B joins and after B stops. Tables above exclude timings from this installation.
+
+For the [recovery exercise](forecast.md) we stopped the owners of a disposable project and removed only the Gateway confirmation for training. Grading lookup returned `recovery_required` with the original receipt and no result or reference. We resumed training in Python, traced the forecast in Rust and resumed grading in Python. All three references matched the originals.
 
 We also tried [external access](../getting_started.md) on this extra installation. Rust looked up the Python `demo` and the client-only Python wheel traced it. After all 20 events were applied and acknowledged, we stopped the operator, restarted it and resumed the original run in Rust. Both uses of `Ctrl+C` removed the private profile created by this operator.
 
@@ -73,7 +78,7 @@ We also tried [external access](../getting_started.md) on this extra installatio
 
 The store took over 45 seconds to become ready in [the initial failure](https://github.com/hyophyop/qmtl/issues/2145#issuecomment-8095529817) for [#2145](https://github.com/hyophyop/qmtl/issues/2145). Separately, the [installation test read a journal before readiness](https://github.com/hyophyop/qmtl/issues/2144#issuecomment-8095872694). It now checks `ready` first. The [startup contract](../architecture/architecture.md) and [boundary cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/startup.json) distinguish a busy address, failure to spawn, child exit, incomplete replies and late responses. In a [JVM settings comparison under load](https://github.com/hyophyop/qmtl/issues/2145#issuecomment-8095807576), both variants timed out twice in eight attempts. We retained the default settings and deadlines.
 
-We also ran [the same build with JDK 26.0.1](https://github.com/hyophyop/qmtl/issues/2145#issuecomment-8098591492) once per SDK on a new project. At one-minute load averages of 40.1 and 43.4, `demo` took 6.350 seconds in Python and 6.315 in Rust from command launch to exit. Each applied 20 quotes. This interval includes service startup, submission and shutdown.
+The [additional JDK 26.0.1 trial](https://github.com/hyophyop/qmtl/issues/2145#issuecomment-8100219717) timed `demo` on fresh projects from launch to exit. Startup, submission and shutdown together took 7.423 and 3.585 seconds in Python and 3.948 in Rust. One-minute load averages were 10.21, 9.57 and 9.61 respectively. An initial check failed because it read `applied` as a count. Checking the sequence list and acknowledgement separately confirmed all 20 events in each of the three replies, including the first.
 
 In `pairs[].startup` we forced only the storage child to exit early in all four installed combinations. Each local SDK and the external operator for each distributed case reported `questdb / startup_exited`. Both fresh and existing projects kept their previous receipt counts. After reopening the same paths we verified first acceptance for new projects and the same runs and traces for existing ones. See [recovery steps](services.md). Local supervision was tested on POSIX. Startup under heavy load and Windows local launch are outside the assurance here.
 
@@ -87,7 +92,7 @@ In the [disjoint window counterexample #2141](https://github.com/hyophyop/qmtl/i
 
 ## Transfer one project
 
-We backed up a local Python project, moved it and fenced the retired path. Rust reconnected to the external service using TLS and retrieved the same data run and 20 effects. After recording O8, separate interruptions of the DAG manager and world service blocked new records until revalidation and fresh operator confirmation. The two interruptions took 0.524s and 0.524s respectively through recheck and resume. Backup, transfer, certificate setup and verification in Rust took 4.749s. The original approval cannot resume activity under transferred custody.
+We backed up a local Python project, moved it and fenced the retired path. Rust reconnected to the external service using TLS and retrieved the same data run and 20 effects. After recording O8, separate interruptions of the DAG manager and world service blocked new records until revalidation and fresh operator confirmation. The two interruptions took 0.480s and 0.464s respectively through recheck and resume. Backup, transfer, certificate setup and verification in Rust took 3.599s. The original approval cannot resume activity under transferred custody.
 
 | State of one run | Recorded | Fills | Reserved | Cash | Holding | Fees | Marked value |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -104,17 +109,17 @@ Prepare a recoverable backup following the [service guide](services.md). The tab
 
 | Starting point | Prior journal | Seconds to interruption | Seconds to reopen and trace |
 | --- | ---: | ---: | ---: |
-| M4 [31d0532a](https://github.com/hyophyop/qmtl/commit/31d0532a3ed8647a9562b51bcfce3cab38d46f32) | 2 | 2.421 | 2.780 |
-| M5 [276cfb1a](https://github.com/hyophyop/qmtl/commit/276cfb1a03346feee1f628afe948bfa2067c6011) | 3 | 2.550 | 2.690 |
-| M6 [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | 4 | 4.483 | 3.566 |
-| V5 [b2cfeedc](https://github.com/hyophyop/qmtl/commit/b2cfeedcb7efde355c6133b972e3efcc0f0e5c96) | 5 | 2.632 | 2.643 |
-| V6 [31697ff2](https://github.com/hyophyop/qmtl/commit/31697ff2b5304291f29f6c0d9687ea1fdc7da334) | 6 | 4.879 | 3.504 |
+| M4 [31d0532a](https://github.com/hyophyop/qmtl/commit/31d0532a3ed8647a9562b51bcfce3cab38d46f32) | 2 | 2.732 | 2.878 |
+| M5 [276cfb1a](https://github.com/hyophyop/qmtl/commit/276cfb1a03346feee1f628afe948bfa2067c6011) | 3 | 2.176 | 2.377 |
+| M6 [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | 4 | 2.194 | 2.388 |
+| V5 [b2cfeedc](https://github.com/hyophyop/qmtl/commit/b2cfeedcb7efde355c6133b972e3efcc0f0e5c96) | 5 | 2.163 | 2.463 |
+| V6 [31697ff2](https://github.com/hyophyop/qmtl/commit/31697ff2b5304291f29f6c0d9687ea1fdc7da334) | 6 | 2.176 | 2.505 |
 
 Each source retained the observer's revoked revision 2 on retry and returned revision 3 after regrant. The service rejected each earlier runtime identity. In the separate [kernel replacement control](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8096513182), the kernels from V5 and V6 were byte-identical to the current one and started under the same service code. Distinct kernels were rejected. Inspect `mixed_build`, `kernel_replacement` and `permission` separately in each file under `upgrade/`.
 
 Existing M5, M6, V5 and V6 recordings retained a reservation of one and blocked new commands on build mismatch. M6, V5 and V6 also preserved account stops, late fills and U0 after statement correction. V5 and V6 retained the three study receipts and references across fitting, forecasting and grading, a score of 2/3, an error of 1/9 and zero study orders. These trials do not establish migration from every prior version or support downgrades.
 
-TLS reconnection from a Linux 7.0.14 aarch64 guest on Docker Desktop took 373.16ms in Python and 283.52ms in Rust. Five external services and the forecast results survived. In a separate sender trial we preserved an independent journal while destroying the sender and temporary storage. It took 0.559 seconds from the start of dispatch until the replacement confirmed the digest. The previous epoch was rejected. Recovery required reconciliation with ten reserved, zero available and zero resends. The control without independent evidence required `recovery_required`. Both kernels ran on one physical machine.
+TLS reconnection from a Linux 7.0.14 aarch64 guest on Docker Desktop took 235.92ms in Python and 206.28ms in Rust. Five external services and the forecast results survived. In a separate sender trial we preserved an independent journal while destroying the sender and temporary storage. It took 0.440 seconds from the start of dispatch until the replacement confirmed the digest. The previous epoch was rejected. Recovery required reconciliation with ten reserved, zero available and zero resends. The control without independent evidence required `recovery_required`. Both kernels ran on one physical machine.
 
 ## Support by load
 
@@ -122,38 +127,60 @@ TLS reconnection from a Linux 7.0.14 aarch64 guest on Docker Desktop took 373.16
 
 ### Kernel and queue
 
-We compared [predeclared criteria](replay.md) and [M5 inputs, commands and decisions](latency.md). Measurements used `-O1`, `+RTS -T -N2` and the same host’s monotonic clock, including instrumentation and logging. This was a shared machine. One, five and fifteen minute host load averages at the start of forward, reverse and operation trials were 50.5 / 41.8 / 64.8 · 25.4 / 38.4 / 53.6 · 9.8 / 18.2 / 37.7 respectively. `direct` uses the predefined graph. `python` and `rust` use declarations read from the respective SDK during preparation. All three process events in the same Haskell kernel. These observations cannot rank languages or placements.
+We compared [predeclared criteria](replay.md) and [M5 inputs, commands and decisions](latency.md). Measurements used `-O1`, `+RTS -T -N2` and the same host’s monotonic clock, including instrumentation and logging. This was a shared machine. One, five and fifteen minute host load averages at the start of forward, reverse and operation trials were 7.9 / 9.0 / 9.7 · 9.2 / 8.0 / 8.6 · 11.5 / 11.8 / 10.7 respectively. `direct` uses the predefined graph. `python` and `rust` use declarations read from the respective SDK during preparation. All three process events in the same Haskell kernel. These observations cannot rank languages or placements.
 
 Across 61 runs in the [load archive](https://github.com/hyophyop/qmtl/tree/next/verification/m7-product/load), 37,434 inputs and 4,637 expected command records matched. Totals include repeated replays of the same history. Receipt, handoff and completion counts and order matched, with no first divergence, missing command or duplicate command. We assess consumers separately. B1 allowed 5ms each for queue wait and a single action, 8ms for a replacement and zero misses. Burst recovery was due within one second after regular arrivals resumed. Unassessed runs include ingress alone, B on market files and the registered operation.
 
 | Group | Runs | Inputs | Commands | Internal pass / fail / unassessed | Wait misses | Peak waiting | Recovered / tested |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `first` | 36 | 27,743 | 4,570 | 9 / 22 / 5 | 7,296 | 1,013 | 6 / 6 |
-| `reverse` | 17 | 8,083 | 59 | 6 / 10 / 1 | 30 | 2 | — |
-| `operation` | 8 | 1,608 | 8 | 4 / 0 / 4 | 0 | 2 | — |
+| `first` | 36 | 27,743 | 4,570 | 14 / 17 / 5 | 2,504 | 473 | 6 / 6 |
+| `reverse` | 17 | 8,083 | 59 | 10 / 6 / 1 | 67 | 1 | — |
+| `operation` | 8 | 1,608 | 8 | 2 / 2 / 4 | 1 | 2 | — |
 
 The next table shows selected forward paths. Timing starts at scheduled expiry for timers and receipt for other actions. It ends at decision or the final required byte. Drain runs from the last receipt to final completion. Sends show misses / required. Normal traffic has 200 inputs at 50ms intervals. In `stress-commands`, 1,500 of 2,000 inputs spaced 1ms apart require actions.
 
 | Path | Actions | p99 ms | Misses | Sends | Wait misses | Peak waiting | Drain ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `normal-direct` | 200 | 1.917 | 0 | 0 / 1 | 0 | 1 | 0.145 |
-| `normal-python` | 200 | 1.434 | 2 | 0 / 1 | 1 | 1 | 0.119 |
-| `normal-rust` | 200 | 0.361 | 0 | 0 / 1 | 0 | 1 | 0.129 |
-| `stress-queue-150000` | 140 | 178.913 | 83 | 1 / 1 | 82 | 82 | 0.144 |
-| `stress-ring-150000` | 140 | 157.285 | 84 | 1 / 1 | 83 | 82 | 3.095 |
-| `stress-commands` | 1,500 | 12.126 | 37 | 37 / 1,500 | 41 | 25 | 0.312 |
-| `market-peak.book_ticker.0` | 11,197 | 154.560 | 6,371 | 0 / 0 | 6,350 | 1,013 | 12.826 |
+| `normal-direct` | 200 | 1.271 | 1 | 0 / 1 | 1 | 1 | 0.408 |
+| `normal-python` | 200 | 1.353 | 0 | 0 / 1 | 0 | 1 | 0.721 |
+| `normal-rust` | 200 | 1.016 | 0 | 0 / 1 | 0 | 1 | 0.144 |
+| `stress-queue-150000` | 140 | 155.817 | 83 | 1 / 1 | 82 | 82 | 0.150 |
+| `stress-ring-150000` | 140 | 156.177 | 82 | 1 / 1 | 81 | 82 | 0.188 |
+| `stress-commands` | 1,500 | 1.217 | 0 | 0 / 1,500 | 0 | 12 | 0.033 |
+| `market-peak.book_ticker.0` | 11,197 | 20.566 | 2,250 | 0 / 0 | 2,246 | 473 | 0.208 |
 
-- With 80 simultaneous inputs, 60 subsequent inputs and a 150ms consumer pause, queue and ring recovery took 129.206ms and 105.021ms respectively. Recovery preserves earlier misses in the count.
-- We replayed [four ten-second captures](https://github.com/hyophyop/qmtl/blob/next/verification/m7-market.json) separately with 11,197, 354, 308 and 261 rows. Inventory was at its limit with no commands. The largest file had p99.9 of 159.364ms. The comparison gives no live deadline. We omit p99.9 below 10,000 samples.
-- Each dual-consumer placement covered 1,200 inputs in 60 seconds. Among 72 simulated forward and reverse selections, 36 retained the layout, 0 proposed a switch and 36 held. In 0 cases savings were positive after extra setup and search costs during later windows. We did not change deployed placement.
+- With 80 simultaneous inputs, 60 subsequent inputs and a 150ms consumer pause, queue and ring recovery took 105.135ms and 105.849ms respectively. Recovery preserves earlier misses in the count.
+- We replayed [four ten-second captures](https://github.com/hyophyop/qmtl/blob/next/verification/m7-market.json) separately with 11,197, 354, 308 and 261 rows. Inventory was at its limit with no commands. The largest file had p99.9 of 24.295ms. The comparison gives no live deadline. We omit p99.9 below 10,000 samples.
+- Each dual-consumer placement covered 1,200 inputs in 60 seconds. Of 72 simulated forward and reverse selections, 60 retained the layout, 0 proposed a switch and 12 held. Savings after extra setup and search costs were positive in 0 cases during later windows. We kept the deployed placement.
 
 Following a [missing comparison](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8098904727), we verified every combination of three history lengths, two evaluation lengths, three spike counts and two estimators once in each order. In `index.json` under `evidence.placements`, `late` counts selected layouts with any deadline miss by A, B or their queue during the later windows with both consumers present. Each combination counts once. Holds are outside the denominator. These policies share inputs, so the counts cannot estimate independent failure rates.
 
+[Setting search time to −1ns](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8100515826) previously produced a reported saving even when the layout stayed the same. The verifier now recomputes the difference between the same windows of the two layouts, then deducts extra setup for a switch and the cost of search. Search time must be a nonnegative integer. A held choice cannot claim later costs or queue misses.
+
 | Run | Keep | Proposed switch | Hold | Later misses / evaluated | Positive net savings |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `first` | 12 | 0 | 24 | 12 / 12 | 0 |
-| `reverse` | 24 | 0 | 12 | 0 / 24 | 0 |
+| `first` | 24 | 0 | 12 | 0 / 24 | 0 |
+| `reverse` | 36 | 0 | 0 | 0 / 36 | 0 |
+
+### Where market inputs first exceeded 5ms
+
+We counted every quote that took more than 5ms from receipt to each stage in the four captures. `dequeue` marks removal from the queue, `reading` the start of the worker read, `decision` the decision without an order and `end` completion through logging. **The columns are cumulative and overlap.**
+
+| Forward path | Quotes | Dequeue | Read start | Decode complete | Decision | Log complete |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `market-peak.book_ticker.0` | 11,197 | 2,246 | 2,247 | 2,250 | 2,250 | 2,262 |
+| `market-peak.book_ticker.1` | 354 | 0 | 0 | 0 | 0 | 0 |
+| `market-peak.quotes.0` | 308 | 0 | 0 | 0 | 0 | 0 |
+| `market-peak.quotes.1` | 261 | 0 | 0 | 0 | 0 | 0 |
+
+In the largest capture, 2,246 of 2,250 late decisions were already late at dequeue. Another 12 inputs met the decision deadline but took more than 5ms through logging. We compared the first such late completion and the next input in `samples` of `load/first/market-peak.book_ticker.0.json.gz`. Indices start at zero. Times are cumulative milliseconds from receipt of each input.
+
+| Input index | Dequeue | Read start | Decode complete | Decision | Log complete |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 249 | 4.978 | 4.979 | 4.991 | 4.993 | 5.020 |
+| 250 | 5.039 | 5.041 | 5.053 | 5.056 | 5.076 |
+
+The timestamps locate the delays. They do not quantify how much one input's logging added to the next wait.
 
 ### First late input
 
@@ -161,57 +188,78 @@ Following a [missing comparison](https://github.com/hyophyop/qmtl/issues/2131#is
 
 | Group and path | Misses / total | First index | Command | Read | Decision | Completion |
 | --- | ---: | ---: | --- | ---: | ---: | ---: |
-| `first/normal-direct` | 0 / 200 | — | — | — | — | — |
-| `first/normal-python` | 2 / 200 | 104 | `none` | 4.325 | 7.736 | 7.736 |
+| `first/normal-direct` | 1 / 200 | 30 | `none` | 5.767 | 5.920 | 5.920 |
+| `first/normal-python` | 0 / 200 | — | — | — | — | — |
 | `first/normal-rust` | 0 / 200 | — | — | — | — | — |
-| `reverse/normal-direct` | 0 / 200 | — | — | — | — | — |
-| `reverse/normal-python` | 0 / 200 | — | — | — | — | — |
+| `reverse/normal-direct` | 25 / 200 | 5 | `none` | 1.359 | 7.316 | 7.316 |
+| `reverse/normal-python` | 9 / 200 | 25 | `none` | 4.928 | 5.012 | 5.012 |
 | `reverse/normal-rust` | 0 / 200 | — | — | — | — | — |
 
-In the forward Python path the worker read input 104 at 4.325ms, finished decoding at 7.714ms and decided at 7.736ms. Input 105 already took 7.519ms to reach the reader and 7.601ms to decide. Neither required a command. In the reverse run, the same inputs took 0.082ms and 0.088ms to reach a decision. This locates the late stages. It does not isolate the contributions of host contention, scheduling or call cost. A dash marks a run with no misses.
+Forward `direct` input 30 had already taken 5.735ms at dequeue. The worker read it at 5.767ms, finished decoding at 5.878ms, decided at 5.920ms and completed logging at 6.094ms. In reverse order the same input reached dequeue at 0.626ms, decision at 0.700ms and completion at 0.779ms. Neither run required a command for this input. The test does not isolate host contention or scheduling. A dash marks a run with no misses.
 
 ### Time through observation logging
 
-Inputs without a command still incur measurement and logging costs. Of the same 1,200 inputs, **66** exceeded 5ms from receipt to consumer `end` after writing the log and finishing any dispatch. The worker emits its statistics afterwards. Two actions missed their deadlines. The last two columns overlap, so do not add them. Even a log for an input without a command can delay later work. Synchronization and crash recovery for the account store are measured separately below.
+Inputs without a command still incur measurement and logging costs. Of the same 1,200 inputs, **38** exceeded 5ms from receipt to consumer `end` after logging and any required dispatch. The worker emits its statistics afterwards. The count includes 35 late actions, so the last two columns overlap. Synchronization and crash recovery for the account store are measured separately below.
 
 | Run and path | Consumer end p99 ms | Max ms | End over 5ms | Action misses |
 | --- | ---: | ---: | ---: | ---: |
-| `first/normal-direct` | 5.431 | 6.580 | 3 / 200 | 0 / 200 |
-| `first/normal-python` | 7.719 | 9.712 | 6 / 200 | 2 / 200 |
-| `first/normal-rust` | 4.834 | 6.209 | 1 / 200 | 0 / 200 |
-| `reverse/normal-direct` | 6.482 | 8.767 | 11 / 200 | 0 / 200 |
-| `reverse/normal-python` | 9.808 | 11.325 | 18 / 200 | 0 / 200 |
-| `reverse/normal-rust` | 17.175 | 28.440 | 27 / 200 | 0 / 200 |
+| `first/normal-direct` | 1.579 | 6.094 | 1 / 200 | 1 / 200 |
+| `first/normal-python` | 2.228 | 3.671 | 0 / 200 | 0 / 200 |
+| `first/normal-rust` | 2.188 | 3.243 | 0 / 200 | 0 / 200 |
+| `reverse/normal-direct` | 10.892 | 19.003 | 27 / 200 | 25 / 200 |
+| `reverse/normal-python` | 11.820 | 20.110 | 10 / 200 | 9 / 200 |
+| `reverse/normal-rust` | 1.940 | 4.018 | 0 / 200 | 0 / 200 |
 
 ### Account records and dispatch interruption
 
 Four synthetic paths ran 128 times each per sink. This separate serial measurement includes spending authority, ledger changes and record synchronization. Under the default setting, each file and local socket trial covered 1,408 required dispatch decisions and 1,664 commands with zero missing, incomplete or extra transmissions. Times are in ms. Two replacement subtypes and reservation conflicts among rejections overlap their parent counts. Withdrawal requires blocking dispatch.
 
+The deadline is 8ms for replacements and 5ms for other required dispatch decisions. Across both sinks, 2,708 of 2,816 missed their deadlines in the default installation test. The eight paired comparisons against the earlier build below recorded 2,758 misses in a separate sample.
+
 | Action | Per sink | File p50 / p99 | Misses | Socket p50 / p99 | Misses |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Required dispatch | 1,408 | 15.023 / 46.111 | 1,355 | 14.982 / 47.921 | 1,374 |
-| New | 512 | 15.579 / 32.863 | 512 | 15.526 / 34.043 | 512 |
-| Amend | 256 | 10.387 / 25.263 | 256 | 10.262 / 19.368 | 256 |
-| Cancel | 256 | 5.209 / 13.969 | 203 | 5.292 / 10.134 | 222 |
-| Replace | 256 | 38.991 / 56.718 | 256 | 39.077 / 59.797 | 256 |
-| After finality | 128 | 41.090 / 80.530 | 128 | 41.028 / 74.958 | 128 |
-| Overlapping obligations | 128 | 20.833 / 41.433 | 128 | 20.891 / 42.052 | 128 |
-| Hedge | 128 | 15.448 / 25.932 | 128 | 15.508 / 26.293 | 128 |
-| No order | 512 | 5.133 / 9.676 | 387 | 5.158 / 10.614 | 410 |
-| Rejected | 640 | 10.566 / 30.546 | 640 | 10.439 / 25.167 | 640 |
-| Reservation conflict | 512 | 5.207 / 10.312 | 416 | 5.208 / 9.455 | 415 |
-| Withdrawal block | 128 | 20.099 / 36.947 | 128 | 20.134 / 42.359 | 128 |
+| Required dispatch | 1,408 | 14.978 / 49.285 | 1,357 | 14.908 / 49.183 | 1,351 |
+| New | 512 | 15.676 / 22.128 | 512 | 15.720 / 25.197 | 512 |
+| Amend | 256 | 10.374 / 19.322 | 256 | 10.379 / 17.378 | 256 |
+| Cancel | 256 | 5.238 / 8.925 | 205 | 5.166 / 10.336 | 199 |
+| Replace | 256 | 32.052 / 64.688 | 256 | 35.069 / 57.256 | 256 |
+| After finality | 128 | 42.155 / 65.240 | 128 | 43.037 / 64.141 | 128 |
+| Overlapping obligations | 128 | 21.025 / 29.540 | 128 | 21.041 / 35.069 | 128 |
+| Hedge | 128 | 15.624 / 21.805 | 128 | 15.723 / 23.416 | 128 |
+| No order | 512 | 5.129 / 9.579 | 372 | 5.122 / 8.435 | 364 |
+| Rejected | 640 | 10.779 / 24.681 | 640 | 10.598 / 25.984 | 640 |
+| Reservation conflict | 512 | 5.148 / 10.158 | 381 | 5.162 / 7.815 | 383 |
+| Withdrawal block | 128 | 21.024 / 30.035 | 128 | 21.107 / 37.931 | 128 |
 
 A separate sample crossed default synchronization with a process-failure-only candidate for 32 cycles in predeclared order. The denominator counts every decision that must produce a dispatch.
 
 | Sink | Policy | Misses / required | p50 ms | p99 ms |
 | --- | --- | ---: | ---: | ---: |
-| `record` | `full` | 688 / 704 | 15.792 | 47.979 |
-| `record` | `process_wal` | 1 / 704 | 0.663 | 2.359 |
-| `socket` | `full` | 693 / 704 | 15.687 | 47.134 |
-| `socket` | `process_wal` | 1 / 704 | 0.627 | 2.431 |
+| `record` | `full` | 691 / 704 | 15.935 | 61.022 |
+| `record` | `process_wal` | 26 / 704 | 0.875 | 17.729 |
+| `socket` | `full` | 687 / 704 | 15.873 | 53.972 |
+| `socket` | `process_wal` | 21 / 704 | 0.879 | 8.683 |
 
 We retained the default. Halting the sender before the first byte, after a partial write or after acceptance with a lost reply led to zero resends. Rechecking during preparation held eleven cases and let only the unchanged case proceed. Among 3,072 separate budget trials, delegated contention for the final capacity granted one request and rejected one in each of 256 trials. Unused delegated capacity unavailable to another consumer summed to 1,280 units. Simulated budget return times exclude actual venue effects and fills.
+
+### When required dispatch decisions missed their deadlines
+
+Each decision has one start. A replacement includes both the cancellation and the new command. For each [action interval](https://github.com/hyophyop/qmtl/blob/next/scripts/action_cases.py), we counted misses just before the final event’s `Journal.apply`, upon its return and immediately after writing the first and last bytes of the final command. The counts are cumulative. Time through return includes earlier events, computation, record checks and synchronization.
+
+| Sample | Setting | Sink | Required | Before call | On return | First byte | Last byte |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `actions` | `full` | `record` | 1,408 | 1,083 | 1,347 | 1,354 | 1,357 |
+| `actions` | `full` | `socket` | 1,408 | 1,068 | 1,348 | 1,351 | 1,351 |
+| `paired` | `full` | `record` | 704 | 558 | 691 | 691 | 691 |
+| `paired` | `full` | `socket` | 704 | 553 | 686 | 687 | 687 |
+| `paired` | `process_wal` | `record` | 704 | 16 | 26 | 26 | 26 |
+| `paired` | `process_wal` | `socket` | 704 | 9 | 21 | 21 | 21 |
+| `dispatch` | A | `record` | 1,408 | 1,152 | 1,408 | 1,408 | 1,408 |
+| `dispatch` | A | `socket` | 1,408 | 1,150 | 1,408 | 1,408 | 1,408 |
+| `dispatch` | B | `record` | 1,408 | 1,113 | 1,371 | 1,378 | 1,378 |
+| `dispatch` | B | `socket` | 1,408 | 1,107 | 1,377 | 1,379 | 1,380 |
+
+In `load/actions.json.gz`, 2,695 of 2,708 misses were late on return. All 13 later misses were cancellations. In `load/paired.json.gz` the process-failure-only setting missed 47 deadlines, all by return. Over eight pairs in `cost/dispatch.json.gz`, baseline A and candidate B had 2,816 and 2,748 misses by return. The ten later misses on B were also cancellations. Shortening only the final write leaves the earlier misses in place.
 
 ## When a reply is interrupted
 
@@ -271,85 +319,120 @@ All initial replies reported `recovery_required`. Each run retained its result d
 - A failed DAG write left the previous 10 or 11 observations and parent results intact. When only Gateway confirmation failed, the new observation and DAG result also survived.
 - The parent remained readable and another revision completed. After removing the fault, we resumed, repeated and looked up the same ID, then looked it up again after both services reopened. Receipts and result references matched, with zero orders.
 
+[Ancestor evidence #2150](https://github.com/hyophyop/qmtl/issues/2150) covers fit to forecast, forecast to grade and fit to grade. It includes [two owners with individually valid but different results](https://github.com/hyophyop/qmtl/issues/2150#issuecomment-8099699170). We checked [three relationships and seven faults](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/study_lineage.json) in all four configurations, 84 cases in `pairs[].parents`.
+
+- In each case lookup, trace, resume and resubmission of an existing run returned `research_journal / recovery_required`. Submitting, resuming and repeating a new request had the same outcome. Only the new receipt was added, with no new observations, results, confirmations or orders. A separate revision completed.
+- After restoration, resuming the new ID added one result and one confirmation. Repetition and restarting both owners preserved the reference. Earlier runs retained their results. See the [contract](../contracts/forecast.md) and [service tests](https://github.com/hyophyop/qmtl/blob/next/tests/runtime/test_forecast.py) for refusal of unknown references and requests by other subjects.
+
 ## Send less data for the same records
 
-For [#2142](https://github.com/hyophyop/qmtl/issues/2142), A is [75c377d1](https://github.com/hyophyop/qmtl/commit/75c377d1) and B is [c4da3415](https://github.com/hyophyop/qmtl/commit/c4da3415). Each comparison repeated the [A B B A order](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_continuation.json) eight times. Dispatch used the same four paths for files and local sockets with default `FULL` synchronization. A local Python session completed training, forecasting and grading, then performed lookup, resume and trace on each run. Check timing, records and bytes in `cost/raw.json.gz` and `cost/observed.json`.
+For [#2142](https://github.com/hyophyop/qmtl/issues/2142), A is [75c377d1](https://github.com/hyophyop/qmtl/commit/75c377d1) and B is [2a6bd65b](https://github.com/hyophyop/qmtl/commit/2a6bd65b). Each comparison repeated the [A B B A order](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_continuation.json) eight times. Dispatch used the same four paths for files and local sockets with default `FULL` synchronization. A local Python session completed training, forecasting and grading, then performed lookup, resume and trace on each run. Check timing, records and bytes in `cost/raw.json.gz` and `cost/observed.json`.
+
+After an [interruption](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099881343) we preserved three files from the first comparison and eight additional SDK pairs. We restored A’s kernel from its wheel and verified the original kernel and runtime digests on both sides. The incomplete dispatch series had no saved samples. We restarted all eight dispatch pairs.
 
 - A replayed the dispatch journal twice per event. B advances by one event when the position and every entry match the previous commit. A change, restart or failure requires replay. Both builds check authorization and reservations.
-- B reads a confirmed study by identity and digest. The Gateway checks the result against the original submission and assembles the trace. Each request checks the current subject and policy, sources and parent runs.
+- For studies, B checks acceptance and result digests across both owners. The Gateway rebuilds the reference and trace from the returned result and original submission. Each call checks the subject, current permission, sources and parent runs.
 
-We measured internal transfers separately from timing. The kernel pipe covers 79 events once in both directions including line breaks, excluding setup and verification. Study traffic covers Gateway–DAG request and response bodies for nine calls. It excludes HTTP headers, TLS and other connections.
+We measured internal transfers separately from timing. The kernel pipe covers 79 events once in both directions including line breaks, excluding setup and verification. For nine calls, study HTTP includes the Gateway–DAG JSON bodies shown separately. Do not add those rows. HTTP counts include request and status lines, headers and bodies. They exclude TCP and TLS costs.
 
 | Boundary | Build | Round trips | Request B | Response B | Total B |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Kernel pipe | A | 158 | 245,693 | 352,334 | 598,027 |
 | Kernel pipe | B | 79 | 14,165 | 23,162 | 37,327 |
 | Study bodies | A | 9 | 7,569 | 6,913 | 14,482 |
-| Study bodies | B | 9 | 1,773 | 4,287 | 6,060 |
+| Study bodies | B | 9 | 2,235 | 2,541 | 4,776 |
+| Study HTTP | A | 9 | 10,488 | 8,230 | 18,718 |
+| Study HTTP | B | 9 | 5,151 | 3,522 | 8,673 |
 | Permission HTTP | A | 36 | 14,290 | 9,610 | 23,900 |
 | Permission HTTP | B | 36 | 14,290 | 8,278 | 22,568 |
 
-We measured [permission checks](../architecture/architecture.md) separately in the order used by the two internal readers. We compared the subject and action in all 36 checks corresponding to the nine calls. These counts include the HTTP request line, status line, headers and bodies. They exclude TCP headers and handshake packets. With both idle slots available, A opened 36 connections and B opened 2. With both slots occupied in B, every additional request completed on its own connection. Each check obtained a fresh decision and response.
+With free slots A opened nine study HTTP connections and B opened one. The [permission checks](../architecture/architecture.md) matched subjects and actions for all 36 requests in the two readers’ order. A opened 36 connections and B opened two. When B’s slots were occupied all nine study requests and 36 checks used individual connections. Each request obtained a fresh decision and response.
 
-After [two transfer experiments](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098437957), we left buffering unchanged and removed the server version header from JSON replies. Request logging, date, content type and length stayed in place. The difference in the table is 37 bytes per reply, or 1,332 bytes overall.
+After [two transfer experiments](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098437957), we left buffering unchanged and removed the server version header from JSON replies. Request logging, date, content type and length stayed in place. The difference in permission HTTP is 37 bytes per reply, or 1,332 bytes overall.
 
-The table uses ms from `perf_counter_ns`. The final column counts cycles with a lower median in B. One-minute load averages at block start ranged from 35.7–44.2 for dispatch and 33.8–33.8 for studies. Alternating the order reduces order effects on a shared host. These measurements do not isolate individual changes.
+The table uses ms from `perf_counter_ns`. The final column counts cycles with a lower median in B. One-minute load averages at block start ranged from 11.31–15.55 for dispatch and 14.99–15.42 for studies. Alternating the order reduces order effects on a shared host. These measurements do not isolate individual changes.
 
 | Interval | Samples per build | A p50 / p99 | B p50 / p99 | Lower median in B |
 | --- | ---: | ---: | ---: | ---: |
-| Journal event | 2,528 | 5.991 / 16.677 | 5.072 / 11.884 | 8 / 8 |
-| Episode drain | 128 | 122.608 / 382.132 | 103.088 / 164.366 | 8 / 8 |
-| Including setup and checks | 128 | 183.477 / 443.649 | 162.968 / 265.083 | 8 / 8 |
-| SDK call | 144 | 3.980 / 8.196 | 2.955 / 6.510 | 8 / 8 |
-| SDK burst of nine | 16 | 36.216 / 47.967 | 27.974 / 33.809 | 8 / 8 |
+| Journal event | 2,528 | 6.330 / 12.076 | 5.686 / 11.078 | 8 / 8 |
+| Episode drain | 128 | 133.475 / 190.719 | 118.717 / 191.961 | 8 / 8 |
+| Including setup and checks | 128 | 196.408 / 282.705 | 179.545 / 278.730 | 8 / 8 |
+| SDK call | 144 | 3.793 / 6.044 | 2.826 / 4.467 | 8 / 8 |
+| SDK burst of nine | 16 | 34.459 / 39.168 | 25.876 / 28.818 | 8 / 8 |
 
 An event spans entry through commit or the last command byte. Episode drain spans readiness through the last event. Setup and checks also include journal creation, reading the sink, replay and duplicate keys. SDK timing covers each call to return and the first call to the ninth return. With 16 bursts p99 is the observed maximum.
 
-Inputs, all decisions and 139,072 bytes across 416 commands at the sinks matched. Episode and event p50 and p99 fell in B on this sample. The maximum event fell from 163.145ms to 43.167ms. The table shows required decisions per sink. A completed transfer may still miss its deadline.
+Both builds agreed on inputs, decisions and 139,072 bytes across 416 commands at the sinks. Median event and episode times fell in B. Episode p99 rose from 190.719ms to 191.961ms. The maximum event rose from 38.045ms to 77.483ms and the maximum episode from 214.211ms to 308.350ms. A completed transfer may still miss its deadline.
 
 | Build | Sink | Required | Unissued | Unfinished | Missed deadline |
 | --- | --- | ---: | ---: | ---: | ---: |
 | A | record | 176 | 0 | 0 | 176 |
 | A | socket | 176 | 0 | 0 | 176 |
-| B | record | 176 | 0 | 0 | 169 |
-| B | socket | 176 | 0 | 0 | 168 |
+| B | record | 176 | 0 | 0 | 176 |
+| B | socket | 176 | 0 | 0 | 174 |
 
 ### Separate SDK session comparison
 
 SDK p99 rose in the [earlier candidate and follow-up plan](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8095299082). To check this finding we ran eight additional fresh projects per build, separate from the first comparison above. Each pair retained eight A·B·B·A cycles and the same operation order. The verifier checks project identities and measurement times for overlap in `cost/repeat.json.gz`. SDK calls had no specified deadline. Startup and preparation were outside these intervals.
 
-One-minute load averages ranged from 32.5–39.1. `call_ns` covers all calls and `drain_ns` covers a burst of nine. All rows are in ms. The last column counts the session pairs out of eight in which B had a lower p50 and p99 respectively. Displayed quantiles pool the underlying observations across pairs.
+One-minute load averages ranged from 14.51–16.95. `call_ns` covers all calls and `drain_ns` covers a burst of nine. All rows are in ms. The last column counts the session pairs out of eight in which B had a lower p50 and p99 respectively. Displayed quantiles pool the underlying observations across pairs.
 
 | Interval | Samples per build | A p50 / p99 | B p50 / p99 | Pairs lower in B p50 / p99 |
 | --- | ---: | ---: | ---: | ---: |
-| `call_ns` | 1,152 | 5.194 / 15.870 | 3.832 / 10.056 | 8 / 6 |
-| `drain_ns` | 128 | 50.254 / 99.020 | 37.276 / 82.823 | 8 / 7 |
-| `lookup` | 384 | 5.255 / 15.677 | 3.918 / 10.567 | 8 / 6 |
-| `resume` | 384 | 5.107 / 21.111 | 3.757 / 9.264 | 8 / 8 |
-| `trace` | 384 | 5.194 / 16.065 | 3.882 / 9.856 | 8 / 6 |
+| `call_ns` | 1,152 | 3.914 / 6.253 | 2.887 / 5.430 | 8 / 7 |
+| `drain_ns` | 128 | 35.464 / 49.725 | 26.092 / 72.677 | 8 / 7 |
+| `lookup` | 384 | 3.961 / 6.896 | 2.921 / 6.477 | 8 / 7 |
+| `resume` | 384 | 3.884 / 7.033 | 2.806 / 5.560 | 8 / 7 |
+| `trace` | 384 | 3.912 / 5.640 | 2.911 / 4.649 | 8 / 8 |
 
-The median fell in all eight extra pairs for both calls and bursts. The p99 fell in six pairs for calls and seven for bursts. The pooled p99 also fell for each of lookup, resume and trace. The [previous candidate](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098056336) showed reversals between sessions. These results give no deadline guarantee or predicted improvement on another host.
+Median calls and bursts fell in all eight pairs and each p99 fell in seven pairs. Pooled burst p99 was higher in B. Two consecutive bursts in pair seven took 209.405ms and 72.677ms. The first three lookups in the longer burst took 79.074ms, 64.465ms and 41.834ms. These observations do not identify the cause of the delay.
+
+### Long delays across 32 more SDK pairs
+
+We followed the [additional measurement plan](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8099675371) on the same two builds. All 64 projects in `cost/tail.json.gz` are distinct from one another and the previous 18. We kept the order and checks for every pair. We rechecked all replies and timings for 4,608 calls and 512 bursts per build separately from the first two samples. One-minute load ranged over 6.52–9.13. All times are in ms.
+
+| Interval | Samples per build | A p50 / p99 / max | B p50 / p99 / max | Pairs lower in B p50 / p99 |
+| --- | ---: | ---: | ---: | ---: |
+| `call_ns` | 4,608 | 2.988 / 5.393 / 22.421 | 2.227 / 3.778 / 10.599 | 32 / 29 |
+| `drain_ns` | 512 | 27.183 / 48.355 / 75.481 | 20.192 / 33.445 / 41.953 | 32 / 31 |
+| `lookup` | 1,536 | 3.074 / 6.541 / 20.058 | 2.278 / 3.830 / 9.657 | 32 / 26 |
+| `resume` | 1,536 | 2.942 / 5.464 / 22.421 | 2.181 / 3.651 / 10.599 | 32 / 29 |
+| `trace` | 1,536 | 2.961 / 5.145 / 14.699 | 2.229 / 3.868 / 9.090 | 32 / 26 |
+
+Median calls and bursts fell in all pairs. The p99 fell for calls in 29 pairs and bursts in 31. Host load was lower than during the eight-pair series. We started no additional builds or checks during this sample and did not control other users’ work. These observations cannot explain the earlier delays or predict gains elsewhere.
 
 ### Additional dispatch episodes
 
-After [episode p99 rose in an earlier build](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098281292), we measured another eight pairs in the same order with the same synchronization. All episodes in `cost/dispatch.json.gz` began after the first comparison. Each pair had to match on inputs, decisions, bytes and synchronization before we pooled the original timings. One-minute load averages ranged over 7.4–67.1. The p50 and p99 values are in ms. The final column counts pairs where each quantile fell.
+After [episode p99 rose in an earlier build](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098281292), we measured another eight pairs in the same order with the same synchronization. All episodes in `cost/dispatch.json.gz` began after the first comparison. Each pair had to match on inputs, decisions, bytes and synchronization before we pooled the original timings. One-minute load averages ranged over 5.18–12.27. The p50 and p99 values are in ms. The final column counts pairs where each quantile fell.
 
 | Interval | Per build | A p50 / p99 | B p50 / p99 | Pairs lower in B p50 / p99 |
 | --- | ---: | ---: | ---: | ---: |
-| `drain_ns` | 1,024 | 153.546 / 337.555 | 144.282 / 320.675 | 8 / 5 |
-| `event_ns` | 20,224 | 7.715 / 23.706 | 6.465 / 20.756 | 8 / 5 |
-| `verified_ns` | 1,024 | 225.102 / 478.015 | 212.033 / 430.748 | 8 / 5 |
+| `drain_ns` | 1,024 | 127.303 / 173.595 | 113.570 / 154.563 | 8 / 7 |
+| `event_ns` | 20,224 | 6.128 / 11.063 | 5.422 / 10.145 | 8 / 8 |
+| `verified_ns` | 1,024 | 187.151 / 238.360 | 171.614 / 218.597 | 8 / 7 |
 
 | Build | Sink | Required | Unissued | Unfinished | Late |
 | --- | --- | ---: | ---: | ---: | ---: |
-| A | record | 1408 | 0 | 0 | 1407 |
-| A | socket | 1408 | 0 | 0 | 1407 |
-| B | record | 1408 | 0 | 0 | 1381 |
-| B | socket | 1408 | 0 | 0 | 1384 |
+| A | record | 1,408 | 0 | 0 | 1,408 |
+| A | socket | 1,408 | 0 | 0 | 1,408 |
+| B | record | 1,408 | 0 | 0 | 1,378 |
+| B | socket | 1,408 | 0 | 0 | 1,380 |
 
-The pooled median and p99 fell in all three intervals. The maximum single event rose from 78.981ms to 197.818ms. In `cost/dispatch.json.gz`, zero-based session 1, block 14, `withdrawn`, `socket`, the fifth event was a quote for X. This maximum in B spans entry through record confirmation, with no command sent. The sample does not isolate the cause of the wait. The maximum episode took 798.849ms in A and 531.570ms in B. In B, 2,765 of 2,816 required decisions missed their deadlines. Plans requiring 5ms service remain on hold under these conditions.
+Pooled p50 and p99 fell for all three intervals. The maximum event fell from 56.358ms to 22.716ms and the maximum episode from 241.128ms to 180.694ms. In one of eight pairs episode p99 rose. In B, 2,758 of 2,816 required decisions missed their deadlines. Plans requiring 5ms service remain on hold under these conditions.
 
 In a [separate diagnostic](https://github.com/hyophyop/qmtl/issues/2142#issuecomment-8098580216), database transaction exit took 80.76% of the candidate's total caller time in `Journal.apply`. Kernel calls took 14.70% and checking all persisted records took 1.33%. Transaction exit includes waiting. We kept synchronization and all record comparisons before authorizing a send. The 128 episodes with these additional probes are separate from the tables above.
+
+### Total time in the measured intervals
+
+Each row sums the time from readiness to the last dispatch event, or from the first SDK call to the ninth response. The totals exclude installation and gaps between intervals. The samples remain separate. The two initial samples come from `cost/raw.json.gz`. The other rows name files under `cost/` without the extension.
+
+| Source | Intervals per build | A seconds | B seconds |
+| --- | ---: | ---: | ---: |
+| `raw/recording` | 128 | 17.101 | 15.589 |
+| `dispatch` | 1,024 | 129.517 | 116.137 |
+| `raw/study` | 16 | 0.559 | 0.417 |
+| `repeat` | 128 | 4.617 | 3.619 |
+| `tail` | 512 | 14.288 | 10.629 |
 
 ## Rerun on a new installation
 
@@ -363,7 +446,7 @@ export UV_PYTHON=3.11
 export QMTL_JAVA="${QMTL_JAVA:-$(command -v java)}"
 "$QMTL_JAVA" -version
 out=$(mktemp -d /tmp/qmtl-m7.XXXXXXXX)
-git worktree add --detach "$out/source" c4da3415fc9f5cce23ae3113a7011127cc19606b
+git worktree add --detach "$out/source" 2a6bd65b98c34c6dfc2ad8209e11af9447f3781b
 git worktree add --detach "$out/base" 75c377d17b898d6634ac5a919e39c936ee3d5701
 (
   cd "$out/source"
@@ -375,6 +458,22 @@ git worktree add --detach "$out/base" 75c377d17b898d6634ac5a919e39c936ee3d5701
   run="$out/product"
   PYTHONPATH="$PWD/python" uv run --locked python -m scripts.recording_cost "$out/cost" --base "$out/base"
   PYTHONPATH="$PWD/python" uv run --locked python -m scripts.repeat_cost "$out/cost" --base "$out/base"
+  PYTHONPATH="$PWD/python" uv run --locked python - "$out/base" "$out/cost/tail.json.gz" <<'PY'
+import gzip
+import json
+from pathlib import Path
+import sys
+
+from scripts.recording_cost import capture
+
+base, archive = map(Path, sys.argv[1:])
+if archive.exists():
+    raise SystemExit("choose a new capture")
+sessions = [capture(base, "study_probe.py") for _ in range(32)]
+data = json.dumps(sessions, separators=(",", ":")).encode()
+with archive.open("xb") as stream:
+    stream.write(gzip.compress(data, mtime=0))
+PY
   uv run --locked python -m scripts.product_trial capture "$run" --retain-packages "$out/packages"
   mv "$out/cost" "$run/cost"
   uv run --locked python -m scripts.check_guest --packages "$out/packages" --report "$run/guest.json"

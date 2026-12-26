@@ -20,17 +20,17 @@
     3
   ],
   "history_matching": true,
-  "interrupted_after_us": 4482519,
+  "interrupted_after_us": 2194215,
   "kernel": "6ae4b90f5cbec7a03e8a2d60b1eabc27c2d44e3f63629b69e6ed74eee13955ef",
   "kernel_replacement": {
-    "artifact": "fa6b2e9a5af2378340a959a437259379ef0dccf2b86f75e6acfb8573c70bdc80",
+    "artifact": "f9fab866d1767d0b7860682990e406d9b411c71103a4879feb22796f9c43ec2d",
     "result": "refused"
   },
   "mixed_build": {
     "code": "configuration_mismatch",
     "stage": "artifact"
   },
-  "new_artifact": "d48d4b47696f661327d3a3d327cce4ad5d1b864c0f1876e336aa73cf5e90806e",
+  "new_artifact": "ed6d4d4191df742fe71e3f68639f9e0571b147b8acee2e0ba8e00e313ffd9c61",
   "obligations": {
     "campaign": {
       "after_late_notice": [
@@ -104,8 +104,8 @@
   },
   "platform": "macOS-26.5.2-arm64-arm-64bit",
   "receipt_matching": true,
-  "restored_us": 3566133,
-  "revision": "c4da3415fc9f5cce23ae3113a7011127cc19606b",
+  "restored_us": 2388121,
+  "revision": "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b",
   "rollback": {
     "reason": "configuration_mismatch",
     "stage": "schema"

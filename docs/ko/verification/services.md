@@ -48,6 +48,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_services.py
 | `kernel / kernel_unavailable` | 해당 서비스의 [커널 송수신](../architecture/architecture.md)과 로그를 확인한다. 소유자를 다시 열어 확정된 기록과 원래 요청 ID를 대조한 뒤 재개한다. |
 | `policy / permission_changed` | 판본이 바뀌어 응답을 보류했다. 이미 접수된 작업이 있을 수 있으므로 현재 권한으로 같은 ID부터 조회한다. |
 | `policy / recovery_required` | [읽기 결정과 현재 설정](../contracts/core_loop.md)을 함께 복구한다. 철회 중인 설정을 새 허용으로 덮어쓰지 않는다. |
+| `research_journal / recovery_required` | [학습·예측·평가](forecast.md)의 원래 접수와 결과 확인, 원천 기록을 대조한다. 보류 중에는 같은 판본의 결과를 새 ID로 대체하지 않는다. |
 | `address_in_use` | 점유 중인 포트와 소유자를 확인한다. 포트를 자동으로 바꾸지 않는다. |
 | `startup_failed`, `startup_exited` | 실행 파일과 디렉터리 권한을 확인한다. 이미 시작한 자식이 종료됐다면 `stage`의 로그를 확인한다. |
 | `startup_timeout` | [기한과 판정 시각](../architecture/architecture.md), 호스트 부하와 의존 서비스의 준비를 확인한다. 소유자가 정리된 뒤 원래 경로와 요청 ID로 조회한다. |

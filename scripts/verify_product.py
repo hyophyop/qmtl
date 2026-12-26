@@ -15,15 +15,19 @@ import json
 from pathlib import Path
 import subprocess
 import tarfile
+from typing import NamedTuple
 
-from . import check_guest, load_evidence, product_trial, recording_cost, repeat_cost
+from . import check_guest, load_evidence, product_trial, recording_cost, repeat_cost, study_cost
 from .campaign_trial import checksum
+from .latency_io import digest, wire
+from .latency_report import unpack
+from .placement_trial import LOCAL
 from .sdk_conformance import ROOT, emit
 from .upgrade_trial import BASELINES
 
 REVIEW = ROOT / "verification/m7-product"
-REVISION = "c4da3415fc9f5cce23ae3113a7011127cc19606b"
-MANIFEST_SHA256 = "6262a706ef0c0c85891dcbcb12dce3e56bfbe2a94f4e8e2a00ad8deb8f343cc1"
+REVISION = "2a6bd65b98c34c6dfc2ad8209e11af9447f3781b"
+MANIFEST_SHA256 = "f28bf0c73c4eff5ce54dfa001d1cf4937dbd12151913725582633db9558098cb"
 TARGET = 7
 ROLES = ("world", "events", "dag", "gateway")
 SOURCES = (
@@ -32,6 +36,8 @@ SOURCES = (
     "python",
     "rust",
     "scripts",
+    # The verifier pins this manifest. The same exclusion applies to both Git views.
+    ":(exclude)scripts/verify_product.py",
     "contracts",
     "examples",
     "qmtl-core.cabal",
@@ -72,7 +78,7 @@ def source_files(root: Path = ROOT):
     return {
         p: checksum(root / p)
         for p in files
-        if p and p != "scripts/verify_product.py" and (root / p).is_file()
+        if p and (root / p).is_file()
     }
 
 
@@ -186,59 +192,85 @@ def placement_outcomes(manifest: dict, plans: dict, baseline: dict) -> dict:
     for key in (
         "K", "training", "future", "window_inputs", "margin_ns", "residence", "fraction", "rates_ns"
     ):
-        if manifest[key] != baseline[key]:
+        if wire(manifest[key]) != wire(baseline[key]):
             raise ValueError(f"Different placement comparison: {key}")
     begin, end = baseline["future"]
     horizons = (end - begin, baseline["residence"])
-    ranks = (None, tuple(baseline["fraction"]))
-    remaining = set(product(baseline["K"], horizons, (0, 1, 2), ranks))
+    ranks = (None, baseline["fraction"])
+    remaining = {wire(key) for key in product(baseline["K"], horizons, (0, 1, 2), ranks)}
     choices = dict(hold=0, keep=0, prepare=0)
     positive = late = 0
     for entry in plans["policies"]:
-        rank = None if entry["rank"] is None else tuple(entry["rank"])
-        key = (entry["k"], entry["h"], entry["spikes"], rank)
-        if key not in remaining:
+        key = (entry["k"], entry["h"], entry["spikes"], entry["rank"])
+        identity = wire(key)
+        if identity not in remaining:
             raise ValueError(f"Unexpected or repeated placement policy: {key}")
-        remaining.remove(key)
-        kind = entry["selected"]["kind"]
-        choices[kind] += 1
-        if kind == "hold":
-            assert "layout" not in entry["selected"] and not entry["switches"]
-            assert entry["paired_net_ns"] is None and entry["violations"] is None
-            continue
-        late += future_miss(entry, plans["usage"], begin, end)
-        positive += entry["paired_net_ns"] > 0
+        remaining.remove(identity)
+        outcome = future_outcome(entry, plans["usage"], begin, end)
+        choices[entry["selected"]["kind"]] += 1
+        if outcome is not None:
+            late += outcome.late
+            positive += outcome.net_ns > 0
     if remaining:
         raise ValueError("Missing placement policies")
     return dict(**choices, positive=positive, late=late)
 
 
-def future_miss(entry: dict, runs: dict, begin: int, end: int) -> bool:
-    """Check the chosen layout on the later A+B windows. A alone has its own control."""
+class Realized(NamedTuple):
+    late: bool
+    net_ns: int
+
+
+def future_outcome(entry: dict, runs: dict, begin: int, end: int) -> Realized | None:
+    """Charge only the selected A+B windows. A alone has its own control."""
+    search = entry["search_ns"]
+    if type(search) is not int or search < 0:
+        raise ValueError("Invalid placement search time")
     selected = entry["selected"]
+    inputs = {"k", "h", "spikes", "rank", "search_ns", "selected", "refused"}
+    reported = {k: v for k, v in entry.items() if k not in inputs}
+    if selected["kind"] == "hold":
+        expected = dict(switches=0, paired_net_ns=None, violations=None)
+        if "layout" in selected or wire(reported) != wire(expected):
+            raise ValueError("A held placement has no realized costs or misses")
+        return None
+
     layout = selected["layout"]
+    if layout not in LOCAL:
+        raise ValueError("No paired measurement for this layout")
     switch = layout != "LL"
     assert selected["kind"] == ("prepare" if switch else "keep")
-    assert entry["switches"] == int(switch)
-    assert entry["extra_setup_ns"] == (runs[layout]["setup"] if switch else 0)
     stop = begin + entry["h"]
     windows = runs[layout]["windows"][begin:stop]
-    assert len(windows) == entry["h"]
+    control = runs["LL"]["windows"][begin:stop]
+    assert len(windows) == len(control) == entry["h"]
+    matched = sum(w["cost"] for w in control) - sum(w["cost"] for w in windows)
+    setup = runs[layout]["setup"] if switch else 0
+    net = matched - setup - search
     misses = {role: sum(w["misses"][role] for w in windows) for role in ("A", "B")}
     waiting = sum(w["queue_misses"] for w in windows)
-    assert entry["violations"] == misses and entry["queue_misses"] == waiting
-    if stop == end:
-        assert entry["exit"] is None
-    else:
+    departure = None
+    if stop < end:
         alone = runs["one"]["windows"][stop:end]
         assert len(alone) == end - stop
-        assert entry["exit"] == dict(
+        departure = dict(
             remaining=len(alone),
             violations={"A": sum(w["misses"]["A"] for w in alone)},
             reassess="one",
             common_cost_ns=sum(w["cost"] for w in alone),
         )
-    return bool(waiting or any(misses.values()))
+    expected = dict(
+        switches=int(switch),
+        extra_setup_ns=setup,
+        matched_ns=matched,
+        paired_net_ns=net,
+        violations=misses,
+        queue_misses=waiting,
+        exit=departure,
+    )
+    if wire(reported) != wire(expected):
+        raise ValueError("Placement result differs from the measured windows")
+    return Realized(bool(waiting or any(misses.values())), net)
 
 
 def placement_review(folder: Path) -> dict:
@@ -316,6 +348,7 @@ def scope(product: dict, load: dict, campaign: dict, guest: dict):
             recording=len(load["confirmations"]),
             studies={k: len(trials) for k, trials in cases("confirmations")},
             lineage={k: len(trials) for k, trials in cases("lineage")},
+            parents={k: len(trials) for k, trials in cases("parents")},
         ),
         startup={
             key: {
@@ -407,6 +440,138 @@ def paired_cost(cost: dict, version: dict):
     }
 
 
+def study_tail(sessions: list[dict], cost: dict, previous: list[dict]) -> dict:
+    """Keep the 32 new starts independent of the first pair and the eight reruns."""
+    if len(sessions) != 32:
+        raise ValueError("expected 32 additional pairs")
+    projects = set()
+    for sample in (*previous, *sessions):
+        current = repeat_cost.session_projects(sample)
+        if current & projects:
+            raise ValueError("reused project across study samples")
+        projects.update(current)
+
+    # Recheck every ABBA cycle and both HTTP links with the original verifier.
+    groups = []
+    prior = previous[-1]
+    for start in range(0, len(sessions), repeat_cost.PAIRS):
+        group = sessions[start : start + repeat_cost.PAIRS]
+        groups.append(repeat_cost.repeated_studies(group, cost, prior))
+        prior = group[-1]
+
+    # Pool physical intervals. Only the counts of lower paired quantiles add up.
+    blocks = [block for sample in sessions for block in sample["blocks"]]
+    loads = [block["load"][0] for block in blocks]
+    pooled = {}
+    for build in recording_cost.BUILDS:
+        metrics = study_cost.metrics([b["times"] for b in blocks if b["build"] == build])
+        pooled[build] = dict(
+            call_ns=metrics["call_ns"], drain_ns=metrics["drain_ns"], **metrics["operations"]
+        )
+    return dict(
+        sessions=len(sessions),
+        load=[min(loads), max(loads)],
+        intervals={
+            key: dict(
+                base=value,
+                candidate=pooled["candidate"][key],
+                lower={
+                    q: sum(g["intervals"][key]["lower"][q] for g in groups)
+                    for q in ("p50", "p99")
+                },
+            )
+            for key, value in pooled["base"].items()
+        },
+    )
+
+
+def replay_identity(run: dict) -> bytes:
+    """Only relative arrival times and the observable effects must repeat across builds."""
+    samples = run["samples"]
+    start = samples[0]["schedule"]
+
+    def effects(c):
+        return c["consumer"], c["proof_bytes"], [w["bytes"] for w in c["writes"]]
+
+    inputs = [
+        (s["i"], s["schedule"] - start, s["input_bytes"], list(map(effects, s["consumers"])))
+        for s in samples
+    ]
+    cost = run["cost"]
+    return wire(
+        (
+            run["definition"], inputs, run["quotes"], run["blocked"],
+            run["expected"], run["commands"], run["footer"]["runtime"],
+            cost["input_digest"], cost["command_digest"], cost["proof_digest"],
+        )
+    )
+
+
+def check_timeline(sample: dict, previous: dict | None) -> None:
+    """Two consumers can share a freeze. Their decisions and writes are ordered."""
+    stamps = [sample[k] for k in ("schedule", "receipt", "relay", "dequeue", "reading", "decode")]
+    if previous and (
+        sample["receipt"] < previous["receipt"]
+        or sample["relay"] < previous["relay"]
+        or sample["dequeue"] < previous["end"]
+    ):
+        raise ValueError(f"Out of order input {sample['i']}")
+    for c in sample["consumers"]:
+        if type(c["frozen"]) is not int or not sample["decode"] <= c["frozen"] <= c["decision"]:
+            raise ValueError("Invalid input freeze")
+        stamps.extend(c[k] for k in ("decision", "reservation", "consume", "encode", "log", "sync"))
+        for write in c["writes"]:
+            stamps.extend(write[k] for k in ("start", "first", "last"))
+        stamps.append(c["end"])
+    stamps.append(sample["end"])
+    if any(type(t) is not int for t in stamps) or stamps != sorted(stamps):
+        raise ValueError(f"Invalid stage order at input {sample['i']}")
+
+
+def verify_replay(control: dict, run: dict) -> None:
+    """Both the observed and expected command can be wrong in the same way."""
+    if replay_identity(control) != replay_identity(run):
+        raise ValueError("Input or outcome differs from M5")
+    head, samples, tail = run["header"], run["samples"], run["footer"]
+    bounds = [
+        head["start"], head["parsed"], head["ready"], tail["begin"],
+        samples[0]["schedule"], samples[-1]["end"], tail["end"],
+    ]
+    if bounds != sorted(bounds) or bounds[-1] - bounds[0] > run["cost"]["process_ns"]:
+        raise ValueError("Invalid replay duration")
+    for i, sample in enumerate(samples):
+        check_timeline(sample, samples[i - 1] if i else None)
+    # These two local streams contain only integer, boolean, null and ASCII fields.
+    metrics = (head, *samples, tail)
+    for label, rows in (("command", run["commands"]), ("metrics", metrics)):
+        stream = b"".join(wire(row) + b"\n" for row in rows)
+        if (
+            len(stream) != run["cost"][label + "_bytes"]
+            or digest(stream) != run["cost"][label + "_digest"]
+        ):
+            raise ValueError(f"Inconsistent {label} bytes")
+
+
+def verify_replays(directory: Path, sources: dict[str, str]) -> None:
+    for group, parts in load_evidence.VOLUMES.items():
+        current = directory / group
+        measured = read(current / "manifest.json")["cases"]
+        for part in parts:
+            prior = ROOT / "verification/m5-latency" / part
+            manifest = prior / "manifest.json"
+            if checksum(manifest) != sources[str(manifest.relative_to(ROOT))]:
+                raise ValueError(f"M5 reference changed: {part}")
+            for name, baseline in read(manifest)["cases"].items():
+                try:
+                    info = measured[name]
+                    # Only the compressed timing file should have a new fingerprint.
+                    if wire({**baseline, "sha256": info["sha256"]}) != wire(info):
+                        raise ValueError("Changed replay definition or final positions")
+                    verify_replay(unpack(prior, name, baseline), unpack(current, name, info))
+                except ValueError as error:
+                    raise ValueError(f"{group}/{name}: {error}") from error
+
+
 def verify_sources(sources: dict[str, str]) -> None:
     """Pin the source set independently of the index even without Git history."""
     manifest = json.dumps(sources, sort_keys=True, separators=(",", ":")).encode()
@@ -438,6 +603,7 @@ def document(directory: Path, sources):
         "forecast.json",
         "confirmation_failures.json",
         "study_append.json",
+        "study_lineage.json",
         "receipt_confirmation.json",
         "read_permission.json",
         "startup.json",
@@ -456,16 +622,27 @@ def document(directory: Path, sources):
     for stage in BASELINES:
         row = read(directory / "upgrade" / (stage + ".json"))
         verify_upgrade(row, stage, version, product["orders"])
+    verify_replays(directory / "load", sources)
     load = load_evidence.verify(directory / "load")
     assert load["version"] == version
     assert {k: len(v) for k, v in load["cases"].items()} == dict(first=36, reverse=17, operation=8)
     cost = recording_cost.verify(directory / "cost")
     paired = paired_cost(cost, version)
+    additional = repeat_cost.comparisons(directory / "cost", cost)
+    tail = study_tail(
+        repeat_cost.read(directory / "cost/tail.json.gz"),
+        cost,
+        [
+            repeat_cost.read(directory / "cost/raw.json.gz")["study"],
+            *repeat_cost.read(directory / "cost/repeat.json.gz"),
+        ],
+    )
     paths = (
         "observed.json",
         "cost/observed.json",
         "cost/repeat.json.gz",
         "cost/dispatch.json.gz",
+        "cost/tail.json.gz",
         "campaign/observed.json",
         "guest.json",
         "load/observed.json",
@@ -480,7 +657,8 @@ def document(directory: Path, sources):
             withheld=reasons,
             placements=placement_review(directory / "load"),
             paired=paired,
-            **repeat_cost.comparisons(directory / "cost", cost),
+            tail=tail,
+            **additional,
         ),
         reports={p: checksum(directory / p) for p in paths},
     )

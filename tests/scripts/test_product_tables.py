@@ -1,6 +1,7 @@
 """Check the published M7 quantities in both languages against retained observations."""
 
 from decimal import Decimal, ROUND_HALF_UP
+import gzip
 import json
 from pathlib import Path
 
@@ -25,7 +26,9 @@ def number(value, divisor=1, digits=3):
 
 
 def report(name):
-    return json.loads((REVIEW / name).read_bytes())
+    path = REVIEW / name
+    data = path.read_bytes()
+    return json.loads(gzip.decompress(data) if path.suffix == ".gz" else data)
 
 
 @pytest.mark.parametrize("locale", ["ko", "en"])
@@ -56,8 +59,9 @@ def test_first_observation_and_reconciliation_tables(locale):
         )
 
 
-def quantiles(sample):
-    return " / ".join(number(sample[q], 10**6) for q in ("p50", "p99"))
+def quantiles(sample, *, maximum=False):
+    fields = ("p50", "p99", "max") if maximum else ("p50", "p99")
+    return " / ".join(number(sample[q], 10**6) for q in fields)
 
 
 @pytest.mark.parametrize("locale", ["ko", "en"])
@@ -117,6 +121,49 @@ def test_waiting_recovery_and_dispatch_denominators(locale):
             ) in tables
 
 
+def required_samples():
+    for row in report("load/actions.json.gz")["samples"]:
+        yield "actions", "full", row
+    for sync, *row in report("load/paired.json.gz")["samples"]:
+        yield "paired", sync, row
+    for pair in report("cost/dispatch.json.gz"):
+        for block in pair["blocks"]:
+            build = {"base": "A", "candidate": "B"}[block["build"]]
+            for row in block["timing"]["samples"]:
+                yield "dispatch", build, row
+
+
+def test_dispatch_deadlines_share_one_start_through_the_final_command():
+    from collections import defaultdict
+    from scripts.action_cases import DATA, episode
+    from scripts.latency_inputs import LOAD
+
+    trials = {name: episode(name) for name in DATA["paths"]}
+    groups = defaultdict(list)
+    for source, policy, row in required_samples():
+        name, sink, _, _, times, *_ = row
+        trial = trials[name]
+        by_key = dict(zip((key for key, _ in trial.events), times, strict=True))
+        for span in trial.intervals:
+            if not span.commands:
+                continue
+            deadline = by_key[span.start][0] + LOAD["internal_us"][span.action] * 1_000
+            late = tuple(t > deadline for t in by_key[span.finish])
+            assert len(late) == 4 and list(late) == sorted(late)
+            if not late[1] and late[-1]:
+                assert span.action == "cancel"
+            groups[source, policy, sink].append(late)
+
+    expected = set()
+    for key, flags in groups.items():
+        counts = [len(flags), *map(sum, zip(*flags, strict=True))]
+        expected.add((*key, *map(str, counts)))
+    assert len(expected) == 10
+    for lang in ("ko", "en"):
+        table = [r for r in rows(lang) if len(r) == 8 and r[0] in {"actions", "paired", "dispatch"}]
+        assert sorted(table) == sorted(expected)
+
+
 @pytest.mark.parametrize("locale", ["ko", "en"])
 def test_placement_holds_are_outside_the_later_deadline_denominator(locale):
     tables = rows(locale)
@@ -134,9 +181,77 @@ def test_placement_holds_are_outside_the_later_deadline_denominator(locale):
 
 
 @pytest.mark.parametrize("locale", ["ko", "en"])
-def test_first_overrun_uses_the_last_byte_of_the_expected_command(locale):
-    import gzip
+def test_selected_forward_paths_retain_consumer_and_send_populations(locale):
+    tables = rows(locale)
+    cases = report("load/observed.json")["cases"]["first"]
+    for path in (
+        "normal-direct",
+        "normal-python",
+        "normal-rust",
+        "stress-queue-150000",
+        "stress-ring-150000",
+        "stress-commands",
+        "market-peak.book_ticker.0",
+    ):
+        case = cases[path]
+        role = case["roles"]["A"]
+        assert (
+            path,
+            str(role["samples"]),
+            number(role["p99_ns"], 10**6),
+            str(role["missed"]),
+            f"{role['send_missed']} / {role['sent']}",
+            str(case["over"]),
+            str(case["max_waiting"]),
+            number(case["drain_after_last_ns"], 10**6),
+        ) in tables
 
+
+def market_stages(sample):
+    (consumer,) = sample["consumers"]
+    assert not consumer["writes"]
+    times = (
+        sample["dequeue"],
+        sample["reading"],
+        sample["decode"],
+        consumer["decision"],
+        consumer["end"],
+    )
+    assert list(times) == sorted(times)
+    return tuple(t - sample["receipt"] for t in times)
+
+
+def test_market_wait_and_logging_do_not_redefine_the_action_deadline():
+    from scripts.latency_inputs import LOAD
+
+    assert LOAD["queue_wait_us"] == LOAD["internal_us"]["none"] == 5000
+    limit = 5_000_000
+    tables = [rows(locale) for locale in ("ko", "en")]
+    cases = report("load/observed.json")["cases"]["first"]
+    for path in (
+        "market-peak.book_ticker.0",
+        "market-peak.book_ticker.1",
+        "market-peak.quotes.0",
+        "market-peak.quotes.1",
+    ):
+        run = report(f"load/first/{path}.json.gz")
+        times = [market_stages(sample) for sample in run["samples"]]
+        assert run["quotes"] == list(range(len(times))) and not run["blocked"]
+        counts = tuple(sum(v > limit for v in stage) for stage in zip(*times, strict=True))
+        assert counts[0] == cases[path]["over"]
+        assert counts[3] == cases[path]["roles"]["A"]["missed"]
+        expected = (path, str(len(times)), *map(str, counts))
+        assert all(expected in table for table in tables)
+        if path == "market-peak.book_ticker.0":
+            first = next(i for i, t in enumerate(times) if t[-1] > limit)
+            assert times[first][3] <= limit < times[first + 1][0]
+            for i in (first, first + 1):
+                observed = (str(i), *(number(t, 10**6) for t in times[i]))
+                assert all(observed in table for table in tables)
+
+
+@pytest.mark.parametrize("locale", ["ko", "en"])
+def test_first_overrun_uses_the_last_byte_of_the_expected_command(locale):
     from scripts.latency_inputs import LOAD, normal
 
     tables = rows(locale)
@@ -144,8 +259,7 @@ def test_first_overrun_uses_the_last_byte_of_the_expected_command(locale):
     expected = normal()
     for group in ("first", "reverse"):
         for path in ("normal-direct", "normal-python", "normal-rust"):
-            raw = REVIEW / "load" / group / (path + ".json.gz")
-            run = json.loads(gzip.decompress(raw.read_bytes()))
+            run = report(f"load/{group}/{path}.json.gz")
             assert run["quotes"] == list(range(len(expected.schedule))) and not run["blocked"]
             assert dict(run["expected"]) == expected.required
             misses = []
@@ -199,6 +313,10 @@ def test_paired_comparison_includes_drains_and_actual_payloads(locale):
             measured = group[build][transfers]
             sizes = [str(measured[k]) for k in (count, "sent", "received", "total")]
             assert any(r[1:] == (label, *sizes) for r in tables)
+            if transfers == "body":
+                http = measured["http"]
+                sizes = [str(http[k]) for k in (count, "sent", "received", "total")]
+                assert any(r[1:] == (label, *sizes) for r in tables)
         for name in quantities:
             left, right = group["base"][name], group["candidate"][name]
             assert left["n"] == right["n"]
@@ -214,7 +332,7 @@ def test_paired_comparison_includes_drains_and_actual_payloads(locale):
 
 
 @pytest.mark.parametrize("locale", ["ko", "en"])
-@pytest.mark.parametrize("section", ["followup", "dispatch"])
+@pytest.mark.parametrize("section", ["followup", "dispatch", "tail"])
 def test_separate_followup_intervals_and_both_latency_quantiles(locale, section):
     tables = rows(locale)
     extra = report("index.json")["evidence"][section]
@@ -228,7 +346,46 @@ def test_separate_followup_intervals_and_both_latency_quantiles(locale, section)
         assert (
             key,
             str(seen["base"]["n"]),
-            quantiles(seen["base"]),
-            quantiles(seen["candidate"]),
+            quantiles(seen["base"], maximum=section == "tail"),
+            quantiles(seen["candidate"], maximum=section == "tail"),
             f"{lower['p50']} / {lower['p99']}",
         ) in tables
+
+
+def durations(trials, build):
+    for sample in trials:
+        for block in sample["blocks"]:
+            if block["build"] != build:
+                continue
+            if "times" in block:
+                calls = block["times"]
+                yield calls[-1][1] - calls[0][0]
+            else:
+                for _, _, _, ready, events, _, _ in block["timing"]["samples"]:
+                    _, committed, _, sent = events[-1]
+                    yield (committed if sent is None else sent) - ready
+
+
+def totals(before, repeated, dispatch, tail):
+    for key, trials in (
+        ("raw/recording", [before["recording"]]),
+        ("dispatch", dispatch),
+        ("raw/study", [before["study"]]),
+        ("repeat", repeated),
+        ("tail", tail),
+    ):
+        a, b = (list(durations(trials, build)) for build in ("base", "candidate"))
+        assert a and len(a) == len(b)
+        yield key, len(a), sum(a), sum(b)
+
+
+def test_elapsed_times_exclude_installation_and_idle_gaps():
+    from scripts.repeat_cost import read
+
+    original, repeated, dispatch, tail = (
+        read(REVIEW / "cost" / (name + ".json.gz")) for name in ("raw", "repeat", "dispatch", "tail")
+    )
+    tables = [rows(lang) for lang in ("ko", "en")]
+    for key, count, a, b in totals(original, repeated, dispatch, tail):
+        expected = (key, str(count), number(a, 10**9), number(b, 10**9))
+        assert all(expected in table for table in tables)

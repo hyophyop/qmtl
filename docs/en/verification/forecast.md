@@ -39,6 +39,14 @@ Read both files as JSON and compare `receipt.run`, `receipt.artifact`, `progress
 
 When [source recovery](../contracts/forecast.md) is required, stop writes and compare the preserved original with its checks from the same project. Refilling missing quotes arbitrarily loses the evidence needed to verify the revision. Restore the original evidence, look up the same run and resume incomplete requests with their existing IDs. The [installation test](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_repair.py) reproduces missing checks, changed checks and a lost result in disposable projects.
 
+The [lineage recovery test](https://github.com/hyophyop/qmtl/blob/next/scripts/study_lineage.py) checks that a grade such as `example-grade` depends on both the forecast and its training. For `research_journal / recovery_required`, inspect [both owners' evidence](../contracts/forecast.md). If only the training confirmation at the Gateway is missing, resume the original fit first. Check that the forecast still has its original reference before running the last command to resume the held grade.
+
+```sh
+qmtl resume --project "$root/project" --id example-fit
+qmtl-rs trace --project "$root/project" --id example-forecast
+qmtl resume --project "$root/project" --id example-grade
+```
+
 The [window test](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_windows.py) commits sequence 10 at 550ms and restarts the service. Submitting sequence 11 at 650ms should return `source_conflict` at `research_time`. The correct 600ms observation then yields a score of 2/3 and a squared error of 1/9. For `recovery_required`, inspect [the originals and checks on both sides of the window](../contracts/forecast.md) first. If the sequence number itself is unreadable, the service holds that entire revision because the damaged interval is unknown. Other series and revisions remain available.
 
 Use these commands to compare the [independent expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast.json) and [installation checks in both modes](https://github.com/hyophyop/qmtl/blob/next/scripts/forecast_checks.py). The first checks pure calculations. The second checks installation, restart and the results before and after correction.
