@@ -1,0 +1,895 @@
+{
+  "results": {
+    "record": {
+      "cells": {
+        "after_final": 128,
+        "hedge": 128,
+        "overlap": 128,
+        "withdrawn": 128
+      },
+      "commands": 1664,
+      "populations": {
+        "after_final": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 300764250,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 86170500,
+          "p95": 144550875,
+          "p99": 175835125,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "all": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 2560,
+          "max": 300764250,
+          "miss_fraction": 0.998828125,
+          "missed": 2557,
+          "n": 2560,
+          "p50": 18825458,
+          "p95": 76431791,
+          "p99": 112588625,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "amend": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 160922792,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 17263458,
+          "p95": 47894916,
+          "p99": 82039833,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "cancel": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 69332167,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 9204041,
+          "p95": 22837708,
+          "p99": 49825417,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "conflict": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 125034458,
+          "miss_fraction": 1.0,
+          "missed": 512,
+          "n": 512,
+          "p50": 8119125,
+          "p95": 19899250,
+          "p99": 44937917,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "hedge": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 157042500,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 28672125,
+          "p95": 80508333,
+          "p99": 107660792,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "new": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 108453875,
+          "miss_fraction": 1.0,
+          "missed": 512,
+          "n": 512,
+          "p50": 22711500,
+          "p95": 45273542,
+          "p99": 83877916,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "none": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 70728625,
+          "miss_fraction": 0.994140625,
+          "missed": 509,
+          "n": 512,
+          "p50": 7833166,
+          "p95": 19852459,
+          "p99": 46415833,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "overlap": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 90826791,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 37196458,
+          "p95": 66997083,
+          "p99": 88940833,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "reject": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 640,
+          "max": 173373750,
+          "miss_fraction": 1.0,
+          "missed": 640,
+          "n": 640,
+          "p50": 18325375,
+          "p95": 54531625,
+          "p99": 89652250,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "replace": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 300764250,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 62672166,
+          "p95": 123282625,
+          "p99": 167440875,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "required": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 1408,
+          "max": 300764250,
+          "miss_fraction": 1.0,
+          "missed": 1408,
+          "n": 1408,
+          "p50": 22649416,
+          "p95": 88580125,
+          "p99": 123282625,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "withdrawn": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 116025667,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 38024458,
+          "p95": 77206542,
+          "p99": 98169500,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        }
+      },
+      "stages": {
+        "amend_M_first": {
+          "max": 160901375,
+          "n": 256,
+          "p50": 17246167,
+          "p95": 47882791,
+          "p99": 82034125,
+          "p999": null
+        },
+        "amend_M_last": {
+          "max": 160922792,
+          "n": 256,
+          "p50": 17263458,
+          "p95": 47894916,
+          "p99": 82039833,
+          "p999": null
+        },
+        "amend_M_write": {
+          "max": 3441792,
+          "n": 256,
+          "p50": 85709,
+          "p95": 403417,
+          "p99": 2696125,
+          "p999": null
+        },
+        "amend_through_commit": {
+          "max": 160836709,
+          "n": 256,
+          "p50": 17025000,
+          "p95": 47822000,
+          "p99": 82002583,
+          "p999": null
+        },
+        "cancel_C_first": {
+          "max": 69315625,
+          "n": 256,
+          "p50": 9199125,
+          "p95": 22826083,
+          "p99": 49811375,
+          "p999": null
+        },
+        "cancel_C_last": {
+          "max": 69332167,
+          "n": 256,
+          "p50": 9204041,
+          "p95": 22837708,
+          "p99": 49825417,
+          "p999": null
+        },
+        "cancel_C_write": {
+          "max": 5451459,
+          "n": 256,
+          "p50": 88834,
+          "p95": 641875,
+          "p99": 3422542,
+          "p999": null
+        },
+        "cancel_through_commit": {
+          "max": 69179875,
+          "n": 256,
+          "p50": 9056625,
+          "p95": 22726291,
+          "p99": 49729542,
+          "p999": null
+        },
+        "commit_stale": {
+          "max": 125034458,
+          "n": 512,
+          "p50": 8119125,
+          "p95": 19899250,
+          "p99": 44937917,
+          "p999": null
+        },
+        "hedge_H_first": {
+          "max": 157025541,
+          "n": 128,
+          "p50": 28667125,
+          "p95": 80495125,
+          "p99": 107654792,
+          "p999": null
+        },
+        "hedge_H_last": {
+          "max": 157042500,
+          "n": 128,
+          "p50": 28672125,
+          "p95": 80508333,
+          "p99": 107660792,
+          "p999": null
+        },
+        "hedge_H_write": {
+          "max": 10536125,
+          "n": 128,
+          "p50": 55291,
+          "p95": 244000,
+          "p99": 1543750,
+          "p999": null
+        },
+        "hedge_through_commit": {
+          "max": 156860125,
+          "n": 128,
+          "p50": 28636375,
+          "p95": 80419500,
+          "p99": 107615458,
+          "p999": null
+        },
+        "new_O_first": {
+          "max": 108440000,
+          "n": 512,
+          "p50": 22679916,
+          "p95": 45250834,
+          "p99": 83863833,
+          "p999": null
+        },
+        "new_O_last": {
+          "max": 108453875,
+          "n": 512,
+          "p50": 22711500,
+          "p95": 45273542,
+          "p99": 83877916,
+          "p999": null
+        },
+        "new_O_write": {
+          "max": 12412375,
+          "n": 512,
+          "p50": 198042,
+          "p95": 511791,
+          "p99": 2728541,
+          "p999": null
+        },
+        "new_through_commit": {
+          "max": 108326750,
+          "n": 512,
+          "p50": 22442166,
+          "p95": 45031500,
+          "p99": 83683666,
+          "p999": null
+        },
+        "none_through_commit": {
+          "max": 70728625,
+          "n": 512,
+          "p50": 7833166,
+          "p95": 19852459,
+          "p99": 46415833,
+          "p999": null
+        },
+        "preparation": {
+          "max": 364726083,
+          "n": 512,
+          "p50": 185005000,
+          "p95": 273932791,
+          "p99": 314178458,
+          "p999": null
+        },
+        "reject_through_commit": {
+          "max": 173373750,
+          "n": 640,
+          "p50": 18325375,
+          "p95": 54531625,
+          "p99": 89652250,
+          "p999": null
+        },
+        "replace_C_first": {
+          "max": 86055875,
+          "n": 256,
+          "p50": 17694000,
+          "p95": 37382291,
+          "p99": 54665958,
+          "p999": null
+        },
+        "replace_C_last": {
+          "max": 86060958,
+          "n": 256,
+          "p50": 17698625,
+          "p95": 37388000,
+          "p99": 54670583,
+          "p999": null
+        },
+        "replace_C_write": {
+          "max": 2180666,
+          "n": 256,
+          "p50": 80250,
+          "p95": 268875,
+          "p99": 1498625,
+          "p999": null
+        },
+        "replace_R_first": {
+          "max": 300759250,
+          "n": 256,
+          "p50": 62656500,
+          "p95": 123267375,
+          "p99": 167435666,
+          "p999": null
+        },
+        "replace_R_last": {
+          "max": 300764250,
+          "n": 256,
+          "p50": 62672166,
+          "p95": 123282625,
+          "p99": 167440875,
+          "p999": null
+        },
+        "replace_R_write": {
+          "max": 6785583,
+          "n": 256,
+          "p50": 85584,
+          "p95": 348917,
+          "p99": 2073542,
+          "p999": null
+        },
+        "replace_through_commit": {
+          "max": 300727375,
+          "n": 256,
+          "p50": 62504042,
+          "p95": 123101125,
+          "p99": 167394750,
+          "p999": null
+        },
+        "retry": {
+          "max": 95773334,
+          "n": 512,
+          "p50": 8122834,
+          "p95": 19680375,
+          "p99": 48311375,
+          "p999": null
+        }
+      }
+    },
+    "socket": {
+      "cells": {
+        "after_final": 128,
+        "hedge": 128,
+        "overlap": 128,
+        "withdrawn": 128
+      },
+      "commands": 1664,
+      "populations": {
+        "after_final": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 294708667,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 80856875,
+          "p95": 146441250,
+          "p99": 182668958,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "all": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 2560,
+          "max": 294708667,
+          "miss_fraction": 0.99921875,
+          "missed": 2558,
+          "n": 2560,
+          "p50": 18558708,
+          "p95": 76508834,
+          "p99": 116092208,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "amend": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 147761958,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 16939167,
+          "p95": 37693375,
+          "p99": 97007084,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "cancel": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 38459583,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 9057875,
+          "p95": 19303166,
+          "p99": 30249000,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "conflict": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 82410625,
+          "miss_fraction": 1.0,
+          "missed": 512,
+          "n": 512,
+          "p50": 7903250,
+          "p95": 22251333,
+          "p99": 45134459,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "hedge": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 140844833,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 28803500,
+          "p95": 70389833,
+          "p99": 139933125,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "new": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 156948375,
+          "miss_fraction": 1.0,
+          "missed": 512,
+          "n": 512,
+          "p50": 22650167,
+          "p95": 56669917,
+          "p99": 104441750,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "none": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 512,
+          "max": 87508417,
+          "miss_fraction": 0.99609375,
+          "missed": 510,
+          "n": 512,
+          "p50": 7703708,
+          "p95": 20091333,
+          "p99": 53429208,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "overlap": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 190228625,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 38040125,
+          "p95": 82836333,
+          "p99": 150306917,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "reject": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 640,
+          "max": 127182917,
+          "miss_fraction": 1.0,
+          "missed": 640,
+          "n": 640,
+          "p50": 17899417,
+          "p95": 57127167,
+          "p99": 87420459,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "replace": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 256,
+          "max": 294708667,
+          "miss_fraction": 1.0,
+          "missed": 256,
+          "n": 256,
+          "p50": 63897042,
+          "p95": 131346666,
+          "p99": 182668958,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "required": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 1408,
+          "max": 294708667,
+          "miss_fraction": 1.0,
+          "missed": 1408,
+          "n": 1408,
+          "p50": 22130333,
+          "p95": 88314709,
+          "p99": 139238000,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        },
+        "withdrawn": {
+          "after_fraction": null,
+          "after_next": 0,
+          "denominator": 128,
+          "max": 127182917,
+          "miss_fraction": 1.0,
+          "missed": 128,
+          "n": 128,
+          "p50": 39275666,
+          "p95": 81265375,
+          "p99": 114254250,
+          "p999": null,
+          "pending": 0,
+          "unissued": 0,
+          "with_next": 0
+        }
+      },
+      "stages": {
+        "amend_M_first": {
+          "max": 147757375,
+          "n": 256,
+          "p50": 16935209,
+          "p95": 37413834,
+          "p99": 97002500,
+          "p999": null
+        },
+        "amend_M_last": {
+          "max": 147761958,
+          "n": 256,
+          "p50": 16939167,
+          "p95": 37693375,
+          "p99": 97007084,
+          "p999": null
+        },
+        "amend_M_write": {
+          "max": 7352292,
+          "n": 256,
+          "p50": 39125,
+          "p95": 166875,
+          "p99": 2235250,
+          "p999": null
+        },
+        "amend_through_commit": {
+          "max": 147739250,
+          "n": 256,
+          "p50": 16893667,
+          "p95": 37370834,
+          "p99": 96981042,
+          "p999": null
+        },
+        "cancel_C_first": {
+          "max": 38451333,
+          "n": 256,
+          "p50": 9049667,
+          "p95": 19130792,
+          "p99": 30240125,
+          "p999": null
+        },
+        "cancel_C_last": {
+          "max": 38459583,
+          "n": 256,
+          "p50": 9057875,
+          "p95": 19303166,
+          "p99": 30249000,
+          "p999": null
+        },
+        "cancel_C_write": {
+          "max": 11190167,
+          "n": 256,
+          "p50": 38042,
+          "p95": 133792,
+          "p99": 736875,
+          "p999": null
+        },
+        "cancel_through_commit": {
+          "max": 38419750,
+          "n": 256,
+          "p50": 9013750,
+          "p95": 19046916,
+          "p99": 30202625,
+          "p999": null
+        },
+        "commit_stale": {
+          "max": 82410625,
+          "n": 512,
+          "p50": 7903250,
+          "p95": 22251333,
+          "p99": 45134459,
+          "p999": null
+        },
+        "hedge_H_first": {
+          "max": 140840583,
+          "n": 128,
+          "p50": 28799292,
+          "p95": 70386125,
+          "p99": 139925542,
+          "p999": null
+        },
+        "hedge_H_last": {
+          "max": 140844833,
+          "n": 128,
+          "p50": 28803500,
+          "p95": 70389833,
+          "p99": 139933125,
+          "p999": null
+        },
+        "hedge_H_write": {
+          "max": 212792,
+          "n": 128,
+          "p50": 29250,
+          "p95": 74375,
+          "p99": 113417,
+          "p999": null
+        },
+        "hedge_through_commit": {
+          "max": 140821625,
+          "n": 128,
+          "p50": 28777167,
+          "p95": 70367583,
+          "p99": 139899458,
+          "p999": null
+        },
+        "new_O_first": {
+          "max": 156944958,
+          "n": 512,
+          "p50": 22635834,
+          "p95": 56666458,
+          "p99": 104437791,
+          "p999": null
+        },
+        "new_O_last": {
+          "max": 156948375,
+          "n": 512,
+          "p50": 22650167,
+          "p95": 56669917,
+          "p99": 104441750,
+          "p999": null
+        },
+        "new_O_write": {
+          "max": 5452292,
+          "n": 512,
+          "p50": 36417,
+          "p95": 81417,
+          "p99": 500208,
+          "p999": null
+        },
+        "new_through_commit": {
+          "max": 156928708,
+          "n": 512,
+          "p50": 22600417,
+          "p95": 56652875,
+          "p99": 104413291,
+          "p999": null
+        },
+        "none_through_commit": {
+          "max": 87508417,
+          "n": 512,
+          "p50": 7703708,
+          "p95": 20091333,
+          "p99": 53429208,
+          "p999": null
+        },
+        "preparation": {
+          "max": 397990542,
+          "n": 512,
+          "p50": 171797458,
+          "p95": 270449375,
+          "p99": 318017792,
+          "p999": null
+        },
+        "reject_through_commit": {
+          "max": 127182917,
+          "n": 640,
+          "p50": 17899417,
+          "p95": 57127167,
+          "p99": 87420459,
+          "p999": null
+        },
+        "replace_C_first": {
+          "max": 87217834,
+          "n": 256,
+          "p50": 17740958,
+          "p95": 37780458,
+          "p99": 70164375,
+          "p999": null
+        },
+        "replace_C_last": {
+          "max": 87222292,
+          "n": 256,
+          "p50": 17749417,
+          "p95": 37785250,
+          "p99": 70172875,
+          "p999": null
+        },
+        "replace_C_write": {
+          "max": 1943333,
+          "n": 256,
+          "p50": 36833,
+          "p95": 86708,
+          "p99": 490666,
+          "p999": null
+        },
+        "replace_R_first": {
+          "max": 294700792,
+          "n": 256,
+          "p50": 63892875,
+          "p95": 131339041,
+          "p99": 182659000,
+          "p999": null
+        },
+        "replace_R_last": {
+          "max": 294708667,
+          "n": 256,
+          "p50": 63897042,
+          "p95": 131346666,
+          "p99": 182668958,
+          "p999": null
+        },
+        "replace_R_write": {
+          "max": 1066792,
+          "n": 256,
+          "p50": 39833,
+          "p95": 75125,
+          "p99": 137458,
+          "p999": null
+        },
+        "replace_through_commit": {
+          "max": 294669875,
+          "n": 256,
+          "p50": 63873042,
+          "p95": 131307333,
+          "p99": 182531500,
+          "p999": null
+        },
+        "retry": {
+          "max": 96501458,
+          "n": 512,
+          "p50": 7920709,
+          "p95": 20610875,
+          "p99": 46059959,
+          "p999": null
+        }
+      }
+    }
+  },
+  "sha256": "fe1770e549434facb73740aa6cb32d8ab113ec456d038b83eb8a8032b588b088"
+}
