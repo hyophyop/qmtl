@@ -220,8 +220,14 @@ def switch(receipt: Overlap, current: Owner, subscription: Subscription | None) 
     if current.pool.opening != before.pool.opening or current.issued != before.issued:
         return Hold("changed_opening")
     used = {limit.scope: limit.used for limit in current.limits}
-    if any(used.get(q.scope, -1) < q.used for q in before.limits):
-        return Hold("lost_charge")
+    # Only a previously closing handle that left the pool may release a slot.
+    # All attempts and control messages are spent even when a socket closes.
+    for limit in before.limits:
+        floor = limit.used
+        if limit.scope == "slots" and before.pool.closing:
+            floor -= len(before.pool.closing - current.pool.closing - current.pool.active)
+        if used.get(limit.scope, -1) < floor:
+            return Hold("lost_charge")
     if subscription is None:
         return Hold("waiting_subscription")
     _check(isinstance(subscription, Subscription))
@@ -252,7 +258,9 @@ def close(owner: Owner, name: str) -> Owner:
 def abort(receipt: Overlap, current: Owner) -> Owner:
     """Retire only this preparation. Never restore spent attempts or invalidate a winner."""
     name = handle(receipt.add)
-    if current.issued != receipt.opening.issued or name not in current.pool.opening:
+    # Preparation never reuses a connection generation. Recovery may have
+    # advanced another generation while this exact handle was opening.
+    if name not in current.pool.opening:
         return current
     pool = current.pool
     return replace(current, pool=Pool(pool.active, pool.opening - {name}, pool.closing | {name}))

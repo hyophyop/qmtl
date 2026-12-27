@@ -204,3 +204,45 @@ def test_reconnect_identity_requires_current_dns_and_role_specific_verified_evid
     for invalid in ("192.0.2.1", "http://x.example", "bad domain", "x.example/secret"):
         with pytest.raises(Failure):
             replace(host, hostname=invalid)
+
+
+def test_acknowledged_closures_during_prepare_restore_only_the_released_slots():
+    pool = replace(INITIAL.pool, closing=frozenset({"p6g1", "p6g2"}))
+    limits = tuple(
+        replace(q, used=q.used + 3, limit=q.limit + 3) if q.scope == "slots" else q
+        for q in INITIAL.limits
+    )
+    receipt = begin(replace(INITIAL, pool=pool, limits=limits))
+    current = receipt.opening
+    proof = Subscription(NEW, CUT, CUT)
+    for name in ("p6g1", "p6g2"):
+        current = close(current, name)
+        assert close(current, name) is current
+        committed = switch(receipt, current, proof)
+        assert isinstance(committed, Committed)
+        assert usage(committed.owner) == usage(current)
+        assert usage(current)["slots"] == current.pool.occupied + 1
+        for scope in ("slots", "attempts", "control"):
+            missing = tuple(
+                replace(q, used=q.used - 1) if q.scope == scope else q for q in current.limits
+            )
+            assert switch(receipt, replace(current, limits=missing), proof) == Hold("lost_charge")
+
+
+def test_abort_during_recovery_retires_only_the_original_opening():
+    receipt = begin()
+    current = receipt.opening
+    recovered = Route(1, 2)
+    membership = (recovered, *current.target.paths[1:])
+    target = replace(current.target, paths=membership)
+    pool = replace(current.pool, active=target.members)
+    changed = replace(current, target=target, pool=pool, ready=target.members)
+    assert switch(receipt, changed, Subscription(NEW, CUT, CUT)) == Hold("stale_plan")
+    stopped = abort(receipt, changed)
+    assert stopped.target == target and stopped.ready == target.members
+    assert not stopped.pool.opening and stopped.pool.closing == {handle(NEW)}
+    assert usage(stopped) == usage(current)
+    assert abort(receipt, stopped) is stopped
+    released = close(stopped, handle(NEW))
+    assert usage(released) == dict(slots=6, attempts=1, control=1)
+    assert recovered in released.issued and NEW in released.issued
