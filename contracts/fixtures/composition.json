@@ -1,0 +1,66 @@
+{
+  "concepts": ["SDK-COMPOSITION", "SDK-AUTHORING", "SDK-STRATEGY-IR"],
+  "input": {
+    "strategy": {
+      "ir": 3, "markets": ["X"], "triggers": ["quote"],
+      "ports": [
+        ["X.ask","quote.ask","ticks"], ["X.bid","quote.bid","ticks"],
+        ["X.inventory","self.inventory","lots"], ["X.minute","closed.minute","bars"]
+      ],
+      "decision": {
+        "op":"compose@1", "slot":"buy", "updates":[],
+        "output":["choose",
+          ["and@1",
+            ["and@1",
+              ["ge@1",["subtractTicks@1",["read","X.ask"],["read","X.bid"]],["ticks",5]],
+              ["le@1",["rangeTicks@1",["read","X.minute"],30],["ticks",12]]],
+            ["le@1",["add@1",["read","X.inventory"],["lots",1]],["lots",2]]],
+          ["bid","buy",["read","X.bid"],["lots",1]],["empty"]]
+      }
+    },
+    "events": "strategy_authoring.json#quotes",
+    "previous": "previous",
+    "windows": [1, 29, 30, 31, 59, 60],
+    "selection": {
+      "when": ["ge@1",["read","X.ask"],["ticks",9]],
+      "yes": ["ticks",5],
+      "no": ["rangeTicks@1",["read","X.minute"],30],
+      "quotes": [[4,9],[4,8]],
+      "gap": -1740000
+    },
+    "state_cases": [
+      ["quote",41,0,4,9], ["quote",41,1,4,9], ["quote",42,20,4,9],
+      ["quote",43,30,4,8], ["quote",44,40,4,9], ["quote",45,50,5,10]
+    ],
+    "invalid_at": [
+      ["guard", ["ge@1",["add@1",["read","X.inventory"],["read","X.ask"]],["lots",1]]],
+      ["guard", ["le@1",["ticks",1],["read","label.future"]]],
+      ["guard", ["le@1",["read","other.inventory"],["lots",1]]],
+      ["output", ["command","buy"]],
+      ["update", ["previous",false,["next","previous"]]],
+      ["double", ["previous",true,["bool",false]]],
+      ["guard", ["le@1",["rangeTicks@1",["read","X.minute"],0],["ticks",12]]],
+      ["guard", ["le@1",["rangeTicks@1",["read","X.minute"],513],["ticks",12]]],
+      ["guard", ["ge@1",["read","X.ask"],["read","X.no-port"]]],
+      ["guard", ["previous","missing"]],
+      ["inactive", ["bid","sell",["read","X.bid"],["lots",1]]],
+      ["inactive", ["lots",1]]
+    ]
+  },
+  "expected": {
+    "feature": "strategy@3",
+    "widths": [12,12,12,13,13,13],
+    "coverage": ["ready","ready","unavailable","unavailable","unavailable","unavailable"],
+    "selected_gap": [5,"unavailable"],
+    "strict_gap": ["unavailable","unavailable"],
+    "versions": [1,1,2,3,4,5],
+    "confirmed": [["empty",true],["duplicate",true],["bid",true],["empty",false],["empty",true],["bid",true]],
+    "invalid_at": [
+      ["type_mismatch","add.rhs"], ["noncausal_input","compare.rhs"],
+      ["foreign_state","inventory"], ["unauthorized_effect","buy"],
+      ["cycle","previous"], ["conflicting_write","previous"],
+      ["invalid_size","count"], ["invalid_size","count"], ["invalid_port","X.no-port"],
+      ["foreign_state","missing"], ["unauthorized_effect","sell"], ["type_mismatch","choose.no"]
+    ]
+  }
+}

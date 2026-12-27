@@ -19,6 +19,7 @@
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
 | [위임과 회수](../docs/ko/verification/replay.md) | [delegation.json](fixtures/delegation.json) | 중앙 경합, 추가 위임, 유휴량, 기한·소유 세대와 두 계정의 상위 한도 |
 | [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
+| [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
@@ -78,7 +79,7 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 
 ## 전략 작성과 제출
 
-[전략 조합](fixtures/strategy_authoring.json)은 후속 설계용 사례다. `strategy.json#B`와 `#M`은 [기존 전략](fixtures/strategy.json)의 `input.definitions` 키를 가리킨다. 각 `variants`는 `base`에 한 번씩 덮어쓰고 생략한 값만 `defaults`로 채운다. 이 예제의 `auto`는 검증된 배치 중에서 계획기가 선택하도록 맡긴다. `forms`는 B를 만드는 독립 경로다. `expected.confirmed`는 비교할 논리 구조이며 최종 전송 인코딩은 열어 둔다. `graph_classes`는 그래프가 같은 경우를 묶는다. 같은 요청 ID로 재시도할 수 있는 변형은 `same_request_as_base`다.
+[전략 조합](fixtures/strategy_authoring.json)은 후속 설계용 사례다. `strategy.json#B`와 `#M`은 [기존 전략](fixtures/strategy.json)의 `input.definitions` 키를 가리킨다. 각 `variants`는 `base`에 한 번씩 덮어쓰고 생략한 값만 `defaults`로 채운다. 이 예제의 `auto`는 검증된 배치 중에서 계획기가 선택하도록 맡긴다. `forms`는 B를 만드는 독립 경로다. `expected.confirmed`는 비교할 논리 구조이며 [기록용 전송 사례](fixtures/composition.json)와 구분한다. `graph_classes`는 그래프가 같은 경우를 묶는다. 같은 요청 ID로 재시도할 수 있는 변형은 `same_request_as_base`다.
 
 - 모든 봉은 첫 판단 전에 확정·적용됐다. `older_high`의 종료 위치에서만 고가를 교체한다. `missing_end_ms`는 별도 실행에서 첫 호가 전에 누락시킨다. `quotes`는 적용 순서다. `checkpoint_after_rows`건 뒤 복구해 나머지 행만 처리한다. `restored_bids`는 순번·가격·희망 잔량이다.
 - `handler`는 `confirmed`의 마지막 상태 전이와 출력을 등록한 함수에 맡긴다. 두 그래프의 ID는 다르다. `calls`의 각 행은 중복을 제외한 한 사건의 논리 호출과 반환값이다. 누락 시험에서는 첫 호가를 처리할 때 필요한 이력이 없어 호출하지 않는다.
