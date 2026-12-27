@@ -32,7 +32,12 @@ def market_review_checks(install: Installed):
                 if not expect:
                     assert result == operator_review(install, path, request)
 
+            ready = invoke(writer, "ready")
+            assert ready == invoke(reader, "ready")
+            assert ready["review_capabilities"] == [name for name, _ in WANT["ports"]]
+            assert ready["warmup_for"] == WANT["ready"]["warmup_for"]
             plan = invoke(writer, "explain")
+            assert plan["history"] == WANT["ready"]["history"]
             assert [[c["capability"], c["port"]] for c in plan["review"]] == WANT["ports"]
             evaluation = invoke(writer, "evaluate", "eval")
             simulation = invoke(reader, "simulate", "sim")
@@ -97,7 +102,7 @@ def market_review_checks(install: Installed):
                 "context": {"capability": "partial_quotes", "port": "output.partial"},
             }
     emit(
-        check="market_review",
+        stage="market_review",
         inputs=len(rows[0]),
         first_difference=None,
         recoveries=2,

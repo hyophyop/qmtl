@@ -72,9 +72,13 @@ def restart(owner, enabled):
 
 def test_same_definition_three_actions_and_atomic_recording(desk):
     owner, world, session = desk
+    ready = session.ready()["campaign"]
+    assert ready["review_capabilities"] == CAPABILITIES
+    for key in ("market", "warmup_for", "warmup"):
+        assert ready[key] == WANT["ready"][key]
     plan = world.explain(M, data=TAPE, action=ACTION)
     details = plan.details
-    assert details["history"] == 0 and not world.requests()
+    assert details["history"] == WANT["ready"]["history"] and not world.requests()
     assert [[x["capability"], x["port"]] for x in details["review"]] == WANT["ports"]
     runs = [
         world.submit(M, data=TAPE),
@@ -155,7 +159,9 @@ def test_operator_declares_distinct_known_capabilities(bad):
 def test_missing_consumer_has_location_and_does_not_block_evaluation_or_simulation(desk):
     owner, world, session = desk
     for name, path in WANT["ports"]:
-        restart(owner, [c for c in CAPABILITIES if c != name])
+        enabled = [c for c in CAPABILITIES if c != name]
+        restart(owner, enabled)
+        assert session.ready()["campaign"]["review_capabilities"] == enabled
         for submit in (
             lambda: world.submit(M, data=TAPE, action=ACTION),
             lambda: session.submit_campaign(
@@ -169,11 +175,17 @@ def test_missing_consumer_has_location_and_does_not_block_evaluation_or_simulati
         if name == "partial_quotes":
             assert world.explain(Quotes("X", 5, 12, 2, 1), action=ACTION).details["history"] == 60
     restart(owner, [])
+    assert session.ready()["campaign"]["review_capabilities"] == []
     with pytest.raises(Failure) as exc:
         world.explain(M, data=TAPE, action=ACTION)
     assert exc.value.context == dict(capability="alignment", port="inputs.alignment")
     assert world.submit(M, data=TAPE).result()["complete"]
     assert world.submit(M, data=TAPE, action=simulate).result()["orders"] == WANT["orders"]
+    owner.stop("world", crash=True)
+    unknown = session.ready()["campaign"]
+    assert (
+        not unknown["available"] and unknown["review_capabilities"] == WANT["ready"]["unobserved"]
+    )
 
 
 def test_capability_loss_before_record_keeps_stop_and_never_invents_a_fill_price(desk):

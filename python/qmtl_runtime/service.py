@@ -122,6 +122,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                     "alive": True,
                     "kernel": kernel.alive(),
                     "journal": "open",
+                    **({"review_capabilities": settings.review.wire()} if settings.role == "world" else {}),
                 }
             if op == "ready" and settings.role != "gateway":
                 if settings.role == "world":

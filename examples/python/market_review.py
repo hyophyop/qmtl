@@ -12,6 +12,8 @@ def perform(profile, action, tape, key):
     if action == "declare":
         return strategy.wire()
     with Session.connect(profile) as session:
+        if action == "ready":
+            return session.ready()["campaign"]
         world = session.world("paper")
         if action in ("lookup", "resume"):
             run = world.lookup(key)

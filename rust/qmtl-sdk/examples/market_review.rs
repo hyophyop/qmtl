@@ -9,6 +9,9 @@ fn perform(profile: &str, action: &str, data: &str, key: &str) -> Result<Value, 
         return Ok(strategy.wire());
     }
     let session = Session::connect(profile)?;
+    if action == "ready" {
+        return Ok(session.ready()?["campaign"].take());
+    }
     let world = session.world("paper")?;
     let id = Id::parse(key)?;
     let run = match action {

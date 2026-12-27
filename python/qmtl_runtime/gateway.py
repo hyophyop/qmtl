@@ -78,9 +78,12 @@ class Gateway:
         health = {"gateway": True, "world": False, "dag": False, "events": False, "questdb": False}
         status = {"events": False, "storage": False, "positions": []}
         reason = None
+        review = None
         for name, channel in (("world", self.world), ("dag", self.dag)):
             try:
-                validate_peer(channel, name, self.settings.mode)
+                peer = validate_peer(channel, name, self.settings.mode)
+                if name == "world" and "review_capabilities" in peer:
+                    review = ReviewCapabilities.read(peer["review_capabilities"]).wire()
                 health[name] = True
             except Failure as error:
                 if error.code in ("unauthorized", "configuration_mismatch"):
@@ -165,6 +168,8 @@ class Gateway:
                 "automatic_promotion": False,
                 "max_events": 64,
                 "warmup": 60,
+                "warmup_for": "quotes@1",
+                "review_capabilities": review,
                 "available": services,
                 "trade": False,
             },
