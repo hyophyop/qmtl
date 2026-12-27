@@ -224,3 +224,26 @@ def test_budget_is_persistent_and_endpoint_is_fixed(tmp_path):
     )
     with pytest.raises(Failure):
         endpoint(("BTCUSDT?foo=bar",))
+
+
+def test_identical_raw_frame_reuses_only_validation(tmp_path, monkeypatch):
+    from qmtl_runtime import market_receiver
+
+    calls = []
+    parse = market_receiver.parse_frame
+
+    def checked(data, names):
+        calls.append(data)
+        return parse(data, names)
+
+    monkeypatch.setattr(market_receiver, "parse_frame", checked)
+    with writer(tmp_path / "state.sqlite") as db:
+        g = Group(Scope((symbol,), 2, 50, 1), db, Clock())
+        g.opened(path1)
+        g.opened(path2)
+        q = raw()
+        assert isinstance(g.frame(path1, q, received_us=99), Pick)
+        assert g.frame(path2, q, received_us=98) == Reason.DUPLICATE
+        assert g.frame(path2, raw(A="0"), received_us=98) is None
+        assert g.frame(path2, q, received_us=100, session="other").reason == Reason.SESSION
+        assert calls == [q, raw(A="0")]

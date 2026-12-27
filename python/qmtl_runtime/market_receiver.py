@@ -13,7 +13,7 @@ from .market_history import BATCH, Clock, Interruption
 from .market_plan import positive
 from .market_socket import parse_frame
 from .market_store import Checkpoint, Job, commit_pending, record, selected
-from .market_stream import SESSION, Hold, Pick, Reason, Route, choose
+from .market_stream import SESSION, Hold, Pick, Quote, Reason, Route, choose
 from .transport import Failure
 
 BACKLOG = 256
@@ -189,6 +189,7 @@ class Group:
         self.shortfall = {i: "connecting" for i in range(1, scope.replicas + 1)}
         self.counters = Counter()
         self.ordinal = 0
+        self.validated: dict[bytes, Quote] = {}
         self.last: dict[str, Pick] = {}
         self.faults: dict[str, Interruption] = {}
 
@@ -228,7 +229,15 @@ class Group:
             self.counters["retired"] += 1
             return Reason.RETIRED
         try:
-            quote = parse_frame(raw, self.scope.names)
+            # An exact byte match is a parse hit only. Every arrival still
+            # checks its route, source session, identity and order independently.
+            quote = self.validated.get(raw)
+            if quote is None:
+                quote = parse_frame(raw, self.scope.names)
+                if self.scope.replicas > 1:
+                    self.validated[raw] = quote
+                    if len(self.validated) > BACKLOG:
+                        del self.validated[next(iter(self.validated))]
         except Failure as exc:
             if exc.code == "server_shutdown":
                 raise
