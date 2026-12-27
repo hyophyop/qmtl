@@ -211,6 +211,6 @@ if __name__ == "__main__":
         answer = perform(*sys.argv[1:])
     except Failure as failure:
         answer = dict(error=failure.code, port=failure.context.get("port"))
-        if failure.code == "unsupported_capability":
-            answer.update(stage=failure.stage, consumer=failure.context.get("consumer"))
+        if failure.code == "unsupported_capability" and "consumer" in failure.context:
+            answer.update(stage=failure.stage, consumer=failure.context["consumer"])
     print(json.dumps(answer, sort_keys=True, separators=(",", ":")))

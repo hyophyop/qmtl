@@ -240,13 +240,15 @@ fn main() -> Result<()> {
     };
     let answer = match perform(profile, action, source, tape, key) {
         Ok(value) => value,
-        Err(error) if error.error == "unsupported_capability" => {
-            let context = error.context.as_deref();
-            json!({"error":error.error,"stage":error.stage,"port":context.and_then(|v|v.get("port")),
-                "consumer":context.and_then(|v|v.get("consumer"))})
-        }
         Err(error) => {
-            json!({"error":error.error,"port":error.context.as_ref().and_then(|v|v.get("port"))})
+            let context = error.context.as_deref();
+            let port = context.and_then(|v| v.get("port"));
+            match context.and_then(|v| v.get("consumer")) {
+                Some(consumer) if error.error == "unsupported_capability" => {
+                    json!({"error":error.error,"stage":error.stage,"port":port,"consumer":consumer})
+                }
+                _ => json!({"error":error.error,"port":port}),
+            }
         }
     };
     println!("{answer}");
