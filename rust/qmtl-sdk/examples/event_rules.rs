@@ -1,8 +1,8 @@
 //! Read and edit an exported rule before choosing an evaluation or a paper run.
 use qmtl::{
-    Expression, Failure, Id, Placement, Primitive, Recording, Result, Session, Strategy, bid,
-    boolean, choose, closed_bar, fill, full, inventory, is_fill, lots, on, on_either, partial_bid,
-    quote, state, ticks, timer, unchanged,
+    Expression, Failure, Id, Placement, Primitive, RangeTicksV2, Recording, Result, Session,
+    Strategy, bid, boolean, choose, closed_bar, fill, full, inventory, is_fill, lots, minutes, on,
+    on_either, op, partial_bid, quote, state, ticks, timer, unchanged,
 };
 use serde_json::{Value, json};
 use std::{env, fs};
@@ -25,6 +25,34 @@ fn pair() -> Result<Strategy> {
     )?;
     assert_eq!(rule, Strategy::cross("X", "Y", 2, 1, 100)?.expand()?);
     Ok(rule)
+}
+
+fn bar_age(limit: Option<u64>) -> Result<Strategy> {
+    let x = quote("X")?;
+    let previous = state("previous", false)?;
+    let bars = minutes("X")?;
+    let closed = bars.closed(2)?;
+    let width = match limit {
+        None => closed.range_ticks(),
+        Some(age) => {
+            let width = closed.allow_previous(age)?.range_ticks();
+            assert_eq!(
+                width,
+                op(
+                    RangeTicksV2,
+                    [("bars", bars)],
+                    [("count", 2), ("max_age_ms", age)]
+                )?
+            );
+            width
+        }
+    };
+    let ok = width.le(ticks(8));
+    on(&x).update(&previous, &ok).choose(
+        previous.value() & ok,
+        full([bid("buy", x.bid(), lots(1))?]),
+        full([]),
+    )
 }
 
 fn reactions() -> Result<Strategy> {
@@ -90,6 +118,12 @@ fn stricter(strategy: Strategy) -> Result<Strategy> {
 }
 
 fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> Result<Value> {
+    if action == "bar_age" {
+        return Ok(bar_age(Some(62_000))?.wire());
+    }
+    if action == "strict" {
+        return Ok(bar_age(None)?.wire());
+    }
     if action == "reactions" {
         return Ok(reactions()?.wire());
     }
@@ -99,6 +133,7 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
         "read" => return Ok(strategy.wire()),
+        "one_bar" => return Ok(strategy.window(1)?.wire()),
         "keep_confirmation" => return Ok(strategy.reset_on_expiry(["cold"])?.wire()),
         "edit" => return Ok(edit(strategy)?.wire()),
         "stricter" => return Ok(stricter(strategy)?.wire()),
@@ -116,12 +151,17 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
         let data = Recording::read(&fs::read(tape).map_err(|_| Failure::invalid())?)?;
         let request = world.request(&strategy, &data)?.request_id(key);
         let submission = match action {
-            "evaluate" => request.evaluate(),
+            "evaluate" | "evaluate_local" => request.evaluate(),
             "simulate" => request.simulate(),
             "review" => request.campaign(Id::parse("joint")?, Id::parse("pair")?),
             _ => return Err(Failure::invalid()),
         };
-        submission.placement(Placement::Worker).submit()?
+        let placement = if action == "evaluate_local" {
+            Placement::Local
+        } else {
+            Placement::Worker
+        };
+        submission.placement(placement).submit()?
     };
     Ok(json!({"receipt":run.receipt(),"progress":run.result()?,"summary":run.summary()}))
 }

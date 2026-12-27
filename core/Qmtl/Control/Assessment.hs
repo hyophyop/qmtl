@@ -33,19 +33,18 @@ prepare program config original extra inputs =
 prepareReplay :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text (History,Replay)
 prepareReplay program config original extra inputs = do
   when (length inputs>64 || length original+length extra>512) (Left "buffer_limit")
-  minutes <- case decision program of
-    Quotes {} -> pure 60
-    Cross {} -> pure 0
-    Composed c | OnBar `elem` C.triggers c -> Left "unsupported_capability"
-    Composed c -> pure (maybe 0 toInteger (S.lookupMax (C.windows c)))
-    Target {} -> Left "unsupported_capability"
   let now=cut config
-      end=now-now `mod` 60000
-      expected=[end-60000*i | i<-reverse [0..minutes-1]]
+  demands <- case decision program of
+    Quotes {} -> pure (const [(minuteEnd now,60)])
+    Cross {} -> pure (const [])
+    Composed c | OnBar `elem` C.triggers c -> Left "unsupported_capability"
+    Composed c -> pure (historyNeeds c)
+    Target {} -> Left "unsupported_capability"
   replay <- launch Incremental program config (original++extra)
   let versions=barVersions (view replay)
+      expected=S.fromList [end-60000*i | (end,n)<-demands (view replay), i<-[0..toInteger n-1]]
       ends=S.fromList (map fst versions)
-      missing=filter (`S.notMember` ends) expected
+      missing=S.toAscList (S.difference expected ends)
   changes <- if null extra then pure [] else do
     before <- S.fromList . revisions <$> makeWindow now original
     pure (filter (`S.notMember` before) versions)

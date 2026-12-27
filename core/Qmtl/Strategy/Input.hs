@@ -4,7 +4,7 @@ module Qmtl.Strategy.Input
   ( Stamp, stamp, occurred, received, applied
   , Candle, candle, closeAt, revision, confirmed, high, low, closePrice
   , Datum, datum, time, message, Message(..), ticks, millis
-  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, revisions, Change(..)
+  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, Span, spanAt, requiredWidth, boundedWidth, selectedEnd, minuteEnd, revisions, Change(..)
   ) where
 
 import Control.Monad (unless)
@@ -13,7 +13,8 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
-import qualified Qmtl.Bar as B
+import Qmtl.Bar.Eligibility (eligible)
+import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.Definition (bounded,validName)
 import qualified Qmtl.Stream as Q
 
@@ -84,8 +85,62 @@ widthAt :: Integer -> Window -> Either Integer Integer
 widthAt = widthFor 60
 
 widthFor :: Natural -> Integer -> Window -> Either Integer Integer
-widthFor count cut bars = do
-  let lastClose = cut - cut `mod` 60000
+widthFor count cut = requiredWidth cut . spanAt cut count
+
+minuteEnd :: Integer -> Integer
+minuteEnd cut = cut - cut `mod` 60000
+
+-- The anchor and the as-yet unforced range can survive later events in
+-- this minute. Age and acceptance are deliberately absent from this value.
+data Span = Absent | Span !Candle (Either Integer Integer) deriving (Eq,Show)
+
+spanAt :: Integer -> Natural -> Window -> Span
+spanAt cut count history@(Window bars) = inspect (minuteEnd cut)
+  where
+    inspect before = case M.lookupLE before bars of
+      Nothing -> Absent
+      Just (end,b@(Candle s _ _ _ _ _))
+        | applied s > cut -> inspect (end-1)
+        | otherwise -> Span b (endingAt count cut end history)
+
+-- Candle construction guarantees end <= receipt <= application. Check
+-- eligibility with the same D3 predicate as the general calendar selector.
+visible :: Integer -> Integer -> Maybe Natural -> Candle -> Bool
+visible cut required limit b@(Candle s _ final _ _ _) =
+  eligible cut required (limit==Nothing) (maybe 0 toInteger limit)
+    (closeAt b) (received s) (applied s<=cut) final
+
+requiredWidth :: Integer -> Span -> Either Integer Integer
+requiredWidth cut (Span b value) | visible cut (minuteEnd cut) Nothing b = value
+requiredWidth cut _ = Left (minuteEnd cut)
+
+-- The preparation cut and each event use the same choice. Keep the
+-- width lazy until a consumer actually needs it.
+data Selection = Missing | Stale !W.Anchor | Chosen !W.Anchor (Either Integer Integer)
+
+select :: Integer -> W.Query -> Span -> Selection
+select cut spec (Span b@(Candle s _ _ _ _ _) value)
+  | applied s<=cut =
+      let end = closeAt b
+          bar = W.Anchor end (revision b) (fromInteger (cut-end))
+      in if visible cut (minuteEnd cut) (Just (W.maxAgeMs spec)) b
+         then Chosen bar value
+         else Stale bar
+select _ _ _ = Missing
+
+selectedEnd :: Integer -> W.Query -> Span -> Integer
+selectedEnd cut spec window = case select cut spec window of
+  Chosen (W.Anchor end _ _) _ -> end
+  _ -> minuteEnd cut
+
+boundedWidth :: Integer -> W.Query -> Span -> W.Report
+boundedWidth cut spec window = W.Report (minuteEnd cut) $ case select cut spec window of
+  Missing -> W.NoClose
+  Stale bar -> W.Expired bar
+  Chosen bar value -> either (W.Gap bar) (W.Ready bar) value
+
+endingAt :: Natural -> Integer -> Integer -> Window -> Either Integer Integer
+endingAt count cut lastClose bars = do
   first <- exact lastClose
   (hi,lo) <- foldlM extend (high first,low first)
     [lastClose - 60000*i | i <- [1..toInteger count-1]]
@@ -93,11 +148,8 @@ widthFor count cut bars = do
   where
     exact end = case selectCandle bars end of
       Nothing -> Left end
-      Just b@(Candle s _ final _ _ _) ->
-        let evidence = B.Evidence end (Just (received s)) (applied s <= cut) final
-        in case B.outcome (B.select B.RequiredClose cut (B.schedule [end]) [evidence]) of
-          Right _ -> Right b
-          Left _ -> Left end
+      Just b | visible cut end Nothing b -> Right b
+             | otherwise -> Left end
     extend (hi,lo) end = do
       b <- exact end
       pure (max hi (high b), min lo (low b))

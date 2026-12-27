@@ -73,6 +73,23 @@ pub struct AndV1;
 #[derive(Clone, Copy, Debug)]
 pub struct RangeTicksV1;
 
+/// Supply both the count and the inclusive age limit by name.
+///
+/// ```
+/// use qmtl::{op, minutes, RangeTicksV2};
+/// let bars = minutes("X")?;
+/// let width = op(RangeTicksV2, [("bars", bars.clone())], [("max_age_ms", 62000), ("count", 2)])?;
+/// assert_eq!(width, bars.closed(2)?.allow_previous(62000)?.range_ticks());
+/// # Ok::<(), qmtl::Failure>(())
+/// ```
+///
+/// ```compile_fail
+/// use qmtl::{op, minutes, RangeTicksV2};
+/// let _ = op(RangeTicksV2, [("bars", minutes("X").unwrap())], [("count", 2)]);
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct RangeTicksV2;
+
 macro_rules! binary {
     ($reference:ty, $unit:ty, $result:ty, |$a:ident, $b:ident| $body:expr) => {
         impl NamedOperation<Binary<'_, $unit>, [(); 0]> for $reference {
@@ -107,6 +124,30 @@ impl NamedOperation<[(&str, Minutes); 1], [(&str, usize); 1]> for RangeTicksV1 {
             return Err(refusal("invalid_port", param));
         }
         Ok(bars.closed(count)?.range_ticks())
+    }
+}
+
+impl NamedOperation<[(&str, Minutes); 1], [(&str, u64); 2]> for RangeTicksV2 {
+    type Unit = Ticks;
+    fn bind(
+        self,
+        [(name, bars)]: [(&str, Minutes); 1],
+        params: [(&str, u64); 2],
+    ) -> Result<Expr<Ticks>> {
+        if name != "bars" {
+            return Err(refusal("invalid_port", name));
+        }
+        let (count, age) = match params {
+            [("count", n), ("max_age_ms", ms)] | [("max_age_ms", ms), ("count", n)] => (n, ms),
+            [(a @ ("count" | "max_age_ms"), _), (b, _)] if a == b => {
+                return Err(refusal("duplicate_port", a));
+            }
+            [("count" | "max_age_ms", _), (other, _)] | [(other, _), _] => {
+                return Err(refusal("invalid_port", other));
+            }
+        };
+        let n = usize::try_from(count).map_err(|_| refusal("invalid_size", "count"))?;
+        Ok(bars.closed(n)?.allow_previous(age)?.range_ticks())
     }
 }
 

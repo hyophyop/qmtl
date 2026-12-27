@@ -11,7 +11,9 @@ mod check;
 mod events;
 pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
 mod named;
-pub use named::{AddV1, AndV1, GeV1, LeV1, NamedOperation, RangeTicksV1, SubtractTicksV1, op};
+pub use named::{
+    AddV1, AndV1, GeV1, LeV1, NamedOperation, RangeTicksV1, RangeTicksV2, SubtractTicksV1, op,
+};
 pub(crate) mod operations;
 pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary};
 
@@ -155,7 +157,29 @@ impl Minutes {
         Ok(Closed(self.0.clone(), count(bars)?))
     }
 }
+/// A consecutive window whose newest bar may be an earlier confirmed close.
+#[derive(Clone, Debug)]
+pub struct BoundedMinutes(Closed, i64);
+
+impl BoundedMinutes {
+    pub fn range_ticks(&self) -> Expr<Ticks> {
+        let Self(Closed(market, count), limit) = self;
+        Expr::new(json!([
+            "rangeTicks@2",
+            input(market, "minute"),
+            count,
+            limit
+        ]))
+    }
+}
+
 impl Closed {
+    /// Require an anchor no older than max_age_ms, including equality.
+    pub fn allow_previous(&self, max_age_ms: u64) -> Result<BoundedMinutes> {
+        let limit = i64::try_from(max_age_ms).map_err(|_| refusal("invalid_size", "max_age_ms"))?;
+        Ok(BoundedMinutes(self.clone(), limit))
+    }
+
     pub fn range_ticks(&self) -> Expr<Ticks> {
         Expr::new(json!(["rangeTicks@1", input(&self.0, "minute"), self.1]))
     }
@@ -326,7 +350,7 @@ pub(super) struct Program {
 }
 
 fn replace_ranges(term: &mut Value, n: usize) {
-    if term[0] == "rangeTicks@1" {
+    if matches!(term[0].as_str(), Some("rangeTicks@1" | "rangeTicks@2")) {
         term[2] = json!(n)
     } else if let Some(args) = term.as_array_mut() {
         for arg in args.iter_mut().skip(1) {

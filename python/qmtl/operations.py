@@ -133,12 +133,16 @@ def _bindings(values, names, at):
 def op(ref, inputs, params):
     """Resolve named operands without changing operand order or wire format."""
     if isinstance(ref, str):
-        if ref == "rangeTicks@1":
+        if ref in ("rangeTicks@1", "rangeTicks@2"):
             bars = _bindings(inputs, ("bars",), "inputs")["bars"]
-            n = _bindings(params, ("count",), "params")["count"]
+            names = ("count", "max_age_ms") if ref == "rangeTicks@2" else ("count",)
+            options = _bindings(params, names, "params")
             if not isinstance(bars, Minutes):
                 refuse("type_mismatch", "range.bars")
-            return bars.closed(n).range_ticks()
+            closed = bars.closed(options["count"])
+            if ref == "rangeTicks@2":
+                return closed.allow_previous(max_age_ms=options["max_age_ms"]).range_ticks()
+            return closed.range_ticks()
         if ref in ("subtractTicks@1", "add@1", "ge@1", "le@1", "and@1"):
             operands = _bindings(inputs, ("lhs", "rhs"), "inputs")
             _bindings(params, (), "params")

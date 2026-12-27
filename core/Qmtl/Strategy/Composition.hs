@@ -2,7 +2,7 @@
 -- | The constructor of Checked and the typed expression constructors are private.
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
-  ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, freshness
+  ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
   , Signature, Call(..), Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
@@ -19,14 +19,16 @@ import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import Qmtl.Plan (Ports, ports)
 import Qmtl.Strategy.Types
+import qualified Qmtl.Strategy.BarWindow as W
 
 -- Terms cross the protocol boundary. Only typed expressions are executed.
 data Term = Read !Text | Previous !Text | Next !Text | IsFill
           | Ticks !Integer | Lots !Integer | Boolean !Bool
-          | Width !Term !Integer | Binary !Text !Term !Term
+          | Width !Term !Integer | LimitedWidth !Term !W.Query
+          | Binary !Text !Term !Term
           | Choose !Term !Term !Term | Bid !Text !Term !Term | Empty | Command !Text
           | PartialBid !Text !Term !Term | Unchanged
-          | Invoke !Signature !Term | Unknown !Text
+          | Invoke !Signature !Term | Unknown !Text | InvalidParameter !Text !Text
           deriving (Eq,Ord,Show)
 type Update = (Text,Bool,Term)
 type Signature = (Text,Integer,Text,Integer)
@@ -59,6 +61,7 @@ data Expr a where
   Close :: Expr (Amount Tick)
   Inventory :: Expr (Amount Lot)
   Range :: !Natural -> Expr (Amount Tick)
+  WithLimit :: !W.Query -> Expr (Amount Tick)
   Apply :: !Signature -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   Once :: !Int -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   FromFill :: Expr Bool
@@ -81,6 +84,7 @@ data Some = PriceValue !(Expr (Amount Tick)) | SizeValue !(Expr (Amount Lot))
 data Checked = Checked
   { primary :: !Text, triggers :: ![Trigger], normalized :: !Body
   , peer :: !(Maybe Text), defaults :: !(M.Map Text Bool), method :: !Method, windows :: !(S.Set Natural)
+  , limits :: !(S.Set W.Query)
   } deriving (Eq,Show)
 
 markets :: Checked -> [Text]
@@ -251,11 +255,13 @@ check names events refs declaration = do
       unless (uses market) (deny "unsupported_alignment" "markets")
       pure (declaration,Paired age output)
   case other of
-    Just y -> unless (eventsToRun==[OnQuote] && S.null ranges && uses y) (deny "unsupported_alignment" "markets")
+    Just y -> unless (eventsToRun==[OnQuote] && S.notMember (market<>".minute") needed && uses y) (deny "unsupported_alignment" "markets")
     Nothing -> pure ()
   case S.lookupMin (M.keysSet inputs S.\\ needed) of
     Just field -> deny "invalid_port" field
-    Nothing -> pure (Checked market eventsToRun body other cells action ranges)
+    Nothing ->
+      let requests = S.fromList [spec | LimitedWidth _ spec <- concat terms]
+      in pure (Checked market eventsToRun body other cells action ranges requests)
   where
     addCell seen (k,v) = do
       unless (identifier k) (deny "invalid_port" k)
@@ -287,6 +293,7 @@ bind sources market other table (name,source,unit) = do
 nodes :: Term -> [Term]
 nodes term = term : case term of
   Width t _ -> nodes t
+  LimitedWidth t _ -> nodes t
   Invoke _ arg -> nodes arg
   Binary _ a b -> nodes a ++ nodes b
   Choose c y n -> nodes c ++ nodes y ++ nodes n
@@ -335,12 +342,13 @@ lower events keys inputs sharing = go
       Lots n -> SizeValue . Literal . Amount <$> checked at n
       Boolean b -> pure (Test (Literal b))
       Width port count -> do
-        value <- go "range.bars" port
-        case value of
-          Bars -> do
-            unless (count>=1 && count<=512) (deny "invalid_size" "count")
-            pure (PriceValue (Range (fromInteger count)))
-          _ -> deny "type_mismatch" "range.bars"
+        series port
+        unless (count>=1 && count<=512) (deny "invalid_size" "count")
+        pure (PriceValue (Range (fromInteger count)))
+      LimitedWidth port spec -> do
+        series port
+        pure (PriceValue (WithLimit spec))
+      InvalidParameter reason name -> deny reason name
       Invoke spec arg -> do
         signature "edge" "floor_div" spec
         calculation <- Apply spec <$> money "edge" arg
@@ -380,6 +388,11 @@ lower events keys inputs sharing = go
       result <- constructor <$> money "buy.price" p <*> lots "buy.lots" n
       checkSize 1 "buy.lots" n
       pure result
+    series port = do
+      source <- go "range.bars" port
+      case source of
+        Bars -> pure ()
+        _ -> deny "type_mismatch" "range.bars"
     checked at n = first (\e -> Refusal e at) (bounded n)
     money k expr = go k expr >>= price k
     lots k expr = go k expr >>= size k
@@ -403,7 +416,8 @@ data Edge = FirstSpread | OuterGap
 data Observed = Prices !Cause !Edge !(M.Map Text (Integer,Integer)) | Final !Integer
 data Observations = Observations
   { observed :: !Observed, held :: Natural
-  , window :: Natural -> Either Integer Integer, prior :: M.Map Text Bool
+  , window :: Natural -> Either Integer Integer, limited :: Maybe (W.Query -> W.Report)
+  , prior :: M.Map Text Bool
   }
 
 initial :: Checked -> Private
@@ -417,14 +431,22 @@ snapshot (Private version values) = (version,values)
 -- writes that depend on it and still contributes observation evidence.
 -- The cache belongs to one frozen event. A hit replays observations
 -- (including missing inputs) but leaves all calls at their first demand.
-type Answers = IM.IntMap (First Integer, First Integer, Either Missing (Amount Tick))
+type Evidence = M.Map W.Query W.Report
+data Answers = Answers
+  { shared :: !(IM.IntMap (First Integer, First Integer, Either Missing (Amount Tick)))
+  , inspected :: !Evidence
+  }
+
+emptyAnswers :: Answers
+emptyAnswers = Answers IM.empty M.empty
+
 newtype Eval a = Eval
   { atEvent :: Answers -> Either Text (Answers,Metrics,Either Missing a) }
 
-runEval :: Eval a -> Either Text (Metrics,Either Missing a)
+runEval :: Eval a -> Either Text (Evidence,Metrics,Either Missing a)
 runEval evaluation = do
-  (_,notes,result) <- atEvent evaluation IM.empty
-  pure (notes,result)
+  (answers,notes,result) <- atEvent evaluation emptyAnswers
+  pure (inspected answers,notes,result)
 
 instance Functor Eval where
   fmap f (Eval x) = Eval $ \answers -> do
@@ -440,11 +462,11 @@ instance Applicative Eval where
 
 once :: Int -> Eval (Amount Tick) -> Eval (Amount Tick)
 once key (Eval demand) = Eval $ \answers ->
-  case IM.lookup key answers of
+  case IM.lookup key (shared answers) of
     Just (edge,width,reply) -> pure (answers,(edge,width,[]),reply)
     Nothing -> do
       (later,notes@(edge,width,_),reply) <- demand answers
-      pure (IM.insert key (edge,width,reply) later,notes,reply)
+      pure (later {shared=IM.insert key (edge,width,reply) (shared later)},notes,reply)
 
 selected :: Eval a -> (a -> Eval b) -> Eval b
 selected = selectWith (<>)
@@ -491,9 +513,16 @@ execute obs = go
     go (Prior k) = case M.lookup k (prior obs) of
       Nothing -> fault "recovery_required"
       Just b -> pure b
-    go (Range count) = case window obs count of
-      Left end -> missingValue "closed.minute" (Just end)
-      Right n -> number (mempty,First (Just n),[]) n
+    go (Range count) = measured (window obs count)
+    go (WithLimit spec) = Eval $ \answers -> do
+      select <- maybe (Left "invalid_port") Right (limited obs)
+      let previous = inspected answers
+          (report,later) = case M.lookup spec previous of
+            Just known -> (known,answers)
+            Nothing ->
+              let fresh = select spec
+              in (fresh,answers {inspected=M.insert spec fresh previous})
+      atEvent (measured (W.outcome report)) later
     go (Difference a b) = selectWith priority ((,) <$> go a <*> go b) $
       \(Amount x,Amount y) -> number (First (Just (x-y)),mempty,[]) (x-y)
       where
@@ -512,6 +541,8 @@ execute obs = go
     go (Select c y n) = selected (go c) (\b -> go (if b then y else n))
     go (Post p n) = order Want p n
     go (Modify p n) = order Change p n
+    measured (Left end) = missingValue "closed.minute" (Just end)
+    measured (Right n) = number (mempty,First (Just n),[]) n
     order :: (Integer -> Natural -> b) -> Expr (Amount Tick) -> Expr (Amount Lot) -> Eval b
     order make px qty = selected ((,) <$> go px <*> go qty) $
       \(Amount p,Amount n) -> if n>0 then pure (make p (fromInteger n)) else fault "invalid_size"
@@ -521,8 +552,8 @@ execute obs = go
 closeStep :: Checked -> Integer -> Either Text (Natural,[Call])
 closeStep program close = case method program of
   Closing target -> do
-    let obs = Observations (Final close) 0 (Left . toInteger) M.empty
-    ((_,_,calls),result) <- runEval (execute obs target)
+    let obs = Observations (Final close) 0 (Left . toInteger) Nothing M.empty
+    (_,(_,_,calls),result) <- runEval (execute obs target)
     case result of
       Right (Amount n) | n>=0 -> pure (fromInteger n,calls)
                         | otherwise -> Left "invalid_size"
@@ -530,11 +561,11 @@ closeStep program close = case method program of
   _ -> Left "unsupported_trigger"
 
 evaluateMethod :: Observations -> Method
-               -> Either Text (M.Map Text Bool,Metrics,Either Missing Outcome)
+               -> Either Text (M.Map Text Bool,Evidence,Metrics,Either Missing Outcome)
 evaluateMethod obs (Graph _ writes output) = do
-  (answers,applied,invoked) <- foldlM update (IM.empty,M.empty,[]) (M.toAscList writes)
-  (_, (edge,width,calls),choice) <- atEvent (execute obs output) answers
-  pure (applied,(edge,width,concat (reverse invoked)++calls),Proposed <$> choice)
+  (answers,applied,invoked) <- foldlM update (emptyAnswers,M.empty,[]) (M.toAscList writes)
+  (final, (edge,width,calls),choice) <- atEvent (execute obs output) answers
+  pure (applied,inspected final,(edge,width,concat (reverse invoked)++calls),Proposed <$> choice)
   where
     -- Every write reads the same previous state. Only pure answers flow
     -- between expressions, never the provisional values of other slots.
@@ -546,16 +577,16 @@ evaluateMethod obs (Graph _ writes output) = do
       pure (later,changed,invoked:calls)
 evaluateMethod obs (Handler spec@(_,_,_,quantity) key checkInput quote) = do
   let inputs = (,,) <$> execute obs (Prior key) <*> execute obs checkInput <*> execute obs quote
-  (metrics,ready) <- runEval inputs
+  (evidence,metrics,ready) <- runEval inputs
   case ready of
-    Left missing -> pure (M.empty,metrics,Left missing)
+    Left missing -> pure (M.empty,evidence,metrics,Left missing)
     Right (prev,ok,Amount px) ->
       let request = if prev && ok then Want px (fromInteger quantity) else Clear
           call = Confirm spec prev ok px request
-      in pure (M.singleton key ok,metrics<>(mempty,mempty,[call]),Right (Proposed request))
+      in pure (M.singleton key ok,evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
 evaluateMethod obs (Paired _ output) = do
-  (metrics,result) <- runEval (execute obs output)
-  pure (M.empty,metrics,Requoted <$> result)
+  (evidence,metrics,result) <- runEval (execute obs output)
+  pure (M.empty,evidence,metrics,Requoted <$> result)
 evaluateMethod _ Closing {} = Left "unsupported_trigger"
 
 applyWrites :: Private -> M.Map Text Bool -> Private
@@ -569,20 +600,20 @@ expire program state = case method program of
   _ -> state
 
 step :: Checked -> Cause -> Private -> M.Map Text (Integer,Integer) -> Natural
-     -> (Natural -> Either Integer Integer)
-     -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call])
-step program cause state@(Private _ values) quotes inventory range = do
+     -> (Natural -> Either Integer Integer) -> (W.Query -> W.Report)
+     -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call],Evidence)
+step program cause state@(Private _ values) quotes inventory range select = do
   unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
   let edgeView = case method program of
         Paired {} -> OuterGap
         _ -> FirstSpread
-      obs = Observations (Prices cause edgeView quotes) inventory range values
+      obs = Observations (Prices cause edgeView quotes) inventory range (Just select) values
   -- Alignment belongs to the whole event, before writes or lazy selection.
-  (changed,(edge,width,calls),choice) <- case peer program of
+  (changed,evidence,(edge,width,calls),choice) <- case peer program of
     Just y | M.notMember y quotes ||
              (freshness program/=Nothing && M.notMember (primary program) quotes)
-           -> pure (M.empty,mempty,Left ("alignment",Nothing))
+           -> pure (M.empty,M.empty,mempty,Left ("alignment",Nothing))
     _ -> evaluateMethod obs (method program)
   let next = applyWrites state changed
       intent = either (uncurry Unready) id choice
-  pure (next,intent,getFirst edge,getFirst width,calls)
+  pure (next,intent,getFirst edge,getFirst width,calls,evidence)

@@ -21,8 +21,10 @@ from qmtl import (
     inventory,
     is_fill,
     lots,
+    minutes,
     on,
     on_either,
+    op,
     partial_bid,
     quote,
     read_strategy,
@@ -50,6 +52,25 @@ def pair():
     )
     assert rule == Cross("X", "Y", 2, 1, 100).expand()
     return rule
+
+
+def bar_age(max_age_ms=62_000):
+    """Require two consecutive qualifying observations within an explicit age limit."""
+    x = quote("X")
+    previous = state("previous", False)
+    bars = minutes("X")
+    closed = bars.closed(2)
+    if max_age_ms is None:
+        width = closed.range_ticks()
+    else:
+        width = closed.allow_previous(max_age_ms=max_age_ms).range_ticks()
+        assert width == op("rangeTicks@2", {"bars": bars}, {"max_age_ms": max_age_ms, "count": 2})
+    ok = width <= ticks(8)
+    return (
+        on(x)
+        .update(previous, ok)
+        .choose(previous.value & ok, full(bid("buy", x.bid, lots(1))), full())
+    )
 
 
 def reactions():
@@ -101,6 +122,10 @@ def stricter(strategy):
 def perform(profile, action, source, tape, key):
     from pathlib import Path
 
+    if action == "bar_age":
+        return bar_age().wire()
+    if action == "strict":
+        return bar_age(None).wire()
     if action == "reactions":
         return reactions().wire()
     if action == "declare":
@@ -108,6 +133,8 @@ def perform(profile, action, source, tape, key):
     strategy = read_strategy(Path(source).read_bytes())
     if action == "read":
         return strategy.wire()
+    if action == "one_bar":
+        return strategy.window(1).wire()
     if action == "keep_confirmation":
         return strategy.reset_on_expiry("cold").wire()
     if action == "stricter":
@@ -123,6 +150,7 @@ def perform(profile, action, source, tape, key):
         else:
             mode = {
                 "evaluate": evaluate,
+                "evaluate_local": evaluate,
                 "simulate": simulate,
                 "review": campaign("joint", "pair"),
             }[action]
@@ -130,7 +158,7 @@ def perform(profile, action, source, tape, key):
                 strategy,
                 data=Recording.read(Path(tape).read_bytes()),
                 action=mode,
-                placement=worker,
+                placement="local" if action == "evaluate_local" else worker,
                 request_id=key,
             )
         return dict(receipt=run.receipt, progress=run.result(), summary=run.summary())

@@ -16,6 +16,7 @@ library
   exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Production,
                    Qmtl.Forecast.Training, Qmtl.Forecast.Decision,
                    Qmtl.Subscription, Qmtl.Strategy.Definition, Qmtl.Strategy.Composition, Qmtl.Strategy.Input,
+                   Qmtl.Strategy.BarWindow,
                    Qmtl.Placement.Pair, Qmtl.Placement.Identity, Qmtl.Placement.Buffer, Qmtl.Placement.Choice, Qmtl.Placement.Feature,
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,

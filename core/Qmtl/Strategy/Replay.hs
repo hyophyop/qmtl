@@ -12,6 +12,7 @@ import Control.Monad (unless,when)
 import Data.Foldable (foldlM)
 import Data.Text (Text)
 import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import Qmtl.Execution.Account hiding (Trade)
@@ -21,6 +22,7 @@ import Qmtl.Execution.Planner
 import Qmtl.Strategy.Definition
 import qualified Qmtl.Strategy.Composition as C
 import Qmtl.Strategy.Input
+import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.State
 import qualified Qmtl.Strategy.Features as F
 import qualified Qmtl.Stream as Q
@@ -49,6 +51,7 @@ data Frame = Frame
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
   , privateState :: !(Maybe (Natural,Map Text Bool)), operationCalls :: ![C.Call]
+  , selectedWindows :: ![(W.Query,W.Report)]
   , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)
 
@@ -235,7 +238,8 @@ commit (Prepared synthetic e r output change pending) = do
       active = activeOrder (slot next)
       row = Frame e synthetic output change record (inventory next) (positions (state next))
             (expiry (state next)) (version after) (used after) (reserved after) (available after)
-            (privateView (state next)) (invocations (state next)) active (signalPosition (state next)) (marketViews next)
+            (privateView (state next)) (invocations (state next))
+            (M.toAscList (barWindows (state next))) active (signalPosition (state next)) (marketViews next)
   pure (next,[row])
 
 -- Optional probes force observations explicitly, without traversing the

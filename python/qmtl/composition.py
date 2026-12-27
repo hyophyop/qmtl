@@ -336,7 +336,7 @@ class Program:
                 if not peer or name not in (peer.market + ".ask", peer.market + ".bid"):
                     refuse("unsupported_alignment", "markets")
                 peer_consumed = True
-            if peer and node.tag == "rangeTicks@1":
+            if peer and node.tag in ("rangeTicks@1", "rangeTicks@2"):
                 refuse("unsupported_alignment", "markets")
         if self._shared and not has_call:
             refuse("missing_port", "edge")
@@ -357,7 +357,7 @@ class Program:
         return self
 
     def window(self, bars):
-        if not any(x.tag == "rangeTicks@1" for x in self.expressions()):
+        if not any(x.tag in ("rangeTicks@1", "rangeTicks@2") for x in self.expressions()):
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
         return replace(

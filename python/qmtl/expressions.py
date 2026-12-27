@@ -35,6 +35,11 @@ def count(n):
     return n
 
 
+def age_limit(ms):
+    if type(ms) is not int or not 0 <= ms < 2**63:
+        refuse("invalid_size", "max_age_ms")
+
+
 def port(name):
     if not isinstance(name, str):
         refuse("invalid_port", "read")
@@ -94,6 +99,13 @@ def unit(tag, args):
         case ("previous", k):
             identifier(k)
             return "bool"
+        case ("rangeTicks@2", _, _):
+            refuse("missing_port", "max_age_ms")
+        case ("rangeTicks@2", x, n, ms):
+            require(x, "bars", "range.bars")
+            count(n)
+            age_limit(ms)
+            return "ticks"
         case ("rangeTicks@1", x, n):
             require(x, "bars", "range.bars")
             count(n)
@@ -200,8 +212,8 @@ class Expr:
         return data
 
     def window(self, bars):
-        if self.tag == "rangeTicks@1":
-            return Expr(self.tag, self.args[0], count(bars))
+        if self.tag in ("rangeTicks@1", "rangeTicks@2"):
+            return Expr(self.tag, self.args[0], bars, *self.args[2:])
         return Expr(self.tag, *(a.window(bars) if isinstance(a, Expr) else a for a in self.args))
 
 
@@ -211,6 +223,8 @@ def parse_expr(value, at, depth=0):
     if not isinstance(value, list) or not value or not isinstance(value[0], str):
         refuse("invalid_input", at)
     tag, *args = value
+    if tag in ("rangeTicks@1", "rangeTicks@2") and args:
+        return Expr(tag, parse_expr(args[0], "range.bars", depth + 1), *args[1:])
     if tag == "op":
         if len(args) != 2:
             refuse("invalid_port", "edge")
@@ -267,8 +281,31 @@ class ClosedMinutes:
         identifier(self.market)
         count(self.bars)
 
+    def allow_previous(self, *, max_age_ms: int):
+        """Accept the latest confirmed close only while its age is in bounds."""
+        return BoundedMinutes(self, max_age_ms)
+
     def range_ticks(self):
         return Expr("rangeTicks@1", Expr("read", f"{self.market}.minute"), self.bars)
+
+
+@dataclass(frozen=True, slots=True)
+class BoundedMinutes:
+    closed: ClosedMinutes
+    max_age_ms: int
+
+    def __post_init__(self):
+        if not isinstance(self.closed, ClosedMinutes):
+            refuse("type_mismatch", "range.bars")
+        age_limit(self.max_age_ms)
+
+    def range_ticks(self):
+        return Expr(
+            "rangeTicks@2",
+            Expr("read", f"{self.closed.market}.minute"),
+            self.closed.bars,
+            self.max_age_ms,
+        )
 
 
 @dataclass(frozen=True, slots=True)
