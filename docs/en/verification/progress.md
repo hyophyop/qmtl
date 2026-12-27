@@ -54,6 +54,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [Required strategy features and their first use](feature_sites.md) |
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [First differences between two runs of one recording](trace_comparison.md) |
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [Optional inputs with a reason for missing data](optional_input.md) |
+| M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [First decisions and holds on inputs and commands](first_result.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -333,3 +334,9 @@ The first client-only wheel lacked the comparison validators. Both modules now s
 In [#2206](https://github.com/hyophyop/qmtl/issues/2206) the [optional input](optional_input.md) recorded why eligibility was missing on row 3, when the previous bar exceeded the age limit by 1ms. When the handler must wait for eligibility, the strategy requested cancellation of O8 on row 7. When the handler could reset confirmation on absence, the request came on row 3. There was no cancel acknowledgement or fill. Four restarts across the two installed SDKs each recorded seven calls exactly once.
 
 The local suite (1,666 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Checks of applied calls no longer serialize the original request again. Over two rounds of 1,536 pairs the optional p99 went from 4.617 to 4.228ms and 4.375 to 4.054ms. The required maximum increased in both. External measurements were omitted.
+
+## M28 · First decisions and holds on inputs and commands
+
+In [#2208](https://github.com/hyophyop/qmtl/issues/2208) the [first decision and holds](first_result.md) identified a target of 8 on the closed bar in row 2. The missing quote held the command. An unfinished bar and a duplicate did not count as decisions, but a correction did. Across 52 reads by the installed SDKs, the two rows survived a restart. Explicit resumption produced 13 rows and four simulated commands.
+
+The local suite (1,675 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Across 2,048 pairs, p50 for generating the 96-row summary went from 35.500 to 28.333µs. The extra evidence added 295B to the response and p50 including reading and validation went from 1.431 to 1.494ms. External measurements were omitted.

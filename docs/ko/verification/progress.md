@@ -54,6 +54,7 @@ bash scripts/run_ci_local.sh
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [전략에 필요한 기능과 최초 사용 위치](feature_sites.md) |
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [같은 기록에서 두 실행의 최초 차이 확인](trace_comparison.md) |
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [누락 사유를 받는 선택형 입력](optional_input.md) |
+| M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [첫 판단과 입력·명령 보류](first_result.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -333,3 +334,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2206](https://github.com/hyophyop/qmtl/issues/2206)의 [선택형 입력](optional_input.md)에서 이전 봉의 나이가 한도보다 1ms 많은 3행에 적합 여부의 누락이 기록됐다. 필수 입력을 기다리면 7행, 누락을 받아 확인을 초기화하면 3행에 같은 O8을 취소 요청했다. 취소 확인이나 체결은 없다. 설치한 두 SDK로 네 번 중단·복구해 매번 7개 호출을 한 번씩 기록했다.
 
 로컬 전체 검사(Python 1,666건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 적용된 호출을 대조할 때 요청을 다시 직렬화하지 않았다. 1,536쌍씩 두 회차에서 선택형 입력의 p99는 4.617→4.228ms와 4.375→4.054ms였다. 필수 입력 최대 지연은 두 회차 모두 늘었다. 외부 실측은 생략했다.
+
+## M28 · 첫 판단과 입력·명령 보류
+
+[#2208](https://github.com/hyophyop/qmtl/issues/2208)의 [첫 판단과 보류](first_result.md)에서 2행은 완료 봉으로 목표 8을 정했지만 호가가 없어 명령을 보류했다. 미확정과 중복은 유효 판단 수에서 제외했고 정정은 새로 셌다. 두 SDK 설치판에서 52회 조회했다. 중단과 재시작 뒤 2행을 유지했고 명시적으로 재개한 뒤 13행과 모의 명령 4건으로 끝났다.
+
+로컬 전체 검사(Python 1,675건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 2,048쌍에서 96행의 요약 생성 p50은 35.500→28.333µs였다. 추가 근거로 응답이 295B 커졌고 읽기와 대조를 포함한 p50은 1.431→1.494ms였다. 외부 실측은 생략했다.

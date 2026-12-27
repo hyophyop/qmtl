@@ -53,4 +53,3 @@ def test_read_only():
     assert WANT["invalid_scope"] == "invalid_response"
     for key in ("reference_changes", "submissions", "resumes", "withdrawals", "live_grants"):
         assert WANT[key] == 0
-
