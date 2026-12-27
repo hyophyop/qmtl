@@ -6,10 +6,10 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from qmtl import AsyncSession, Failure, Session
-
 
 def python_reader(world, invoke, requests):
+    from qmtl import Failure
+
     def one(request):
         ((operation, key),) = request.items()
         try:
@@ -42,6 +42,8 @@ class Readers:
     contract: dict
 
     def _read(self, requests):
+        from qmtl import AsyncSession, Session
+
         with Session.connect(self.path) as session:
             yield python_reader(session.world("paper"), lambda v: v, requests)
         with asyncio.Runner() as loop:
