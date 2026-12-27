@@ -2,7 +2,7 @@
 
 [경로 설계](../architecture/network.md)의 검증 계획이다. 아래 기법은 비교 후보이며 숫자는 별도 표시가 없는 한 시험 조건이다. 실제 지원은 [구현 근거](../architecture/implementation_traceability.md)에서 확인한다.
 
-[M11 재생 결과](network_measurements.md)에서 단계별 첫 기한 초과, 경로 복구와 채택 판정을 확인한다.
+[M11 재생 결과](network_measurements.md)에서 단계별 첫 기한 초과, 경로 복구와 채택 판정을 확인한다. [M12 모의 송신](send_paths.md)에서 동시 취소·재게시, 연결 준비와 응답 유실 결과를 확인한다.
 
 ## 비용을 세 번 나누어 잰다
 
