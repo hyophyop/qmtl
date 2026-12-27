@@ -16,6 +16,7 @@
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
 | [위임과 회수](../docs/ko/verification/replay.md) | [delegation.json](fixtures/delegation.json) | 중앙 경합, 추가 위임, 유휴량, 기한·소유 세대와 두 계정의 상위 한도 |
+| [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
 | [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
@@ -40,7 +41,7 @@
 다음 명령은 Python 바이트코드와 pytest 캐시를 남기지 않고 표본의 산술과 경계 조건을 검산한다.
 
 ```sh
-uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_fixtures.py
+uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_fixtures.py tests/test_strategy_authoring_contract.py
 ```
 
 향후 각 구현은 같은 입력을 받아 실제 결과를 기대값과 대조한다. 양 SDK에서의 서비스 기동, QuestDB 저장과 재시작, [실측과 증명](../docs/ko/verification/replay.md)은 별도 증거가 필요하다.
@@ -68,6 +69,16 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 ## 저장과 생산권 인계
 
 [인계 사례](fixtures/storage_handoff.json)는 [원천별 증거와 인계 시험](../docs/ko/verification/services.md)의 독립 기대값이다. `writes`는 첫 실행의 호가 13개를 기록한 뒤 순서대로 적용한다. `append` 인자는 세대, 원천 번호, 원본 매도호가에 더할 틱 수다. `transfer`는 현재 세대를 지정한다. `recover`는 별도 실행이다. 시각 쌍은 같은 호스트에서 앞의 확인이 뒤보다 늦지 않아야 함을 뜻한다. 개별 행의 조회와 실시간 전달 사이에는 일괄 순서를 가정하지 않는다.
+
+## 전략 작성과 제출
+
+[전략 조합](fixtures/strategy_authoring.json)은 후속 설계용 사례다. `strategy.json#B`와 `#M`은 [기존 전략](fixtures/strategy.json)의 `input.definitions` 키를 가리킨다. 각 `variants`는 `base`에 한 번씩 덮어쓰고 생략한 값만 `defaults`로 채운다. 이 예제의 `auto`는 검증된 배치 중에서 계획기가 선택하도록 맡긴다. `forms`는 B를 만드는 독립 경로다. `expected.confirmed`는 비교할 논리 구조이며 최종 전송 인코딩은 열어 둔다. `graph_classes`는 그래프가 같은 경우를 묶는다. 같은 요청 ID로 재시도할 수 있는 변형은 `same_request_as_base`다.
+
+- 모든 봉은 첫 판단 전에 확정·적용됐다. `older_high`의 종료 위치에서만 고가를 교체한다. `missing_end_ms`는 별도 실행에서 첫 호가 전에 누락시킨다. `quotes`는 적용 순서다. `checkpoint_after_rows`건 뒤 복구해 나머지 행만 처리한다. `restored_bids`는 순번·가격·희망 잔량이다.
+- `branch`는 관측한 값과 누락된 값에서 `choose(guard, present, missing)`와 `all(guard, missing >= 0)`을 비교한다. `operation`은 두 스프레드 차이의 절반을 음의 무한대 방향으로 내린다.
+- `trigger_case`는 고가 교체 없이 시작한다. 첫 매수 의도로 만든 모의 주문에 같은 체결을 두 번 통지한 뒤 100ms까지 진행한다. 마지막 열은 만료 판단 유무다. `review`는 모의 월드별로 심사를 시작할 수 있는지만 판정한다.
+- `pending`은 나머지 조건과 기한이 유효한 독립 대기 한 건에 대한 응답 순서다. 일치하지 않는 응답은 격리하고, 최초로 일치한 행(1부터 시작)에서만 전이를 확정한다.
+- `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
 
 ## 전략과 부하
 

@@ -1,0 +1,142 @@
+# 전략을 한 번 작성해 월드에 제출하기
+
+Concept ID: `SDK-AUTHORING`
+
+**설계 목표** · 아래 Python과 Rust 코드는 제안하는 사용법이다. 현재 설치판의 [첫 실행](first_run.md)과 [구현 범위](../architecture/implementation_traceability.md)를 구분해 읽는다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다.
+
+## 첫 전략과 첫 결과
+
+예제 프로젝트에는 판본이 고정된 입력 `day1`과 기록용 월드 `paper`가 있다. 아래에서는 평가만 요청한다. `day1`은 프로젝트에 등록한 자료의 이름이다. 다른 프로젝트에서는 전략 코드를 유지하고 입력 바인딩만 바꾼다.
+
+```python
+from qmtl import Session, Quotes
+
+maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
+with Session.local(project) as session:
+    world = session.world("paper")
+    run = world.submit(maker, data="day1")
+    print(run.wait().summary())
+```
+
+```rust
+use qmtl::{Feed, Session, Strategy};
+
+let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
+let session = Session::local(project, Feed::Guided)?;
+let world = session.world("paper")?;
+let run = world.submit(&maker, "day1")?;
+println!("{}", run.wait()?.summary());
+```
+
+첫 결과에서 요청 ID, 실행 참조, 평가 구간과 입력 충족 여부, 첫 판단 또는 보류 지점, 결과의 성격과 다음 조치를 읽는다. 입력 이름이 모호하면 허용된 후보만 보여 준다. 자료가 없으면 준비할 항목을 알린다. 사용자가 직접 파일을 읽어 전송 객체를 조립하거나 배치, 백필, 계측, 재개 순서를 제어할 필요가 없다. 이미 준비한 `Recording`이나 버전이 있는 입력 참조도 같은 자리에 전달할 수 있다.
+
+- **기본 동작**은 해당 월드의 평가다. `data`는 월드에 단일 기본 입력이 설정됐을 때만 생략한다. 시점·입력 판본·기본 정책을 고정하고 확인할 수 있게 한다. 배치 지정이 없으면 `auto`로 요구 조건에 맞는 계획을 고른다. 연결 모드, 수신 계획, 계정 또는 승인 범위를 추정하지 않는다. 원격에서는 세션 생성만 `Session.connect` 또는 `Session::connect`로 바꾼다.
+- **추가 동작**은 같은 전략으로 요청한다. Python의 `world.submit(maker, data="day1", action=simulate, placement=worker)`와 Rust의 `world.request(&maker, "day1")?.simulate().placement(worker).submit()?`는 기록용 모사를 선택한다. 월드 심사는 `campaign(account, slot)`을 선택한다. 각 동작은 자체 요청과 결과를 갖고, 월드 정책이 진행시키는 내부 단계는 원래 실행에 연결된다. 평가로부터 모사·심사·실전 승인을 추정하지 않는다.
+- **제출 전 확인**은 같은 요청의 `explain()`으로 한다. 확장한 규칙, 자동 선택값과 출처, 필요한 이력·트리거·권한·빌드, 실행 후보와 탈락 이유를 보여 준다. 로컬 선언 검사는 오프라인으로 가능하다. 월드 조회가 필요한 항목은 미확인으로 표시한다. 조회로 구독, 주문, 예약, 승인을 만들지 않는다. 확인한 계획을 지정해 제출하면 바뀐 전제는 재확인을 요구한다.
+
+공통 제출은 기존 `Session.submit`, `run_strategy`, `submit_campaign`과 함께 제공한다. Python `Trial`의 모사 기본값과 Rust `Trial`의 명시적 동작 선택을 유지한다. 새 호출에서 그 객체를 넘기면 명시된 동작을 보존하고, 서로 다른 두 동작이나 배치를 함께 지정하면 전송 전에 충돌을 알린다. 각 언어에서 상세 입력·이력 보충·복구 범위·기한·아티팩트를 지정할 수 있어야 한다.
+
+## 템플릿을 벗어나기
+
+창만 바꾸려면 Python에서는 `maker.window(30)`, Rust에서는 `maker.window(30)?`로 충분하다. 원래 선언은 그대로 둔다. 아래는 같은 변경을 입력부터 직접 조합한 예다.
+
+다음은 같은 B 전략의 완료 분봉 수만 60에서 30으로 바꾼다. `q`의 호가마다 판단하며, `lots`와 `ticks`는 단위를 부여한다. `full`의 관리 범위는 X의 매수 슬롯 하나다. 빈 집합의 범위는 같은 출력의 선언에서 정한다. 유일하게 정할 수 없으면 시장과 관리 슬롯을 명시하도록 요구한다.
+
+```python
+from qmtl import quote, minutes, inventory, ticks, lots, on, full, bid
+
+q = quote("X")
+width = minutes("X").closed(30).range_ticks()
+ok = ((q.ask - q.bid >= ticks(5)) & (width <= ticks(12))
+      & (inventory("X") + lots(1) <= lots(2)))
+maker30 = on(q).choose(ok, full(bid("buy", q.bid, lots(1))), full())
+```
+
+```rust
+use qmtl::{quote, minutes, inventory, ticks, lots, on, full, bid};
+
+let q = quote("X")?;
+let width = minutes("X")?.closed(30)?.range_ticks();
+let ok = (q.ask() - q.bid()).ge(ticks(5))
+    & width.le(ticks(12))
+    & (inventory("X")? + lots(1)).le(lots(2));
+let maker30 = on(&q).choose(ok.clone(), full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+```
+
+`on`, `choose`와 연산자는 불변 선언을 만든다. 현재 호가를 읽지 않는다. Python은 기호식을 `if`, `and`, 연쇄 비교 등으로 즉시 참·거짓으로 바꾸려 하면 해당 식과 대안을 알려 준다. Rust는 단위와 반환형을 가능한 범위에서 정적으로 검사한다. 두 경로 모두 경계에서 동적 입력을 다시 검증한다.
+
+`closed(60)`이면 템플릿과 같은 논리 그래프여야 한다. `closed(30)`이면 다른 그래프다. 30개가 필요한데 하나라도 빠졌다면 미준비다. 유효한 조건이 거짓일 때만 빈 전체 집합을 내며 [관리 슬롯 철회](../architecture/decision_algebra.md)를 뜻한다. 수량 조건은 보유량에 원하는 수량을 더해 확인한다. 이 판단으로 실제 주문 가능량을 확정하지 않는다.
+
+### 필요한 부분만 직접 정의하기
+
+템플릿의 `expand()`는 같은 공개 선언을 반환한다. 부분식을 이름으로 참조하고, 입력·상태·트리거·출력을 교체하거나 합성한 뒤 그대로 제출한다. 예를 들어 다음 규칙은 두 번 연속 평가 가능한 호가에서 조건을 만족할 때만 매수 의도를 낸다. 중복과 미준비는 이전 값을 바꾸지 않는다. 이전 사건의 조건을 읽고 현재 조건을 다음 사건에 쓴다.
+
+```python
+from qmtl import state
+
+prev = state("previous", initial=False)
+confirmed = on(q).update(prev, ok).choose(
+    prev.value & ok, full(bid("buy", q.bid, lots(1))), full()
+)
+```
+
+```rust
+use qmtl::state;
+
+let prev = state("previous", false)?;
+let confirmed = on(&q).update(&prev, &ok)
+    .choose(prev.value() & ok, full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+```
+
+- **사건 선택**과 **유효기간**을 독립 지정한다. 예를 들어 체결 때만 재판단을 추가하거나, 호가와 만료 때 판단하되 체결은 재고에만 반영할 수 있다. `on(quote, fill, timer)`는 사건별 처리식을 연결한다. 중복 사건은 도착 시각과 무관하게 한 번만 적용한다. 만료 시 호가 무효화와 철회는 해당 타이머의 처리식에 명시한다.
+- **임의 조합**은 동일한 선언 인터페이스를 쓴다. 통계 피처, 모델, 여러 시장과 슬롯, 점수·목표·개별 주문 등을 반환하는 부분 그래프를 함수로 재사용한다. 언어별 단축 문법이 없는 연산도 양쪽의 `op(ref, inputs, params)`와 타입이 있는 포트로 연결한다. 전체 선언을 내보내고 다른 SDK에서 읽어 수정·재제출할 수 있다. 손실 없는 편집이 불가능한 버전은 원본을 유지하고 위치와 이유를 알린다.
+
+### 직접 작성한 연산 사용하기
+
+Python과 Rust의 일반 함수가 위의 식을 반환하면 그 자리에서 그래프로 펼친다. 사건마다 실행할 새 알고리즘에는 별도 [등록 연산](../architecture/sdk.md)을 쓴다. 예를 들어 두 시장의 스프레드 차이를 반으로 나누고 음의 무한대 방향으로 내리는 규칙을 Python에서 한 번 정의한다.
+
+```python
+from qmtl import operation, Ticks
+
+@operation("desk.half_edge", version=1)
+def half_edge(delta: Ticks) -> Ticks:
+    return Ticks(delta.value // 2)
+
+edge = half_edge(x_spread - y_spread)
+```
+
+```rust
+let half_edge = registry.unary::<Ticks, Ticks>("desk.half_edge", 1)?;
+let edge = half_edge.apply(x_spread - y_spread);
+```
+
+두 시장을 같은 틱 단위와 관측 기준에 맞춘 뒤 `edge >= ticks(0)`을 판단한다. 차이가 −1틱일 때 예상값은 −1틱이다. 0 방향으로 잘라 매수 조건이 참이 되는 구현은 거부한다. Rust 예제는 이미 등록한 동일 빌드를 참조한다. 반대로 Rust에서 등록해 Python에서 참조할 수도 있다.
+
+데코레이터는 연산 선언을 만든다. SDK가 의존성과 검산 사례를 묶어 제출 준비를 돕고, 등록소는 검증한 의미와 허용 빌드를 연결한다. 이름을 적는 것만으로 코드를 실행할 수 없다. 선언과 실행 빌드를 분리해 로컬·별도 워커의 지원 여부와 비용을 조회한다. 같은 입력에서 다른 결과를 내는 변경은 새 의미 버전으로 등록한다.
+
+복잡한 전략은 사건 처리 전체를 함수로 등록할 수도 있다. 이 경우에도 이전 전용 상태와 허용된 관측을 인자로 받고, 다음 상태·판단·타이머 변경안을 값으로 반환한다. SDK가 직렬화와 호출을 맡는다. 내부를 분석할 수 없는 함수는 선언한 경계까지 하나의 연산으로 유지한다. 검증되지 않은 내부 계산을 다른 소비자와 공유하거나 자동으로 나누지 않는다.
+
+## 실행을 잃지 않고 결과 확인하기
+
+예제의 `day1@7`에서 60봉의 폭은 13틱, 30봉의 폭은 12틱이다. `trace()`에서 첫 차이는 41번 호가다. 기본형은 빈 전체 집합을, 30봉 전략은 4틱 매수 잔량 1을 원한다. 연속 확인을 추가하면 중복 41번을 건너뛰고 42번에 처음 매수 의도를 낸다. 이 기록만으로 주문·체결·손익이 발생했다고 표시할 수 없다.
+
+| 호출 | 사용자가 확인할 동작 |
+| --- | --- |
+| `world.submit(...)` | 접수 시 `Run`에 불변 접수증과 조회 참조를 담는다. 거부는 단계·원인·최초 실패 지점·가능한 조치를 반환한다. 접수 여부가 불명확하면 요청 ID와 조회 방법을 반환한다. |
+| `run.status()`, `run.wait()` | 현재 상태 조회와 읽기 전용 대기다. 유한 작업은 완료, 진행 불가 또는 제한 시간까지 기다린다. 지속 실행은 기본으로 첫 유효 결과까지 기다린다. 단계와 기한을 선택할 수 있다. 대기 취소·시간 초과는 실행을 중단하지 않는다. |
+| `run.trace()`, `run.result()` | 판단별 입력 위치, 적용한 규칙·상태, 의도와 실제 명령·응답·체결·잔여 의무를 구별한다. 결과는 평가, 모사, 월드 확정 귀속과 [전략 제외 추정](../architecture/portfolio.md)을 구분한다. 근거가 없는 성과는 미측정으로 둔다. |
+| `world.lookup(request_id)`, `run.resume()` | 다른 세션과 언어에서도 같은 범위에서 원래 실행을 찾는다. 재개는 명시적으로 요청하고, 현재 권한과 복구 조건을 재검사한다. |
+| `run.withdraw()` | 기록용 모사에서 원래 실행을 대상으로 새 철회 요청을 만든다. 월드·계정 중단, 주문 취소 확인, 승인과 활성화는 각 소유자의 별도 동작이다. |
+
+SDK는 생략한 요청 ID를 첫 전송 전에 발급하고 복구 가능한 요청 참조와 확정한 제출 내용을 보존한다. 명시한 ID도 같은 규칙을 적용한다. 자동 발급 시 복구 기록을 남길 수 없으면 전송 전에 명시적 ID를 요청한다. 프로세스가 중단되어도 프로젝트의 해당 주체가 미확정 요청을 찾아 조회할 수 있게 한다. 자격 증명을 참조에 넣지 않는다. 새로 호출한 `submit`과 원래 요청의 재시도를 구별한다. [응답 유실](../architecture/architecture.md) 시 자동 재발행하지 않는다.
+
+동기·비동기, 로컬·원격, 기본·상세 호출은 같은 제출 의미를 갖는다. 세션을 닫아도 참조로 다시 조회할 수 있다. 읽기 권한을 확인할 수 없으면 과거에 얻은 결과를 최신 응답으로 돌려주지 않는다.
+
+## 완료를 판단하는 사용자 시험
+
+[독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)를 기준으로 각 SDK에서 다음을 확인한다. 구현 전에는 기대값만 검산한다.
+
+1. 새 프로젝트에 예제 자료를 준비하고 첫 평가 결과와 첫 보류 사유를 각각 확인한다. CLI 분기, JSON, 수동 요청 키, 검증용 타이머, 운영자 자격 없이 끝내야 한다.
+2. 템플릿, 직접 조합, 다른 언어에서 읽은 선언의 그래프·판단·거부 위치를 대조한다. 창, 재판단 사건, 사용자 상태와 연산을 바꿀 때 공통 코어와 SDK 소스를 수정하지 않는다.
+3. 같은 전략을 재생·모사·월드 심사로 보낸다. 필요한 기능을 갖춘 월드에서는 다중 시장 전략도 끝까지 진행한다. 특정 기능이 빠진 월드에서 그 기능과 최초 소비 위치를 지목해야 한다. 배치 변경과 재시작 후 첫 차이, 중복 효과, 입력 누락, 적체 회복과 기한은 [실행 시험](../verification/replay.md)으로 확인한다.
+4. 응답 유실 뒤 다른 언어에서 복구하고, 같은 요청의 중복과 변경, 접근 철회, 미결 의무를 확인한다. 사용 예제와 설치·장애·성능 시험은 분리하고 같은 공개 API를 쓴다.

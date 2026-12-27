@@ -5,6 +5,7 @@
 - **폐기 확정** — [이전 Rust 전면 이식](https://github.com/hyophyop/qmtl/issues/2018)은 종료했다. Rust SDK와 언어 비교는 계속한다.
 - **유지할 방향** — 두 모드에서 같은 실제 서비스와 제출 경로를 쓴다. 첫 공개 SDK는 Python과 Rust로 잠정 고정한다.
 - **승인 범위** — 아래 계약은 새 구현이 보존할 관측 결과와 금지할 전이를 정한다. 각 규칙은 연결된 정본에서 관리한다. 구현 중 비교할 여섯 가지 가설과 운영 수치는 열어 둔다. [구현 추적표](../architecture/implementation_traceability.md)의 상태는 빌드와 실행 근거에 따라 갱신한다.
+- **D2 후속 설계** — [전략 작성과 제출](../contracts/strategy_authoring.md)은 기본 사용법과 직접 조합을 같은 [Haskell 검증 경계](../architecture/sdk.md)로 연결한다. D1~D5와 기존 전송 규칙을 유지한다. 새 API와 범용 실행은 검증 전이다.
 - **M10 추가 설계** — [멀티 웹소켓 수신](../contracts/market_data.md)은 기존 관측 규칙을 여러 연결에 적용한다. 실제 채널별 지원 범위와 지연 이득은 검증할 항목이다.
 
 ## Haskell과 LiquidHaskell을 선택한 이유

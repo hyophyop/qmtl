@@ -1,0 +1,125 @@
+{
+  "concepts": ["SDK-COMPOSITION", "SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH", "DEC-QUOTE-INTENT"],
+  "input": {
+    "template": "strategy.json#B",
+    "forms": ["python.template", "rust.template", "python.expression", "rust.expression", "import"],
+    "defaults": {"action": "evaluate", "placement": "auto"},
+    "base": {
+      "world": "paper", "data": "day1@7",
+      "market": "X", "window": 60, "minimum_ticks": 5, "maximum_ticks": 12,
+      "ceiling_lots": 2, "size_lots": 1, "triggers": ["quote"]
+    },
+    "variants": {
+      "explicit": {"action": "evaluate", "placement": "auto", "window": 60},
+      "short": {"window": 30},
+      "confirmed": {"window": 30, "previous": false},
+      "fill": {"triggers": ["fill", "quote"]},
+      "timer": {"triggers": ["timer", "quote"], "ttl_ms": 100},
+      "worker": {"placement": "worker"},
+      "simulate": {"action": "simulate"},
+      "revision": {"data": "day1@8"}
+    },
+    "history": {
+      "count": 60, "last_end_ms": 0, "period_ms": 60000,
+      "low_ticks": 3, "high_ticks": 15, "older_high": [-1800000, 16]
+    },
+    "missing_end_ms": -1740000,
+    "branch": {
+      "guard": [true, false, null],
+      "present_ticks": 5, "missing_ticks": null
+    },
+    "inventory_lots": 1,
+    "quote_columns": ["seq", "received_ms", "bid_ticks", "ask_ticks"],
+    "quotes": [[41,0,4,9], [41,0,4,9], [42,20,4,9], [43,30,4,8], [44,40,4,9], [45,50,5,10]],
+    "checkpoint_after_rows": 1,
+    "trigger_case": {
+      "history": "uniform", "quote": [41,0,4,9],
+      "fill": {"id": "F8", "lots": 1, "notices_ms": [10,15]},
+      "advance_ms": 100
+    },
+    "operation": {
+      "name": "desk.half_edge", "version": 1,
+      "spreads_ticks": [[1,4], [2,3], [3,3], [4,3], [6,3]], "minimum_ticks": 0
+    },
+    "pending": {
+      "columns": ["call", "quote", "state_version", "build"],
+      "required": ["C1", 41, 3, "K1"],
+      "replies": [["C1",42,3,"K1"], ["C1",41,2,"K1"], ["C1",41,3,"K2"],
+                  ["C2",41,3,"K1"], ["C1",41,3,"K1"], ["C1",41,3,"K1"]]
+    },
+    "review": {
+      "strategy": "strategy.json#M",
+      "requires": ["alignment", "partial_quotes", "attribution", "shared_limit", "review_policy"],
+      "worlds": {
+        "complete": ["shared_limit", "attribution", "review_policy", "partial_quotes", "alignment"],
+        "single": ["attribution", "shared_limit", "alignment", "review_policy"]
+      }
+    },
+    "recovery": {
+      "id": "q7", "run": "R7",
+      "events": [
+        ["python", "submit_lost_reply", "base"], ["rust", "lookup", "base"],
+        ["rust", "retry", "explicit"], ["python", "retry", "worker"],
+        ["rust", "retry", "revision"], ["python", "wait_timeout", "base"],
+        ["rust", "lookup_revoked", "base"]
+      ]
+    },
+    "invalid": [
+      ["add", "inventory.lots", "spread.ticks"],
+      ["compare", "edge", "label.future"],
+      ["read", "inventory", "other.private"],
+      ["emit", "buy", "command"],
+      ["update", "previous", "next.previous"],
+      ["write_twice", "previous", "without_merge"],
+      ["bind", "edge", "missing_build"]
+    ]
+  },
+  "expected": {
+    "graph_classes": {
+      "B": ["base", "explicit", "worker", "simulate", "revision"],
+      "B30": ["short"], "confirmed": ["confirmed"], "fill": ["fill"], "timer": ["timer"]
+    },
+    "same_request_as_base": ["explicit"],
+    "confirmed": {
+      "inputs": ["quote.X", "closed.minute.X", "self.inventory.X"],
+      "nodes": {
+        "spread": ["subtractTicks@1", {"lhs": "quote.X.ask", "rhs": "quote.X.bid"}],
+        "width": ["range@1", {"bars": "closed.minute.X", "count": 30}],
+        "ok": ["all@1", [">=", "spread", "5 ticks"], ["<=", "width", "12 ticks"],
+               ["<=", ["+", "self.inventory.X", "1 lot"], "2 lots"]]
+      },
+      "state": {"previous": {"type": "bool", "initial": false, "next": "ok"}},
+      "on": "quote.X",
+      "output": ["choose", ["and", "previous", "ok"], ["full", ["buy", "quote.X.bid", "1 lot"]], ["full"]]
+    },
+    "width_ticks": {"base": 13, "short": 12},
+    "base": ["empty", "duplicate", "empty", "empty", "empty", "empty"],
+    "short": ["bid", "duplicate", "bid", "empty", "bid", "bid"],
+    "confirmed_results": ["empty", "duplicate", "bid", "empty", "empty", "bid"],
+    "previous_after": [true, true, true, false, true, true],
+    "restored_bids": [[42,4,1], [45,5,1]],
+    "branch": {"choose": [5, "unavailable", "unavailable"], "all": ["unavailable", "unavailable", "unavailable"]},
+    "missing": {"result": "unavailable", "end_ms": -1740000, "previous_after": false, "intents": []},
+    "trigger_case": {
+      "base": ["bid", "no_trigger", "duplicate", "no_trigger"],
+      "fill": ["bid", "empty", "duplicate", "no_trigger"],
+      "timer": ["bid", "no_trigger", "duplicate", "withdraw"],
+      "inventory_lots": 2
+    },
+    "operation": {"edge_ticks": [-2,-1,0,0,1], "passes": [false,false,true,true,true]},
+    "pending": {"commits_after": [0,0,0,0,1,1], "chosen_row": 5},
+    "review": {"complete": ["eligible_for_review"], "single": ["unsupported_capability", "partial_quotes"]},
+    "recovery": {
+      "responses": [
+        ["outcome_unknown", "q7"], ["found", "R7"], ["original_receipt", "R7"],
+        ["request_conflict"], ["request_conflict"], ["timeout", "R7"], ["read_revoked"]
+      ],
+      "runs": 1, "automatic_resends": 0, "withdrawals": 0, "live_grants": 0
+    },
+    "invalid": [
+      ["type_mismatch", "add.rhs"], ["noncausal_input", "compare.rhs"],
+      ["foreign_state", "inventory"], ["unauthorized_effect", "buy"],
+      ["cycle", "previous"], ["conflicting_write", "previous"], ["no_artifact", "edge"]
+    ]
+  }
+}

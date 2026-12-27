@@ -8,6 +8,8 @@ Concept ID: `SDK-STRATEGY-IR`
 
 The initial public SDKs are **Python and Rust**. The author chooses one. The SDK emits a language-neutral intermediate representation (IR) of operations, connections and required capabilities. The Haskell core checks semantics and binds operations to executable builds. The author does not rewrite the strategy in another language for execution.
 
+**[Authoring and submission examples](../contracts/strategy_authoring.md)** compare basic calls and user extensions. A, B, B1 and M below are compatibility cases. The composable strategy IR at the end is a follow-up design.
+
 The [M10 market data contract](../contracts/market_data.md) shows how Python and Rust specify connection counts and pass settings to the execution plan.
 
 ## Common submission boundary for data DAGs and strategies
@@ -120,3 +122,76 @@ Check purity, state ownership and recovery for registered user operations. In [e
 [Execution trials](../verification/replay.md) bind source from one SDK, generated IR, transformations, placement records and recording-adapter output together. The other SDK reads the same input and rejection cases independently. Test paths originating in each language and show only verified capabilities and load ranges in [submission results](../contracts/core_loop.md).
 
 Submit separate runs for [training, decisions and grading](../contracts/forecast.md) in the research world. Both SDKs pass run IDs together with model and forecast fingerprints.
+
+## Composable strategy IR
+
+Concept ID: `SDK-COMPOSITION`
+
+**Design target beyond D2** · Use one verifier for templates and directly authored strategies in the [authoring examples](../contracts/strategy_authoring.md). The three decisions in `Qmtl.Strategy.Definition` and quote-only review in `Qmtl.Control.Assessment` describe the [existing trial scope](implementation_traceability.md). Adding a strategy should normally require changes only in the author's module. The framework supplies types and operations. Executors supply market capabilities.
+
+### What the author defines
+
+| Component | Semantics to preserve |
+| --- | --- |
+| Inputs | Names, sources or [queries](computation.md), market roles, schema, units, observation purpose, ownership, timing, alignment and missing-data policies. Derive history requirements from windows and upstream dependencies. |
+| Operations | Semantically versioned references, typed parameters, named input ports and output references. A single output can feed multiple consumers. |
+| Private state | Logical key, owner scope, schema version, initial value, previous reads and next writes. Timers specify a key, clock, deadline expression and replacement, cancellation and firing rules. |
+| Event handling | Event source and condition, required inputs, state and timer transitions, decision expression. For multiple results from one event produce a named collection in one transition. |
+| Outputs | [Decision values](decision_algebra.md), markets and managed scope per named port. Data publication and storage are separate effect requests. Strategies cannot output dispatch commands or account write authority. |
+
+Current-value edges within an event are acyclic. Previous state is an input and next state an output. Reading one's own next value in the same event is a `cycle`. Overlapping handlers writing the same state, timer or managed slot require an explicit selector or merge expression. Otherwise reject with `conflicting_write`. Declaration order cannot choose a winner.
+
+The [independent example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json) expands `confirmed` as follows. Each step of `ok` has been type checked. `previous` starts false.
+
+```text
+quote(X) ── ask,bid ── subtractTicks@1 ── ≥ 5 ticks ───┐
+closedMinute(X) ── range(last=30) ─────── ≤ 12 ticks ──┼─ all → ok
+inventory(self,X) ── add(1 lot) ────────── ≤ 2 lots ───┘
+on quote(X):
+  next(previous) = ok
+  output = choose(previous AND ok, full(buy at bid, 1 lot), full(empty))
+```
+
+`all` and `AND` require all operands. `choose` evaluates the condition first and requires inputs only for the selected branch. Check types, authority and causality on both branches at submission. Use `choose` for short-circuit evaluation to avoid unnecessary costs or missing inputs. Preserve intermediate integer overflow and rejection locations when optimizing expressions.
+
+### Haskell validation and transitions
+
+These are proposed internal types. `p` identifies a checked program, `s` its state schema and `c` one [frozen observation](semantic_types.md). Hide constructors within the boundary and assign `nominal` roles to the markers.
+
+```haskell
+data Expr p c a where
+  Read     :: Source p a -> Expr p c a
+  Previous :: Slot p a -> Expr p c a
+  Apply    :: Op p i a -> Args p c i -> Expr p c a
+  Choose   :: Expr p c Bool -> Expr p c a -> Expr p c a -> Expr p c a
+
+check   :: Registry -> Draft -> Either Refusal Checked
+withProgram :: Checked -> (forall p s. Program p s -> r) -> r
+bind    :: Capabilities -> Program p s -> Either Refusal (Plan p s)
+restore :: Program p s -> Checkpoint -> Either Recovery (State p s)
+step    :: Plan p s -> State p s -> Frame p c
+        -> Either Fault (Progress p s c)
+continue :: Pending p s c -> VerifiedReply p c -> Either Fault (Progress p s c)
+
+data Progress p s c = Need (Pending p s c) | Done (Transition p s c)
+
+data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
+```
+
+The index `i` on `Op` and `Args` is the ordered list of port types. Registered operations share the `Apply` path. A `Source` refers only to permitted observations and a `Slot` only to private strategy state. Both `Choose` branches have the same result type. This sketch illustrates type relationships. Actual plans retain shared node references and versioned operations.
+
+1. **Validation.** The wire boundary checks duplicate fields, sizes and versions. `check` obtains type evidence per port from the explicit registry and verifies connections, parameters, cycles, ownership, timing and effects. Only checked connections enter internal `Expr p c a` values. Price differences are in ticks, size sums in lots and comparisons require compatible units. Dynamic names still require validation.
+2. **Preparation.** Derive capabilities from the graph. `bind` checks world policy per action, history supply, state recovery, builds and [placement evidence](placement.md). Precompute execution order and affected operations per event. Local computation can use direct calls without per-node queues or per-event SDK round trips.
+3. **One event.** Owners supply applied inputs and reconciled inventory under the [time contract](time.md). `step` reads prior state and returns next private state, timer proposals and an `Outcome` per output. Defer writes that depend on unavailable expressions. Preserve independent ready updates. For example, a new quote can replace a timer while missing history holds a decision. On `Fault`, apply none of that transition and record the cause and location.
+4. **Commit and recovery.** The state owner commits input positions, previous state version, transition and output references together. Never reapply duplicates. Recover timer registration and delivery by committed key. Separate owners handle [order planning and execution](execution.md). A failed strategy computation cannot roll back applied fills. Generalize the B1 scope and ordering checks above to state restoration. A schema change requires a verified migration and lineage. Otherwise hold with `unsupported_state_version` or `recovery_required`.
+
+A purely local evaluation finishes with `Done`. For external computation, `Need` returns a call specification and continuation position. The runtime performs the call and checks program, build, call key, frozen inputs, lineage, state version and deadline. Quarantine mismatches. Only the first reply matching that pending call goes to `continue`. Commit no outputs of an incomplete transition. Late or duplicate replies cannot advance another event or repeat a result.
+
+`NoTrigger` means the event has no applicable decision expression. `Unavailable` means a required observation is missing. `Unchanged` is a valid decision requesting no change. An empty full set is an `Emit`. The executor continues independent risk reduction and expiry handling.
+
+### Extensions and compatibility
+
+- **Composition.** Expand user functions that build declarations at authoring time. Register new primitives with input and output types, units, numerical rules, state and time dependencies, failure contract, semantic version and independent cases. Subgraphs must preserve state and delayed-label dependencies. Bind actual Python or Rust functions to reproducible code, dependencies, input and output formats, state recovery and evidence of effects. Record external observations through separate providers. Never run unverifiable code as a pure operation.
+- **Eligibility.** Match required capabilities to the action independently of strategy names. For example, reviewing M requires two-market alignment, partial quotes, order attribution, shared limits and a policy that assesses those results. Use the same definition where these are available. Return `unsupported_capability` and the location of a missing requirement. Separate evaluation needs from actual dispatch requirements. Preserve existing quote review under `institutional@1`.
+- **Normalization.** Expand templates, declaration functions and equivalent defaults. Remove display names, local variable names, source language and incidental enumeration order. Connect ports by name. Preserve market roles, output slots, initial values, event ordering rules and semantic versions. Separately from [graph identity](computation.md), freeze input revision, world, action, account, slot, deadlines, receiver and placement requests in the canonical request. Retry with the original resolution. Changed inputs or execution requirements require a new request even for the same strategy.
+- **Transition.** Preserve existing `ir=1` and `ir=2` semantics, receipts, retries and checkpoints. Expand `Target`, `Quotes` and `Cross` through compatibility paths for A, B/B1 and M respectively. Negotiate the new declaration format explicitly. Never send `ir=3` to legacy readers or drop states or triggers they cannot express. Allow only equivalent conversions after comparing the original format and [existing cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json). Byte encoding of the new format, build choices and performance await implementation trials.
