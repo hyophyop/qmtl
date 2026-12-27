@@ -36,6 +36,8 @@
 | [계산의 재사용](../docs/ko/architecture/computation.md) | [사건 안의 호출](fixtures/call_sharing.json) | 등록식·인자·선택·시점별 호출 수, 전용 상태, 중복과 미결 취소 |
 | [이름으로 연산 연결](../docs/ko/architecture/sdk.md) | [이름과 매개변수](fixtures/named_inputs.json) | 입력 순서와 피연산자의 역할, 단위와 창 길이, 중복·오타·누락과 첫 판단 차이 |
 | [호가·체결 판단과 만료](../docs/ko/architecture/sdk.md) | [사건별 상태](fixtures/reactions.json) | 체결 후 재고, 중복 제거, 지정 상태 초기화, 미결 예약과 동시각 순서 |
+| [시장 역할을 바꾸는 선언](../docs/ko/contracts/strategy_authoring.md) | [입력 이름과 주문 귀속](fixtures/market_roles.json) | 이름만 함께 교체한 기록과 같은 기록에서 두 시장 역할만 교환한 경우의 첫 차이, 이전 상태와 사후 라벨의 위치 |
+| [완료 봉과 두 시장의 출력](../docs/ko/contracts/strategy_authoring.md) | [기존 출력과 변경식](fixtures/event_outputs.json) | 기록 입력·수신 순서·기한에 따른 목표·부분 변경과 최초 명령, 정정 직후 취소 대기 수량 |
 | [완료 봉과 두 시장의 식](../docs/ko/architecture/sdk.md) | [템플릿과 등록 식](fixtures/event_rules.json) | A·M의 확장·수정, 원래 전략 복구, 신호 유효 시각·관측 원천·개정과 수치 범위 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
