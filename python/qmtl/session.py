@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from contextvars import copy_context
 from functools import partial
@@ -239,6 +240,8 @@ class Session:
         self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
+        # Threads start on demand and are never shared across sessions.
+        self._observations = ThreadPoolExecutor(thread_name_prefix="qmtl-observe")
         # Register only after validation. On failure the local factory retains ownership.
         self._owner = owner
         self._release = weakref.finalize(self, _release_abandoned, owner) if owner is not None else None
@@ -407,6 +410,7 @@ class Session:
     def close(self):
         if not self._closed:
             self._closed = True
+            self._observations.shutdown(wait=False)
             if self._release is not None and self._release.detach() is not None:
                 _close_owner(self._owner)
 

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -51,9 +52,11 @@ def test_clock(name):
     assert [state, starts] == EXPECTED["cases"][name]
 
 
-def handle(monkeypatch, read):
+def handle(monkeypatch, read, *, workers=None):
     accepted = SimpleNamespace(request_id="q7", run="R7")
-    world = SimpleNamespace(_session=SimpleNamespace(_call=read))
+    world = SimpleNamespace(
+        _session=SimpleNamespace(_call=read, _observations=workers or ThreadPoolExecutor())
+    )
 
     def observe(scope, value, *, expected):
         assert scope is world and expected is accepted
@@ -100,7 +103,7 @@ def test_expiry_cannot_start_another_lookup_or_reuse_cache(monkeypatch, asynchro
     monkeypatch.setattr(
         sdk,
         "asyncio",
-        SimpleNamespace(timeout=asyncio.timeout, to_thread=asyncio.to_thread, sleep=pause),
+        SimpleNamespace(timeout=asyncio.timeout, wrap_future=asyncio.wrap_future, sleep=pause),
     )
     # Leave ample real time for thread dispatch. The clock advances by exactly
     # the chosen budget on the first simulated sleep.
@@ -150,3 +153,33 @@ def test_blocked_read_may_outlive_the_wait_but_cannot_poll_again(monkeypatch, as
     assert finished.wait(5)
     assert run.wait(timeout=0).summary()["complete"]
     assert reads == [EXPECTED["next"]] * 2
+
+
+def test_cancelling_a_queued_wait_never_dispatches_it(monkeypatch):
+    calls = []
+    block = threading.Event()
+
+    async def cancel(handle):
+        waiter = asyncio.create_task(sdk.AsyncRun(handle).wait())
+        await asyncio.sleep(0)
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        occupied = worker.submit(block.wait, 10)
+        run = handle(monkeypatch, lambda *a, **kw: calls.append(a), workers=worker)
+        try:
+            asyncio.run(cancel(run))
+        finally:
+            block.set()
+        assert occupied.result()
+    assert not calls
+
+
+def test_session_close_prevents_future_wait_dispatch(monkeypatch):
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        run = handle(monkeypatch, lambda *a, **kw: pytest.fail("dispatched"), workers=worker)
+    run._world._session._closed = True
+    with pytest.raises(Failure, match="session_closed"):
+        run.wait()

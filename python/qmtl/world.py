@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
+from contextvars import copy_context
 from dataclasses import dataclass, field
 from threading import TIMEOUT_MAX
 from typing import TYPE_CHECKING, Literal
@@ -330,6 +331,18 @@ class Run:
         )
         return _run(self._world, response, expected=self._accepted)
 
+    def _read_before(self, wait: Wait) -> Future[Run]:
+        # The socket timeout limits inactivity. Bound the caller separately when
+        # a streaming reply, DNS or response checks outlive its budget.
+        wait.remaining(time.monotonic_ns())
+        session = self._world._session
+        try:
+            return session._observations.submit(copy_context().run, self._sample, wait)
+        except RuntimeError:
+            if session._closed:
+                raise Failure("session_closed", stage="session") from None
+            raise
+
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:
         """Wait for a fresh observation. Zero performs one read without polling."""
         wait = Wait(self.request_id, self.run, timeout, stage, time.monotonic_ns())
@@ -337,26 +350,22 @@ class Run:
             observed = self._refresh()
             wait.delay(observed.summary(), time.monotonic_ns())
             return observed
-        # The socket limit bounds inactivity. The caller's budget also covers a
-        # streaming reply, DNS and response checks, even if the read outlives it.
-        worker = ThreadPoolExecutor(max_workers=1)
         try:
             while True:
-                wait.remaining(time.monotonic_ns())
-                reading = worker.submit(self._sample, wait)
+                reading = self._read_before(wait)
                 left = wait.remaining(time.monotonic_ns())
-                observed = reading.result(timeout=min(left, TIMEOUT_MAX))
+                try:
+                    observed = reading.result(timeout=min(left, TIMEOUT_MAX))
+                except TimeoutError:
+                    reading.cancel()
+                    raise wait.expired() from None
                 delay = wait.delay(observed.summary(), time.monotonic_ns())
                 if delay is None:
                     return observed
                 time.sleep(delay)
-        except TimeoutError:
-            raise wait.expired() from None
         except Failure:
             wait.remaining(time.monotonic_ns())
             raise
-        finally:
-            worker.shutdown(wait=False, cancel_futures=True)
 
     def resume(self) -> Run:
         return self._refresh("resume")
@@ -465,7 +474,7 @@ class AsyncRun:
         try:
             async with asyncio.timeout(wait.remaining(time.monotonic_ns())):
                 while True:
-                    observed = await asyncio.to_thread(self._run._sample, wait)
+                    observed = await asyncio.wrap_future(self._run._read_before(wait))
                     delay = wait.delay(observed.summary(), time.monotonic_ns())
                     if delay is None:
                         return AsyncRun(observed)
