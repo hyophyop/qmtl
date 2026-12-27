@@ -24,6 +24,7 @@
       "retired":[[["resync",3,"night",1,20],["gap",4],["resync",5,"day",2,20]],8,["day",2]],
       "current":[[["resync",3,"night",1,20],["resync",4,"day",2,20]],8,["night",1]]
     },
+    "notice_expiry_us":100,
     "notice_columns":["at_us","action","arguments"],
     "notices":{
       "fill_first":[[5,"trade","F",1],[8,"accepted",false],[9,"trade","F",1],[10,"trade","F",2],[11,"trade","G",2]],

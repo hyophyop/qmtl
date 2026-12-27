@@ -42,6 +42,7 @@ def test_original_expiry_and_maximum_seen_position_bound_each_success():
 def test_distinct_effective_fills_and_terminal_releases_conserve_the_limit():
     assert DATA["notices"].keys() == WANT["notices"].keys()
     for name, events in DATA["notices"].items():
+        assert events[-1][0] < DATA["notice_expiry_us"]
         results, triggers, used, reserved, available, sends = WANT["notices"][name]
         pairs = list(zip(events, results, strict=True))
         fills = {row[2]: row[3] for row, status in pairs if status == "fill"}
