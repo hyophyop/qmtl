@@ -29,7 +29,13 @@ pub enum Field {
 }
 
 impl Field {
-    fn name(self) -> &'static str {
+    pub(crate) fn source(self) -> &'static str {
+        match self {
+            Self::Ask => "quote.ask",
+            Self::Bid => "quote.bid",
+        }
+    }
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Field::Ask => "ask",
             Field::Bid => "bid",

@@ -8,10 +8,12 @@ use std::{
 };
 
 mod check;
+mod events;
+pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
 pub(crate) mod operations;
 pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary, op};
 
-fn refusal(code: &str, port: &str) -> Failure {
+pub(super) fn refusal(code: &str, port: &str) -> Failure {
     Failure::at(
         "strategy",
         code,
@@ -115,6 +117,10 @@ fn input(id: &Id, name: &str) -> Value {
     json!(["read", format!("{}.{name}", id.as_str())])
 }
 impl Quote {
+    pub fn difference(&self, lhs: crate::Field, rhs: crate::Field) -> Expr<Ticks> {
+        let field = |k: crate::Field| Expr::<Ticks>::new(input(&self.0, k.name()));
+        field(lhs) - field(rhs)
+    }
     pub fn ask(&self) -> Expr<Ticks> {
         Expr::new(input(&self.0, "ask"))
     }
@@ -163,19 +169,15 @@ impl Previous {
 pub struct Bid(Value);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Desired;
-pub fn bid(slot: &str, price: Expr<Ticks>, size: Expr<Lots>) -> Result<Bid> {
+fn order(tag: &str, slot: &str, price: Expr<Ticks>, size: Expr<Lots>) -> Result<Value> {
     if slot != "buy" {
         return Err(refusal("unauthorized_effect", slot));
     }
-    if size.0[0] == "lots" && size.0[1].as_i64().is_some_and(|n| n <= 0) {
-        return Err(refusal("invalid_size", "buy.lots"));
-    }
-    Ok(Bid(Value::Array(vec![
-        "bid".into(),
-        slot.into(),
-        price.0,
-        size.0,
-    ])))
+    check::quantity(&size.0, 1, "buy.lots")?;
+    Ok(Value::Array(vec![tag.into(), slot.into(), price.0, size.0]))
+}
+pub fn bid(slot: &str, price: Expr<Ticks>, size: Expr<Lots>) -> Result<Bid> {
+    order("bid", slot, price, size).map(Bid)
 }
 pub trait FullOrders {
     fn output(self) -> Expr<Desired>;
@@ -342,6 +344,7 @@ impl Strategy {
         }
     }
     pub fn expand(&self) -> Result<Self> {
+        let market = self.market.as_str();
         let Decision::Quotes {
             minimum,
             maximum,
@@ -349,21 +352,45 @@ impl Strategy {
             lots: size,
             ttl,
             operation,
+            prices,
         } = &self.decision
         else {
-            return match self.decision {
+            return match &self.decision {
                 Decision::Composed(_) => Ok(self.clone()),
-                _ => Err(refusal("unsupported_operation", "decision")),
+                Decision::Target { threshold, lots: n } => {
+                    let bar = closed_bar(market)?;
+                    bar.target(choose(
+                        bar.close().ge(ticks(*threshold)),
+                        lots(n.get() as i64),
+                        lots(0),
+                    ))
+                }
+                Decision::Cross {
+                    minimum,
+                    lots: n,
+                    right,
+                    ttl,
+                    prices: [l, r],
+                } => {
+                    let x = quote(market)?;
+                    let y = quote(right.as_str())?;
+                    let diff = x.difference(*l, *r) - y.difference(*l, *r);
+                    on_either(&x, &y, ttl.get())?.choose(
+                        diff.ge(ticks(*minimum)),
+                        partial_bid("buy", x.bid(), lots(n.get() as i64))?,
+                        unchanged(),
+                    )
+                }
+                Decision::Quotes { .. } => unreachable!(),
             };
         };
         if operation.is_some() {
             return Err(refusal("unsupported_operation", "filter"));
         }
-        let market = self.market.as_str();
         let q = quote(market)?;
         let width = minutes(market)?.closed(60)?.range_ticks();
         let n = size.get() as i64;
-        let ok = (q.ask() - q.bid()).ge(ticks(*minimum))
+        let ok = q.difference(prices[0], prices[1]).ge(ticks(*minimum))
             & width.le(ticks(*maximum as i64))
             & (inventory(market)? + lots(n)).le(lots(ceiling.get() as i64));
         let rule = match ttl {
@@ -398,6 +425,12 @@ impl Strategy {
     }
     pub fn with_events(&self, events: impl IntoIterator<Item = Event>) -> Result<Self> {
         let mut wire = self.expand()?.wire();
+        if matches!(
+            wire["decision"]["op"].as_str(),
+            Some("on_close@1" | "on_either@1")
+        ) {
+            return Err(refusal("unsupported_trigger", "triggers"));
+        }
         wire["triggers"] = set_events(&self.market, &mut wire["decision"], events)?;
         check::read(wire)
     }

@@ -17,6 +17,7 @@ STOPS = (
     "propagated",
     "first_record",
     "first_transition",
+    "first_judgment",
     "first_call",
     "first_result",
     "reconciled",
@@ -251,8 +252,9 @@ def remaining_prefix(
         raise Failure("recovery_required", stage="recorded_prefix")
     if pause == "first_transition":
         return computed[len(prior) : 1], True
-    if pause == "first_record":
-        end = next((n for n, row in enumerate(computed, 1) if row["command"]), len(computed))
+    if pause in ("first_record", "first_judgment"):
+        field = "command" if pause == "first_record" else "judged"
+        end = next((n for n, row in enumerate(computed, 1) if row[field]), len(computed))
         return computed[len(prior) : end], True
     return computed[len(prior) :], False
 

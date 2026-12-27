@@ -57,13 +57,14 @@ class ReviewCapabilities:
     def _review(self, strategy: dict) -> tuple[tuple[Capability, ...], Capability | None]:
         """Inspect an already validated strategy in the order its features are consumed."""
         op = strategy["decision"]["op"]
-        if op not in ("quotes@1", "cross@1", "compose@1", "handle@1"):
+        partial = op in ("cross@1", "on_either@1")
+        if not partial and op not in ("quotes@1", "compose@1", "handle@1"):
             return (), Capability.POLICY
         used = tuple(
             c
             for c in Capability
             if (c is not Capability.ALIGNMENT or len(strategy["markets"]) > 1)
-            and (c is not Capability.PARTIAL or op == "cross@1")
+            and (c is not Capability.PARTIAL or partial)
         )
         return used, next((c for c in used if c not in self.enabled), None)
 

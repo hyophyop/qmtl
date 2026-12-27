@@ -1,10 +1,11 @@
 //! Recording declarations are values. They hold no session, key or callback.
-use crate::{Failure, Id, decode_message};
+use crate::{Failure, Field, Id, decode_message};
 use serde_json::{Value, json};
 use std::num::NonZeroU64;
 
 pub(crate) mod campaign;
 pub mod composition;
+mod legacy;
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -84,6 +85,12 @@ impl Registration {
             ticks,
         })
     }
+    pub fn name(&self) -> &str {
+        self.name.as_str()
+    }
+    pub fn ticks(&self) -> &Expression {
+        &self.ticks
+    }
     fn wire(&self) -> Value {
         json!({"name":self.name.as_str(),"revision":1,"ticks":self.ticks.wire()})
     }
@@ -97,6 +104,7 @@ enum Decision {
         threshold: i64,
     },
     Quotes {
+        prices: [Field; 2],
         lots: NonZeroU64,
         minimum: i64,
         maximum: u64,
@@ -105,6 +113,7 @@ enum Decision {
         operation: Option<Registration>,
     },
     Cross {
+        prices: [Field; 2],
         lots: NonZeroU64,
         right: Id,
         minimum: i64,
@@ -153,6 +162,7 @@ impl Strategy {
         Ok(Self {
             market: Id::parse(market)?,
             decision: Decision::Quotes {
+                prices: [Field::Ask, Field::Bid],
                 lots: lots(size)?,
                 minimum,
                 maximum,
@@ -175,6 +185,37 @@ impl Strategy {
             )),
         }
     }
+    pub fn registration(&self) -> Option<&Registration> {
+        if let Decision::Quotes { operation, .. } = &self.decision {
+            operation.as_ref()
+        } else {
+            None
+        }
+    }
+
+    /// Replace the calculation while preserving the binding name and revision.
+    pub fn with_filter(mut self, expression: Expression) -> Result<Self> {
+        let Decision::Quotes {
+            operation: Some(current),
+            ..
+        } = &mut self.decision
+        else {
+            return Err(composition::refusal("missing_port", "filter"));
+        };
+        *current = Registration::v1(current.name(), expression)?;
+        Ok(self)
+    }
+
+    pub fn with_prices(mut self, lhs: Field, rhs: Field) -> Result<Self> {
+        match &mut self.decision {
+            Decision::Quotes { prices, .. } | Decision::Cross { prices, .. } => {
+                *prices = [lhs, rhs];
+                Ok(self)
+            }
+            _ => Err(composition::refusal("invalid_port", "spread")),
+        }
+    }
+
     pub fn cross(left: &str, right: &str, minimum: i64, size: u64, ttl_ms: u64) -> Result<Self> {
         if left == right {
             return Err(Failure::at(
@@ -186,6 +227,7 @@ impl Strategy {
         Ok(Self {
             market: Id::parse(left)?,
             decision: Decision::Cross {
+                prices: [Field::Ask, Field::Bid],
                 lots: lots(size)?,
                 right: Id::parse(right)?,
                 minimum,
@@ -195,7 +237,15 @@ impl Strategy {
     }
     pub fn wire(&self) -> Value {
         let mut markets = vec![self.market.as_str()];
-        let mut ports = vec![["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"]];
+        let mut ports = Vec::new();
+        if let Decision::Quotes { prices, .. } | Decision::Cross { prices, .. } = &self.decision {
+            ports.extend(
+                ["lhs", "rhs"]
+                    .into_iter()
+                    .zip(prices)
+                    .map(|(key, field)| [key, field.source(), "ticks"]),
+            );
+        }
         let mut triggers = vec!["quote"];
         let decision = match &self.decision {
             Decision::Composed(program) => return program.wire.clone(),
@@ -211,6 +261,7 @@ impl Strategy {
                 ceiling,
                 ttl,
                 operation,
+                ..
             } => {
                 ports.extend([
                     ["bars", "closed.minute", "bars"],
@@ -233,6 +284,7 @@ impl Strategy {
                 right,
                 minimum,
                 ttl,
+                ..
             } => {
                 markets.push(right.as_str());
                 json!({"op":"cross@1","spread":"subtractTicks@1","minimum":minimum,"lots":lots,"ttl_ms":ttl})

@@ -18,6 +18,7 @@ from .world_checks import world_checks
 from .composition_checks import composition_checks
 from .operation_checks import operation_checks
 from .market_review_checks import market_review_checks
+from .event_checks import event_checks
 
 
 def main():
@@ -60,6 +61,7 @@ def main():
     composition_checks(install_env)
     operation_checks(install_env)
     market_review_checks(install_env)
+    event_checks(install_env)
     documented_commands(install_env)
     profile_isolation(install_env)
     emit(stage="passed")

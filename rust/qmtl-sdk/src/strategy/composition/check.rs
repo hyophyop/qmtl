@@ -2,6 +2,7 @@
 //! even those that will not be demanded for a particular recording.
 use super::operations::{Operation, Shape};
 use super::{Decision, Id, Program, Result, Strategy, fill, refusal, set_events, timer};
+use crate::strategy::legacy;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,6 +13,7 @@ enum Unit {
     Bars,
     Bool,
     Full,
+    Partial,
 }
 impl Unit {
     fn require(self, want: Unit, at: &str) -> Result<()> {
@@ -30,13 +32,33 @@ fn port(name: &str) -> Result<(&str, &str, Unit)> {
     match k {
         "ask" => Ok(("quote.ask", "ticks", Unit::Ticks)),
         "bid" => Ok(("quote.bid", "ticks", Unit::Ticks)),
+        "close" => Ok(("bar.close", "ticks", Unit::Ticks)),
         "minute" => Ok(("closed.minute", "bars", Unit::Bars)),
         "inventory" => Ok(("self.inventory", "lots", Unit::Lots)),
         _ => Err(refusal("invalid_port", name)),
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Feeds {
+    Regular,
+    Close,
+    Pair,
+}
+
+pub(super) fn quantity(node: &Value, minimum: i64, site: &str) -> Result<()> {
+    if node[0] == "lots" && node[1].as_i64().is_some_and(|n| n < minimum) {
+        return Err(refusal("invalid_size", site));
+    }
+    if node[0] == "choose" {
+        quantity(&node[2], minimum, site)?;
+        quantity(&node[3], minimum, site)?;
+    }
+    Ok(())
+}
+
 struct Scope<'a> {
+    feeds: Feeds,
     market: &'a str,
     peer: Option<&'a str>,
     keys: BTreeSet<String>,
@@ -50,6 +72,14 @@ impl Scope<'_> {
             return Err(refusal("noncausal_input", at));
         }
         let (source, measure, unit) = port(key)?;
+        let allowed = match self.feeds {
+            Feeds::Regular => source != "bar.close",
+            Feeds::Close => source == "bar.close",
+            Feeds::Pair => matches!(source, "quote.ask" | "quote.bid"),
+        };
+        if !allowed {
+            return Err(refusal("invalid_port", key));
+        }
         let other =
             unit == Unit::Ticks && self.peer.is_some_and(|m| key.starts_with(&format!("{m}.")));
         if !key.starts_with(&format!("{}.", self.market)) && !other {
@@ -139,55 +169,35 @@ impl Scope<'_> {
                 child(n, "choose.no")?.require(u, "choose.no")?;
                 Ok(u)
             }
-            ("bid", [Value::String(slot), p, n]) => {
+            ("bid" | "partial_bid", [Value::String(slot), p, n]) => {
                 if slot != "buy" {
                     return Err(refusal("unauthorized_effect", slot));
                 }
                 child(p, "buy.price")?.require(Ticks, "buy.price")?;
                 child(n, "buy.lots")?.require(Lots, "buy.lots")?;
-                if n[0] == "lots" && n[1].as_i64().is_some_and(|x| x <= 0) {
-                    return Err(refusal("invalid_size", "buy.lots"));
-                }
-                Ok(Full)
+                quantity(n, 1, "buy.lots")?;
+                Ok(if tag == "bid" { Full } else { Partial })
             }
+            ("unchanged", []) => Ok(Partial),
             ("empty", []) => Ok(Full),
             _ => Err(refusal("unsupported_operation", tag)),
         }
     }
 
     fn verify(&self, inputs: &Value) -> Result<()> {
-        let mut seen = BTreeSet::new();
-        let invalid = || refusal("invalid_port", "ports");
-        for row in inputs.as_array().ok_or_else(invalid)? {
-            let [
-                Value::String(name),
-                Value::String(source),
-                Value::String(unit),
-            ] = row.as_array().ok_or_else(invalid)?.as_slice()
-            else {
-                return Err(invalid());
-            };
-            if !seen.insert(name) {
-                return Err(refusal("duplicate_port", name));
-            }
-            let (src, kind, _) = port(name)?;
-            if source.starts_with("label.") {
-                return Err(refusal("noncausal_input", name));
-            }
-            if source.ends_with(".inventory") && source != "self.inventory" {
-                return Err(refusal("foreign_state", "inventory"));
-            }
-            if src != source {
+        let mut provided = legacy::sources(inputs)?;
+        for (name, row) in &self.inputs {
+            let (source, unit) = provided
+                .remove(name.as_str())
+                .ok_or_else(|| refusal("invalid_port", name))?;
+            if row[1] != source {
                 return Err(refusal("invalid_port", name));
             }
-            if kind != unit {
+            if row[2] != unit {
                 return Err(refusal("type_mismatch", name));
             }
         }
-        if let Some(key) = seen
-            .symmetric_difference(&self.inputs.keys().collect())
-            .next()
-        {
+        if let Some(key) = provided.keys().next() {
             return Err(refusal("invalid_port", key));
         }
         Ok(())
@@ -201,7 +211,13 @@ pub(super) fn declared(
     triggers: Value,
     ports: Option<&Value>,
 ) -> Result<Strategy> {
+    let feeds = match d["op"].as_str() {
+        Some("on_close@1") => Feeds::Close,
+        Some("on_either@1") => Feeds::Pair,
+        _ => Feeds::Regular,
+    };
     let mut scope = Scope {
+        feeds,
         market: market.as_str(),
         peer: peer.as_ref().map(Id::as_str),
         keys: BTreeSet::new(),
@@ -209,7 +225,38 @@ pub(super) fn declared(
         history: 0,
         nodes: 0,
     };
-    if d["op"] == "handle@1" {
+    if feeds == Feeds::Close {
+        if peer.is_some() {
+            return Err(refusal("unsupported_alignment", "markets"));
+        }
+        if triggers != json!(["bar"]) {
+            return Err(refusal("unsupported_trigger", "triggers"));
+        }
+        scope
+            .infer(&d["output"], "target", 0)?
+            .require(Unit::Lots, "target")?;
+        quantity(&d["output"], 0, "target")?;
+        if scope.inputs.is_empty() {
+            return Err(refusal(
+                "missing_port",
+                &format!("{}.close", market.as_str()),
+            ));
+        }
+    } else if feeds == Feeds::Pair {
+        if d["ttl_ms"].as_i64().is_none_or(|n| n <= 0) {
+            return Err(refusal("invalid_size", "ttl_ms"));
+        }
+        if triggers != json!(["quote"]) {
+            return Err(refusal("unsupported_trigger", "triggers"));
+        }
+        scope
+            .infer(&d["output"], "buy", 0)?
+            .require(Unit::Partial, "buy")?;
+        let prefix = format!("{}.", market.as_str());
+        if peer.is_none() || !scope.inputs.keys().any(|k| k.starts_with(&prefix)) {
+            return Err(refusal("unsupported_alignment", "markets"));
+        }
+    } else if d["op"] == "handle@1" {
         if triggers != json!(["quote"]) || peer.is_some() {
             return Err(refusal("unsupported_trigger", "triggers"));
         }
@@ -263,7 +310,7 @@ pub(super) fn declared(
     if let Some(other) = &peer {
         let prefix = format!("{}.", other.as_str());
         if other == &market
-            || d["alignment"] != "same_time"
+            || (feeds != Feeds::Pair && d["alignment"] != "same_time")
             || scope.history != 0
             || !scope.inputs.keys().any(|k| k.starts_with(&prefix))
             || triggers != json!(["quote"])
@@ -290,8 +337,17 @@ pub(super) fn declared(
 }
 
 pub(super) fn read(mut raw: Value) -> Result<Strategy> {
+    if let Some(version) = raw.as_object_mut().and_then(|m| m.remove("version")) {
+        if raw.get("ir").is_some() {
+            return Err(refusal("duplicate_field", "ir"));
+        }
+        if version != 2 {
+            return Err(refusal("unsupported_schema", "ir"));
+        }
+        raw["ir"] = version;
+    }
     match raw["ir"].as_u64() {
-        Some(2) => return legacy(raw),
+        Some(2) => return legacy::read(raw),
         Some(3) => (),
         _ => return Err(refusal("unsupported_schema", "ir")),
     }
@@ -328,6 +384,8 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             "alignment",
         ],
         Some("handle@1") => &["op", "slot", "handler", "state", "inputs"],
+        Some("on_close@1") => &["op", "output"],
+        Some("on_either@1") => &["op", "slot", "ttl_ms", "output"],
         Some("target@1" | "quotes@1" | "cross@1") => {
             return Err(refusal("unsupported_schema", "ir"));
         }
@@ -338,8 +396,14 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
     {
         return Err(refusal("invalid_input", "decision"));
     }
-    if d["slot"] != "buy" {
-        return Err(refusal("unauthorized_effect", "buy"));
+    if d["op"] != "on_close@1" && d["slot"] != "buy" {
+        return Err(refusal(
+            "unauthorized_effect",
+            d["slot"].as_str().unwrap_or("buy"),
+        ));
+    }
+    if matches!(d["op"].as_str(), Some("on_close@1" | "on_either@1")) {
+        return declared(market, peer, d, raw["triggers"].take(), Some(&raw["ports"]));
     }
     let mut ts = raw["triggers"]
         .as_array()
@@ -369,52 +433,4 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
         return Err(refusal("unsupported_trigger", "triggers"));
     }
     declared(market, peer, d, triggers, Some(&raw["ports"]))
-}
-
-fn legacy(mut raw: Value) -> Result<Strategy> {
-    let d = &raw["decision"];
-    let bad = || refusal("invalid_input", "decision");
-    let market = raw["markets"][0].as_str().ok_or_else(bad)?;
-    let size = d["lots"].as_u64().ok_or_else(bad)?;
-    let ttl = d
-        .get("ttl_ms")
-        .map(|t| t.as_u64().ok_or_else(bad))
-        .transpose()?;
-    let minimum = || d["minimum"].as_i64().ok_or_else(bad);
-    let original = match d["op"].as_str() {
-        Some("quotes@1") if d.get("filter").is_some() => {
-            return Err(refusal("unsupported_operation", "filter"));
-        }
-        Some("quotes@1") => Strategy::quotes(
-            market,
-            minimum()?,
-            d["maximum"].as_u64().ok_or_else(bad)?,
-            d["ceiling"].as_u64().ok_or_else(bad)?,
-            size,
-            ttl,
-        )?,
-        Some("target@1") => {
-            Strategy::target(market, d["threshold"].as_i64().ok_or_else(bad)?, size)?
-        }
-        Some("cross@1") => Strategy::cross(
-            market,
-            raw["markets"][1].as_str().ok_or_else(bad)?,
-            minimum()?,
-            size,
-            ttl.ok_or_else(bad)?,
-        )?,
-        _ => return Err(refusal("unsupported_operation", "decision")),
-    };
-    let mut wire = original.wire();
-    for v in [&mut wire, &mut raw] {
-        for k in ["triggers", "ports"] {
-            v[k].as_array_mut()
-                .ok_or_else(bad)?
-                .sort_by_cached_key(|v| v.to_string());
-        }
-    }
-    if wire != raw {
-        return Err(bad());
-    }
-    Ok(original)
 }

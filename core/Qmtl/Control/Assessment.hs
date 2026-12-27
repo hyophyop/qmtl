@@ -36,6 +36,7 @@ prepareReplay program config original extra inputs = do
   minutes <- case decision program of
     Quotes {} -> pure 60
     Cross {} -> pure 0
+    Composed c | OnBar `elem` C.triggers c -> Left "unsupported_capability"
     Composed c -> pure (maybe 0 toInteger (S.lookupMax (C.windows c)))
     Target {} -> Left "unsupported_capability"
   let now=cut config

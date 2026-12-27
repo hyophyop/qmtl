@@ -8,9 +8,12 @@ from typing import NoReturn
 from qmtl_runtime.operation_rules import Shape, Spec
 from qmtl_runtime.transport import Failure, identifier
 
+from .graph import Field
+
 PORTS = {
     "ask": ("quote.ask", "ticks"),
     "bid": ("quote.bid", "ticks"),
+    "close": ("bar.close", "ticks"),
     "inventory": ("self.inventory", "lots"),
     "minute": ("closed.minute", "bars"),
 }
@@ -46,6 +49,15 @@ def require(value, unit, at):
     if not isinstance(value, Expr) or value.unit != unit:
         refuse("type_mismatch", at)
     return value
+
+
+def check_quantity(value, minimum, site):
+    """Reject invalid literal alternatives even on paths not yet selected."""
+    if value.tag == "lots" and value.args[0] < minimum:
+        refuse("invalid_size", site)
+    if value.tag == "choose":
+        for child in value.args[1:]:
+            check_quantity(child, minimum, site)
 
 
 def unit(tag, args):
@@ -88,14 +100,15 @@ def unit(tag, args):
                 refuse("type_mismatch", "choose.yes")
             require(no, yes.unit, "choose.no")
             return yes.unit
-        case ("bid", str(k), p, n):
+        case ("bid" | "partial_bid", str(k), p, n):
             if k != "buy":
                 refuse("unauthorized_effect", k)
             require(p, "ticks", "buy.price")
             require(n, "lots", "buy.lots")
-            if n.tag == "lots" and n.args[0] <= 0:
-                refuse("invalid_size", "buy.lots")
-            return "full"
+            check_quantity(n, 1, "buy.lots")
+            return "full" if tag == "bid" else "partial"
+        case ("unchanged",):
+            return "partial"
         case ("empty",):
             return "full"
         case ("next", str(k)):
@@ -205,6 +218,11 @@ class Quote:
     def __post_init__(self):
         identifier(self.market)
 
+    def difference(self, lhs: Field, rhs: Field):
+        if not isinstance(lhs, Field) or not isinstance(rhs, Field):
+            refuse("invalid_port", "spread")
+        return Expr("read", f"{self.market}.{lhs}") - Expr("read", f"{self.market}.{rhs}")
+
     @property
     def ask(self):
         return Expr("read", f"{self.market}.ask")
@@ -287,6 +305,14 @@ def choose(condition, yes, no):
 
 def bid(slot, price, size):
     return Expr("bid", slot, price, size)
+
+
+def partial_bid(slot, price, size):
+    return Expr("partial_bid", slot, price, size)
+
+
+def unchanged():
+    return Expr("unchanged")
 
 
 def full(*orders):
