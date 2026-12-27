@@ -1,0 +1,52 @@
+{
+  "concepts": ["SDK-AUTHORING", "SDK-COMPOSITION", "SDK-STRATEGY-IR"],
+  "input": {
+    "base": "composition.json#input.strategy",
+    "data": "strategy_authoring.json#input",
+    "bindings": [
+      ["spread","subtractTicks@1",[["rhs","X.bid"],["lhs","X.ask"]],[]],
+      ["wide","ge@1",[["lhs","spread"],["rhs",["ticks",5]]],[]],
+      ["width","rangeTicks@1",[["bars","X.minute"]],[["count",30]]],
+      ["calm","le@1",[["rhs",["ticks",12]],["lhs","width"]],[]],
+      ["held","add@1",[["rhs",["lots",1]],["lhs","X.inventory"]],[]],
+      ["room","le@1",[["lhs","held"],["rhs",["lots",2]]],[]],
+      ["market","and@1",[["rhs","calm"],["lhs","wide"]],[]],
+      ["ok","and@1",[["lhs","market"],["rhs","room"]],[]]
+    ],
+    "invalid": [
+      ["subtractTicks@2",[["lhs","X.ask"],["rhs","X.bid"]],[]],
+      ["subtractTicks@1",[["lhs","X.ask"]],[]],
+      ["subtractTicks@1",[["lhs","X.ask"],["lhs","X.bid"]],[]],
+      ["subtractTicks@1",[["ask","X.ask"],["rhs","X.bid"]],[]],
+      ["subtractTicks@1",[["lhs","X.ask"],["rhs","X.inventory"]],[]],
+      ["rangeTicks@1",[],[["count",30]]],
+      ["rangeTicks@1",[["bars","X.minute"]],[]],
+      ["rangeTicks@1",[["bars","X.minute"]],[["size",30]]],
+      ["rangeTicks@1",[["bars","X.minute"]],[["count",30],["count",60]]],
+      ["rangeTicks@1",[["bars","X.minute"]],[["count",0]]],
+      ["rangeTicks@1",[["bars","X.minute"]],[["count",513]]],
+      ["rangeTicks@1",[["bars","X.minute"]],[["count",true]]],
+      ["rangeTicks@1",[["bars","X.bid"]],[["count",30]]],
+      ["and@1",[["lhs","X.ask"],["rhs","X.bid"]],[]],
+      ["ge@1",[["lhs","X.ask"],["rhs","X.inventory"]],[]],
+      ["add@1",[["lhs","X.inventory"],["rhs","X.bid"]],[]],
+      ["le@1",[["lhs","X.ask"],["rhs","X.bid"]],[["count",30]]]
+    ]
+  },
+  "expected": {
+    "signals": ["bid","duplicate","bid","empty","bid","bid"],
+    "reversed": ["empty","duplicate","empty","empty","empty","empty"],
+    "long": ["empty","duplicate","empty","empty","empty","empty"],
+    "first_change": {"reversed":1,"long":1},
+    "confirmed": ["empty","duplicate","bid","empty","empty","bid"],
+    "gap": ["unavailable","duplicate","unavailable","unavailable","unavailable","unavailable"],
+    "invalid": [
+      ["unsupported_operation","subtractTicks@2"],["missing_port","rhs"],
+      ["duplicate_port","lhs"],["invalid_port","ask"],["type_mismatch","subtract.rhs"],
+      ["missing_port","bars"],["missing_port","count"],["invalid_port","size"],
+      ["duplicate_port","count"],["invalid_size","count"],["invalid_size","count"],
+      ["invalid_size","count"],["type_mismatch","range.bars"],["type_mismatch","and.lhs"],
+      ["type_mismatch","compare.rhs"],["type_mismatch","add.rhs"],["invalid_port","count"]
+    ]
+  }
+}

@@ -223,6 +223,21 @@ The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/con
 - Valid expiry invalidates the quote and requests withdrawal. Restore all listed states to their own initial values together and advance the state version once, including writes of the same values. Preserve the other states. Without the list the state version is unchanged. Expiry invokes no ordinary decision, update or registered calculation. A withdrawal request alone releases no outstanding reservation.
 - If time advances past the expiry derived from the original receipt, apply expiry first. At equal times follow recording order. Superseded timers and redelivery of the same key create no transition or command. Recovery checks the current quote, original deadline, state version, orders and fills at the same committed cut.
 
+### Connecting operations by name
+
+`op(ref, inputs, params)` expands [named inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/named_inputs.json) to existing expressions while authoring. It adds no wire format or execution permission. Binary inputs below are `lhs` and `rhs`. Binding order is irrelevant. One value may feed multiple ports. Preserve operand roles and grouping.
+
+| Python reference | Rust reference | Inputs → result | Parameters |
+| --- | --- | --- | --- |
+| `"subtractTicks@1"` | `SubtractTicksV1` | Two ticks → ticks | None |
+| `"rangeTicks@1"` | `RangeTicksV1` | `minutes(market)` at `bars` → ticks | Consecutive finalized bars at `count` |
+| `"add@1"` | `AddV1` | Two ticks or two lots → same unit | None |
+| `"ge@1"`, `"le@1"` | `GeV1`, `LeV1` | Two ticks or two lots → Boolean | None |
+| `"and@1"` | `AndV1` | Two Booleans → Boolean | None |
+| Registered unary calculation | Borrowed unary calculation | Ticks at `delta` → ticks | None |
+
+Python built-ins take a dictionary or a list or tuple of name and value pairs. If the source can contain duplicate names, pass the pairs before converting to a dictionary. Rust built-ins constrain version, arity and units statically and check names and window sizes at runtime. In both SDKs inputs and parameters are separate. Report the name with `invalid_port` for unknown names, `duplicate_port` for duplicates or `missing_port` for omissions. The window is an integer from 1 to 512, excluding Booleans. Reject invalid sizes with `invalid_size` at `count`. Unit errors and unsupported operations in files retain their existing error sites. Registered calculations keep the binding and build checks below.
+
 ### Verified operation calls
 
 The initial execution scope of the [function examples](../contracts/strategy_authoring.md) and [independent checks](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/operations.json) is a recording world offering `strategy@3` and `operations@1`. Convert supported Python and Rust syntax into a calculation with closed dependencies. Never transmit client source, binaries or arbitrary invocation addresses. Reject unsupported expressions, calls and external effects during conversion.

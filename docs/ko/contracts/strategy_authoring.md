@@ -100,6 +100,26 @@ let confirmed = on(&q).update(&prev, &ok)
 - **사건 선택**과 **유효기간**을 독립 지정한다. 예를 들어 체결 때만 재판단을 추가하거나, 호가와 만료 때 판단하되 체결은 재고에만 반영할 수 있다. `on(quote, fill, timer)`는 사건별 처리식을 연결한다. 중복 사건은 도착 시각과 무관하게 한 번만 적용한다. 만료 시 호가 무효화와 철회는 해당 타이머의 처리식에 명시한다.
 - **임의 조합**은 동일한 선언 인터페이스를 쓴다. 통계 피처, 모델, 여러 시장과 슬롯, 점수·목표·개별 주문 등을 반환하는 부분 그래프를 함수로 재사용한다. 언어별 단축 문법이 없는 연산도 양쪽의 `op(ref, inputs, params)`와 타입이 있는 포트로 연결한다. 전체 선언을 내보내고 다른 SDK에서 읽어 수정·재제출할 수 있다. 손실 없는 편집이 불가능한 버전은 원본을 유지하고 위치와 이유를 알린다.
 
+### 연산과 입력을 이름으로 고르기
+
+[내장 연산 표](../architecture/sdk.md)에서 연산을 고른다. 다음은 앞 예제에서 뺄셈의 오른쪽 입력을 먼저 연결하고 30봉 폭을 계산하는 방법이다.
+
+```python
+from qmtl import minutes, op, quote
+
+q = quote("X")
+spread = op("subtractTicks@1", {"rhs": q.bid, "lhs": q.ask}, {})
+width = op("rangeTicks@1", {"bars": minutes("X")}, {"count": 30})
+```
+
+```rust
+use qmtl::{RangeTicksV1, SubtractTicksV1, minutes, op, quote};
+
+let q = quote("X")?;
+let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
+let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
+```
+
 ### 직접 작성한 연산 사용하기
 
 Python과 Rust의 일반 함수가 위의 식을 반환하면 그 자리에서 그래프로 펼친다. 사건마다 실행할 새 알고리즘에는 별도 [등록 연산](../architecture/sdk.md)을 쓴다. 예를 들어 두 시장의 스프레드 차이를 반으로 나누고 음의 무한대 방향으로 내리는 규칙을 Python에서 한 번 정의한다.

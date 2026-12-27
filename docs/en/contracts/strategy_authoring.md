@@ -100,6 +100,26 @@ let confirmed = on(&q).update(&prev, &ok)
 - Choose **events** and **lifetimes** independently. Add reevaluation on fills alone, or decide on quotes and expiry while fills update inventory only. `on(quote, fill, timer)` connects event-specific handlers. Apply a duplicate event once regardless of arrival time. Specify invalidation and withdrawal in the expiry handler.
 - **Arbitrary compositions** use the same declaration interface. Reuse functions that return subgraphs for statistics, models, multiple markets and slots, scores, targets or individual orders. Both SDKs offer `op(ref, inputs, params)` and typed ports even where no shorthand exists. Export the full declaration, read it in the other SDK, edit it and resubmit. Preserve the original and identify the location and reason if a version cannot be edited losslessly.
 
+### Select operations and inputs by name
+
+Choose a reference from the [built-in operations](../architecture/sdk.md). Bind the right operand of the subtraction first and take the range over 30 bars as in the previous example.
+
+```python
+from qmtl import minutes, op, quote
+
+q = quote("X")
+spread = op("subtractTicks@1", {"rhs": q.bid, "lhs": q.ask}, {})
+width = op("rangeTicks@1", {"bars": minutes("X")}, {"count": 30})
+```
+
+```rust
+use qmtl::{RangeTicksV1, SubtractTicksV1, minutes, op, quote};
+
+let q = quote("X")?;
+let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
+let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
+```
+
 ### Using a custom operation
 
 Ordinary Python and Rust functions returning expressions expand into the graph during authoring. A new algorithm evaluated per event uses a [registered operation](../architecture/sdk.md). For example, define a rule once in Python that halves the spread difference between two markets and rounds down toward negative infinity.

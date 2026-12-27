@@ -163,6 +163,12 @@ Expand [target and two-market partial quote templates](architecture/sdk.md) in b
 
 Author [quote and fill decisions](architecture/sdk.md) in both SDKs and select state to reset at expiry. Check [outstanding quantities and private state](contracts/strategy_authoring.md) across duplicate fills, superseded timers and simultaneous inputs in either order. Resume from the other installed SDK and compare decisions and commands.
 
+## M21
+
+**[Strategy composition with named inputs and parameters](https://github.com/hyophyop/qmtl/milestone/26)** · [#2195](https://github.com/hyophyop/qmtl/issues/2195)
+
+Use [named inputs](architecture/sdk.md) and edit parameters in both SDKs. Compare spread, finalized bar range and inventory limits in the [authoring example](contracts/strategy_authoring.md) with direct composition. Distinguish binding order from operand roles and check retries, refusal sites and cost.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
