@@ -115,6 +115,17 @@ def test_requirement_depth_is_bounded_and_an_unknown_ir_is_not_treated_as_curren
         requirements(dict(raw, ir=4))
 
 
+@pytest.mark.parametrize("invalid", [1, 0, None, "yes", []])
+def test_only_two_boolean_values_are_accepted(invalid):
+    with pytest.raises(Failure, match="unsupported_operation"):
+        boolean(invalid)
+    raw = read("names").wire()
+    raw["decision"]["updates"][0][2] = ["bool", invalid]
+    with pytest.raises(Failure):
+        read_strategy(encode(raw))
+    assert boolean(True).wire() == ["bool", True]
+
+
 def test_registration_without_a_strategy_has_no_expression_location():
     absent = frozenset(FEATURES)
     assert unsupported(absent, {"op": "lookup"}) is None
