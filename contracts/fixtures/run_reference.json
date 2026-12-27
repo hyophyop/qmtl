@@ -1,0 +1,34 @@
+{
+  "concepts": ["SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "source": "accepted_run.json#input",
+    "encoding_example": {"world":"paper","run":"R7","request_id":"q7","project":"p1","accepted":true,"plan":{"labels":["호가",null,false,-17],"kind":"simulate"}},
+    "malformed": [
+      "", "q7", "paper@2:R7:{sum}", "paper@1::{sum}",
+      "paper@1:_R7:{sum}", "paper@1:R7.{sum}", "paper@1:R7:abc",
+      "paper@1:R7:{sum} ", "paper@1:R7:{sum}\n", "paper@1:R7:{sum}:extra",
+      "paper@1:R7:{upper}", "paper@1:R7:{nonhex}", "paper@1:{long}:{sum}"
+    ],
+    "cases": {
+      "restart": ["read", "R7", "same"],
+      "changed": ["read", "R7", "other"],
+      "lost": ["read", null, null],
+      "replacement": ["read", "R8", "other"],
+      "revoked": ["revoked", "R7", "same"],
+      "revoked_absent": ["revoked", null, null],
+      "revoked_changed": ["revoked", "R7", "other"]
+    }
+  },
+  "expected": {
+    "text": "paper@1:R7:c52f5a550ac3ff7e4f50ed6dc421c449c32d57f396dd4f123738cecd4371a613",
+    "malformed": ["invalid_input", 0],
+    "read": {"op":"lookup","run":"R7"},
+    "cases": {
+      "restart": "R7", "changed": "recovery_required",
+      "lost": "not_found", "replacement": "not_found",
+      "revoked": "read_revoked", "revoked_absent": "read_revoked",
+      "revoked_changed": "read_revoked"
+    },
+    "effects": {"fresh_reads":1,"request_fallbacks":0,"local_writes":0,"new_submits":0,"resumes":0,"withdrawals":0}
+  }
+}

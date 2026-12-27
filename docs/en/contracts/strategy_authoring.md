@@ -66,6 +66,14 @@ As in the [two-run example](https://github.com/hyophyop/qmtl/blob/next/contracts
 - A lost resume reply preserves `outcome_unknown` and the original request ID. Inspect status through the original handle or read the current receipt to check progress and run identity without retransmission. Withdrawal remains a separate request targeting the original simulation.
 - This guarantee applies to an existing handle with a receipt. Private references for uncertain requests may lack a run ID. If all server acceptance and ledger records and the received receipt are lost, an ID and plan alone cannot identify a past run.
 
+### Reopening the original run after closing a session
+
+As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_reference.json), save `str(run.reference())` after acceptance. In Rust use `run.reference().to_string()`. Reopen later with `world.reopen(saved)` in Python or `world.reopen(&saved.parse::<RunReference>()?)?` in Rust. Await network calls as for `lookup` in async code. Creating and parsing the reference works offline.
+
+- The format is `paper@1:<run ID>:<receipt digest>`. The run ID uses 1–80 ASCII letters, digits, underscores or hyphens and starts with a letter or digit. The digest consists of 64 lowercase hexadecimal characters representing SHA-256 over the full canonical receipt in UTF-8. Sort all object keys by Unicode code point and preserve array order. Use compact JSON without spaces at separators, non-ASCII escapes or a trailing newline. The abbreviated receipt in the example tests encoding only.
+- Malformed references return `invalid_input` before connecting. A valid reference requests a single lookup by run ID with the current project and subject. The receipt rules above apply to revoked access and absent runs. A receipt with that run ID but a different digest stops with `recovery_required`. A match returns a handle containing the current observation.
+- Keep the reference private. It carries no authority, full plan, connection information or credentials. Reopening does not read or write local files for pending requests, fall back to the request ID or automatically submit, resume or withdraw. Recover by request ID first if the reply never arrived.
+
 ### Reading decisions and command holds separately
 
 `summary()` describes the observed prefix of a [recording](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/first_result.json). Row numbers start at one and include automatic events. Reading the same request again does not advance it.

@@ -223,6 +223,12 @@ Both SDKs check a receipt against the [original submission](contracts/strategy_a
 
 An [existing handle](contracts/strategy_authoring.md) reads and resumes only its receipted run. A new acceptance with the same request ID and plan after a restore cannot be advanced by the earlier handle.
 
+## M31
+
+**[Reopen the original run after closing the session](https://github.com/hyophyop/qmtl/milestone/36)** · [#2212](https://github.com/hyophyop/qmtl/issues/2212)
+
+After closing a session, use a [run reference](contracts/strategy_authoring.md) to verify the original receipt and read the current state. Both SDKs exchange the reference and perform one read with current permission.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
