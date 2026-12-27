@@ -9,6 +9,7 @@ from qmtl_runtime.operation_rules import Port, Spec
 from qmtl_runtime.transport import decode, encode, fields, identifier
 
 from .expressions import (
+    PORTS,
     Expr,
     Quote,
     State,
@@ -253,6 +254,7 @@ def _event_inputs(rule, value):
         names = {rule.market, rule.peer.market}
         allowed = ("ask", "bid")
     required = set()
+    seen = set()
     for node in value.walk():
         if node.tag == "is_fill":
             refuse("unsupported_trigger", "fill")
@@ -263,8 +265,10 @@ def _event_inputs(rule, value):
             market, _, field = name.partition(".")
             if market not in names or field not in allowed:
                 refuse("invalid_port", name)
-            required.add(port(name))
-    if {p[0].partition(".")[0] for p in required} != names:
+            # Expr already checked the read and the market names came from the rule.
+            seen.add(market)
+            required.add((name, *PORTS[field]))
+    if seen != names:
         if isinstance(rule, ClosedBar):
             refuse("missing_port", rule.market + ".close")
         refuse("unsupported_alignment", "markets")

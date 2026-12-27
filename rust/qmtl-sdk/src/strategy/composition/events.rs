@@ -103,28 +103,22 @@ impl Strategy {
     /// }
     /// ```
     pub fn closed_target(&self) -> Result<(ClosedBar, Expr<Lots>)> {
-        let mut wire = self.expanded_wire()?;
-        if wire["decision"]["op"] != "on_close@1" {
-            return Err(refusal("invalid_port", "target"));
-        }
+        let wire = self.form("on_close@1", "target")?;
         Ok((
             ClosedBar(self.market.clone()),
-            Expr::new(wire["decision"]["output"].take()),
+            Expr::new(wire["decision"]["output"].clone()),
         ))
     }
 
     /// Reuse the original market roles, lifetime and partial change.
     pub fn either_change(&self) -> Result<(EitherQuotes, Expr<Partial>)> {
-        let mut wire = self.expanded_wire()?;
-        if wire["decision"]["op"] != "on_either@1" {
-            return Err(refusal("invalid_port", "buy"));
-        }
+        let wire = self.form("on_either@1", "buy")?;
         let peer = wire["markets"][1].as_str().ok_or_else(Failure::broken)?;
         let ttl = wire["decision"]["ttl_ms"]
             .as_u64()
             .ok_or_else(Failure::broken)?;
         let rule = on_either(&Quote(self.market.clone()), &super::quote(peer)?, ttl)?;
-        Ok((rule, Expr::new(wire["decision"]["output"].take())))
+        Ok((rule, Expr::new(wire["decision"]["output"].clone())))
     }
 
     /// Keep the two branches, replacing only the outer choice's condition.
