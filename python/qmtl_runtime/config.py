@@ -15,6 +15,7 @@ PROTOCOL = 2
 FEATURES = (
     "d1@1",
     "trace@1",
+    "trace-compare@1",
     "generation@1",
     "strategy@2",
     "strategy@3",

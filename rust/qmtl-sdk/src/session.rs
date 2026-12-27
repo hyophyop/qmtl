@@ -13,6 +13,7 @@ use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
 
 pub mod authoring;
+mod comparison;
 #[cfg(unix)]
 mod handshake;
 mod references;
@@ -454,6 +455,7 @@ pub struct AsyncSession {
     owner: Option<Owner>,
     paper: bool,
     authoring: bool,
+    comparison: bool,
     strategies: StrategyFeatures,
     references: std::path::PathBuf,
     campaign: bool,
@@ -492,6 +494,7 @@ impl AsyncSession {
         let mut session = Self {
             paper: false,
             authoring: false,
+            comparison: false,
             strategies: StrategyFeatures::default(),
             references,
             campaign: false,
@@ -534,6 +537,7 @@ impl AsyncSession {
         }
         session.strategies = StrategyFeatures::advertised(features);
         session.authoring = features.iter().any(|x| x == "authoring@1");
+        session.comparison = features.iter().any(|x| x == comparison::FEATURE);
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");

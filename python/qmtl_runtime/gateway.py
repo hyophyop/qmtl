@@ -15,7 +15,7 @@ from . import operation_catalog
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from .review_capabilities import ReviewCapabilities
-from . import authoring, forecast, recording
+from . import authoring, forecast, recording, trace_comparison
 from .catalog import Catalog, read_catalog
 from .transport import Failure, decode, encode, fields, identifier
 
@@ -305,6 +305,41 @@ class Gateway:
         )
         return self.receipts.accept(pending), False
 
+    def _compare(self, subject: str, request: dict, access: Access) -> dict:
+        fields(request, {"op", "world", "left", "right"})
+        if request["world"] != "paper":
+            raise Failure("wrong_scope", stage="compare")
+        left, right = identifier(request["left"]), identifier(request["right"])
+        require_current(access, self.admit(subject, "paper", "lookup"))
+        bindings = []
+
+        def observe(run):
+            row = self._lookup(subject, {"op": "lookup", "run": run})
+            original = decode(row.identity)
+            if original["world"] != "paper" or original["action"] not in ("evaluate", "simulate"):
+                raise Failure("wrong_scope", stage="compare")
+            binding = original.get("binding")
+            if binding and binding["data"] is not None:
+                authoring.check_source(read_catalog(self.settings.root, subject), binding)
+                bindings.append(binding)
+            plan = original["plan"]
+            observed = self.dag.call(dict(
+                op="paper", operation="lookup", subject=subject, run=run,
+                world="paper", plan=plan, artifact=row.artifact,
+            ))
+            receipt = dict(original, run=run, request_id=row.request_id, graph=recording.graph(plan))
+            return trace_comparison.Observation.read(receipt, observed)
+
+        a = observe(left)
+        b = a if left == right else observe(right)
+        result = trace_comparison.compare(a, b)
+        if bindings:
+            catalog = read_catalog(self.settings.root, subject)
+            for binding in bindings:
+                authoring.check_source(catalog, binding)
+        require_current(access, self.admit(subject, "paper", "lookup"))
+        return dict(result, project=self.settings.project, world="paper", read_version=access.version)
+
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
         if admin:
             if request["op"] == "hold_stage":
@@ -328,9 +363,11 @@ class Gateway:
             if registering:
                 return self.operations.register(subject, request["package"])
             return {"operations": self.operations.entries(subject)}
-        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references"):
+        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references", "compare"):
             raise Failure("unsupported_operation")
         access = admitted(self.admit(subject, "research", "lookup"))
+        if op == "compare":
+            return self._compare(subject, request, access)
         if op == "references":
             fields(request, {"op", "world"})
             if request["world"] != "paper":
