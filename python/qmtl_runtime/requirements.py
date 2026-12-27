@@ -11,7 +11,7 @@ def history_for(strategy: dict | None) -> int:
         return 0
 
     def counts(t):
-        if t[0] == "rangeTicks@1":
+        if t[0] in ("rangeTicks@1", "rangeTicks@2"):
             yield t[2]
         for child in t[1:]:
             if isinstance(child, list):

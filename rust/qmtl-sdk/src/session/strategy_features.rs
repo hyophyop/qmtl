@@ -9,6 +9,7 @@ pub(super) struct StrategyFeatures {
     reactions: bool,
     operations: bool,
     sharing: bool,
+    bar_age: bool,
 }
 
 impl StrategyFeatures {
@@ -20,6 +21,7 @@ impl StrategyFeatures {
             reactions: has("strategy-reactions@1"),
             operations: has("operations@1"),
             sharing: has("strategy-call-sharing@1"),
+            bar_age: has("strategy-bar-age@1"),
         }
     }
 
@@ -65,6 +67,9 @@ impl StrategyFeatures {
         if !self.sharing && decision.get("share_calls").is_some() {
             return Err(missing("strategy-call-sharing@1"));
         }
+        if !self.bar_age && contains_term(decision, "rangeTicks@2") {
+            return Err(missing("strategy-bar-age@1"));
+        }
         Ok(())
     }
 }
@@ -81,6 +86,11 @@ fn contains_term(d: &Value, tag: &str) -> bool {
         }
         head == tag || children.iter().any(|x| visit(x, tag))
     }
+    if d["op"] == "handle@1" {
+        return d["inputs"]
+            .as_array()
+            .is_some_and(|args| args.iter().any(|arg| visit(arg, tag)));
+    }
     visit(&d["output"], tag)
         || d["updates"]
             .as_array()
@@ -90,6 +100,29 @@ fn contains_term(d: &Value, tag: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ranges_in_updates_handlers_and_unselected_choices_require_age_support() {
+        let old = StrategyFeatures::advertised(&[json!("strategy@3"), json!("operations@1")]);
+        let current = StrategyFeatures::advertised(&[
+            json!("strategy@3"),
+            json!("operations@1"),
+            json!("strategy-bar-age@1"),
+        ]);
+        let range = json!(["rangeTicks@2", ["read", "X.minute"], 2, 62000]);
+        let test = json!(["le@1", range, ["ticks", 8]]);
+        for decision in [
+            json!({"op":"handle@1","inputs":[test,["ticks",4]]}),
+            json!({"op":"compose@1","updates":[["check",false,test]],"output":["empty"]}),
+            json!({"op":"compose@1","updates":[],"output":["choose",["bool",true],["empty"],["choose",test,["empty"],["empty"]]]}),
+        ] {
+            let strategy = json!({"ir":3,"decision":decision});
+            let error = old.check(&strategy).unwrap_err();
+            assert_eq!(error.error, "unsupported_capability");
+            assert_eq!(error.context.unwrap()["port"], "strategy-bar-age@1");
+            assert!(current.check(&strategy).is_ok());
+        }
+    }
+
     #[test]
     fn capability_checks_look_at_expression_tags_including_updates_and_dead_arms() {
         let features = StrategyFeatures::advertised(&[json!("strategy@3")]);

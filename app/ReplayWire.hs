@@ -10,6 +10,7 @@ import qualified Qmtl.Execution.Account as A
 import Qmtl.Execution.Authority (coordinates)
 import Qmtl.Execution.Planner
 import Qmtl.Strategy.Input
+import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.State
 import Qmtl.Strategy.Replay
 import qualified Qmtl.Stream as Q
@@ -147,6 +148,21 @@ privateFields Nothing = []
 privateFields (Just (revision',slots)) =
   ["private" .= object ["version" .= revision', "values" .= slots]]
 
+barWindow :: (W.Query,W.Report) -> Value
+barWindow (spec,report'@(W.Report required finding)) = object
+  [ "count" .= W.count spec, "max_age_ms" .= W.maxAgeMs spec, "required_ms" .= required
+  , "status" .= String status, "end_ms" .= end, "revision" .= rev, "age_ms" .= age
+  , "width" .= either (const Nothing) Just value
+  , "missing_ms" .= either Just (const Nothing) value ]
+  where
+    value = W.outcome report'
+    located label (W.Anchor t r a) = (label, Just t, Just r, Just a)
+    (status,end,rev,age) = case finding of
+      W.NoClose -> ("no_close",Nothing,Nothing,Nothing)
+      W.Expired anchor -> located "expired" anchor
+      W.Gap anchor _ -> located "gap" anchor
+      W.Ready anchor _ -> located "ready" anchor
+
 frame :: Frame -> Value
 frame r = object $
   ["event" .= eventRow (event r),"automatic" .= automatic r,
@@ -155,6 +171,7 @@ frame r = object $
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
   ++ privateFields (privateState r)
   ++ ["calls" .= map invocation (operationCalls r) | not (null (operationCalls r))]
+  ++ ["bar_windows" .= map barWindow (selectedWindows r) | not (null (selectedWindows r))]
   ++ intentFields (result r) ++ receipt (report r)
   ++ ["markets_state" .= marketsState r | not (null (marketsState r))]
 

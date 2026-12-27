@@ -138,12 +138,16 @@ impl Scope<'_> {
                 n.as_i64().ok_or_else(|| refusal("overflow", tag))?;
                 Ok(if tag == "ticks" { Ticks } else { Lots })
             }
-            ("rangeTicks@1", [bars, n]) => {
+            ("rangeTicks@2", [_, _]) => Err(refusal("missing_port", "max_age_ms")),
+            ("rangeTicks@1", [bars, n]) | ("rangeTicks@2", [bars, n, _]) => {
                 child(bars, "range.bars")?.require(Bars, "range.bars")?;
                 let n = n
                     .as_u64()
                     .filter(|v| (1..=512).contains(v))
                     .ok_or_else(|| refusal("invalid_size", "count"))?;
+                if tag == "rangeTicks@2" && node[3].as_i64().is_none_or(|limit| limit < 0) {
+                    return Err(refusal("invalid_size", "max_age_ms"));
+                }
                 self.history = self.history.max(n as usize);
                 Ok(Ticks)
             }

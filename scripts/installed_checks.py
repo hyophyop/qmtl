@@ -19,6 +19,7 @@ from .composition_checks import composition_checks
 from .operation_checks import operation_checks
 from .market_review_checks import market_review_checks
 from .event_checks import event_checks
+from .bar_age_checks import bar_age_checks
 from .reaction_checks import reaction_checks
 from .sharing_checks import sharing_checks
 
@@ -65,6 +66,7 @@ def main():
     market_review_checks(install_env)
     event_checks(install_env)
     reaction_checks(install_env)
+    bar_age_checks(install_env)
     sharing_checks(install_env)
     documented_commands(install_env)
     profile_isolation(install_env)

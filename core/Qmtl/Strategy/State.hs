@@ -5,11 +5,12 @@ module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
   , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
   , Frozen, freeze, frozen, decide
-  , signalPosition, barVersions, privateView, invocations
+  , signalPosition, barVersions, historyNeeds, privateView, invocations, barWindows
   ) where
 
 import Control.Monad (unless,when)
 import qualified Data.Map.Strict as M
+import qualified Data.Set as S
 import qualified Data.Map.Lazy as Pending
 import Data.Text (Text)
 import Numeric.Natural (Natural)
@@ -18,6 +19,7 @@ import qualified Qmtl.Stream as Q
 import qualified Qmtl.Strategy.Composition as C
 import Qmtl.Strategy.Definition
 import Qmtl.Strategy.Input
+import qualified Qmtl.Strategy.BarWindow as W
 import qualified Qmtl.Strategy.Features as F
 
 data Evaluation = Reference | Incremental deriving (Eq,Show)
@@ -41,6 +43,7 @@ data DecisionState = State
   , history :: !Window, cached :: !(Maybe (Integer,M.Map Natural (Either Integer Integer)))
   , computations :: !F.Counts
   , private :: !(Maybe C.Private), invocations :: ![C.Call]
+  , barWindows :: !(M.Map W.Query W.Report)
   , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
   } deriving (Eq,Show)
 
@@ -52,7 +55,7 @@ start kind p cut bars = do
   let slots = case decision p of
         Composed c -> Just (C.initial c)
         _ -> Nothing
-  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] Nothing Nothing)
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] M.empty Nothing Nothing)
 
 privateView :: DecisionState -> Maybe (Natural,M.Map Text Bool)
 privateView = fmap C.snapshot . private
@@ -73,6 +76,19 @@ latest name s = case M.lookup name (books s) of
 
 barVersions :: DecisionState -> [(Integer,Natural)]
 barVersions = revisions . history
+
+-- History is negotiated at the preparation cut. If the newest confirmed
+-- close is expired or absent, request the scheduled window. A live earlier
+-- anchor still requires all of its predecessors, including holes.
+historyNeeds :: C.Checked -> DecisionState -> [(Integer,Natural)]
+historyNeeds c s =
+  [(required,n) | n <- S.toList (C.windows c)] ++
+  [(endOf (boundedWidth (current s) (history s) spec),W.count spec) | spec <- S.toList (C.limits c)]
+  where
+    required = minuteEnd (current s)
+    endOf (W.Report _ (W.Ready (W.Anchor end _ _) _)) = end
+    endOf (W.Report _ (W.Gap (W.Anchor end _ _) _)) = end
+    endOf _ = required
 
 signalPosition :: DecisionState -> Maybe Natural
 signalPosition s = case signal s of
@@ -148,14 +164,14 @@ judge values owned cause s = case decision (program s) of
           in if use then Just (Q.bid q,Q.ask q) else Nothing
         quotes = M.mapMaybe aligned (books s)
         (next,bars) = ranges c s
-    (later,outcome,edge,width,calls) <- C.step c cause earlier quotes owned bars
+    (later,outcome,edge,width,calls,proof) <- C.step c cause earlier quotes owned bars (boundedWidth (current s) (history s))
     let result = case outcome of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
           C.Proposed (C.Want px n) -> Bid Full (C.primary c) px n
           C.Requoted C.Leave -> Unchanged
           C.Requoted (C.Change px n) -> Bid Partial (C.primary c) px n
-    pure (next {private=Just later,invocations=calls},Judged result edge width)
+    pure (next {private=Just later,invocations=calls,barWindows=proof},Judged result edge width)
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
     case latest x s of
@@ -193,7 +209,7 @@ judge values owned cause s = case decision (program s) of
 tick :: Stamp -> DecisionState -> Either Text DecisionState
 tick t s
   | applied t<current s = Left "invalid_time"
-  | otherwise = Right s {current=applied t,invocations=[]}
+  | otherwise = Right s {current=applied t,invocations=[],barWindows=M.empty}
 
 advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
 advance = advanceWith F.local
@@ -311,7 +327,7 @@ freeze event original = do
   where
     t = time event
     at = applied t
-    s = original {current=at,invocations=[]}
+    s = original {current=at,invocations=[],barWindows=M.empty}
     p = program s
     inScope m = unless (m `elem` marketNames p) (Left "wrong_scope")
     skip label = pure (Known s (Skipped label))

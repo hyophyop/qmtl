@@ -21,6 +21,7 @@ FEATURES = (
     "strategy-events@1",
     "strategy-reactions@1",
     "strategy-call-sharing@1",
+    "strategy-bar-age@1",
     "operations@1",
     "authoring@1",
     "recording@1",

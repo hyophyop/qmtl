@@ -4,7 +4,7 @@ module Qmtl.Strategy.Input
   ( Stamp, stamp, occurred, received, applied
   , Candle, candle, closeAt, revision, confirmed, high, low, closePrice
   , Datum, datum, time, message, Message(..), ticks, millis
-  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, revisions, Change(..)
+  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, boundedWidth, minuteEnd, revisions, Change(..)
   ) where
 
 import Control.Monad (unless)
@@ -14,6 +14,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import qualified Qmtl.Bar as B
+import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.Definition (bounded,validName)
 import qualified Qmtl.Stream as Q
 
@@ -84,8 +85,37 @@ widthAt :: Integer -> Window -> Either Integer Integer
 widthAt = widthFor 60
 
 widthFor :: Natural -> Integer -> Window -> Either Integer Integer
-widthFor count cut bars = do
-  let lastClose = cut - cut `mod` 60000
+widthFor count cut = endingAt count cut (minuteEnd cut)
+
+minuteEnd :: Integer -> Integer
+minuteEnd cut = cut - cut `mod` 60000
+
+-- Pick only the newest visible final bar. If that anchor is usable, the
+-- earlier bars must be consecutive and visible at the original cut.
+boundedWidth :: Integer -> Window -> W.Query -> W.Report
+boundedWidth cut history@(Window bars) query = W.Report required (inspect required)
+  where
+    required = minuteEnd cut
+    policy = B.AllowPrevious (W.maxAgeMs query)
+    inspect before = case M.lookupLE before bars of
+      Nothing -> W.NoClose
+      Just (end,b@(Candle s _ _ _ _ _))
+        | applied s > cut -> inspect (end-1)
+        | otherwise ->
+          let bar = W.Anchor end (revision b) (fromInteger (cut-end))
+              calendar = B.schedule [required,end]
+              selection = B.select policy cut calendar [observedAt cut b]
+          in case B.outcome selection of
+            Right close -> either (W.Gap bar) (W.Ready bar) (endingAt (W.count query) cut close history)
+            Left B.Expired -> W.Expired bar
+            Left _ -> W.NoClose
+
+observedAt :: Integer -> Candle -> B.Evidence
+observedAt cut b@(Candle s _ final _ _ _) =
+  B.Evidence (closeAt b) (Just (received s)) (applied s <= cut) final
+
+endingAt :: Natural -> Integer -> Integer -> Window -> Either Integer Integer
+endingAt count cut lastClose bars = do
   first <- exact lastClose
   (hi,lo) <- foldlM extend (high first,low first)
     [lastClose - 60000*i | i <- [1..toInteger count-1]]
@@ -93,8 +123,8 @@ widthFor count cut bars = do
   where
     exact end = case selectCandle bars end of
       Nothing -> Left end
-      Just b@(Candle s _ final _ _ _) ->
-        let evidence = B.Evidence end (Just (received s)) (applied s <= cut) final
+      Just b ->
+        let evidence = observedAt cut b
         in case B.outcome (B.select B.RequiredClose cut (B.schedule [end]) [evidence]) of
           Right _ -> Right b
           Left _ -> Left end

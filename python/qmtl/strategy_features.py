@@ -6,6 +6,7 @@ FEATURES = (
     "strategy-reactions@1",
     "operations@1",
     "strategy-call-sharing@1",
+    "strategy-bar-age@1",
 )
 
 
@@ -19,6 +20,8 @@ def _uses(decision: dict, tag: str) -> bool:
             return tag == "op" or contains(expr[2])
         return expr[0] == tag or any(contains(part) for part in expr[1:] if isinstance(part, list))
 
+    if decision.get("op") == "handle@1":
+        return any(contains(expr) for expr in decision["inputs"])
     return contains(decision.get("output")) or any(
         contains(expr) for _, _, expr in decision.get("updates", ())
     )
@@ -42,4 +45,6 @@ def unsupported(missing: frozenset[str], body: dict) -> tuple[str, str] | None:
         return "operation", "operations@1"
     if "strategy-call-sharing@1" in missing and "share_calls" in d:
         return "strategy", "strategy-call-sharing@1"
+    if "strategy-bar-age@1" in missing and _uses(d, "rangeTicks@2"):
+        return "strategy", "strategy-bar-age@1"
     return None
