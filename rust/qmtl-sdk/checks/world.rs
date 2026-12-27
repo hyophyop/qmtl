@@ -43,6 +43,27 @@ fn sync(path: &str, action: &str, id: Id, strategy: &Strategy) -> Result<Value, 
             }
             check_unknown(request.submit(), &key)?
         }
+        "explicit" => {
+            let original = world.lookup(&id)?;
+            let retry = world
+                .request(strategy, &DataRef::new("day1", 7)?)?
+                .evaluate()
+                .request_id(id)
+                .submit()?;
+            assert_eq!(original.receipt(), retry.receipt());
+            assert_eq!(original.receipt()["binding"]["requested"], "auto");
+            json!([original.summary(), retry.summary()])
+        }
+        "revision" => {
+            match world
+                .request(strategy, &DataRef::new("day1", 8)?)?
+                .request_id(id)
+                .submit()
+            {
+                Err(error) => json!([error.error]),
+                Ok(_) => return Err(Failure::invalid()),
+            }
+        }
         "recover" => {
             assert!(world.requests()?.contains(&id));
             let original = world.lookup(&id)?;

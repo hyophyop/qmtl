@@ -15,6 +15,7 @@ from .sdk_conformance import (
 from .lifetime_checks import cancelled
 from .mode_checks import matrix
 from .world_checks import world_checks
+from .request_recovery_checks import request_recovery_checks
 from .composition_checks import composition_checks
 from .operation_checks import operation_checks
 from .market_review_checks import market_review_checks
@@ -66,6 +67,7 @@ def main():
         emit(sdk=sdk, stage="cancel", during_start=True, after_ready=True)
     installed_examples(install_env)
     world_checks(install_env)
+    request_recovery_checks(install_env)
     composition_checks(install_env)
     operation_checks(install_env)
     market_review_checks(install_env)
