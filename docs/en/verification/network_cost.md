@@ -2,6 +2,8 @@
 
 This plan tests the [path design](../architecture/network.md). The techniques below are candidates. Numbers are test conditions unless indicated otherwise. Check [implementation evidence](../architecture/implementation_traceability.md) for support.
 
+See [M11 replay results](network_measurements.md) for first deadline crossings, path recovery and adoption decisions.
+
 ## Isolate three costs
 
 Alternate the order of **off, observe only and apply** runs with the same strategy, inputs, host and durability. Keep mandatory logs and common instrumentation on throughout. Off should have no dedicated workers, buffers, requests or per-event candidate calculations. Compare a build without the feature if disabled code might itself add overhead.

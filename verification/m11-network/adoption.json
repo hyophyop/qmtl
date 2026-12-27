@@ -1,0 +1,25 @@
+{
+  "source": "Use M10 replay-v2 and the five workloads from the M11 probe. Same clock anchors, external logs, market WAL FULL, recording authority WAL FULL with fullfsync, per-reader positions, unchanged simulated command bytes. Record the file attempt with its command in every cell. No network orders.",
+  "options": ["off","direct","ready-observe","ready","workers-observe","workers","ready-workers","direct-workers","direct-ready","all"],
+  "order": "Three repetitions. Rotate the ten options by (3*repeat + 2*load_index) mod 10 then reverse on odd repeat+load_index. One new process per cell. Do not pool earlier probe or pilot runs.",
+  "comparisons": {
+    "direct": "Write a positional vector directly instead of allocating a temporary trace mapping. Same values, bytes, fallback and recovery. There is no candidate selection to run in observe-only mode. Compare encoded bytes independently.",
+    "ready": "At writer release, inspect up to three further already submitted writes. Observe counts a possible cohort without changing commit groups. Apply confirms up to four changes in one transaction, preserving each compare-and-swap and separate selection and application commits. No timer. No new reader or uncontrolled buffer.",
+    "workers": "Preassign each synthetic account to one of two recording workers before signals. Observe computes the assignment but uses one worker. Apply opens and closes each account on its assigned worker. Do not partition one account. No waiting for a missing command.",
+    "ablate": "Compare all against each of direct-ready, direct-workers and ready-workers. Also compare each pair against both single elements."
+  },
+  "limits": {
+    "repeats": 3,
+    "misses_per_reader": 0,
+    "misses_per_control": 0,
+    "misses_queue": 0,
+    "misses_recovery": 0,
+    "additional_network_requests": 0,
+    "max_workers": 2,
+    "max_commit_group": 4,
+    "max_ready_waiters": 6,
+    "max_process_rss_bytes": 536870912,
+    "max_cpu_ns_per_trial": 4000000000
+  },
+  "decision": "Preserve every required observation, command, deadline, recovery and resource ceiling first. Report first regressions and final p99 on paired common events, per-reader misses, commit counts and peak waiters. A lower median or CPU does not enable an ineligible configuration. If both fail, hold any mandatory latency claim and leave automatic changes off. For eligible windows use minimum whole-CPU savings versus off after all collection and setup, horizon one, margin zero, no extra switching after setup. Per-process RSS includes reading the source tape. Include completion and child costs in whole-process measurements."
+}
