@@ -316,3 +316,93 @@ def test_identity_or_clock_change_while_waiting_for_the_writer(tmp_path, kernel_
             journal._db.set_trace_callback(after_wait)
             assert client.send(journal, slot) == Skipped("preparation_expired")
             assert not client.pool.outstanding and not journal.read().issued
+
+
+@pytest.mark.parametrize("write", [0, 12])
+def test_generation_change_after_commit_cannot_move_bytes(tmp_path, kernel_path, write):
+    calls = 0
+    original = None
+
+    def clock():
+        nonlocal calls, original
+        calls += 1
+        if calls == 3 + int(bool(write)):
+            if write:
+                original = client.pairs["B2"].peer.recv(80)
+            client.reconnect("B2", 2)
+        return 122
+
+    with (
+        Journal(tmp_path / "db", kernel_path, config(), create=True) as owner,
+        Recorder(paths(), clock) as client,
+    ):
+        record(owner, prepared(REQUEST))
+        slot = client.prepare(intent(), 125).slot
+        result = client.send(owner, slot, chunk=12)
+        assert result.error == "slot_changed" and result.written == write
+        prior = owner.read()
+        if write:
+            assert original == ticket(command_record(prior.frames[-1]))[:write]
+        assert prior.issued == (result.issued,)
+        assert prior.issued[0].attempt.generation == 1
+        assert not client.pool.outstanding
+        new = client.prepare(intent(), 125).slot
+        assert client.send(owner, new).duplicate
+        assert owner.read() == prior and not client.pool.outstanding
+        for link in client.pairs.values():
+            link.peer.setblocking(False)
+            with pytest.raises(BlockingIOError):
+                link.peer.recv(1)
+
+
+def test_failed_record_write_leaves_no_slot_or_issuance(tmp_path, kernel_path):
+    with (
+        Journal(tmp_path / "db", kernel_path, config(), create=True) as journal,
+        Recorder(paths(), lambda: 122) as client,
+    ):
+        record(journal, prepared(REQUEST))
+        prefix = journal.read()
+        slot = client.prepare(intent(), 125).slot
+        journal._db.execute(
+            "create trigger drop_write before insert on entries begin select raise(ignore); end"
+        )
+        with pytest.raises(Failure, match="recovery_required"):
+            client.send(journal, slot)
+        assert not client.pool.outstanding and journal.read() == prefix
+        assert "B2" not in client.pairs
+        journal._db.execute("drop trigger drop_write")
+        other = client.prepare(intent(), 125).slot
+        assert other.attempt.connection == "C3" and client.send(journal, other).complete
+        assert len(journal.read().issued) == 1
+
+
+def test_original_denial_never_turns_into_an_issuance_on_replay(tmp_path, kernel_path):
+    from scripts.dispatch_cases import grant
+
+    now = 120
+    with (
+        Journal(tmp_path / "db", kernel_path, config(), create=True) as owner,
+        Recorder(paths(), lambda: now) as client,
+    ):
+        record(owner, prepared(REQUEST))
+        slot = client.prepare(intent(), 125).slot
+        owner.apply("revoke", revoke(REQUEST, 121))
+        now = 122
+        assert client.send(owner, slot) == Skipped("revoked")
+        owner.apply("renew", grant(REQUEST, 123, revision=2))
+        now = 124
+        other = client.prepare(intent(), 125).slot
+        assert client.send(owner, other) == Skipped("revoked", True)
+        assert not client.pool.outstanding and not owner.read().issued
+
+
+@pytest.mark.parametrize(
+    "fault", ["steady", "delayed", "failed_read", "switch", "stall", "interrupt"]
+)
+def test_fresh_peer_repeats_each_failure_class(tmp_path, kernel_path, fault):
+    from scripts.send_audit import verify
+    from scripts.send_trial import Case, trial
+
+    spec = Case(0, fault, 3, True, "apply2", "apply")
+    observed = trial(tmp_path, kernel_path, spec)
+    verify(observed, spec)

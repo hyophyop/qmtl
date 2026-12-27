@@ -43,6 +43,7 @@ nav:
       - verification/consistency.md
       - verification/network_cost.md
       - verification/network_measurements.md
+      - verification/send_paths.md
       - verification/dispatch.md
       - verification/receiver.md
       - verification/progress.md
