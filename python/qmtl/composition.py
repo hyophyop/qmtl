@@ -364,6 +364,48 @@ class Program:
             self, rule=replace(self.rule, updates=updates), output=self.output.window(bars)
         )
 
+    def _editable(self, site: str) -> tuple[Rule, Expr]:
+        if not isinstance(self.rule, Rule) or not isinstance(self.output, Expr):
+            refuse("invalid_port", site)
+        return self.rule, self.output
+
+    def update_for(self, name: str) -> tuple[State, Expr]:
+        """Return the private slot (including its initial value) and next-value expression."""
+        rule, _ = self._editable("updates")
+        identifier(name)
+        for slot, expr in rule.updates:
+            if slot.name == name:
+                return slot, expr
+        refuse("foreign_state", name)
+
+    def add_update(self, slot: State, value: Expr) -> Program:
+        """Add one write. Reusing an existing name is an error."""
+        rule, _ = self._editable("updates")
+        return replace(self, rule=rule.update(slot, value))
+
+    def replace_update(self, slot: State, value: Expr) -> Program:
+        """Replace the named initial value and write without adding an unknown slot."""
+        rule, _ = self._editable("updates")
+        if not isinstance(slot, State):
+            refuse("invalid_input", "updates")
+        self.update_for(slot.name)
+        updates = tuple(
+            (slot, value) if key.name == slot.name else (key, expr) for key, expr in rule.updates
+        )
+        return replace(self, rule=replace(rule, updates=updates))
+
+    def output_for(self, name: str) -> Expr:
+        """Return the whole managed buy output, including its empty branches."""
+        _, output = self._editable("buy")
+        if identifier(name) != "buy":
+            refuse("unauthorized_effect", name)
+        return output
+
+    def with_output(self, name: str, value: Expr) -> Program:
+        """Replace the whole managed output, rechecking its input dependencies."""
+        self.output_for(name)
+        return replace(self, output=require(value, "full", name))
+
     def with_condition(self, condition: Expr) -> Program:
         """Replace the top-level choice's condition and recheck its inputs."""
         if not isinstance(self.output, Expr) or self.output.tag != "choose":

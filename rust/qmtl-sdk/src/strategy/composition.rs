@@ -8,6 +8,7 @@ use std::{
 };
 
 mod check;
+mod edit;
 mod events;
 pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
 mod named;

@@ -80,7 +80,7 @@ impl EitherQuotes {
 }
 
 impl Strategy {
-    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
+    pub(super) fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
         let mut wire = self.expanded_wire()?;
         let mut d = wire["decision"].take();
         change(&mut d)?;

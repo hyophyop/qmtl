@@ -15,11 +15,23 @@ SUITES = {
     "events": ("A", "M", "registered"),
     "reactions": ("ordinary", "full"),
     "named": ("bars30", "bars60"),
+    "state": ("saved", "crowded"),
 }
 
 
 def materialize(directory, suite):
     from examples.python.event_rules import edit
+
+    if suite == "state":
+        from .state_edit_cases import declaration
+
+        for name, extra in zip(SUITES[suite], (0, 30), strict=True):
+            for suffix, stage in (("", "original"), (".edited", "edited")):
+                raw = declaration(stage)
+                writes = raw["decision"]["updates"]
+                writes.extend([f"s{i:02d}", False, ["bool", True]] for i in range(extra))
+                (directory / (name + suffix)).write_bytes(encode(raw))
+        return
 
     if suite == "named":
         path = Path(__file__).resolve().parents[1] / "contracts/fixtures/composition.json"
@@ -120,11 +132,18 @@ def main():
         parser.error("pass the number of rounds or --report")
     if args.suite == "named":
         from examples.python.composition import named
+    elif args.suite == "state":
+        from examples.python.event_rules import edit_state
     for i in range(args.rounds):
         start = time.perf_counter_ns()
         size = 0
         for name, source, expected in cases:
-            output = named(int(source)).export() if args.suite == "named" else revise(source, name)
+            if args.suite == "named":
+                output = named(int(source)).export()
+            elif args.suite == "state":
+                output = edit_state(read_strategy(source)).export()
+            else:
+                output = revise(source, name)
             if output != expected:
                 raise ValueError(name)
             size += len(source) + len(output)
