@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from .latency_io import digest
+from .latency_io import digest, wire
 from .market_report import (
     ARCHIVE,
     check,
@@ -20,13 +20,14 @@ from .market_report import (
 )
 from .market_schedule import REVISION
 from .network_baseline import OUTPUT, breakdown
-from .network_probe import PROTOCOL, plan
+from .network_probe import ADOPTION, PROTOCOL, plan
 from .network_spans import analyze
 
 
-def grouped(run):
+def grouped(run, *, options=False):
     events, opened, spec, source, hot = inspect_public(ARCHIVE)
-    require(run["study"] == digest(PROTOCOL.read_bytes()), "different study")
+    study = ADOPTION if options else PROTOCOL
+    require(run["study"] == digest(study.read_bytes()), "different study")
     require(run["protocol"] == digest(REVISION.read_bytes()), "different workload")
     for key, length in (("version", 40), ("artifact", 64)):
         text = run[key]
@@ -35,7 +36,7 @@ def grouped(run):
         datetime.fromisoformat(run["started"]) < datetime.fromisoformat(run["finished"]), "time"
     )
     groups = defaultdict(lambda: defaultdict(list))
-    for (repeat, load, arm, method), sample in zip(plan(), run["samples"], strict=True):
+    for (repeat, load, arm, method), sample in zip(plan(options), run["samples"], strict=True):
         row = sample["row"]
         require(row["repeat"] == repeat and sample["method"] == method, "unexpected cell")
         require(sample["source"] == source, "different source")
@@ -60,9 +61,9 @@ def grouped(run):
     return groups
 
 
-def totals(samples):
+def totals(samples, *, stats=None):
     rows = [s["row"] for s in samples]
-    result = costs(rows)
+    result = stats if stats is not None else costs(rows)
     return dict(
         **{
             k: result[k]
@@ -131,28 +132,37 @@ def contrast(group):
     )
 
 
-def calculate(path: Path):
+def assess(path, evaluate, *, options=False):
     seal, run = read_archive(path)
     return dict(
         sha256=seal,
         **{k: v for k, v in run.items() if k != "samples"},
-        cells={key: contrast(group) for key, group in grouped(run).items()},
+        cells={key: evaluate(key, group) for key, group in grouped(run, options=options).items()},
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def calculate(path: Path):
+    return assess(path, lambda _, group: contrast(group))
+
+
+def report(name, calculate, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--folder", type=Path, default=OUTPUT.parent)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    result = calculate(args.folder / "probe.json.gz")
-    index = args.folder / "probe.json"
+    result = calculate(args.folder / f"{name}.json.gz")
+    index = args.folder / f"{name}.json"
     if args.write:
         with index.open("x") as target:
             json.dump(result, target, indent=2, sort_keys=True)
             target.write("\n")
     else:
-        require(json.loads(index.read_bytes()) == result, "diagnostics changed")
+        require(wire(json.loads(index.read_bytes())) == wire(result), f"{name} changed")
+    return result
+
+
+def main():
+    result = report("probe", calculate, __doc__)
     for key, cell in result["cells"].items():
         counts = cell["workers"]["counts"]
         print(

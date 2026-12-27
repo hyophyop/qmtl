@@ -49,7 +49,8 @@ def test_only_journal_misses_are_subdivided():
 
 
 @pytest.mark.parametrize(
-    "change", ["skip", "overlap", "different", "unmeasured", "traffic", "twice"]
+    "change",
+    ["skip", "overlap", "different", "unmeasured", "traffic", "twice", "bool", "fractional"],
 )
 def test_cannot_claim_different_work_or_hide_a_missing_stage(change):
     row, spans = control()
@@ -63,6 +64,10 @@ def test_cannot_claim_different_work_or_hide_a_missing_stage(change):
             spans[0][0][-1] = 20
         case "unmeasured":
             spans.clear()
+        case "bool":
+            spans[0][0][1] = False
+        case "fractional":
+            pieces[1][-1] = 743.0
         case "traffic":
             pieces[1].pop()
         case "twice":

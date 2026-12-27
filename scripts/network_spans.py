@@ -25,6 +25,12 @@ def samples_for(row, spans):
 
     for key, submitted, start, end, cpu, components in spans:
         stage, *identity = key
+        require(
+            all(type(t) is int for t in (start, end, cpu))
+            and (submitted is None or type(submitted) is int)
+            and all(type(v) is int for part in components for v in part[1:]),
+            "non-integral worker counters",
+        )
         profile = CONTROL if stage == "control" else STORAGE
         require(
             stage in ("control", "select", "apply", "hold") and 0 < start <= end and cpu >= 0,
@@ -33,7 +39,7 @@ def samples_for(row, spans):
         require(tuple(x[0] for x in components) == profile, "missing or unordered parts")
         if stage == "control":
             (index,) = identity
-            require(submitted is None and index in commands, "extra control")
+            require(type(index) is int and submitted is None and index in commands, "extra control")
             deadline = row["base"] + due[index] + BUDGET
             _, committed, _ = commands[index]
             # Subdivide only the controls whose first late boundary was the journal.
@@ -88,7 +94,10 @@ def samples_for(row, spans):
             )
         else:
             reader, name, first, count = identity
-            require(count > 0 and first > 0, "empty transaction")
+            require(
+                type(count) is int and type(first) is int and count > 0 and first > 0,
+                "empty transaction",
+            )
             if stage in ("select", "hold"):
                 require(submitted is not None and 0 < submitted <= start, "worker start")
                 samples["worker_wait"].append(start - submitted)

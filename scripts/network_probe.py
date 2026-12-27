@@ -99,17 +99,27 @@ def measure(number, options=False):
     )
 
 
-def capture(destination: Path, options=False):
+def capture_meta(study: Path, destination: Path):
     if destination.exists() or subprocess.check_output(["git", "status", "--porcelain"]):
         raise ValueError("Capture from a clean revision to a new path")
-    meta = dict(
+    return dict(
         version=version(),
         artifact=artifact(kernel_path()),
         host=host(),
         protocol=digest(REVISION.read_bytes()),
-        study=digest((ADOPTION if options else PROTOCOL).read_bytes()),
+        study=digest(study.read_bytes()),
         started=datetime.now(timezone.utc).isoformat(),
     )
+
+
+def finish(meta):
+    if version() != meta["version"] or subprocess.check_output(["git", "status", "--porcelain"]):
+        raise ValueError("checkout changed during observation")
+    return dict(**meta, finished=datetime.now(timezone.utc).isoformat())
+
+
+def capture(destination: Path, options=False):
+    meta = capture_meta(ADOPTION if options else PROTOCOL, destination)
     observations = []
     for i, (repeat, load, arm, method) in enumerate(plan(options)):
         command = [sys.executable, "-m", "scripts.network_probe", "--one", str(i)]
@@ -118,14 +128,7 @@ def capture(destination: Path, options=False):
         result = json.loads(subprocess.check_output(command, timeout=150))
         observations.append(result)
         print(i, repeat, load, arm.name, method, round(result["whole_ns"] / 1e6, 3), flush=True)
-    if version() != meta["version"] or subprocess.check_output(["git", "status", "--porcelain"]):
-        raise ValueError("checkout changed during observation")
-    print(
-        save(
-            destination,
-            dict(**meta, finished=datetime.now(timezone.utc).isoformat(), samples=observations),
-        )
-    )
+    print(save(destination, dict(**finish(meta), samples=observations)))
 
 
 def main():
