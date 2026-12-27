@@ -30,7 +30,7 @@ For four order paths × two sinks × three arrival schedules we rotated six conf
 
 ## Required decisions
 
-Each configuration, schedule and sink had 2,528 inputs, 416 commands and 352 required decisions. Unissued, incomplete, missing and duplicate counts were all zero. There were separately 128 competing request refusals and 32 withdrawn hedges. Unissued or incomplete decisions stay in the denominator as misses. Inconsistent evidence invalidates the experiment. The table compares M8 and M9 with grouping enabled. Percentiles use nearest rank. The sample size does not support p99.9.
+Each configuration, schedule and sink had 2,528 inputs, 416 commands and 352 required decisions. Unissued, incomplete, missing and duplicate counts were all zero. There were separately 128 competing request refusals and 32 withdrawn hedges. Unissued or incomplete decisions must stay in the denominator as misses. Inconsistent evidence invalidates the experiment. The table compares M8 and M9 with grouping enabled. Percentiles use nearest rank. The sample size does not support p99.9.
 
 | Arrival | Sink | Action | Count | M8 p50 / p99 / max | M8 missed | M9 p50 / p99 / max | M9 missed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -94,7 +94,7 @@ The kernel interval includes serialization, process communication, decisions and
 
 With individual M9 calls, 644 of 704 decisions first crossed during transaction exit. For normal arrivals 574 were already late before processing began, as were 566 in bursts. Earlier independent events still queued. For normal files, median overall processing fell but last input lag rose from 9.969 to 12.049ms.
 
-For individual M8 file releases, median transaction exit took 4.990ms, median calling thread CPU was 0.241ms and the median within-span wall time less CPU was 4.742ms. Weaker synchronization reduced median exit to 0.033ms but still missed 11/352 for normal files. The result is sensitive to synchronization. These clocks cannot distinguish device waits, other OS work and scheduling. Removing internal probes still missed all M9 deadlines at normal and burst arrivals. Prioritize testing storage paths with equivalent durability under loads that queue independent commits. Recheck final input lag, tails and recovery in each environment.
+For individual M8 file releases, median transaction exit took 4.990ms, median calling thread CPU was 0.241ms and the median within-span wall time less CPU was 4.742ms. Weaker synchronization reduced median exit to 0.033ms but still missed 11/352 for normal files. The result is sensitive to synchronization. These clocks cannot distinguish device waits, other OS work and scheduling. Removing internal probes still missed all M9 deadlines at normal and burst arrivals. Prioritize testing storage paths with equivalent durability under loads that queue independent commits. Each new environment requires another check of final input lag, tails and recovery.
 
 ### Backlog and end-to-end time
 
@@ -154,7 +154,7 @@ Each row subtracts reference time from the time in the indicated arm. Each compa
 
 ## Preserved behavior and limits
 
-Under the [recording contract](../architecture/execution.md) only a contiguous prefix of an available quote, reservation and send attempt may combine. Never wait for more input. Stop even at a refused attempt. Authority changes, trades, replies and ownership transfers are barriers. Advance the source by the length returned by `Journal.apply_ready`. Inputs already acknowledged individually or unavailable for replay retain individual commits.
+Under the [recording contract](../architecture/execution.md) only a contiguous prefix of an available quote, reservation and send attempt may combine. The recorder must never wait for more input. It must stop even at a refused attempt. Authority changes, trades, replies and ownership transfers are barriers. The caller must advance the source by the length returned by `Journal.apply_ready`. Inputs already acknowledged individually or unavailable for replay retain individual commits.
 
 For normal and burst arrivals the four paths used 64 journal commits instead of 79 and 18 critical commits instead of 33. New orders took one, overlapping replacements two, and replacements waiting for cancellation finality six. Per circuit per sink, kernel requests fell from 14,165 to 13,576 bytes and replies from 23,162 to 22,832 bytes. The same 13 commands used 4,346 bytes. Individual releases saved no traffic.
 
