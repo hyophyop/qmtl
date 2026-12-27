@@ -2,11 +2,11 @@
 
 Concept ID: `CONTRACT-MARKET-DATA`
 
-**M10 design contract** · This page specifies the [Python and Rust SDKs](../architecture/sdk.md) and the market data receiver. The first target is the public Binance Spot best bid and offer. Live ingestion and latency gains remain outside [verified coverage](../architecture/implementation_traceability.md). The [executor and ledger](../architecture/execution.md) continue to reconcile private orders and fills.
+**M10 research contract** · The [Python and Rust SDKs](../architecture/sdk.md) receive the latest public Binance Spot best bid and offer. [Verified coverage](../verification/receiver.md) includes reception, decisions, recording and recovery. The [executor and ledger](../architecture/execution.md) continue to reconcile private orders and fills.
 
 ## Choosing the number of connections
 
-These examples show the planned Python and Rust interfaces for receiving the same subscription over four connections.
+These declarations receive the same subscription over four connections. See the [examples and verification steps](../verification/receiver.md).
 
 ```python
 quotes = Binance.book_ticker("BTCUSDT", connections=4)

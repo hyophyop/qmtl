@@ -124,3 +124,5 @@ Compare [channel observations](contracts/market_data.md) and vary actual subscri
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
+
+See [public reception and recorded replay](verification/receiver.md) for deadline and workload results.

@@ -2,11 +2,11 @@
 
 Concept ID: `CONTRACT-MARKET-DATA`
 
-**M10 설계 계약** · [Python·Rust SDK](../architecture/sdk.md)와 시장 데이터 수신기가 제공할 동작이다. 첫 대상은 Binance Spot 공개 최우선 호가다. 현재 [지원 범위](../architecture/implementation_traceability.md)에 실제 수신이나 지연 개선을 포함하지 않는다. 개인 주문과 체결 통지는 [실행기와 원장](../architecture/execution.md)이 계속 대사한다.
+**M10 연구 계약** · [Python·Rust SDK](../architecture/sdk.md)로 Binance Spot 공개 최우선 호가의 최신 스냅샷을 받는다. [검증한 범위](../verification/receiver.md)는 수신·판단·기록과 복구까지다. 개인 주문과 체결 통지는 [실행기와 원장](../architecture/execution.md)이 계속 대사한다.
 
 ## 연결 수 지정
 
-Python과 Rust에서 같은 구독을 네 경로로 받는 선언이다. 아래 코드는 구현할 인터페이스를 보여 준다.
+Python과 Rust에서 같은 구독을 네 경로로 받는 선언이다. [실행 예제와 확인 방법](../verification/receiver.md)을 함께 본다.
 
 ```python
 quotes = Binance.book_ticker("BTCUSDT", connections=4)

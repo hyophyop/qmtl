@@ -18,6 +18,8 @@ See the [M8 verification](verification/consistency.md) for account valuation, an
 
 [M9 dispatch latency](verification/dispatch.md) shows where deadlines were first missed and how the recording change performed.
 
+[M10 public data](verification/receiver.md) covers subscription, recovery and the cost and latency of extra connections in both SDKs.
+
 ## Start with two DAG submissions
 
 The [first-run design](contracts/first_run.md) publishes quotes, records them in QuestDB and uses TagQuery to compute across history and new quotes. [Both modes](architecture/architecture.md) use the same service path. Explicit subscription and automatic elimination of duplicate work are separate capabilities. The strategy example below adds decisions and account responsibilities.

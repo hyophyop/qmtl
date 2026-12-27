@@ -40,6 +40,7 @@ from .sdk_conformance import (
     single,
     control,
     continuous_cases,
+    market_example,
 )
 
 TRIAL = json.loads((FIXTURES / "storage_handoff.json").read_bytes())
@@ -362,6 +363,7 @@ def matrix(install: Installed):
                         assert other.submit("analyze")["receipt"] == second
                     typed_client(install, sdk, "connect", install.root / (label + ".json"))
                     forecast_checks.typed(install, sdk, "connect", install.root / (label + ".json"))
+                    market_example(install, sdk, "connect", install.root / (label + ".json"))
                     assert c.operate("status") == before
             startup = dict(retained=startup_checks.early_exit(install, sdk, mode, label, retained=True))
             start = now()
@@ -435,6 +437,7 @@ def matrix(install: Installed):
             )
         typed_client(install, sdk, "local", install.root / (sdk + "-typed"))
         forecast_checks.typed(install, sdk, "local", install.root / (sdk + "-typed"))
+        market_example(install, sdk, "local", install.root / (sdk + "-typed"))
         durable(install, sdk)
     assert len(completed) == EXPECTED["pairs"]
     assert all(f == next(iter(completed.values())) for f in completed.values())

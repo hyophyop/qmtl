@@ -20,6 +20,7 @@ FEATURES = (
     "campaign@1",
     "portfolio@1",
     "forecast@1",
+    "market-receive@1",
 )
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
@@ -38,6 +39,7 @@ ACTIONS = {
     "fit",
     "forecast",
     "grade",
+    "receive",
 }
 
 

@@ -9,6 +9,7 @@ import time
 from .admission import Admit, Read
 from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
+from .market_plan import MAX_CONNECTIONS, MAX_STREAMS, Market
 from .permissions import Access, admitted, require_current
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
@@ -18,6 +19,9 @@ from .transport import Failure, decode, encode, fields, identifier
 DDL = """
 create table if not exists research_reports(
  run text primary key references acceptance(run), digest text not null
+);
+create table if not exists market_registrations(
+ run text primary key references acceptance(run)
 );
 
 """
@@ -120,6 +124,7 @@ class Gateway:
             "streams": streams,
             "supported": [
                 "market@1",
+                "market-receive@1",
                 "publish@1",
                 "tag_query@1",
                 "observe@1",
@@ -127,6 +132,16 @@ class Gateway:
                 "mean@1",
                 "questdb@1",
             ],
+            "receiver": {
+                "world": "research",
+                "trading": False,
+                "venue": "binance-spot",
+                "channel": "bookTicker",
+                "observation": "latest_snapshot",
+                "max_symbols_per_connection": MAX_STREAMS,
+                "max_connections": MAX_CONNECTIONS,
+                "available": services,
+            },
             "forecast": {
                 "world": "research",
                 "trade": False,
@@ -166,7 +181,9 @@ class Gateway:
         body = None
         study = forecast.supports(dag)
         paper = not study and (world == "paper" or recording.paper_body(dag))
-        if study:
+        if isinstance(dag, dict) and dag.get("kind") == "receive":
+            plan = Market.parse(dag).plan()
+        elif study:
             plan = forecast.prepare(self.kernel, dag)
         elif paper:
             body = recording.parse(dag, self.kernel)
@@ -191,7 +208,7 @@ class Gateway:
 
     def _lookup(self, subject: str, request: dict) -> Receipt:
         by = Key.REQUEST if "request_id" in request else Key.RUN
-        fields(request, {"op", by.value})
+        fields(request, {"op", by.value}, {"page"} if request["op"] == "trace" else set())
         row = self._find(subject, by, identifier(request[by.value]))
         if row is None:
             raise Failure("not_found", stage="receipt")
@@ -246,7 +263,7 @@ class Gateway:
         if op in ("order", "promote"):
             fields(request, {"op", "world"})
             return self.admit(subject, identifier(request["world"]), op)
-        if op not in ("lookup", "submit", "resume", "trace"):
+        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe"):
             raise Failure("unsupported_operation")
         access = admitted(self.admit(subject, "research", "lookup"))
         row = (
@@ -255,6 +272,9 @@ class Gateway:
             else self._lookup(subject, request)
         )
         identity = decode(row.identity)
+        market = identity["action"] == "receive"
+        if (op == "unsubscribe" or "page" in request) and not market:
+            raise Failure("wrong_scope", stage="market")
         grant = self.admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
         )
@@ -268,11 +288,28 @@ class Gateway:
             "run": row.run,
             **identity,
             "graph": recording.graph(identity["plan"]),
-            **({"artifact": row.artifact} if paper or study else {}),
+            **({"artifact": row.artifact} if paper or study or market else {}),
         }
         query = {"run": row.run, "subject": subject, "world": identity["world"]}
         try:
-            if study:
+            if market:
+                initial = not self.db.execute(
+                    "select 1 from market_registrations where run=?", (row.run,)
+                ).fetchone()
+                message = dict(
+                    op="market", **query, plan=identity["plan"], artifact=row.artifact,
+                )
+                if initial:
+                    # A lost registration reply must be reconciled before any
+                    # resume or unsubscribe can change the durable phase.
+                    progress = self.dag.call(dict(message, operation="submit", initial=True))
+                    with self.db:
+                        self.db.execute("insert into market_registrations values(?)", (row.run,))
+                if not initial or op != "submit":
+                    if "page" in request:
+                        message["page"] = request["page"]
+                    progress = self.dag.call(dict(message, operation=op, initial=False))
+            elif study:
                 operation = (
                     op
                     if op in ("trace", "lookup")
@@ -326,6 +363,10 @@ class Gateway:
                 progress = self.dag.call({"op": "run", **query, "dag": decode(row.dag)})
         except Failure as error:
             if error.stage == "policy":
+                raise
+            if market:
+                if error.code in ("connection_failed", "outcome_unknown"):
+                    raise Failure("outcome_unknown", stage="dag", context={"request_id":row.request_id}) from error
                 raise
             if study:
                 if error.code in forecast.UNAUTHORIZED:

@@ -160,6 +160,8 @@ def eligibility(body: Trial, current: str) -> None:
 
 
 def graph(plan: dict) -> str:
+    if plan["kind"] == "receive":
+        return fingerprint(plan["logical"])
     return fingerprint(
         plan["strategy"] if plan["kind"] in ("evaluate", "simulate", "campaign") else plan
     )

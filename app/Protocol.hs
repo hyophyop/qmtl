@@ -121,6 +121,7 @@ parseAction action = case action of
   "fit" -> pure Fit
   "forecast" -> pure Forecast
   "grade" -> pure Grade
+  "receive" -> pure Receive
   "promote" -> pure Promote
   "order" -> pure Order
   _ -> fail "invalid_action"
@@ -143,7 +144,7 @@ ready o = do
         Waiting reason -> reason
   pure (object ["publish" .= state Append, "analyze" .= state Analyze,
                 "fit" .= state Fit, "forecast" .= state Forecast, "grade" .= state Grade,
-                "lookup" .= state Lookup, "order" .= state Order, "promote" .= state Promote])
+                "receive" .= state Receive, "lookup" .= state Lookup, "order" .= state Order, "promote" .= state Promote])
 
 matchSource :: Object -> Parser Value
 matchSource o = do

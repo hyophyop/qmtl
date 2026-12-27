@@ -1,5 +1,6 @@
 """Public QMTL research SDK. No session state at module scope."""
 
+from qmtl_runtime.market_plan import Binance, BookTicker, Market
 from qmtl_runtime.transport import Failure
 from . import forecast
 from .campaign import Backfill, Campaign, Execution, Load, Recovery
@@ -20,6 +21,9 @@ from .strategy import (
 
 __all__ = [
     "forecast",
+    "Binance",
+    "BookTicker",
+    "Market",
     "Backfill",
     "Campaign",
     "Execution",

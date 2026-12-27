@@ -22,10 +22,11 @@ from . import (
 )
 from .campaign_cases import WANT
 from .campaign_trial import SDKS, MODES
+from .dispatch_cases import case
 from .latency_metrics import distribution
 from .mode_checks import EXPECTED
 from .product_flow import verify as verify_flow
-from .sdk_conformance import D1, SAMPLE
+from .sdk_conformance import D1, SAMPLE, market_plans, market_results
 
 
 def timeline(record: dict):
@@ -148,7 +149,22 @@ def pair(rows, artifact, sdk, mode):
     )
 
 
-def installed(rows, artifact):
+def extended_matrix(rows):
+    """Validate each additional installed path against contract inputs, not its peers."""
+    _, expected = case("campaign_consistency")
+    for sdk, mode in product(SDKS, MODES):
+        receipt = one(rows, "valuation", sdk=sdk, mode=mode)
+        assert receipt["summary"] == expected["balance"] + expected["net_nav"]["rise"]
+        assert receipt["source"] == expected["position"]
+        assert receipt["applied"] == expected["applied"]
+    observations = market_results(market_plans())
+    for sdk, path in [*product(SDKS, ("local", "connect")), ("qmtl-client", "connect")]:
+        assert one(rows, "typed_market", sdk=sdk, path=path) == dict(
+            stage="typed_market", sdk=sdk, path=path, **observations
+        )
+
+
+def installed(rows, artifact, version):
     assert rows[0]["stage"] == "install" and rows[-1] == {"stage": "passed"}
     required = {
         **dict.fromkeys(["install", "passed", "equivalence", "external_ownership"], 1),
@@ -172,7 +188,12 @@ def installed(rows, artifact):
         "two_submissions": 7,
         "recovery": 6,
     }
+    assert type(version) is int and version in (1, 2)
+    if version == 2:
+        required.update(valuation=4, typed_market=5)
     assert Counter(r["stage"] for r in rows) == required
+    if version == 2:
+        extended_matrix(rows)
     assert rows[0]["dependency_cache"] == "registry_only"
     assert one(rows, "equivalence") == dict(stage="equivalence", deadline="unspecified", pairs=4)
     assert all(
@@ -236,14 +257,19 @@ def installed(rows, artifact):
 
 
 def summarize(raw, campaign):
-    assert raw["format"] == 1 and not raw["version"]["modified"]
-    assert campaign["version"] == raw["version"] and campaign["raw_sha256"] == raw["campaign_sha256"]
+    assert not raw["version"]["modified"]
+    assert (
+        campaign["version"] == raw["version"] and campaign["raw_sha256"] == raw["campaign_sha256"]
+    )
     version = raw["version"]
     assert len(version["commit"]) == 40
     artifact = version["artifact"]
     assert len(artifact) == 64 and len(version["sha256"]["qmtl-kernel"]) == 64
     assert all(len(sha) == 64 for sha in version["sha256"].values())
-    pairs, extra = installed(raw["matrix"], artifact)
+    # A new capture cannot be relabelled as the historical M7 matrix.
+    marks = {"market_data.py", "qmtl-market", "campaign_consistency.json", "market_data.json"}
+    assert marks.intersection(version["sha256"]) == (marks if raw["format"] == 2 else set())
+    pairs, extra = installed(raw["matrix"], artifact, raw["format"])
     assert len(raw["first"]) == len(SDKS)
     clocks = {}
     for sdk in SDKS:
