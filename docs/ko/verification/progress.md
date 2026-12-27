@@ -55,6 +55,7 @@ bash scripts/run_ci_local.sh
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [같은 기록에서 두 실행의 최초 차이 확인](trace_comparison.md) |
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [누락 사유를 받는 선택형 입력](optional_input.md) |
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [첫 판단과 입력·명령 보류](first_result.md) |
+| M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [불확실한 요청의 접수증 복구](request_recovery.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -340,3 +341,11 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2208](https://github.com/hyophyop/qmtl/issues/2208)의 [첫 판단과 보류](first_result.md)에서 2행은 완료 봉으로 목표 8을 정했지만 호가가 없어 명령을 보류했다. 미확정과 중복은 유효 판단 수에서 제외했고 정정은 새로 셌다. 두 SDK 설치판에서 52회 조회했다. 중단과 재시작 뒤 2행을 유지했고 명시적으로 재개한 뒤 13행과 모의 명령 4건으로 끝났다.
 
 로컬 전체 검사(Python 1,675건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 2,048쌍에서 96행의 요약 생성 p50은 35.500→28.333µs였다. 추가 근거로 응답이 295B 커졌고 읽기와 대조를 포함한 p50은 1.431→1.494ms였다. 외부 실측은 생략했다.
+
+## M29 · 불확실한 요청의 접수증 복구
+
+[#2209](https://github.com/hyophyop/qmtl/issues/2209)의 [요청 복구](request_recovery.md)에서는 기기 두 대가 `q7`으로 서로 다른 입력을 선택했다. `day1@7`을 확인한 기기가 `gap@7`을 이어받지 않았다. 서버별로 네 설치 경로에서 60회씩 확인했다. 접수 후 응답만 유실된 일곱 단계는 같은 접수증으로 복구했다.
+
+로컬 전체 검사(Python 1,680건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 이전 서버에 조회 범위를 따로 묻는 경로보다 HTTP 1회와 394B를 줄였다. 계획 대조 전보다 85B 늘었고 p99가 여섯 비교 중 다섯 번 늘었다. 외부 실측은 생략했다.
+
+M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next codex/next-core codex/m30-m39-sdk` 뒤 `git log --reverse --oneline origin/next..origin/codex/m30-m39-sdk`로 대기 중인 변경을 이슈 번호별로 확인한다. 같은 이슈의 마지막 커밋에는 검증 기록이 있다. 반영된 단계는 위 통합 이력과 GitHub의 PR 병합 커밋으로 확인한다. 준비 브랜치에 있는 것만으로 해당 단계의 전체 검사가 끝난 것은 아니다.

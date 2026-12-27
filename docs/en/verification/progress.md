@@ -55,6 +55,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [First differences between two runs of one recording](trace_comparison.md) |
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [Optional inputs with a reason for missing data](optional_input.md) |
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [First decisions and holds on inputs and commands](first_result.md) |
+| M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [Recovering a receipt after an uncertain request](request_recovery.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -340,3 +341,11 @@ The local suite (1,666 Python tests, Haskell, Rust, docs and installed clients) 
 In [#2208](https://github.com/hyophyop/qmtl/issues/2208) the [first decision and holds](first_result.md) identified a target of 8 on the closed bar in row 2. The missing quote held the command. An unfinished bar and a duplicate did not count as decisions, but a correction did. Across 52 reads by the installed SDKs, the two rows survived a restart. Explicit resumption produced 13 rows and four simulated commands.
 
 The local suite (1,675 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Across 2,048 pairs, p50 for generating the 96-row summary went from 35.500 to 28.333µs. The extra evidence added 295B to the response and p50 including reading and validation went from 1.431 to 1.494ms. External measurements were omitted.
+
+## M29 · Recovering a receipt after an uncertain request
+
+In [#2209](https://github.com/hyophyop/qmtl/issues/2209), [request recovery](request_recovery.md) kept the client that checked `day1@7` from taking over a `gap@7` run accepted with the same `q7` on another device. Four installed paths made 60 reads per server. The seven-step lost-reply case recovered the same receipt.
+
+The local suite (1,680 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Compared with fetching scope separately on an older server, each read saved one HTTP call and 394B. The check added 85B over the original lookup and p99 rose in five of six comparisons. External measurements were omitted.
+
+The preparation branch for M30 through M39 is `codex/m30-m39-sdk`. Run `git fetch origin next codex/next-core codex/m30-m39-sdk` and `git log --reverse --oneline origin/next..origin/codex/m30-m39-sdk` to find pending changes by issue number. The last commit for each issue includes its verification record. Check the integration table and each PR merge commit on GitHub to identify integrated stages. A commit on the preparation branch alone does not establish that the full suite passed for that stage.
