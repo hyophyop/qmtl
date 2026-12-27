@@ -247,6 +247,12 @@ Store and exchange previous prices and quantities with [both SDKs](contracts/str
 
 Count lookup and validation in [both SDK waits](contracts/strategy_authoring.md). Separate late completion, reaching a stage, sampling once and expiry. Check that a read after cancellation still selects the same run.
 
+## M35
+
+**[Consistent stages and completion of accepted runs](https://github.com/hyophyop/qmtl/milestone/40)** · [#2218](https://github.com/hyophyop/qmtl/issues/2218)
+
+Check [run status in both SDKs](contracts/strategy_authoring.md). Reject replies that mix acceptance with reconciliation. Preserve holds, recording authority under review, completed recording and reconciled stops separately. Read the original run again after rejection.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

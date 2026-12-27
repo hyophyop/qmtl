@@ -21,6 +21,7 @@
 | [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
+| [실행 단계와 완료](../docs/ko/contracts/strategy_authoring.md) | [관측과 거절](fixtures/run_progress.json) | 각 행은 동작과 진행 필드이며 `decision`은 심사 결정, `phase`는 실패 시 마지막 확인 단계다. 두 선택 필드의 `null`은 필드 생략이다. `decision_columns`의 값은 그대로 쓴다. 같은 응답에서 요약까지 일치시켜 관측과 거부를 검산한다. `evidence`는 정상 사례 이름, 진행 정보 변경분, 요약 변경분 순이다. 배열의 표식은 수량과 소유 범위만 검사한다. |
 | [실행 대기의 기한](../docs/ko/contracts/strategy_authoring.md) | [단조 시계 사례](fixtures/wait_deadline.json) | 각 입력은 제한 시간·목표 단계·초기 배정 지연·응답 목록이다. 응답은 검증까지 걸린 시간과 결과다. 예상 결과와 조회 시작 시각 목록을 ms로 대조한다. `poll_gap`은 시험에 사용한 조회 간격이다. |
 | [세션을 닫은 뒤](../docs/ko/contracts/strategy_authoring.md) | [실행 참조](fixtures/run_reference.json) | 접수증 대조, 현재 권한과 원래 실행, 읽기 한 번과 명시적 재개 |
 | [접수된 실행](../docs/ko/contracts/strategy_authoring.md) | [기존 핸들과 새 접수](fixtures/accepted_run.json) | 접수한 실행 지정, 복구·재시작·읽기 철회와 재개 응답 유실 |

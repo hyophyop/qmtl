@@ -75,6 +75,16 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 - 구간 안에서 확인한 완료·진행 불가·지정 단계 이상은 그 관측을 반환한다. 먼저 확인한 조회 오류는 유지한다. 시간 만료 또는 한 번의 조회에서 미도달이면 `wait` 단계의 `timeout`에 원래 `request_id`와 `run`을 담는다.
 - 시간 만료와 대기 취소는 실행과 주문을 바꾸지 않는다. 같은 핸들로 다시 읽을 수 있다. 이미 발송한 읽기는 나중에 끝날 수 있다. 스케줄러 지연이나 진행 중인 시스템 호출 때문에 호출자에게 제어가 돌아오는 시각까지 보장하지 않는다.
 
+### 접수한 실행의 단계와 완료
+
+두 SDK는 [단계·보류·완료 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_progress.json)대로 `paper`의 진행 정보를 먼저 확인한다. 요약과 진행 정보에 같은 모순이 있어도 `invalid_response`다. 최초 접수 결과와 이후의 모든 조회·재개에서 검사한다. 거부한 관측으로 단계에 도달했다고 알리거나, 자동 재요청·재개·주문을 하지 않는다. 이전 핸들로 원래 실행을 다시 읽을 수 있다.
+
+- 평가·기록 모사·철회에서 진행 중이면 `state`와 `stage`가 같은 `accepted`, `committed`, `propagated` 중 하나다. 완료는 `state=complete`, `stage=reconciled`, `complete=true` 세 값이 함께 있을 때뿐이다. 전파 전에는 `allowed`가 거짓이다. 완료로 현재 권한이나 주문 취소를 추정하지 않는다.
+- 보류 시 상태는 진행 단계와 구별되는 사유다. 완료와 허용은 모두 거짓이며 마지막으로 확인한 진행 단계를 유지한다. 심사 결정이 없으면 접수 또는 그 지점의 보류만 가능하다. 게이트웨이가 `phase=accepted`와 함께 보고한 실패 위치(예를 들어 `dag`)는 진단용이다. 후속 실행 단계나 심사 단계를 뜻할 수 없다. 연구 월드의 `history_ready`나 `following`은 보류 사유로도 쓰지 않는다.
+- 심사 결정이 있으면 `stage`는 결정의 `phase`와 같고 `held`일 때만 `evaluation`이다. 상태는 보류 사유가 있으면 그 사유, 그 외에는 결정 단계다. 승인 대기인 `missing_approval`은 `candidate`로 표시한다. 평가 보류·후보·승인에는 실행 목표가 없다. 확정·전파·대사는 기록 또는 중단이 목표다.
+- 기록 허용은 사유 없이 대사된 기록 결정에서만 참이다. 결정의 `active`와 진행 정보의 `allowed`는 같다. 기록 목표에서는 대사 후 기록 완료까지 작업이 남을 수 있다. 과거의 기록 완료와 현재 권한은 별개다. 중단 목표는 항상 `withdrawn`이며 대사를 마칠 때 완료한다. 그때도 미결 주문이 남을 수 있다.
+- 실행 행·명령·가상 명령의 개수는 각각 해당 목록과 일치하는 정수다. 명령 목록은 필수이고 행이나 가상 명령의 생략은 빈 목록이다. 접수나 진단 시점, 평가·모사의 전파 전과 별도 철회 실행에는 자체 기록이 없다. 가상 명령은 평가에만, 기록 명령은 모사 또는 대사 후의 기록 심사에만 속한다. 중단을 처리하는 심사에는 그 실행에서 이미 기록한 명령이 남을 수 있다.
+
 ### 세션을 닫은 뒤 원래 실행 다시 열기
 
 [실행 참조 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_reference.json)처럼 실행을 접수한 다음 `str(run.reference())`를 보관한다. Rust에서는 `run.reference().to_string()`을 쓴다. 나중에 Python의 `world.reopen(saved)` 또는 Rust의 `world.reopen(&saved.parse::<RunReference>()?)?`로 다시 연다. 비동기 경로에서 네트워크 호출을 기다리는 방법은 `lookup`과 같다. 참조 생성과 해석에는 연결이 필요하지 않다.
