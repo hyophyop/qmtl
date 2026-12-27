@@ -136,6 +136,17 @@ def command(value):
     return False
 
 
+def same_command(item, listed):
+    """One legal command and its exact JSON counterpart, never a null placeholder."""
+    if item is None or item != listed or not command(item):
+        return False
+    # Only numeric fields can compare equal across JSON types (1, 1.0, true).
+    for number in listed[3:]:
+        if type(number) is not int:
+            return False
+    return True
+
+
 VALID = {"decision": decision, "private": private, "command": command}
 
 

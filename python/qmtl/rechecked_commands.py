@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from qmtl_runtime.comparison_fields import command
+from qmtl_runtime.comparison_fields import same_command
 
 
 def _after_recheck(events: list, proof: str, decision: dict) -> bool:
@@ -56,16 +56,16 @@ def _matches_journal(rows: list, posted: list, orders: list) -> bool:
         if i <= last or len(seen) == len(orders):
             return False
         item = orders[len(seen)]
-        if not (item and command(item)) or item[0] in seen:
+        if not same_command(rows[i - 1]["command"], item) or item[0] in seen:
             return False
-        row = rows[i - 1]["command"]
-        if row != item or not command(row):
+        if op != item[1] or key != item[0]:
             return False
-        fields = item[3:] if op == "new" else item[2:]
-        if op != item[1] or key != item[0] or entry[3:] != fields:
+        # The market of a new order is on the replay row, not in the posting.
+        if entry[3:] != (item[3:] if op == "new" else item[2:]):
             return False
-        if any(type(a) is not type(b) for a, b in zip(entry[3:], fields)):
-            return False
+        for number in entry[3 if op == "new" else 4 :]:
+            if type(number) is not int:
+                return False
         seen.add(key)
         last = i
     return len(seen) == len(orders)
