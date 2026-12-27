@@ -15,7 +15,16 @@ from .authoring import (
     worker,
 )
 from .campaign import Backfill, Campaign, Execution, Load, Recovery
-from .composition import Program, fill, on, timer
+from .composition import (
+    ClosedBar,
+    EitherQuotes,
+    Program,
+    closed_bar,
+    fill,
+    on,
+    on_either,
+    timer,
+)
 from .expressions import (
     Expr,
     bid,
@@ -25,9 +34,11 @@ from .expressions import (
     inventory,
     lots,
     minutes,
+    partial_bid,
     quote,
     state,
     ticks,
+    unchanged,
 )
 from .graph import DataDag, Field, ObserveThree, PublishDemo, Tags
 from .operations import Full, Operation, Registry, Ticks, op, operation
@@ -56,6 +67,12 @@ __all__ = [
     "op",
     "operation",
     "Program",
+    "ClosedBar",
+    "EitherQuotes",
+    "closed_bar",
+    "on_either",
+    "partial_bid",
+    "unchanged",
     "read_strategy",
     "fill",
     "timer",

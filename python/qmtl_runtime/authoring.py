@@ -161,6 +161,11 @@ def prepare(
         requires=["read", kind],
         trade=False,
     )
+    # Keep the original form in the SDK's durable request. Forward only
+    # the compact graph recognized by the checker to the execution owner.
+    # The owner parses it again and compares its plan to the sealed identity.
+    if strategy and strategy["ir"] == 2 and draft["strategy"].get("ir") == 3:
+        materialized["strategy"] = strategy
     return Prepared(body, encode(materialized), identity, inspection)
 
 

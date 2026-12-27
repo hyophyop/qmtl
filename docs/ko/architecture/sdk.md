@@ -8,7 +8,7 @@ Concept ID: `SDK-STRATEGY-IR`
 
 초기 공개 SDK는 **Python과 Rust**다. 작성자는 둘 중 하나로 전략을 정의한다. SDK는 연산 관계와 필요한 기능을 담은 언어 중립 중간 표현(IR)을 내보낸다. Haskell 코어가 의미를 검사하고 실행할 빌드에 연결한다. 실행 단계에서 전략을 다른 언어로 다시 작성하는 절차를 두지 않는다.
 
-**[전략 작성과 제출 예제](../contracts/strategy_authoring.md)**에서 기본 호출과 사용자 확장을 비교한다. 아래 A·B·B1·M은 호환성을 확인할 사례다. 문서 끝의 조합 가능한 전략 IR은 후속 설계다.
+**[전략 작성과 제출 예제](../contracts/strategy_authoring.md)**에서 기본 호출과 사용자 확장을 비교한다. 아래 A·B·B1·M은 호환성을 확인할 사례다. 조합 가능한 전략 IR의 설계와 설치판에서 확인한 [템플릿 편집 범위](../verification/event_rules.md)를 구분해 읽는다.
 
 [M10 시장 데이터 선언](../contracts/market_data.md)에서 Python과 Rust의 연결 수 지정 방법과 실행 계획에 전달할 설정을 확인한다.
 

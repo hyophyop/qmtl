@@ -93,8 +93,10 @@ launchFor name evaluation program config history = do
   s <- start evaluation program begin history
   scopeKey <- scope "recording" name "simulated" (primaryMarket program)
   a <- account "simulated" (riskLimit config)
+  let restorePeer = fmap AtStart . scope "recording" name "simulated"
   secondary <- case decision program of
-    Cross _ y _ _ _ _ -> AtStart <$> scope "recording" name "simulated" y
+    Cross _ y _ _ _ _ -> restorePeer y
+    Composed c | Just _ <- C.freshness c, [_,y] <- C.markets c -> restorePeer y
     _ -> pure Single
   pure (Replay scopeKey config s a Nothing (firstOrder config) secondary)
 

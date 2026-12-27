@@ -7,7 +7,18 @@ from enum import StrEnum
 
 from qmtl_runtime.transport import Failure, decode, encode, fields, identifier, natural
 
-from .composition import Program, expanded
+from .composition import Program, closed_bar, expanded, on_either
+from .expressions import (
+    choose,
+    lots,
+    partial_bid,
+    quote,
+    refuse,
+    sources,
+    ticks,
+    unchanged,
+)
+from .graph import Field
 
 
 def _size(value: int) -> int:
@@ -18,7 +29,7 @@ def _size(value: int) -> int:
 
 def _ticks(value: int):
     if type(value) is not int or not -(2**63) <= value < 2**63:
-        raise Failure("overflow", stage="strategy")
+        refuse("overflow", "ticks")
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +55,18 @@ class Expression:
                 return
         raise Failure("unsupported_operation", stage="expression")
 
+    @classmethod
+    def read(cls, node, depth=0) -> Expression:
+        if depth <= 8 and isinstance(node, list):
+            match node:
+                case ["spread" | "signal" as tag]:
+                    return cls(tag)
+                case ["constant", n]:
+                    return cls("constant", n)
+                case ["add" | "subtract" | "min" | "max" as tag, lhs, rhs]:
+                    return cls(tag, (cls.read(lhs, depth + 1), cls.read(rhs, depth + 1)))
+        refuse("unsupported_operation", "filter")
+
     def depth(self) -> int:
         if isinstance(self.args, tuple):
             return 1 + max(x.depth() for x in self.args)
@@ -63,15 +86,33 @@ class Registration:
 
     def __post_init__(self):
         identifier(self.name)
-        if natural(self.revision) != 1 or not isinstance(self.ticks, Expression):
-            raise Failure("no_artifact", stage="strategy")
+        if (
+            type(self.revision) is not int
+            or self.revision != 1
+            or not isinstance(self.ticks, Expression)
+        ):
+            refuse("no_artifact", "filter")
+
+    @classmethod
+    def read(cls, value) -> Registration:
+        fields(value, {"name", "revision", "ticks"})
+        return cls(value["name"], value["revision"], Expression.read(value["ticks"]))
 
     def wire(self) -> dict:
         return {"name": self.name, "revision": self.revision, "ticks": self.ticks.wire()}
 
 
-def _price_ports() -> list[list[str]]:
-    return [["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"]]
+def _price_ports(lhs: Field, rhs: Field) -> list[list[str]]:
+    return [["lhs", f"quote.{lhs}", "ticks"], ["rhs", f"quote.{rhs}", "ticks"]]
+
+
+def _field(sources, key):
+    if key not in sources:
+        refuse("missing_port", key)
+    source, _ = sources[key]
+    if source not in ("quote.ask", "quote.bid"):
+        refuse("invalid_port", key)
+    return Field(source[6:])
 
 
 class _Template:
@@ -86,26 +127,58 @@ def _ordered(d):
 
 
 def _legacy(raw: dict):
-    from .expressions import refuse
-
-    if not isinstance(raw, dict) or raw.get("ir") != 2:
+    if not isinstance(raw, dict):
         refuse("unsupported_schema", "ir")
+    if "version" in raw:
+        if "ir" in raw:
+            refuse("duplicate_field", "ir")
+        raw = dict(raw)
+        raw["ir"] = raw.pop("version")
+    if raw.get("ir") != 2:
+        refuse("unsupported_schema", "ir")
+    fields(raw, {"ir", "markets", "ports", "triggers", "decision"})
+    m = raw["markets"]
+    d = raw["decision"]
+    if not isinstance(m, list) or not isinstance(d, dict):
+        refuse("invalid_input", "decision")
+    triggers = raw["triggers"]
+    if not isinstance(triggers, list) or not all(isinstance(t, str) for t in triggers):
+        refuse("invalid_input", "decision")
+    inputs = sources(raw["ports"])
     try:
-        m = raw["markets"]
-        d = raw["decision"]
         n = d["lots"]
         match d["op"]:
-            case "quotes@1":
-                if "filter" in d:
-                    refuse("unsupported_operation", "filter")
-                maker = Quotes(m[0], d["minimum"], d["maximum"], d["ceiling"], n, d.get("ttl_ms"))
             case "target@1":
                 maker = Target(m[0], d["threshold"], n)
-            case "cross@1":
-                maker = Cross(m[0], m[1], d["minimum"], n, d["ttl_ms"])
+            case "quotes@1" | "cross@1":
+                lhs, rhs = _field(inputs, "lhs"), _field(inputs, "rhs")
+                if d["op"] == "quotes@1":
+                    registration = Registration.read(d["filter"]) if "filter" in d else None
+                    maker = Quotes(
+                        m[0],
+                        d["minimum"],
+                        d["maximum"],
+                        d["ceiling"],
+                        n,
+                        d.get("ttl_ms"),
+                        registration,
+                        lhs,
+                        rhs,
+                    )
+                else:
+                    maker = Cross(m[0], m[1], d["minimum"], n, d["ttl_ms"], lhs, rhs)
             case _:
                 refuse("unsupported_operation", "decision")
-        if encode(_ordered(maker.wire())) != encode(_ordered(raw)):
+        canonical = maker.wire()
+        for name, source, unit in canonical["ports"]:
+            if name not in inputs:
+                refuse("missing_port", name)
+            if source != inputs[name][0]:
+                refuse("invalid_port", name)
+            if unit != inputs[name][1]:
+                refuse("type_mismatch", name)
+        # All integer operands have passed their strict constructor checks.
+        if _ordered(canonical) != _ordered(raw):
             refuse("invalid_input", "decision")
         return maker
     except (TypeError, IndexError, KeyError):
@@ -117,6 +190,8 @@ def read_strategy(payload: bytes) -> Strategy:
     if not isinstance(payload, bytes):
         raise Failure("invalid_input", stage="strategy")
     raw = decode(payload)
+    if isinstance(raw, dict) and "ir" in raw and "version" in raw:
+        refuse("duplicate_field", "ir")
     if isinstance(raw, dict) and raw.get("ir") == 3:
         return Program._from_wire(raw)
     return _legacy(raw)
@@ -125,7 +200,10 @@ def read_strategy(payload: bytes) -> Strategy:
 def same_plan(declared, actual):
     if declared["ir"] == 3 and actual["ir"] == 2:
         maker = _legacy(actual)
-        return isinstance(maker, Quotes) and maker.expand().wire() == declared
+        return (
+            not (isinstance(maker, Quotes) and maker.operation is not None)
+            and maker.expand().wire() == declared
+        )
     return encode(_ordered(declared)) == encode(_ordered(actual))
 
 
@@ -139,6 +217,10 @@ class Target(_Template):
         identifier(self.market)
         _ticks(self.threshold)
         _size(self.lots)
+
+    def expand(self) -> Program:
+        bar = closed_bar(self.market)
+        return bar.target(choose(bar.close >= ticks(self.threshold), lots(self.lots), lots(0)))
 
     def wire(self) -> dict:
         return {
@@ -159,6 +241,8 @@ class Quotes(_Template):
     lots: int
     ttl_ms: int | None = None
     operation: Registration | None = None
+    lhs: Field = Field.ASK
+    rhs: Field = Field.BID
 
     def __post_init__(self):
         identifier(self.market)
@@ -168,6 +252,8 @@ class Quotes(_Template):
             raise Failure("invalid_size", stage="strategy")
         if self.ttl_ms is not None:
             _size(self.ttl_ms)
+        if not isinstance(self.lhs, Field) or not isinstance(self.rhs, Field):
+            refuse("invalid_port", "spread")
         if self.operation is not None and not isinstance(self.operation, Registration):
             raise Failure("no_artifact", stage="strategy")
 
@@ -188,7 +274,7 @@ class Quotes(_Template):
             "lots": self.lots,
         }
         ports = [
-            *_price_ports(),
+            *_price_ports(self.lhs, self.rhs),
             ["bars", "closed.minute", "bars"],
             ["owned", "self.inventory", "lots"],
         ]
@@ -215,19 +301,30 @@ class Cross(_Template):
     minimum: int
     lots: int
     ttl_ms: int
+    lhs: Field = Field.ASK
+    rhs: Field = Field.BID
 
     def __post_init__(self):
+        if not isinstance(self.lhs, Field) or not isinstance(self.rhs, Field):
+            refuse("invalid_port", "spread")
         if identifier(self.left) == identifier(self.right):
             raise Failure("unsupported_alignment", stage="strategy")
         _ticks(self.minimum)
         _size(self.lots)
         _size(self.ttl_ms)
 
+    def expand(self) -> Program:
+        x, y = quote(self.left), quote(self.right)
+        delta = x.difference(self.lhs, self.rhs) - y.difference(self.lhs, self.rhs)
+        return on_either(x, y, ttl_ms=self.ttl_ms).choose(
+            delta >= ticks(self.minimum), partial_bid("buy", x.bid, lots(self.lots)), unchanged()
+        )
+
     def wire(self) -> dict:
         return {
             "ir": 2,
             "markets": [self.left, self.right],
-            "ports": _price_ports(),
+            "ports": _price_ports(self.lhs, self.rhs),
             "triggers": ["quote"],
             "decision": {
                 "op": "cross@1",

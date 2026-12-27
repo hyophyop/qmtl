@@ -448,6 +448,7 @@ pub struct AsyncSession {
     paper: bool,
     authoring: bool,
     composition: bool,
+    strategy_events: bool,
     operations: bool,
     references: std::path::PathBuf,
     campaign: bool,
@@ -487,6 +488,7 @@ impl AsyncSession {
             paper: false,
             authoring: false,
             composition: false,
+            strategy_events: false,
             operations: false,
             references,
             campaign: false,
@@ -528,6 +530,7 @@ impl AsyncSession {
             ));
         }
         session.composition = features.iter().any(|v| v == "strategy@3");
+        session.strategy_events = features.iter().any(|v| v == "strategy-events@1");
         session.operations = features.iter().any(|v| v == "operations@1");
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
@@ -665,6 +668,19 @@ impl AsyncSession {
                 "Use a Gateway with strategy@3.",
             )
             .with(json!({"port":"strategy@3"})));
+        }
+        if !self.strategy_events
+            && matches!(
+                dag["strategy"]["decision"]["op"].as_str(),
+                Some("on_close@1" | "on_either@1")
+            )
+        {
+            return Err(Failure::at(
+                "strategy",
+                "unsupported_capability",
+                "Use a Gateway with strategy-events@1.",
+            )
+            .with(json!({"port":"strategy-events@1"})));
         }
         if !self.operations
             && crate::strategy::composition::operations::needs_operations(

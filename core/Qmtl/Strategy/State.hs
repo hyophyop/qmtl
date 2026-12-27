@@ -141,9 +141,11 @@ judge values owned s = case decision (program s) of
   Composed c -> do
     earlier <- maybe (Left "recovery_required") Right (private s)
     let observed = occurred . fst <$> latest (C.primary c) s
-        aligned (Book t q)
-          | Just (occurred t)==observed = Just (Q.bid q,Q.ask q)
-          | otherwise = Nothing
+        aligned (Book t q) =
+          let use = case C.freshness c of
+                Just age -> current s < received t + toInteger age
+                Nothing -> Just (occurred t)==observed
+          in if use then Just (Q.bid q,Q.ask q) else Nothing
         quotes = M.mapMaybe aligned (books s)
         (next,bars) = ranges c s
     (later,outcome,edge,width,calls) <- C.step c earlier quotes owned bars
@@ -151,6 +153,8 @@ judge values owned s = case decision (program s) of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
           C.Proposed (C.Want px n) -> Bid Full (C.primary c) px n
+          C.Requoted C.Leave -> Unchanged
+          C.Requoted (C.Change px n) -> Bid Partial (C.primary c) px n
     pure (next {private=Just later,invocations=calls},Judged result edge width)
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
@@ -199,14 +203,19 @@ advanceWith values owned event original = freeze event original >>= decide value
 
 -- Only the observation boundary produces a frozen input. In particular, a
 -- subsequently applied quote or fill cannot enter a delayed decision.
-data Frozen = Needs !DecisionState | Known !DecisionState !Step deriving (Eq,Show)
+data Frozen = Needs !DecisionState | AtClose !DecisionState !C.Checked !Integer
+            | Known !DecisionState !Step deriving (Eq,Show)
 
 frozen :: Frozen -> DecisionState
 frozen (Needs s) = s
+frozen (AtClose s _ _) = s
 frozen (Known s _) = s
 
 decide :: F.Values -> Natural -> Frozen -> Either Text (DecisionState,Step)
 decide values owned (Needs s) = judge values owned s
+decide _ _ (AtClose s c close) = do
+  (size,calls) <- C.closeStep c close
+  pure (s {invocations=calls}, Judged (Desired (C.primary c) size) Nothing Nothing)
 decide _ _ (Known s result) = pure (s,result)
 
 expiration :: Decision -> Maybe (Text,Natural)
@@ -238,7 +247,9 @@ freeze event original = do
                        ,lastSequence=M.insert market (src,seqNo) (lastSequence s)}
           case decision p of
             Target {} -> pure (Known next (Skipped "no_trigger"))
-            Composed c | market/=C.primary c -> pure (Known next (Skipped "no_trigger"))
+            Composed c | OnQuote `notElem` C.triggers c ||
+                         (market/=C.primary c && C.freshness c==Nothing) ->
+              pure (Known next (Skipped "no_trigger"))
             rule | Just (_,ttl) <- expiration rule -> do
               end <- bounded (received t+toInteger ttl)
               if at>=end
@@ -278,6 +289,7 @@ freeze event original = do
         Accepted -> do
           let next = s {history=bars,cached=Nothing}
           case decision p of
+            Composed c | OnBar `elem` C.triggers c -> pure (AtClose next c (closePrice b))
             Target x threshold size ->
               pure (Known next (Judged (Desired x (if closePrice b>=threshold then size else 0)) Nothing Nothing))
             _ -> pure (Known next (Skipped "no_trigger"))

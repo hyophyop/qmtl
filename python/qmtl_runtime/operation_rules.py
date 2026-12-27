@@ -136,7 +136,7 @@ def used(strategy: dict):
             yield from visit(decision["inputs"])
             yield Spec.read(decision["handler"]).require(Shape.CONFIRM)
         else:
-            for _, _, rhs in decision["updates"]:
+            for _, _, rhs in decision.get("updates", ()):
                 yield from visit(rhs)
             yield from visit(decision["output"])
 

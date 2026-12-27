@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .operation_rules import Spec, fail, signed
+from .operation_rules import Shape, Spec, fail, signed
 from .transport import Failure, decode, encode, fields, identifier, natural
 
 FIELDS = frozenset(
@@ -51,14 +51,17 @@ class Pending:
         identifier(cut["lineage"])
         identifier(cut["input"])
         scope = raw["scope"]
-        if not isinstance(scope, str) or not scope.endswith(".buy"):
+        operation = Spec.read(raw["operation"])
+        if not isinstance(scope, str):
             fail("unauthorized_effect", "scope")
-        identifier(scope[:-4])
+        market, _, slot = scope.rpartition(".")
+        if slot != "buy" and not (slot == "target" and operation.shape is Shape.FLOOR):
+            fail("unauthorized_effect", "scope")
+        identifier(market)
         opened = signed(raw["opened"], "opened")
         deadline = signed(raw["deadline"], "deadline")
         if deadline < opened:
             fail("invalid_time", "deadline")
-        operation = Spec.read(raw["operation"])
         if not isinstance(raw["arguments"], list):
             fail("type_mismatch", operation.port)
         expected = operation.calculate(raw["arguments"])

@@ -10,15 +10,21 @@ import Qmtl.Strategy.Composition
 
 body :: Object -> Parser Body
 body o = do
-  let allowed keys = unless (all (`elem` ("op":"slot":keys)) (KM.keys o)) (fail "unsupported_schema")
+  let allowed keys = unless (all (`elem` ("op":keys)) (KM.keys o)) (fail "unsupported_schema")
   op <- o .: "op" :: Parser Text
   case op of
+    "on_close@1" -> do
+      allowed ["output"]
+      OnClose <$> (o .: "output" >>= term 0)
+    "on_either@1" -> do
+      allowed ["slot","ttl_ms","output"]
+      OnEither <$> o .: "slot" <*> o .: "ttl_ms" <*> (o .: "output" >>= term 0)
     "handle@1" -> do
-      allowed ["handler","state","inputs"]
+      allowed ["slot","handler","state","inputs"]
       (ok,px) <- o .: "inputs"
       Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px
     "compose@1" -> do
-      allowed ["updates","output","expiry","ttl_ms","alignment"]
+      allowed ["slot","updates","output","expiry","ttl_ms","alignment"]
       expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
         (Nothing,Nothing) -> pure Nothing
         (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
@@ -46,6 +52,8 @@ term depth value = do
     [String "rangeTicks@1",bars,count] -> Width <$> child bars <*> parseJSON count
     [String "choose",c,y,n] -> Choose <$> child c <*> child y <*> child n
     [String "bid",String k,p,n] -> Bid k <$> child p <*> child n
+    [String "partial_bid",String k,p,n] -> PartialBid k <$> child p <*> child n
+    [String "unchanged"] -> pure Unchanged
     [String "empty"] -> pure Empty
     [String "command",String k] -> pure (Command k)
     [String op,a,b] | op `elem` ["subtractTicks@1","add@1","ge@1","le@1","and@1"] ->
@@ -54,6 +62,9 @@ term depth value = do
     _ -> fail "unsupported_schema"
 
 encodeBody :: Body -> Value
+encodeBody (OnClose result) = object ["op" .= String "on_close@1","output" .= encodeTerm result]
+encodeBody (OnEither slot ttlMs result) = object
+  ["op" .= String "on_either@1","slot" .= slot,"ttl_ms" .= ttlMs,"output" .= encodeTerm result]
 encodeBody (Handle slot spec cell ok px) = object
   ["op" .= String "handle@1","slot" .= slot,"handler" .= spec,"state" .= cell,
    "inputs" .= [encodeTerm ok,encodeTerm px]]
@@ -78,6 +89,8 @@ encodeTerm x = toJSON $ case x of
   Binary op a b -> [String op,encodeTerm a,encodeTerm b]
   Choose c y n -> [String "choose",encodeTerm c,encodeTerm y,encodeTerm n]
   Bid k p n -> [String "bid",String k,encodeTerm p,encodeTerm n]
+  PartialBid k p n -> [String "partial_bid",String k,encodeTerm p,encodeTerm n]
+  Unchanged -> [String "unchanged"]
   Empty -> [String "empty"]
   Command k -> [String "command",String k]
   Unknown op -> [String op]

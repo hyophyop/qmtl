@@ -29,12 +29,14 @@ class Dispatch:
 
     @classmethod
     def for_job(cls, run, digest, plan):
+        strategy = plan["strategy"]
+        slot = "target" if strategy["decision"]["op"] == "on_close@1" else "buy"
         return cls(
             run,
             digest,
             graph(plan),
             plan["input"],
-            plan["strategy"]["markets"][0] + ".buy",
+            f"{strategy['markets'][0]}.{slot}",
             {encode(x["semantic"]): x["build"] for x in plan["operations"]},
         )
 

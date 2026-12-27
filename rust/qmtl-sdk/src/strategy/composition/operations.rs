@@ -257,9 +257,11 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     if d["op"] == "handle@1" {
         visit(&d["inputs"], &mut ops)?;
         ops.push(Operation::check(&d["handler"], Shape::Confirm)?);
-    } else if d["op"] == "compose@1" {
-        for row in d["updates"].as_array().ok_or_else(Failure::broken)? {
-            visit(&row[2], &mut ops)?
+    } else if plan["strategy"]["ir"] == 3 {
+        if d["op"] == "compose@1" {
+            for row in d["updates"].as_array().ok_or_else(Failure::broken)? {
+                visit(&row[2], &mut ops)?
+            }
         }
         visit(&d["output"], &mut ops)?;
     }

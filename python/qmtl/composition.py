@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import chain
 
 from qmtl_runtime.operation_rules import Shape, Spec
@@ -13,6 +13,7 @@ from .expressions import (
     Quote,
     State,
     bid,
+    check_quantity,
     choose,
     full,
     inventory,
@@ -24,6 +25,7 @@ from .expressions import (
     quote,
     refuse,
     require,
+    sources,
     ticks,
 )
 from .operations import Operation
@@ -163,11 +165,120 @@ class Handler:
 
 
 @dataclass(frozen=True, slots=True)
-class Program:
-    rule: Rule
-    output: Expr | Handler
+class ClosedBar:
+    """Read only the close of the confirmed revision delivered by this event."""
+
+    market: str
 
     def __post_init__(self):
+        identifier(self.market)
+
+    @property
+    def close(self):
+        return Expr("read", f"{self.market}.close")
+
+    def target(self, amount: Expr) -> Program:
+        return Program(self, amount)
+
+
+@dataclass(frozen=True, slots=True)
+class EitherQuotes:
+    """Each quote triggers a judgment, subject to both receive deadlines."""
+
+    primary: Quote
+    peer: Quote
+    ttl_ms: int
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.primary, Quote)
+            or not isinstance(self.peer, Quote)
+            or self.peer == self.primary
+        ):
+            refuse("unsupported_alignment", "markets")
+        if number(self.ttl_ms, "ttl_ms") <= 0:
+            refuse("invalid_size", "ttl_ms")
+
+    @property
+    def market(self):
+        return self.primary.market
+
+    def choose(self, guard: Expr, yes: Expr, no: Expr) -> Program:
+        return self.emit(choose(guard, yes, no))
+
+    def emit(self, patch: Expr) -> Program:
+        return Program(self, patch)
+
+
+def closed_bar(market: str) -> ClosedBar:
+    return ClosedBar(market)
+
+
+def on_either(primary: Quote, peer: Quote, *, ttl_ms: int) -> EitherQuotes:
+    return EitherQuotes(primary, peer, ttl_ms)
+
+
+def _event_inputs(rule, value):
+    if isinstance(rule, ClosedBar):
+        require(value, "lots", "target")
+        check_quantity(value, 0, "target")
+        names = {rule.market}
+        allowed = ("close",)
+    else:
+        require(value, "partial", "buy")
+        names = {rule.market, rule.peer.market}
+        allowed = ("ask", "bid")
+    required = set()
+    for node in value.walk():
+        if node.tag == "previous":
+            refuse("foreign_state", node.args[0])
+        if node.tag == "read":
+            name = node.args[0]
+            market, _, field = name.partition(".")
+            if market not in names or field not in allowed:
+                refuse("invalid_port", name)
+            required.add(port(name))
+    if {p[0].partition(".")[0] for p in required} != names:
+        if isinstance(rule, ClosedBar):
+            refuse("missing_port", rule.market + ".close")
+        refuse("unsupported_alignment", "markets")
+    return required
+
+
+def _event_rule(markets, triggers, d):
+    if d["op"] == "on_close@1":
+        fields(d, {"op", "output"})
+        if len(markets) != 1:
+            refuse("unsupported_alignment", "markets")
+        if triggers != ["bar"]:
+            refuse("unsupported_trigger", "triggers")
+        return closed_bar(markets[0]).target(parse_expr(d["output"], "target"))
+    fields(d, {"op", "slot", "output", "ttl_ms"})
+    if d["slot"] != "buy":
+        refuse("unauthorized_effect", str(d["slot"]))
+    if len(markets) != 2:
+        refuse("unsupported_alignment", "markets")
+    if triggers != ["quote"]:
+        refuse("unsupported_trigger", "triggers")
+    pair = on_either(quote(markets[0]), quote(markets[1]), ttl_ms=d["ttl_ms"])
+    return pair.emit(parse_expr(d["output"], "buy"))
+
+
+@dataclass(frozen=True, slots=True)
+class Program:
+    rule: Rule | ClosedBar | EitherQuotes
+    output: Expr | Handler
+    _inputs: tuple[tuple[str, str, str], ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self):
+        inputs = (
+            _event_inputs(self.rule, self.output)
+            if isinstance(self.rule, (ClosedBar, EitherQuotes))
+            else self._quote_inputs()
+        )
+        object.__setattr__(self, "_inputs", tuple(sorted(inputs)))
+
+    def _quote_inputs(self):
         if not isinstance(self.rule, Rule):
             refuse("invalid_input", "triggers")
         if isinstance(self.output, Handler):
@@ -181,9 +292,14 @@ class Program:
             slots = {s.name for s, _ in self.rule.updates}
         peer = self.rule.peer
         peer_consumed = False
+        required = set()
         for node in self.expressions():
             if node.tag == "previous" and node.args[0] not in slots:
                 refuse("foreign_state", node.args[0])
+            if node.tag == "read":
+                required.add(port(node.args[0]))
+            if node.tag == "read" and node.args[0].endswith(".close"):
+                refuse("invalid_port", node.args[0])
             if node.tag == "read" and not node.args[0].startswith(self.market + "."):
                 if node.args[0].endswith(".inventory"):
                     refuse("foreign_state", "inventory")
@@ -194,12 +310,15 @@ class Program:
                 refuse("unsupported_alignment", "markets")
         if peer and not peer_consumed:
             refuse("unsupported_alignment", "markets")
+        return required
 
     @property
     def market(self):
-        return self.rule.source.market
+        return self.rule.source.market if isinstance(self.rule, Rule) else self.rule.market
 
     def expressions(self):
+        if not isinstance(self.rule, Rule):
+            return self.output.walk()
         return chain(self.output.walk(), *(e.walk() for _, e in self.rule.updates))
 
     def expand(self):
@@ -211,14 +330,65 @@ class Program:
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
         return Program(replace(self.rule, updates=updates), self.output.window(bars))
 
+    def with_condition(self, condition: Expr) -> Program:
+        """Replace the top-level choice's condition and recheck its inputs."""
+        if not isinstance(self.output, Expr) or self.output.tag != "choose":
+            refuse("invalid_port", "choose.if")
+        _, yes, no = self.output.args
+        return replace(self, output=choose(condition, yes, no))
+
+    def with_target_fallback(self, value: Expr) -> Program:
+        """Keep the outer condition and its true target."""
+        if not isinstance(self.rule, ClosedBar) or self.output.tag != "choose":
+            refuse("invalid_port", "target")
+        guard, yes, _ = self.output.args
+        return self.rule.target(choose(guard, yes, value))
+
+    def offset_bids(self, offset: Expr) -> Program:
+        """Shift each proposed price without turning a keep into a bid."""
+        if not isinstance(self.rule, EitherQuotes):
+            refuse("invalid_port", "buy")
+        require(offset, "ticks", "buy.price")
+
+        def shift(node):
+            if node.tag == "choose":
+                guard, yes, no = node.args
+                return choose(guard, shift(yes), shift(no))
+            if node.tag == "partial_bid":
+                slot, price, size = node.args
+                return Expr(node.tag, slot, price + offset, size)
+            return node
+
+        return self.rule.emit(shift(self.output))
+
     def with_events(self, *events):
+        if not isinstance(self.rule, Rule):
+            refuse("unsupported_trigger", "triggers")
         return Program(
             replace(on(self.rule.source, *events), updates=self.rule.updates, peer=self.rule.peer),
             self.output,
         )
 
     def wire(self):
-        ports = sorted({port(e.args[0]) for e in self.expressions() if e.tag == "read"})
+        ports = [list(row) for row in self._inputs]
+        if isinstance(self.rule, ClosedBar):
+            return dict(
+                ir=3,
+                markets=[self.market],
+                ports=ports,
+                triggers=["bar"],
+                decision=dict(op="on_close@1", output=self.output.wire()),
+            )
+        if isinstance(self.rule, EitherQuotes):
+            return dict(
+                ir=3,
+                markets=[self.market, self.rule.peer.market],
+                ports=ports,
+                triggers=["quote"],
+                decision=dict(
+                    op="on_either@1", slot="buy", ttl_ms=self.rule.ttl_ms, output=self.output.wire()
+                ),
+            )
         d = (
             self.output.wire()
             if isinstance(self.output, Handler)
@@ -238,7 +408,7 @@ class Program:
         return dict(
             ir=3,
             markets=markets,
-            ports=[list(p) for p in ports],
+            ports=ports,
             triggers=self.rule.triggers,
             decision=d,
         )
@@ -264,6 +434,10 @@ class Program:
         d = raw["decision"]
         if not isinstance(d, dict):
             refuse("invalid_input", "decision")
+        if d.get("op") in ("on_close@1", "on_either@1"):
+            result = _event_rule(markets, raw["triggers"], d)
+            result._ports(raw["ports"])
+            return result
         if d.get("op") == "handle@1":
             fields(d, {"op", "slot", "state", "handler", "inputs"})
         elif d.get("op") == "compose@1":
@@ -316,33 +490,16 @@ class Program:
         return cls(rule, parse_expr(d["output"], "buy"))
 
     def _ports(self, inputs):
-        expected = self.wire()["ports"]
-        if not isinstance(inputs, list):
-            refuse("invalid_port", "ports")
-        seen = set()
-        for value in inputs:
-            if (
-                not isinstance(value, list)
-                or len(value) != 3
-                or not all(isinstance(x, str) for x in value)
-            ):
-                refuse("invalid_port", "ports")
-            name, source, unit = value
-            if name in seen:
-                refuse("duplicate_port", name)
-            seen.add(name)
-            _, src, kind = port(name)
-            if source.startswith("label."):
-                refuse("noncausal_input", name)
-            if source.endswith(".inventory") and source != "self.inventory":
-                refuse("foreign_state", "inventory")
-            if source != src:
+        provided = sources(inputs)
+        for name, (source, unit) in provided.items():
+            _, expected, kind = port(name)
+            if source != expected:
                 refuse("invalid_port", name)
             if unit != kind:
                 refuse("type_mismatch", name)
-        if sorted(inputs) != expected:
-            mismatch = seen.symmetric_difference(row[0] for row in expected)
-            refuse("invalid_port", min(mismatch, default="ports"))
+        mismatch = provided.keys() ^ {row[0] for row in self._inputs}
+        if mismatch:
+            refuse("invalid_port", min(mismatch))
 
 
 def expanded(maker, bars=60):
@@ -351,7 +508,7 @@ def expanded(maker, bars=60):
     q = quote(maker.market)
     width = minutes(maker.market).closed(bars).range_ticks()
     ok = (
-        (q.ask - q.bid >= ticks(maker.minimum))
+        (q.difference(maker.lhs, maker.rhs) >= ticks(maker.minimum))
         & (width <= ticks(maker.maximum))
         & (inventory(maker.market) + lots(maker.lots) <= lots(maker.ceiling))
     )

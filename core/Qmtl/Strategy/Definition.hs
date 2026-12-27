@@ -16,7 +16,7 @@ import Data.Foldable (foldlM)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
-import Qmtl.Plan (Ports, ports)
+import Qmtl.Plan (Ports, bindings, ports)
 import Qmtl.Strategy.Types
 import qualified Qmtl.Strategy.Composition as C
 
@@ -87,10 +87,13 @@ evaluate raw signal = go
 compile :: Draft -> Either Refusal Program
 compile (Draft names events refs (Compose body)) = do
   program <- C.check names events refs body
+  let prices fields = [(key,"quote."<>field,"ticks") | (key,field) <- bindings fields]
   case C.legacy program of
-    Just (minimumEdge,width,cap,size,ttl) -> compile $ Draft names events
-      [("lhs","quote.ask","ticks"),("rhs","quote.bid","ticks"),
-       ("bars","closed.minute","bars"),("owned","self.inventory","lots")]
+    Just (C.Position threshold size) -> compile $ Draft names events
+      [("close","bar.close","ticks")] (Goal threshold size)
+    Just (C.Pair fields cutoff size ttl) -> compile $ Draft names events (prices fields) (Compare cutoff size ttl)
+    Just (C.Maker fields minimumEdge width cap size ttl) -> compile $ Draft names events
+      (prices fields ++ [("bars","closed.minute","bars"),("owned","self.inventory","lots")])
       (Make minimumEdge width cap size ttl Nothing)
     Nothing -> pure (Program (Composed program) (sort refs) (Compose (C.normalized program)))
 compile (Draft markets requested items rule) = do
