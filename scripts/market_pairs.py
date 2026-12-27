@@ -236,11 +236,14 @@ def load(path: Path):
     return data, protocol, events, measured, counts
 
 
-def report(path: Path):
+def prepare(path: Path, hotspot):
+    """Derive both schedules and the public report from one validated capture."""
     data, protocol, events, measured, counts = load(path)
     rows = sample(events, protocol)
-    return dict(
+    public = dict(
         sha256=digest(path.read_bytes()),
         observed=summarize(data, protocol, events, measured, counts),
         tape=digest(wire([[e.identity, sorted(p.order for p in e.copies.values())] for e in rows])),
     )
+    hot = sample(events, protocol, hotspot=hotspot)
+    return public, rows, hot, data["handshakes_us"], protocol["replay"]

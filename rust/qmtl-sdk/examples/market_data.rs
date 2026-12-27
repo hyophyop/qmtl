@@ -45,9 +45,25 @@ fn plans(session: &Session) -> Result<Value, Failure> {
     )
 }
 
+/// Print a stable historical cut, even if new observations arrive during the read.
+fn history(session: &Session, request: &str, symbol: &str) -> Result<Value, Failure> {
+    let id = Id::parse(request)?;
+    let mut cursor = None;
+    let mut rows = Vec::new();
+    loop {
+        let result = session.market_history(Reference::Request(&id), symbol, 2, cursor.as_ref())?;
+        let page = &result.value()["progress"]["trace"]["page"];
+        rows.extend_from_slice(page["rows"].as_array().ok_or_else(Failure::invalid)?);
+        if page["next"].is_null() {
+            return Ok(json!({"rows":rows,"digest":page["digest"],"through":page["through"]}));
+        }
+        cursor = Some(page["next"].clone());
+    }
+}
+
 fn main() -> Result<(), Failure> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let [mode, path] = args.as_slice() else {
+    let [mode, path, options @ ..] = args.as_slice() else {
         return Err(Failure::invalid());
     };
     let session = match mode.as_str() {
@@ -55,7 +71,11 @@ fn main() -> Result<(), Failure> {
         "connect" => Session::connect(path)?,
         _ => return Err(Failure::invalid()),
     };
-    let output = plans(&session)?;
+    let output = match options {
+        [] => plans(&session)?,
+        [op, request, symbol] if op == "history" => history(&session, request, symbol)?,
+        _ => return Err(Failure::invalid()),
+    };
     session.close()?;
     println!("{output}");
     Ok(())

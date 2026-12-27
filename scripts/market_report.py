@@ -14,8 +14,8 @@ from .latency_inputs import LOAD
 from .latency_io import digest, wire
 from .latency_metrics import distribution
 from .market_capture import ARCHIVE
-from .market_pairs import load, sample, summarize
-from .market_schedule import build, matrix, releases
+from .market_pairs import prepare
+from .market_schedule import POLICY, PREFIX, REVISION, build, matrix, releases
 from .market_trial import pilot
 
 COMMAND = "12ddb439e17a58f28a20255d9a4bf4d56320a7f479aa30a19f27458ea6eaad26"
@@ -52,6 +52,8 @@ def check(row, arm, load_name, events, opened, spec):
         require(len(events[i].copies[path].raw) == size, "copy bytes")
         require(row["base"] + due <= start <= end <= row["through"], "invalid arrival")
         first.setdefault((k, i), (step.slot, step.generation, start, end))
+    if schedule.replacement:
+        verify_handover(row, schedule.replacement)
     required = set(range(len(schedule.due))) - set(schedule.unavailable)
     expected = {user + "-" + name for name in names for user in "AB"[: arm.readers]}
     require(set(row["lanes"]) == expected, "reader identity")
@@ -94,13 +96,40 @@ def check(row, arm, load_name, events, opened, spec):
         require(size == 331 and cpu > 0, "command bytes or cost")
 
 
-def valid_run(run, events, opened, spec, sha, kind):
+def verify_handover(row, change):
+    receipts = {(i, path): end for i, path, _, _, end, _ in row["copies"] if i < PREFIX}
+    window = row["handoff"]
+    require(
+        len(receipts) == PREFIX * 2 and max(receipts.values()) <= window["score_start"],
+        "rotation looks ahead",
+    )
+    require(
+        row["base"] + change["decision_us"] <= window["score_start"] <= window["retired"]
+        and window["retired"] + change["open_us"] <= window["opened"],
+        "handover too soon",
+    )
+    require(
+        all(
+            received >= window["opened"]
+            for _, path, _, received, _, _ in row["copies"]
+            if path == 3
+        ),
+        "premature replacement frame",
+    )
+    require(
+        all(not g["counters"].get("retired") for g in row["groups"]), "scheduled a retired route"
+    )
+
+
+def valid_run(run, events, opened, spec, sha, hot, kind):
     require(run["source"] == sha and run["mode"] == kind, "different source or mode")
     require(len(run["artifact"]) == 64 and len(run["version"]) == 40, "unidentified build")
+    if kind == "matrix":
+        require(run["policy"] == digest(REVISION.read_bytes()), "different replay policy")
     expected = pilot() if kind == "pilot" else matrix(spec)
     for (repeat, name, arm), row in zip(expected, run["samples"], strict=True):
         require(repeat == row["repeat"], "repeat order")
-        check(row, arm, name, events, opened, spec)
+        check(row, arm, name, hot if name == "hotspot" else events, opened, spec)
 
 
 def observations(row, user="A"):
@@ -129,13 +158,17 @@ def costs(rows):
         readers = row["arm"]["readers"]
         unavailable += len(row["unavailable"]) * readers
         total += len(due) * readers
+        if row["replacement"]:
+            window = row["handoff"]
+            timeline["score"].append(window["retired"] - window["score_start"])
+            timeline["offline"].append(window["opened"] - window["retired"])
         for _, _, scheduled, received, checked, _ in row["copies"]:
             timeline["release_jitter"].append(received - row["base"] - scheduled)
             timeline["frame"].append(checked - received)
         for name, lane in row["lanes"].items():
             peak = max(peak, lane["peak"])
             peaks[name] = max(peaks[name], lane["peak"])
-            if row["load"] == "burst":
+            if row["load"] in ("burst", "hotspot"):
                 # Last file record of the simultaneous prefix relative to the
                 # return to normal pacing. This differs from the final flush.
                 simultaneous = LOAD["burst"]["simultaneous"]
@@ -184,6 +217,10 @@ def costs(rows):
         late_decision=sum(t > LIMIT for t in timeline["decision"]),
         total_us=sum(r["finished"] - r["base"] for r in rows),
         host_cpu_ns=sum(r["cpu_ns"] for r in rows),
+        dispositions={
+            reason: sum(group["counters"].get(reason, 0) for r in rows for group in r["groups"])
+            for reason in ("selected", "duplicate", "stale", "retired", "disconnects", "invalid")
+        },
         frames=sum(len(r["copies"]) for r in rows),
         application_bytes=sum(f[-1] for r in rows for f in r["copies"]),
         journal_body_bytes=sum(r["ledger_bytes"] for r in rows),
@@ -260,7 +297,7 @@ def groups(samples):
 
 def processing(run):
     rows = groups(run["samples"])
-    comparisons = {}
+    comparisons = {"hotspot-4-shards": compare(rows["hotspot-4"], rows["hotspot-shards"])}
     for load_name in ("normal", "burst", "disconnect"):
         candidates = [("1", "2"), ("1", "4"), ("1", "8")]
         if load_name != "disconnect":
@@ -305,18 +342,11 @@ def improvements(runs):
 
 
 def inspect_public(folder):
-    path = folder / "public.json.gz"
-    data, protocol, events, measured, counts = load(path)
-    rows = sample(events, protocol)
-    sha = digest(path.read_bytes())
-    tape = digest(wire([[e.identity, sorted(p.order for p in e.copies.values())] for e in rows]))
-    actual = dict(
-        sha256=sha, observed=summarize(data, protocol, events, measured, counts), tape=tape
-    )
+    actual, rows, hot, opens, spec = prepare(folder / "public.json.gz", POLICY["hotspot"])
     require(
         actual == json.loads((folder / "public.json").read_bytes()), "public observations changed"
     )
-    return rows, data["handshakes_us"], protocol["replay"], sha
+    return rows, opens, spec, actual["sha256"], hot
 
 
 def read_archive(path):
@@ -333,7 +363,7 @@ def calculate(folder):
     valid_run(run, *reference, "matrix")
     require(all(candidate["host"] == run["host"] for _, candidate in hill), "different host")
     return {
-        "sha256": dict(iterations=hill_hash, processing=raw_hash),
+        "sha256": dict(iterations=hill_hash, processing=raw_hash, policy=run["policy"]),
         "iterations": improvements(hill),
         "matrix": processing(run),
     }

@@ -22,7 +22,7 @@ from qmtl_runtime.market_stream import Route
 
 from .latency_io import digest, kernel_path, wire
 from .market_capture import host, save, version
-from .market_pairs import load, sample
+from .market_pairs import prepare
 from .market_recording import micros, recording
 from .market_schedule import POLICY, PREFIX, REVISION, Arm, build, matrix, rotation
 
@@ -213,12 +213,9 @@ def pilot():
 
 
 async def acquire(source, mode):
-    data, protocol, events, _, _ = load(source)
-    cells = sample(events, protocol)
-    hot = sample(events, protocol, hotspot=POLICY["hotspot"])
-    spec = protocol["replay"]
+    public, cells, hot, opens, spec = prepare(source, POLICY["hotspot"])
     observed = dict(
-        source=digest(source.read_bytes()),
+        source=public["sha256"],
         policy=digest(REVISION.read_bytes()),
         started=datetime.now(timezone.utc).isoformat(),
         version=version(),
@@ -230,7 +227,7 @@ async def acquire(source, mode):
     order = matrix(spec) if mode == "matrix" else pilot()
     for repeat, load_name, arm in order:
         tape = hot if load_name == "hotspot" else cells
-        row = await trial(load_name, arm, tape, data["handshakes_us"], spec)
+        row = await trial(load_name, arm, tape, opens, spec)
         observed["samples"].append(dict(repeat=repeat, **row))
         print(
             datetime.now(timezone.utc).isoformat(),
