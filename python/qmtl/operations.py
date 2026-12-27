@@ -7,13 +7,34 @@ executed by the converter, SDK verifier or recording runtime.
 from __future__ import annotations
 
 import ast
+import builtins
 import inspect
 import textwrap
 from dataclasses import dataclass
+from typing import ClassVar, Generic, TypeVar
 
-from qmtl_runtime.operation_rules import Shape, Spec, fail, positive, signed
+from qmtl_runtime.operation_rules import Port, Shape, Spec, fail, positive, signed
 
 from .expressions import Expr, Minutes, refuse
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True, slots=True)
+class Ready(Generic[T]):
+    value: T
+
+
+@dataclass(frozen=True, slots=True)
+class Missing:
+    end: int
+    reason: ClassVar[str] = "closed.minute"
+
+    def __post_init__(self):
+        signed(self.end, "handler")
+
+
+Observed = Ready[T] | Missing
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,12 +86,17 @@ class Operation:
             case Shape.FLOOR, (Ticks(value),):
                 return Ticks(self.spec.calculate([value]))
             case Shape.CONFIRM, (bool(previous), bool(eligible), Ticks(price)):
-                later, wanted = self.spec.calculate([previous, eligible, price])
-                return later, Full.empty() if wanted == ["empty"] else Full.bid(
-                    wanted[1], Ticks(wanted[2]), wanted[3]
-                )
+                argument = eligible
+            case Shape.OBSERVED, (bool(previous), Ready(bool(ok)), Ticks(price)):
+                argument = ["ready", ok]
+            case Shape.OBSERVED, (bool(previous), Missing(end), Ticks(price)):
+                argument = ["missing", Missing.reason, end]
             case _:
                 fail("type_mismatch", self.spec.port)
+        later, wanted = self.spec.calculate([previous, argument, price])
+        return later, Full.empty() if wanted == ["empty"] else Full.bid(
+            wanted[1], Ticks(wanted[2]), wanted[3]
+        )
 
     def package(self):
         return {"semantic": self.spec.wire(), "checks": self.spec.vectors()}
@@ -88,18 +114,18 @@ class Registry:
         ):
             fail("invalid_response", "registry")
 
-    def _find(self, name, version, shape):
+    def _find(self, name, version, port):
         positive(version, "version")
         for spec in self.entries:
             if spec.key == (name, version):
-                return Operation(spec.require(shape))
-        fail("no_artifact", "edge" if shape == Shape.FLOOR else "handler")
+                return Operation(spec.require(port))
+        fail("no_artifact", port)
 
     def unary(self, name, version):
-        return self._find(name, version, Shape.FLOOR)
+        return self._find(name, version, Port.EDGE)
 
     def handler(self, name, version):
-        return self._find(name, version, Shape.CONFIRM)
+        return self._find(name, version, Port.HANDLER)
 
 
 def _bindings(values, names, at):
@@ -195,17 +221,46 @@ def _body(fn):
         shape = Shape.FLOOR
         (x,) = names
         pattern = f"return Ticks({x}.value // {n})"
-    elif kinds == ["bool", "bool", "Ticks"] and returns == "tuple[bool, Full]":
-        shape = Shape.CONFIRM
-        previous, ok, price = names
-        match declaration.body:
+    elif (
+        kinds in (["bool", "bool", "Ticks"], ["bool", "Observed[bool]", "Ticks"])
+        and returns == "tuple[bool, Full]"
+    ):
+        previous, eligible, price = names
+        steps = declaration.body
+        prefix = ""
+        reserved = {*names, "Full"}
+        if kinds[1] == "Observed[bool]":
+            shape = Shape.OBSERVED
+            if (
+                fn.__globals__.get("Missing") is not Missing
+                or fn.__globals__.get("isinstance", isinstance) is not builtins.isinstance
+            ):
+                fail("unsupported_operation", "source")
+            reserved.update(("Missing", "isinstance"))
+            if "isinstance" in names or "Missing" in names:
+                fail("conflicting_write", "handler")
+            match steps:
+                case [ast.If(), ast.Assign(targets=[ast.Name(id=ok)]), *steps]:
+                    if ok in reserved:
+                        fail("conflicting_write", "handler")
+                    reserved.add(ok)
+                case _:
+                    fail("unsupported_operation", "handler")
+            prefix = f"if isinstance({eligible}, Missing):\n    return False, Full.empty()\n{ok} = {eligible}.value\n"
+        else:
+            shape = Shape.CONFIRM
+            ok = eligible
+        match steps:
             case [ast.Assign(targets=[ast.Name(id=target)]), ast.Return()]:
                 pass
             case _:
                 fail("unsupported_operation", "handler")
-        if target in (*names, "Full"):
+        if target in reserved:
             fail("conflicting_write", "handler")
-        pattern = f"{target} = Full.bid('buy', {price}, {n}) if {previous} and {ok} else Full.empty()\nreturn {ok}, {target}"
+        pattern = (
+            prefix
+            + f"{target} = Full.bid('buy', {price}, {n}) if {previous} and {ok} else Full.empty()\nreturn {ok}, {target}"
+        )
     else:
         fail("type_mismatch", "signature")
     constructor = Ticks if shape == Shape.FLOOR else Full

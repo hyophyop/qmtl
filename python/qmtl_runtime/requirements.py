@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
+from .operation_rules import Shape
 from .transport import Failure
+
+OBSERVED = "operation-observed@1"
 
 # Negotiation order is independent of traversal and advertisement order.
 FEATURES = (
@@ -12,6 +15,7 @@ FEATURES = (
     "operations@1",
     "strategy-call-sharing@1",
     "strategy-bar-age@1",
+    OBSERVED,
 )
 _TERMS = {
     "is_fill": "strategy-reactions@1",
@@ -46,6 +50,10 @@ def _visit(expr, path, sites, history, depth=0) -> int:
     return history
 
 
+def observes(semantic) -> bool:
+    return isinstance(semantic, list) and len(semantic) == 4 and semantic[2] == Shape.OBSERVED
+
+
 def requirements(strategy: dict) -> Requirements:
     d = strategy.get("decision")
     if not isinstance(d, dict):
@@ -67,6 +75,8 @@ def requirements(strategy: dict) -> Requirements:
 
     if kind == "handle@1":
         sites["operations@1"] = "/decision/handler"
+        if observes(d.get("handler")):
+            sites[OBSERVED] = "/decision/inputs/0"
         inputs = d.get("inputs")
         if not isinstance(inputs, list):
             raise Failure("invalid_input", stage="strategy")

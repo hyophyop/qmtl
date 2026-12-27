@@ -10,9 +10,15 @@ from typing import NoReturn
 from .transport import Failure, encode, identifier
 
 
+class Port(StrEnum):
+    EDGE = "edge"
+    HANDLER = "handler"
+
+
 class Shape(StrEnum):
     FLOOR = "floor_div"
     CONFIRM = "confirm_bid"
+    OBSERVED = "confirm_observed"
 
 
 def fail(code: str, port: str) -> NoReturn:
@@ -54,7 +60,7 @@ class Spec:
 
     @property
     def port(self):
-        return "handler" if self.shape is Shape.CONFIRM else "edge"
+        return Port.EDGE if self.shape is Shape.FLOOR else Port.HANDLER
 
     def wire(self) -> list:
         return [self.name, self.version, self.shape.value, self.parameter]
@@ -70,9 +76,9 @@ class Spec:
             fail("unsupported_operation", "shape")
         return cls(name, version, kind, n)
 
-    def require(self, kind: Shape):
-        if self.shape is not kind:
-            fail("type_mismatch", "handler" if kind == Shape.CONFIRM else "edge")
+    def require(self, port: Port):
+        if self.port is not port:
+            fail("type_mismatch", port)
         return self
 
     def calculate(self, args: list):
@@ -81,13 +87,21 @@ class Spec:
             case Shape.FLOOR, [delta]:
                 return signed(delta, "delta") // self.parameter
             case Shape.CONFIRM, [bool(previous), bool(eligible), price]:
-                tick = signed(price, "price")
-                wanted = (
-                    ["bid", "buy", tick, self.parameter] if previous and eligible else ["empty"]
-                )
-                return [eligible, wanted]
+                pass
+            case Shape.OBSERVED, [bool(previous), list(observation), price]:
+                match observation:
+                    case ["ready", bool(eligible)]:
+                        pass
+                    case ["missing", "closed.minute", end]:
+                        signed(end, self.port)
+                        eligible = False
+                    case _:
+                        fail("type_mismatch", self.port)
             case _:
                 fail("type_mismatch", self.port)
+        tick = signed(price, "price")
+        wanted = ["bid", "buy", tick, self.parameter] if previous and eligible else ["empty"]
+        return [eligible, wanted]
 
     def binding(self):
         # Portable executable and verification suite are independent of the
@@ -98,6 +112,12 @@ class Spec:
     def vectors(self) -> list:
         if self.shape is Shape.FLOOR:
             arguments = [[x] for x in (-(1 << 63), -3, -1, 0, 1, 3, (1 << 63) - 1)]
+        elif self.shape is Shape.OBSERVED:
+            arguments = [
+                [prev, arg, 4]
+                for prev in (False, True)
+                for arg in (["ready", False], ["ready", True], ["missing", "closed.minute", -60000])
+            ]
         else:
             arguments = [[prev, ok, 4] for prev in (False, True) for ok in (False, True)]
         return [[args, self.calculate(args)] for args in arguments]
@@ -113,7 +133,7 @@ def used(strategy: dict):
         if not isinstance(value, list) or not value:
             return
         if value[0] == "op":
-            yield Spec.read(value[1]).require(Shape.FLOOR)
+            yield Spec.read(value[1]).require(Port.EDGE)
             yield from visit(value[2])
         else:
             for part in value:
@@ -123,7 +143,7 @@ def used(strategy: dict):
     def operations():
         if decision["op"] == "handle@1":
             yield from visit(decision["inputs"])
-            yield Spec.read(decision["handler"]).require(Shape.CONFIRM)
+            yield Spec.read(decision["handler"]).require(Port.HANDLER)
         else:
             for _, _, rhs in decision.get("updates", ()):
                 yield from visit(rhs)

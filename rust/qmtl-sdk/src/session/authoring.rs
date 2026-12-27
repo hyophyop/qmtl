@@ -485,7 +485,7 @@ impl AsyncSession {
     }
 
     async fn register_recipe(&self, op: Operation) -> Result<Value> {
-        self.strategies.require_operations()?;
+        self.strategies.registration(&op)?;
         let reply = self
             .message(&json!({"op":"register_operation","world":"paper","package":op.package()}))
             .await?;

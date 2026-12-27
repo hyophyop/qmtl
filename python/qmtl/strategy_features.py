@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from qmtl_runtime.requirements import requirements
+from qmtl_runtime.requirements import OBSERVED, observes, requirements
 
 
 @dataclass(frozen=True, slots=True)
@@ -12,7 +12,7 @@ class Requirement:
 
     @property
     def stage(self):
-        return "operation" if self.feature == "operations@1" else "strategy"
+        return "operation" if self.feature in ("operations@1", OBSERVED) else "strategy"
 
     @property
     def context(self):
@@ -24,6 +24,10 @@ class Requirement:
 def unsupported(missing: frozenset[str], body: dict) -> Requirement | None:
     if "operations@1" in missing and body["op"] in ("operations", "register_operation"):
         return Requirement("operations@1", None)
+    if OBSERVED in missing and body["op"] == "register_operation":
+        package = body.get("package")
+        if isinstance(package, dict) and observes(package.get("semantic")):
+            return Requirement(OBSERVED, "/package/semantic/2")
     dag = body.get("dag")
     strategy = dag.get("strategy") if isinstance(dag, dict) else None
     if not isinstance(strategy, dict) or strategy.get("ir") != 3:

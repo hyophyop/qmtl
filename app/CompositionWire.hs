@@ -123,9 +123,13 @@ encodeTerm x = toJSON $ case x of
 invocation :: Call -> Value
 invocation (Unary spec x y) = object
   ["operation" .= spec,"arguments" .= [x],"result" .= y]
-invocation (Confirm spec prev ok px wanted) = object
-  ["operation" .= spec,"arguments" .= (prev,ok,px),"result" .= (ok,order)]
+invocation (Confirm spec prev input px wanted) = object
+  ["operation" .= spec,"arguments" .= (prev,argument,px),"result" .= (eligibleValue input,order)]
   where
+    argument = case input of
+      Plain ok -> Bool ok
+      Ready ok -> toJSON [String "ready",Bool ok]
+      MissingMinute end -> toJSON [String "missing",String "closed.minute",toJSON end]
     order = case wanted of
       Clear -> [String "empty"]
       Want price lots -> [String "bid",String "buy",toJSON price,toJSON lots]

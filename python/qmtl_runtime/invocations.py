@@ -33,7 +33,7 @@ class Pending:
     request: bytes
     expected: bytes
     operation: Spec
-    arguments: tuple[int | bool, ...]
+    arguments: tuple[int | bool | tuple, ...]
     opened: int
     deadline: int
 
@@ -71,7 +71,8 @@ class Pending:
         object.__setattr__(self, "request", encode(raw))
         object.__setattr__(self, "expected", encode(expected))
         object.__setattr__(self, "operation", operation)
-        object.__setattr__(self, "arguments", tuple(raw["arguments"]))
+        arguments = tuple(tuple(v) if isinstance(v, list) else v for v in raw["arguments"])
+        object.__setattr__(self, "arguments", arguments)
         object.__setattr__(self, "opened", opened)
         object.__setattr__(self, "deadline", deadline)
 
@@ -82,7 +83,7 @@ class Pending:
         return dict(
             key=self.key,
             operation=self.operation.wire(),
-            arguments=list(self.arguments),
+            arguments=[list(v) if isinstance(v, tuple) else v for v in self.arguments],
             result=decode(self.expected),
             received=when,
         )

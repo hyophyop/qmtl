@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from itertools import chain
 
-from qmtl_runtime.operation_rules import Shape, Spec
+from qmtl_runtime.operation_rules import Port, Spec
 from qmtl_runtime.transport import decode, encode, fields, identifier
 
 from .expressions import (
@@ -166,7 +166,7 @@ class Handler:
     def __post_init__(self):
         if not isinstance(self.spec, Spec) or not isinstance(self.slot, State):
             refuse("type_mismatch", "handler")
-        self.spec.require(Shape.CONFIRM)
+        self.spec.require(Port.HANDLER)
         require(self.eligible, "bool", "eligible")
         require(self.price, "ticks", "price")
 

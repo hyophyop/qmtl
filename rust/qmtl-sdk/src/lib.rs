@@ -44,6 +44,25 @@ mod strategy;
 ///     Ok((ok, wanted))
 /// }
 /// ```
+///
+/// An observed handler must make an explicit choice on a missing input.
+///
+/// ```compile_fail
+/// use qmtl::{operation, Result, Ticks, Full, Observed};
+/// #[operation("desk.retain", version = 1)]
+/// fn retain(prev: bool, input: Observed<bool>, price: Ticks) -> Result<(bool, Full)> {
+///     let Observed::Ready(ok) = input else { return Ok((prev, Full::empty())); };
+///     let want = if prev && ok { Full::bid("buy", price, 1)? } else { Full::empty() };
+///     Ok((ok, want))
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use qmtl::{Handler, Observed, Ticks};
+/// fn ambiguous(handler: Handler<Observed<bool>>) {
+///     handler.calculate(true, false, Ticks(4));
+/// }
+/// ```
 pub use qmtl_operation::operation;
 pub use strategy::campaign::{Backfill, Campaign, Execution, Load, Recovery};
 pub use strategy::composition::*;
