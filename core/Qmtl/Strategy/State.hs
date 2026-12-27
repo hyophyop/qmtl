@@ -5,7 +5,7 @@ module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
   , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
   , Frozen, freeze, frozen, decide
-  , signalPosition, barVersions, privateView
+  , signalPosition, barVersions, privateView, invocations
   ) where
 
 import Control.Monad (unless,when)
@@ -40,7 +40,7 @@ data DecisionState = State
   , lastSequence :: !(M.Map Text (Q.Source,Natural))
   , history :: !Window, cached :: !(Maybe (Integer,M.Map Natural (Either Integer Integer)))
   , computations :: !F.Counts
-  , private :: !(Maybe C.Private)
+  , private :: !(Maybe C.Private), invocations :: ![C.Call]
   , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
   } deriving (Eq,Show)
 
@@ -52,7 +52,7 @@ start kind p cut bars = do
   let slots = case decision p of
         Composed c -> Just (C.initial c)
         _ -> Nothing
-  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots Nothing Nothing)
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] Nothing Nothing)
 
 privateView :: DecisionState -> Maybe (Natural,M.Map Text Bool)
 privateView = fmap C.snapshot . private
@@ -140,14 +140,18 @@ judge :: F.Values -> Natural -> DecisionState -> Either Text (DecisionState,Step
 judge values owned s = case decision (program s) of
   Composed c -> do
     earlier <- maybe (Left "recovery_required") Right (private s)
-    let quotes = fmap (\(Book _ q) -> (Q.bid q,Q.ask q)) (books s)
+    let observed = occurred . fst <$> latest (C.primary c) s
+        aligned (Book t q)
+          | Just (occurred t)==observed = Just (Q.bid q,Q.ask q)
+          | otherwise = Nothing
+        quotes = M.mapMaybe aligned (books s)
         (next,bars) = ranges c s
-    (later,outcome,edge,width) <- C.step c earlier quotes owned bars
+    (later,outcome,edge,width,calls) <- C.step c earlier quotes owned bars
     let result = case outcome of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
           C.Proposed (C.Want px n) -> Bid Full (C.primary c) px n
-    pure (next {private=Just later},Judged result edge width)
+    pure (next {private=Just later,invocations=calls},Judged result edge width)
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
     case latest x s of
@@ -185,7 +189,7 @@ judge values owned s = case decision (program s) of
 tick :: Stamp -> DecisionState -> Either Text DecisionState
 tick t s
   | applied t<current s = Left "invalid_time"
-  | otherwise = Right s {current=applied t}
+  | otherwise = Right s {current=applied t,invocations=[]}
 
 advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
 advance = advanceWith F.local
@@ -234,6 +238,7 @@ freeze event original = do
                        ,lastSequence=M.insert market (src,seqNo) (lastSequence s)}
           case decision p of
             Target {} -> pure (Known next (Skipped "no_trigger"))
+            Composed c | market/=C.primary c -> pure (Known next (Skipped "no_trigger"))
             rule | Just (_,ttl) <- expiration rule -> do
               end <- bounded (received t+toInteger ttl)
               if at>=end
@@ -290,7 +295,7 @@ freeze event original = do
   where
     t = time event
     at = applied t
-    s = original {current=at}
+    s = original {current=at,invocations=[]}
     p = program s
     inScope m = unless (m `elem` marketNames p) (Left "wrong_scope")
     skip label = pure (Known s (Skipped label))

@@ -3,7 +3,7 @@
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
   ( Term(..), Body(..), Update, Checked, check, primary, markets, triggers, normalized, legacy, windows
-  , ttl, Private, initial, snapshot, Request(..), Outcome(..), step
+  , Signature, Call(..), ttl, Private, initial, snapshot, Request(..), Outcome(..), step
   ) where
 
 import Control.Monad (unless, when)
@@ -23,10 +23,20 @@ data Term = Read !Text | Previous !Text | Next !Text
           | Ticks !Integer | Lots !Integer | Boolean !Bool
           | Width !Term !Integer | Binary !Text !Term !Term
           | Choose !Term !Term !Term | Bid !Text !Term !Term | Empty | Command !Text
-          | Unknown !Text
+          | Invoke !Signature !Term | Unknown !Text
           deriving (Eq,Show)
 type Update = (Text,Bool,Term)
-data Body = Body !Text ![Update] !Term !(Maybe (Natural,[Text])) deriving (Eq,Show)
+type Signature = (Text,Integer,Text,Integer)
+data Body = Body !Text ![Update] !Term !(Maybe (Natural,[Text])) !(Maybe Text)
+          | Handle !Text !Signature !(Text,Bool) !Term !Term
+          deriving (Eq,Show)
+
+-- Checked programs have exactly one of the two sets of capabilities.
+data Method = Graph !(M.Map Text (Expr Bool)) !(Expr Request)
+            | Handler !Signature !Text !(Expr Bool) !(Expr (Amount Tick))
+            deriving (Eq,Show)
+data Call = Unary !Signature !Integer !Integer
+          | Confirm !Signature !Bool !Bool !Integer !Request deriving (Eq,Show)
 
 data Tick
 data Lot
@@ -38,6 +48,7 @@ data Expr a where
   Price :: !Text -> !Bool -> Expr (Amount Tick)
   Inventory :: Expr (Amount Lot)
   Range :: !Natural -> Expr (Amount Tick)
+  Apply :: !Signature -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   Prior :: !Text -> Expr Bool
   Literal :: (Eq a, Show a) => !a -> Expr a
   Difference :: !(Expr (Amount Tick)) -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
@@ -55,21 +66,23 @@ data Some = PriceValue !(Expr (Amount Tick)) | SizeValue !(Expr (Amount Lot))
           | Test !(Expr Bool) | Output !(Expr Request) | Bars
 data Checked = Checked
   { primary :: !Text, triggers :: ![Trigger], normalized :: !Body
-  , writes :: !(M.Map Text (Expr Bool)), output :: !(Expr Request), windows :: !(S.Set Natural)
+  , peer :: !(Maybe Text), defaults :: !(M.Map Text Bool), method :: !Method, windows :: !(S.Set Natural)
   } deriving (Eq,Show)
 
 markets :: Checked -> [Text]
-markets p = [primary p]
+markets p = primary p : maybe [] pure (peer p)
 
 ttl :: Checked -> Maybe Natural
-ttl program = let Body _ _ _ expiry = normalized program in fst <$> expiry
+ttl program = case normalized program of
+  Body _ _ _ expiry _ -> fst <$> expiry
+  Handle {} -> Nothing
 
 -- Exact compatibility, with no folding, reassociation or substitution of a
 -- different minimum, scope or lot count. Legacy validation still applies.
 legacy :: Checked -> Maybe (Integer,Natural,Natural,Natural,Maybe Natural)
 legacy c
   | [m] <- markets c
-  , Body "buy" [] (Choose condition yes Empty) _ <- normalized c
+  , Body "buy" [] (Choose condition yes Empty) _ _ <- normalized c
   , Bid "buy" (Read px) (Lots n) <- yes
   , Binary "and@1" (Binary "and@1" a b) cap <- condition
   , Binary "ge@1" (Binary "subtractTicks@1" (Read ask) (Read bid)) (Ticks floor') <- a
@@ -87,10 +100,24 @@ deny code = Left . Refusal code
 identifier :: Text -> Bool
 identifier key = validName key && T.take 1 key `notElem` ["_","-"]
 
+signature :: Text -> Text -> Signature -> Either Refusal ()
+signature at kind (name,version,shape,n) = do
+  case T.splitOn "." name of
+    [a,b] | identifier a && identifier b -> pure ()
+    _ -> deny "invalid_port" "operation"
+  unless (shape==kind) (deny "type_mismatch" at)
+  mapM_ (\(value,key) -> unless (value>0 && bounded value==Right value) (deny "invalid_size" key))
+    [(version,"version"),(n,"parameter")]
+
 check :: [Text] -> [Text] -> [Port] -> Body -> Either Refusal Checked
-check names events refs (Body managed changes result expiry) = do
-  market <- case names of
-    [x] | identifier x -> pure x
+check names events refs declaration = do
+  let (managed,expiry,alignment,slots,roots) = case declaration of
+        Body slot changes result life paired ->
+          (slot,life,paired,[(k,b) | (k,b,_) <- changes],result:[expr | (_,_,expr)<-changes])
+        Handle slot _ cell ok px -> (slot,Nothing,Nothing,[cell],[ok,px])
+  (market,other) <- case (names,alignment) of
+    ([x],Nothing) | identifier x -> pure (x,Nothing)
+    ([x,y],Just "same_time") | identifier x && identifier y && x/=y -> pure (x,Just y)
     _ -> deny "unsupported_alignment" "markets"
   unless (managed=="buy") (deny "unauthorized_effect" managed)
   let eventsToRun = [OnQuote] ++ [OnFill | "fill" `elem` events] ++ [OnTimer | "timer" `elem` events]
@@ -101,36 +128,50 @@ check names events refs (Body managed changes result expiry) = do
       unless (t>0 && t<=9223372036854775807) (deny "invalid_size" "ttl_ms")
     Nothing | OnTimer `notElem` eventsToRun -> pure ()
     _ -> deny "unsupported_trigger" "expiry"
-  when (length changes>32) (deny "buffer_limit" "updates")
-  stateKeys <- foldlM addKey S.empty changes
-  inputs <- foldlM (bind market) M.empty refs
-  let infer = lower stateKeys inputs
+  when (length slots>32) (deny "buffer_limit" "updates")
+  cells <- foldlM addCell M.empty slots
+  inputs <- foldlM (bind market other) M.empty refs
+  let infer = lower (M.keysSet cells) inputs
       update (k,_,expr) = (,) k <$> (infer k expr >>= truth k)
-      ordered = sortOn (\(k,_,_) -> k) changes
-  setters <- M.fromList <$> traverse update ordered
-  action <- infer managed result >>= desire managed
-  let terms = map nodes (result:[x | (_,_,x)<-changes])
+      terms = map nodes roots
       needed = S.fromList [k | Read k <- concat terms]
       ranges = S.fromList [fromInteger n | Width _ n <- concat terms]
   when (any ((>8192) . length) terms) (deny "buffer_limit" "expression")
+  (body,action) <- case declaration of
+    Body slot changes result life paired -> do
+      let ordered = sortOn (\(k,_,_) -> k) changes
+      setters <- M.fromList <$> traverse update ordered
+      choice <- infer managed result >>= desire managed
+      pure (Body slot ordered result life paired,Graph setters choice)
+    Handle _ spec (key,_) ok px -> do
+      signature "handler" "confirm_bid" spec
+      unless (eventsToRun==[OnQuote]) (deny "unsupported_trigger" "triggers")
+      eligible <- infer "eligible" ok >>= truth "eligible"
+      value <- infer "price" px >>= price "price"
+      pure (declaration,Handler spec key eligible value)
+  case other of
+    Just y -> unless (eventsToRun==[OnQuote] && S.null ranges &&
+                      any (T.isPrefixOf (y<>".")) needed) (deny "unsupported_alignment" "markets")
+    Nothing -> pure ()
   case S.lookupMin (M.keysSet inputs S.\\ needed) of
     Just field -> deny "invalid_port" field
-    Nothing -> pure (Checked market eventsToRun (Body managed ordered result expiry) setters action ranges)
+    Nothing -> pure (Checked market eventsToRun body other cells action ranges)
   where
-    addKey seen (k,_,_) = do
+    addCell seen (k,v) = do
       unless (identifier k) (deny "invalid_port" k)
-      when (S.member k seen) (deny "conflicting_write" k)
-      pure (S.insert k seen)
+      when (M.member k seen) (deny "conflicting_write" k)
+      pure (M.insert k v seen)
 
-bind :: Text -> M.Map Text Some -> Port -> Either Refusal (M.Map Text Some)
-bind market table (name,source,unit) = do
+bind :: Text -> Maybe Text -> M.Map Text Some -> Port -> Either Refusal (M.Map Text Some)
+bind market other table (name,source,unit) = do
   when (M.member name table) (deny "duplicate_port" name)
-  let schema =
-        [(".ask","quote.ask","ticks", PriceValue (Price market True))
-        ,(".bid","quote.bid","ticks", PriceValue (Price market False))
-        ,(".minute","closed.minute","bars", Bars)
-        ,(".inventory","self.inventory","lots", SizeValue Inventory)]
-  case [(field,u,value) | (suffix,field,u,value)<-schema, name==market<>suffix] of
+  let pricesFor m =
+        [(m<>".ask","quote.ask","ticks", PriceValue (Price m True))
+        ,(m<>".bid","quote.bid","ticks", PriceValue (Price m False))]
+      schema = pricesFor market ++ maybe [] pricesFor other ++
+        [(market<>".minute","closed.minute","bars", Bars)
+        ,(market<>".inventory","self.inventory","lots", SizeValue Inventory)]
+  case [(field,u,value) | (key,field,u,value)<-schema, name==key] of
     [(field,u,value)] -> do
       when ("label." `T.isPrefixOf` source) (deny "noncausal_input" name)
       when (source/="self.inventory" && ".inventory" `T.isSuffixOf` source) (deny "foreign_state" "inventory")
@@ -142,6 +183,7 @@ bind market table (name,source,unit) = do
 nodes :: Term -> [Term]
 nodes term = term : case term of
   Width t _ -> nodes t
+  Invoke _ arg -> nodes arg
   Binary _ a b -> nodes a ++ nodes b
   Choose c y n -> nodes c ++ nodes y ++ nodes n
   Bid _ p n -> nodes p ++ nodes n
@@ -182,6 +224,9 @@ lower keys inputs = go
             unless (count>=1 && count<=512) (deny "invalid_size" "count")
             pure (PriceValue (Range (fromInteger count)))
           _ -> deny "type_mismatch" "range.bars"
+      Invoke spec arg -> do
+        signature "edge" "floor_div" spec
+        PriceValue . Apply spec <$> money "edge" arg
       Binary op a b -> case op of
         "and@1" -> Test <$> (Both <$> flag "and.lhs" a <*> flag "and.rhs" b)
         "subtractTicks@1" -> PriceValue <$> (Difference <$> money "subtract.lhs" a <*> money "subtract.rhs" b)
@@ -229,15 +274,14 @@ lower keys inputs = go
 data Private = Private !Natural !(M.Map Text Bool) deriving (Eq, Show)
 data Outcome = Unready !Text !(Maybe Integer) | Proposed !Request deriving (Eq,Show)
 type Missing = (Text,Maybe Integer)
-type Metrics = (First Integer,First Integer)
+type Metrics = (First Integer,First Integer,[Call])
 data Observations = Observations
   { prices :: M.Map Text (Integer,Integer), held :: Natural
   , window :: Natural -> Either Integer Integer, prior :: M.Map Text Bool
   }
 
 initial :: Checked -> Private
-initial p = Private 0 (M.fromList [(k,v) | (k,v,_)<-updates])
-  where Body _ updates _ _ = normalized p
+initial = Private 0 . defaults
 
 snapshot :: Private -> (Natural,M.Map Text Bool)
 snapshot (Private version values) = (version,values)
@@ -292,9 +336,11 @@ execute obs = go
       Just b -> pure b
     go (Range count) = case window obs count of
       Left end -> missingValue "closed.minute" (Just end)
-      Right n -> number (mempty,First (Just n)) n
+      Right n -> number (mempty,First (Just n),[]) n
     go (Difference a b) = selected ((,) <$> go a <*> go b) $
-      \(Amount x,Amount y) -> number (First (Just (x-y)),mempty) (x-y)
+      \(Amount x,Amount y) -> number (First (Just (x-y)),mempty,[]) (x-y)
+    go (Apply spec@(_,_,_,divisor) arg) = selected (go arg) $ \(Amount x) ->
+      let y = x `div` divisor in number (mempty,mempty,[Unary spec x y]) y
     go (Plus a b) = selected ((,) <$> go a <*> go b) $
       \(Amount x,Amount y) -> number mempty (x+y)
     go (ComparePrice op a b) = compareValues op <$> go a <*> go b
@@ -304,16 +350,32 @@ execute obs = go
     go (Post price' quantity) = selected ((,) <$> go price' <*> go quantity) $
       \(Amount p,Amount n) -> if n>0 then pure (Want p (fromInteger n)) else Eval (Left "invalid_size")
 
+evaluateMethod :: Observations -> Method
+               -> Either Text (M.Map Text Bool,Metrics,Either Missing Request)
+evaluateMethod obs (Graph writes output) = do
+  updates <- traverse (runEval . execute obs) writes
+  ((edge,width,calls),choice) <- runEval (execute obs output)
+  let applied = M.mapMaybe (either (const Nothing) Just . snd) updates
+      invoked = concat [cs | ((_,_,cs),_) <- M.elems updates]
+  pure (applied,(edge,width,invoked++calls),choice)
+evaluateMethod obs (Handler spec@(_,_,_,quantity) key checkInput quote) = do
+  let inputs = (,,) <$> execute obs (Prior key) <*> execute obs checkInput <*> execute obs quote
+  (metrics,ready) <- runEval inputs
+  case ready of
+    Left missing -> pure (M.empty,metrics,Left missing)
+    Right (prev,ok,Amount px) ->
+      let request = if prev && ok then Want px (fromInteger quantity) else Clear
+          call = Confirm spec prev ok px request
+      in pure (M.singleton key ok,metrics<>(mempty,mempty,[call]),Right request)
+
 step :: Checked -> Private -> M.Map Text (Integer,Integer) -> Natural
      -> (Natural -> Either Integer Integer)
-     -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer)
+     -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call])
 step program (Private version values) quotes inventory range = do
-  unless (M.keysSet values==M.keysSet (writes program)) (Left "recovery_required")
+  unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
   let obs = Observations quotes inventory range values
-  updates <- traverse (runEval . execute obs) (writes program)
-  ((edge,width),choice) <- runEval (execute obs (output program))
-  let changed = M.mapMaybe (either (const Nothing) Just . snd) updates
-      revision = if M.null changed then version else version+1
+  (changed,(edge,width,calls),choice) <- evaluateMethod obs (method program)
+  let revision = if M.null changed then version else version+1
       next = Private revision (changed `M.union` values)
       intent = either (uncurry Unready) Proposed choice
-  pure (next,intent,getFirst edge,getFirst width)
+  pure (next,intent,getFirst edge,getFirst width,calls)

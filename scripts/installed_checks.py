@@ -16,6 +16,7 @@ from .lifetime_checks import cancelled
 from .mode_checks import matrix
 from .world_checks import world_checks
 from .composition_checks import composition_checks
+from .operation_checks import operation_checks
 
 
 def main():
@@ -46,6 +47,7 @@ def main():
     installed_examples(install_env)
     world_checks(install_env)
     composition_checks(install_env)
+    operation_checks(install_env)
     documented_commands(install_env)
     profile_isolation(install_env)
     emit(stage="passed")

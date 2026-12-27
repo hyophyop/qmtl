@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module CompositionWire (body, encodeBody) where
+module CompositionWire (body, encodeBody, invocation) where
 
 import Control.Monad (unless,when)
 import Data.Aeson
@@ -10,17 +10,24 @@ import Qmtl.Strategy.Composition
 
 body :: Object -> Parser Body
 body o = do
-  unless (all (`elem` ["op","slot","updates","output","expiry","ttl_ms"]) (KM.keys o))
-    (fail "unsupported_schema")
+  let allowed keys = unless (all (`elem` ("op":"slot":keys)) (KM.keys o)) (fail "unsupported_schema")
   op <- o .: "op" :: Parser Text
-  unless (op=="compose@1") (fail "unsupported_operation")
-  expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
-    (Nothing,Nothing) -> pure Nothing
-    (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
-    _ -> fail "unsupported_trigger"
-  changes <- o .: "updates" :: Parser [(Text,Bool,Value)]
-  let update (k,v,t) = (,,) k v <$> term 0 t
-  Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0) <*> pure expiry
+  case op of
+    "handle@1" -> do
+      allowed ["handler","state","inputs"]
+      (ok,px) <- o .: "inputs"
+      Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px
+    "compose@1" -> do
+      allowed ["updates","output","expiry","ttl_ms","alignment"]
+      expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
+        (Nothing,Nothing) -> pure Nothing
+        (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
+        _ -> fail "unsupported_trigger"
+      changes <- o .: "updates" :: Parser [(Text,Bool,Value)]
+      let update (k,v,t) = (,,) k v <$> term 0 t
+      Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0)
+        <*> pure expiry <*> traverse parseJSON (KM.lookup "alignment" o)
+    _ -> fail "unsupported_operation"
 
 term :: Int -> Value -> Parser Term
 term depth value = do
@@ -28,6 +35,7 @@ term depth value = do
   parts <- parseJSON value
   let child = term (depth+1)
   case parts of
+    [String "op",spec,arg] -> Invoke <$> parseJSON spec <*> child arg
     [String "read",String k] -> pure (Read k)
     [String "previous",String k] -> pure (Previous k)
     [String "next",String k] -> pure (Next k)
@@ -45,15 +53,20 @@ term depth value = do
     _ -> fail "unsupported_schema"
 
 encodeBody :: Body -> Value
-encodeBody (Body slot changes result expiry) = object $
+encodeBody (Handle slot spec cell ok px) = object
+  ["op" .= String "handle@1","slot" .= slot,"handler" .= spec,"state" .= cell,
+   "inputs" .= [encodeTerm ok,encodeTerm px]]
+encodeBody (Body slot changes result expiry alignment) = object $
   ["op" .= String "compose@1","slot" .= slot,
    "updates" .= [(k,v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
+  ++ ["alignment" .= label | Just label <- [alignment]]
   ++ case expiry of
     Nothing -> []
     Just (t,effect) -> ["ttl_ms" .= t,"expiry" .= effect]
 
 encodeTerm :: Term -> Value
 encodeTerm x = toJSON $ case x of
+  Invoke spec arg -> [String "op",toJSON spec,encodeTerm arg]
   Read k -> [String "read",String k]
   Previous k -> [String "previous",String k]
   Next k -> [String "next",String k]
@@ -67,3 +80,13 @@ encodeTerm x = toJSON $ case x of
   Empty -> [String "empty"]
   Command k -> [String "command",String k]
   Unknown op -> [String op]
+
+invocation :: Call -> Value
+invocation (Unary spec x y) = object
+  ["operation" .= spec,"arguments" .= [x],"result" .= y]
+invocation (Confirm spec prev ok px wanted) = object
+  ["operation" .= spec,"arguments" .= (prev,ok,px),"result" .= (ok,order)]
+  where
+    order = case wanted of
+      Clear -> [String "empty"]
+      Want price lots -> [String "bid",String "buy",toJSON price,toJSON lots]

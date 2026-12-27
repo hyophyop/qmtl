@@ -12,10 +12,10 @@ cabal build exe:qmtl-kernel
 (
   cd "$rust"
   cargo fmt --all -- --check
-  cargo test --locked --all-targets
-  cargo test --locked --doc
-  cargo clippy --locked --all-targets -- -D warnings
-  cargo package --offline --locked --allow-dirty --no-verify
+  cargo test --workspace --locked --all-targets
+  cargo test --workspace --locked --doc
+  cargo clippy --workspace --locked --all-targets -- -D warnings
 )
+uv run --locked python -m scripts.package_sdk
 uv run --locked python scripts/build_research_wheel.py --out "$scratch/artifacts"
 uv run --locked python -m scripts.installed_checks "$scratch" "$@"

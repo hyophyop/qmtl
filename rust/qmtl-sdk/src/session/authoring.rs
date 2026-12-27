@@ -1,8 +1,8 @@
 //! World-local execution handles for finite recordings. Inspecting a run has no write path.
 use super::{AsyncSession, Failure, Id, Reference, Result, Run, Session, references};
 use crate::{
-    Backfill, Campaign, Execution, Load, Placement, Recording, Strategy, Trial, forecast::digest,
-    strategy::campaign::review_fields,
+    Backfill, Campaign, Execution, Load, Operation, Placement, Recording, Registry, Strategy,
+    Trial, forecast::digest, strategy::campaign::review_fields,
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -478,6 +478,23 @@ impl AsyncSession {
         Ok(World { session: self })
     }
 
+    async fn register_recipe(&self, op: Operation) -> Result<Value> {
+        self.require_operations()?;
+        let reply = self
+            .message(&json!({"op":"register_operation","world":"paper","package":op.package()}))
+            .await?;
+        if reply != op.binding() {
+            return Err(Failure::broken());
+        }
+        Ok(reply)
+    }
+    async fn operation_registry(&self) -> Result<Registry> {
+        self.require_operations()?;
+        let reply = self
+            .message(&json!({"op":"operations","world":"paper"}))
+            .await?;
+        Registry::read(&reply)
+    }
     async fn list_references(&self) -> Result<Vec<Id>> {
         let reply = self
             .message(&json!({"op":"references","world":"paper"}))
@@ -499,6 +516,7 @@ impl AsyncSession {
             ));
         }
         let details=self.message(&json!({"op":"explain","world":"paper","dag":draft.dag,"request_id":draft.id.as_str()})).await?;
+        crate::strategy::composition::operations::verify_bindings(&details["plan"])?;
         let scope = references::digest(&details["scope"])?;
         references::digest(&details["confirmation"])?;
         references::digest(&details["graph"])?;
@@ -603,6 +621,12 @@ impl<'a> World<'a, AsyncSession> {
     ) -> Result<WorldRun<'a, AsyncSession>> {
         self.request(strategy, data)?.submit().await
     }
+    pub async fn register(&self, op: impl Into<Operation>) -> Result<Value> {
+        self.session.register_recipe(op.into()).await
+    }
+    pub async fn registry(&self) -> Result<Registry> {
+        self.session.operation_registry().await
+    }
     pub async fn requests(&self) -> Result<Vec<Id>> {
         self.session.list_references().await
     }
@@ -680,6 +704,16 @@ impl<'a> World<'a, Session> {
         data: impl Into<Data<'d>>,
     ) -> Result<WorldRun<'a, Session>> {
         self.request(strategy, data)?.submit()
+    }
+    pub fn register(&self, op: impl Into<Operation>) -> Result<Value> {
+        self.session
+            .runtime
+            .block_on(self.session.client.register_recipe(op.into()))
+    }
+    pub fn registry(&self) -> Result<Registry> {
+        self.session
+            .runtime
+            .block_on(self.session.client.operation_registry())
     }
     pub fn requests(&self) -> Result<Vec<Id>> {
         self.session

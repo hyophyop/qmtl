@@ -165,6 +165,7 @@ def install(root: Path) -> Installed:
         ("qmtl-market", "examples/market_data"),
         ("qmtl-world", "examples/world"),
         ("qmtl-composition","examples/composition"),
+        ("qmtl-operations","examples/operations"),
         ("qmtl-world-check", "examples/verify_world"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)

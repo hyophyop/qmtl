@@ -584,10 +584,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qmtl-operation"
+version = "0.1.0"
+dependencies = [
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "qmtl-sdk"
 version = "0.1.0"
 dependencies = [
  "getrandom",
+ "qmtl-operation",
  "reqwest",
  "rustix",
  "serde",

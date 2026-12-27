@@ -48,7 +48,7 @@ data Frame = Frame
   , report :: !Report, held :: !Natural, watermark :: ![(Text,Natural)]
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
-  , privateState :: !(Maybe (Natural,Map Text Bool))
+  , privateState :: !(Maybe (Natural,Map Text Bool)), operationCalls :: ![C.Call]
   , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)
 
@@ -238,7 +238,7 @@ commit (Prepared synthetic e r output change pending) = do
       active = activeOrder (slot next)
       row = Frame e synthetic output change record (inventory next) (positions (state next))
             (expiry (state next)) (version after) (used after) (reserved after) (available after)
-            (privateView (state next)) active (signalPosition (state next)) (marketViews next)
+            (privateView (state next)) (invocations (state next)) active (signalPosition (state next)) (marketViews next)
   pure (next,[row])
 
 -- Optional probes force observations explicitly, without traversing the

@@ -11,6 +11,7 @@ from .config import COMPONENTS, Settings, validate_peer
 from .kernel import Kernel
 from .market_plan import MAX_CONNECTIONS, MAX_STREAMS, Market
 from .permissions import Access, admitted, require_current
+from . import operation_catalog
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from . import authoring, forecast, recording
@@ -69,6 +70,7 @@ class Gateway:
         self.world = settings.channel("world")
         db.executescript(DDL)
         self.receipts = Receipts(db, settings.project)
+        self.operations = operation_catalog.Catalog(db)
 
     def _ready(self, subject: str, previous: Access | None = None) -> dict:
         identity = self.settings.identity()
@@ -245,6 +247,7 @@ class Gateway:
                 raise Failure("recheck_required", stage="explain") from None
             raise
         require_current(access, self.admit(subject, "paper", prepared.inspection["action"]))
+        self.operations.require(subject, prepared.inspection["plan"])
         return prepared
 
     def _accept(self, subject: str, request: dict, access: Access) -> tuple[Receipt, bool]:
@@ -266,6 +269,7 @@ class Gateway:
             return row, "confirmation" in request
         if "confirmation" not in request:
             require_current(access, self.admit(subject, world, plan["kind"]))
+            self.operations.require(subject, plan)
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
             elif isinstance(body, recording.Withdrawal):
@@ -301,6 +305,16 @@ class Gateway:
         if op in ("order", "promote"):
             fields(request, {"op", "world"})
             return self.admit(subject, identifier(request["world"]), op)
+        if op in ("register_operation", "operations"):
+            registering = op == "register_operation"
+            fields(request, {"op", "world", "package"} if registering else {"op", "world"})
+            if request["world"] != "paper":
+                raise Failure("unknown_world", stage="operation")
+            access = admitted(self.admit(subject, "research", "lookup"))
+            require_current(access, self.admit(subject, "paper", "evaluate"))
+            if registering:
+                return self.operations.register(subject, request["package"])
+            return {"operations": self.operations.entries(subject)}
         if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references"):
             raise Failure("unsupported_operation")
         access = admitted(self.admit(subject, "research", "lookup"))
@@ -332,6 +346,8 @@ class Gateway:
         )
         require_current(access, grant)
         paper = identity["world"] == "paper"
+        if paper and op == "resume":
+            self.operations.require(subject, identity["plan"])
         study = identity["action"] in forecast.ACTIONS
         receipt = {
             "accepted": True,

@@ -101,8 +101,9 @@ def run(packages: Path | None, report: Path | None):
         else:
             execute("cabal", "build", "exe:qmtl-kernel")
             host = build(scratch)
-            execute("cargo", "package", "--locked", "--allow-dirty", "--no-verify", cwd=rust)
-            source = rust / "target/package" / f"qmtl-sdk-{VERSION}.crate"
+            from .package_sdk import package
+
+            source = package(rust)
         execute("uv", "venv", "--python", sys.executable, scratch / "host")
         tools = scratch / "host/bin"
         execute("uv", "pip", "install", "--python", tools / "python", "--no-index", host)

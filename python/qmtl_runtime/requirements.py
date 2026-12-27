@@ -7,7 +7,7 @@ def history_for(strategy: dict | None) -> int:
     decision = strategy["decision"]
     if decision["op"] == "quotes@1":
         return 60
-    if decision["op"] != "compose@1":
+    if decision["op"] not in ("compose@1", "handle@1"):
         return 0
 
     def counts(t):
@@ -17,5 +17,9 @@ def history_for(strategy: dict | None) -> int:
             if isinstance(child, list):
                 yield from counts(child)
 
-    expressions = [decision["output"], *(v for _, _, v in decision["updates"])]
+    expressions = (
+        decision["inputs"]
+        if decision["op"] == "handle@1"
+        else [decision["output"], *(v for _, _, v in decision["updates"])]
+    )
     return max((n for e in expressions for n in counts(e)), default=0)

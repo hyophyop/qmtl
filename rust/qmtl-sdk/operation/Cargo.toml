@@ -1,0 +1,15 @@
+[package]
+name = "qmtl-operation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Checked portable operation declarations for QMTL"
+repository = "https://github.com/hyophyop/qmtl"
+publish = false
+
+[lib]
+proc-macro = true
+
+[dependencies]
+quote = "1"
+syn = { version = "3", features = ["full", "visit", "extra-traits"] }

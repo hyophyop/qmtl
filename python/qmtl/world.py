@@ -9,10 +9,12 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
 
 from . import references
 from .authoring import draft
+from .operations import Operation, Registry
 from .strategy import same_plan
 
 if TYPE_CHECKING:
@@ -35,6 +37,9 @@ def _matches(dag, plan, binding):
     if "backfill" in dag and references.fingerprint(dag["backfill"]) != plan["backfill"]:
         return False
     if not same_plan(dag["strategy"], plan["strategy"]):
+        return False
+    expected = [item.binding() for item in used(plan["strategy"])]
+    if encode(plan.get("operations", [])) != encode(expected):
         return False
     data = dag["source"]
     if isinstance(data, dict):
@@ -71,6 +76,26 @@ def _check(inspection: dict, project: str, dag: dict) -> bytes:
 @dataclass(frozen=True, slots=True)
 class World:
     _session: Session = field(repr=False)
+
+    def register(self, operation: Operation) -> dict:
+        if not isinstance(operation, Operation):
+            raise Failure("type_mismatch", stage="operation")
+        reply = self._session._call(
+            dict(op="register_operation", world="paper", package=operation.package())
+        )
+        if encode(reply) != encode(operation.spec.binding()):
+            raise _invalid()
+        return reply
+
+    def registry(self) -> Registry:
+        reply = self._session._call(dict(op="operations", world="paper"))
+        try:
+            specs = tuple(Spec.read(row["semantic"]) for row in reply["operations"])
+            if encode(reply) == encode({"operations": [item.binding() for item in specs]}):
+                return Registry(specs)
+        except (KeyError, TypeError, Failure):
+            pass
+        raise _invalid()
 
     def request(self, strategy, *, request_id: str | None = None, **options) -> Request:
         return self._request(draft(strategy, **options), request_id)
@@ -291,6 +316,12 @@ class AsyncWorld:
 
     async def submit(self, strategy, **options) -> AsyncRun:
         return await self.request(strategy, **options).submit()
+
+    async def register(self, operation: Operation) -> dict:
+        return await asyncio.to_thread(self._world.register, operation)
+
+    async def registry(self) -> Registry:
+        return await asyncio.to_thread(self._world.registry)
 
     async def requests(self):
         return await asyncio.to_thread(self._world.requests)
