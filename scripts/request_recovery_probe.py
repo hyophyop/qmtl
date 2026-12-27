@@ -1,4 +1,4 @@
-"""Compare a paper lookup before recovery checks, with fallback and with a scoped reply."""
+"""Compare recovery and subsequent reads of an existing handle on two paper servers."""
 
 import argparse
 import json
@@ -60,13 +60,7 @@ def prepare(session, name):
     return world, report, path.stat().st_size
 
 
-def measure(previous, current, name, groups, reverse, log):
-    old, baseline, size = prepare(previous, name)
-    new, expected, current_size = prepare(current, name)
-    assert size == current_size
-    assert {k: v for k, v in baseline.items() if k != "run"} == {
-        k: v for k, v in expected.items() if k != "run"
-    }
+def recoveries(previous, current, name, old, new):
     assert "reference_scope" not in previous.lookup(name)
     assert "reference_scope" in current.lookup(name)
 
@@ -74,15 +68,45 @@ def measure(previous, current, name, groups, reverse, log):
         # The former read path still checked the grant and the returned receipt.
         return _run(old, previous._call(dict(op="lookup", request_id=name)))
 
-    variants = {
+    return {
         "original": (previous, unchecked),
         "fallback": (previous, lambda: old.lookup(name)),
         "scoped": (current, lambda: new.lookup(name)),
     }
-    stats, times = {}, {}
+
+
+def refreshes(previous, current, name, old, new):
+    prior = old.lookup(name)
+    latest = new.lookup(name)
+    assert "reference_scope" in previous.lookup(run=prior.run)
+    assert "reference_scope" not in current.lookup(run=latest.run)
+
+    def by_request():
+        receipt = prior.receipt
+        reply = previous._call(dict(op="lookup", request_id=name))
+        return _run(old, reply, receipt=receipt)
+
+    return {
+        "request": (previous, by_request),
+        "pinned": (previous, prior._refresh),
+        "direct": (current, latest._refresh),
+    }
+
+
+def measure(previous, current, name, groups, reverse, log, methods):
+    old, baseline, size = prepare(previous, name)
+    new, expected, current_size = prepare(current, name)
+    assert size == current_size
+    assert {k: v for k, v in baseline.items() if k != "run"} == {
+        k: v for k, v in expected.items() if k != "run"
+    }
+    variants = methods(previous, current, name, old, new)
+    stats, times, runs = {}, {}, {}
     for key, (session, call) in variants.items():
         with traffic(session._target.channel) as (counts, sent):
-            assert call().summary() == (expected if key == "scoped" else baseline)
+            report = expected if session is current else baseline
+            assert call().summary() == report
+            runs[key] = report["run"]
         stats[key] = volume(counts, sent)
         assert len(counts) == (2 if key == "fallback" else 1)
         times[key] = []
@@ -94,7 +118,7 @@ def measure(previous, current, name, groups, reverse, log):
         for key in orders[n % len(orders)]:
             start = perf_counter_ns()
             run = variants[key][1]()
-            assert run.run == (expected if key == "scoped" else baseline)["run"]
+            assert run.run == runs[key]
             log.write(encode([n, key, run.run]) + b"\n")
             log.flush()
             elapsed = perf_counter_ns() - start
@@ -111,6 +135,7 @@ def main():
         cli.add_argument(option, type=Path, required=True, help="Installed runtime bin directory")
     cli.add_argument("--groups", type=int, default=510)
     cli.add_argument("--reverse", action="store_true")
+    cli.add_argument("--handles", action="store_true", help="Refresh a receipted handle")
     args = cli.parse_args()
     if not __debug__ or args.groups < 6 or args.groups % 6:
         cli.error("Keep assertions enabled and choose a positive multiple of six.")
@@ -120,7 +145,15 @@ def main():
         ]
         log = stack.enter_context(tempfile.TemporaryFile())
         for name in ("q7", "window"):
-            result = measure(previous, current, name, args.groups, args.reverse, log)
+            result = measure(
+                previous,
+                current,
+                name,
+                args.groups,
+                args.reverse,
+                log,
+                refreshes if args.handles else recoveries,
+            )
             result.update(
                 groups=args.groups,
                 reverse=args.reverse,
