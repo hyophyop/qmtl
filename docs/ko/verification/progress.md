@@ -49,6 +49,7 @@ bash scripts/run_ci_local.sh
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [호가·체결 판단과 만료 시 상태 복구](reactions.md) |
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [이름 있는 입력과 매개변수로 전략 조합](named_inputs.md) |
 | M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [한 사건 안에서 같은 등록 계산 공유](call_sharing.md) |
+| M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [허용한 나이 안에서 완료 봉 선택](bar_age.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -296,3 +297,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2197](https://github.com/hyophyop/qmtl/issues/2197)의 [등록 계산 비교](call_sharing.md)에서 한 사건 안의 같은 연산과 인자 식만 공유했다. 6행의 상태·판단과 3행의 모의 신규, 4행의 취소 요청을 유지하면서 호출은 10건에서 5건으로 줄었다. 두 설치판에서 첫 결과를 받기 전과 확정한 뒤에 중단해 4건을 복구했다. 14건의 잘못된 선언을 거절했다.
 
 로컬 전체 검사(Python 1,522건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 첫 변경에서 기존 경로의 p99가 41.095→43.077ms로 늘었다. 원장 검증에서 요청 재구성을 없앤 후에는 43.128→37.477ms였다. 합성 호가 96개씩 256쌍에서 공유를 켜면 p99가 40.944→28.371ms가 됐다. 회당 요청은 56바이트 늘고 응답은 7,240바이트, 저장한 행 본문은 15,638바이트 줄었다. 로컬 메모리 원장의 결과다.
+
+## M23 · 허용한 나이 안에서 완료 봉 선택
+
+[#2199](https://github.com/hyophyop/qmtl/issues/2199)의 [완료 봉과 나이 상한](bar_age.md)에서 61,999ms와 62,000ms를 허용하고 62,001ms에 보류했다. 정정 뒤 창의 폭은 10틱에서 8틱으로 바뀌었다. 11행에서 42·47번 호가는 매수 의도, 2행과 7행은 모의 신규·취소 요청이었다. 체결은 없었다. 심사 준비에서 두 정책이 함께 요구하는 봉의 누락을 놓쳤던 경우도 보충 전후에 다시 검사했다.
+
+로컬 전체 검사(Python 1,560건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 설치판은 네 차례 복구, 잘못된 입력 18건과 요청 충돌 4건의 거절을 확인했다. 512봉·96호가의 로컬 증분 재생에서 512쌍의 p99는 20.729→8.834ms, 1,024쌍은 28.669→13.150ms였다. 요청과 응답 크기는 같았다. 짧은 창은 최대 지연이 늘었다.

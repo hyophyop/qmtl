@@ -49,6 +49,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [Quote and fill decisions and state recovery at expiry](reactions.md) |
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [Strategy composition with named inputs and parameters](named_inputs.md) |
 | M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [Sharing identical registered calculations within an event](call_sharing.md) |
+| M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [Selecting finalized bars within an explicit age limit](bar_age.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -296,3 +297,9 @@ Full local checks (1,504 Python tests, Haskell, Rust, docs and installations) an
 The [registered call comparison](call_sharing.md) for [#2197](https://github.com/hyophyop/qmtl/issues/2197) shared equal operations and argument expressions within each event. Calls fell from ten to five with the same states and decisions across six rows, simulated new order in row 3 and cancel request in row 4. The installed SDKs recovered four stops before and after the first confirmed result and rejected 14 invalid declarations.
 
 Local checks (1,522 Python tests, Haskell, Rust, documentation and both installations) and branch and PR checks passed. The first revision increased legacy p99 from 41.095 to 43.077ms. Removing request reconstruction from journal verification gave 43.128→37.477ms. Across 256 pairs of 96 synthetic quotes each, enabling sharing gave a p99 of 40.944→28.371ms. Requests grew by 56 bytes per run. Replies shrank by 7,240 bytes and stored frame bodies by 15,638 bytes with the local in-memory journal.
+
+## M23 · Selecting finalized bars within an explicit age limit
+
+[Issue #2199](https://github.com/hyophyop/qmtl/issues/2199) covered [closed bars and age limits](bar_age.md). Ages of 61,999 and 62,000ms passed, and 62,001ms held. A revision reduced width from 10 to 8 ticks. In 11 rows, quotes 42 and 47 produced buy intentions. Rows 2 and 7 recorded a simulated new order and a cancellation request. No fills occurred. Preparation for review originally missed an absent bar when combining both policies. Tests covered both sides of the backfill.
+
+The local suite (1,560 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Installed clients recovered four times and rejected 18 bad inputs and four conflicting requests. Local incremental replay with 512 bars and 96 quotes took 20.729→8.834ms at p99 in 512 pairs and 28.669→13.150ms in 1,024 pairs. Request and response sizes stayed the same. The maximum rose for short windows.
