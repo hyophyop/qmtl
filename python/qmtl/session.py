@@ -19,11 +19,10 @@ from typing import TypeVar
 import weakref
 
 from qmtl_runtime import market_plan
-from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.config import COMPARISON, MODES, validate_peer
 from qmtl_runtime.requirements import FEATURES as STRATEGY_FEATURES
 from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
-from qmtl_runtime.trace_comparison import FEATURE as COMPARISON
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo

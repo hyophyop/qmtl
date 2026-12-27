@@ -9,10 +9,12 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from qmtl_runtime import comparison_reply
+from qmtl_runtime.config import COMPARISON
 from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
 
-from . import comparison, references
+from . import references
 from .authoring import draft
 from .operations import Operation, Registry
 from .strategy import same_plan
@@ -292,10 +294,12 @@ class Run:
         if not isinstance(other, Run) or other._world._session is not session:
             raise Failure("wrong_scope", stage="compare")
         left, right = self.receipt, other.receipt
-        body = comparison.request(left, right)
+        body = comparison_reply.request(left, right)
         if not session._has_comparison:
-            raise Failure("unsupported_capability", stage="compare", context={"port": "trace-compare@1"})
-        return comparison.check(session._call(body), left, right)
+            raise Failure(
+                "unsupported_capability", stage="compare", context={"port": COMPARISON}
+            )
+        return comparison_reply.check(session._call(body), left, right)
 
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:
         deadline = _limit(timeout, stage)

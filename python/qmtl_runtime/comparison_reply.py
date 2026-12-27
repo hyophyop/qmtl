@@ -1,13 +1,13 @@
-"""Validate bounded comparison evidence against the two receipts held by this client."""
+"""Validate bounded comparison evidence against both original receipts."""
 
-from qmtl_runtime.comparison_fields import VALID, position
-from qmtl_runtime.trace_comparison import AXES, identity
-from qmtl_runtime.transport import Failure, fields, natural
+from .comparison_fields import VALID, position
+from .trace_comparison import action_of, identity
+from .transport import Failure, fields, natural
 
 
 def request(left: dict, right: dict):
     for receipt in (left, right):
-        identity(receipt)
+        action_of(receipt)
     return dict(op="compare", world="paper", left=left["run"], right=right["run"])
 
 
@@ -47,7 +47,7 @@ def _consistent(reply, left, right):
         return False
     n = natural(reply["aligned"])
     count = min(a["rows"], b["rows"])
-    first, end = fields(reply["first"], set(AXES)), reply["timeline"]
+    first, end = fields(reply["first"], set(VALID)), reply["timeline"]
     if n > count:
         return False
     if a["run"] == b["run"] and (

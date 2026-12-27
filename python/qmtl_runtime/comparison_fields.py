@@ -125,12 +125,12 @@ def command(value):
         return True
     if not (isinstance(value, list) and len(value) >= 3 and name(value[0]) and name(value[2])):
         return False
-    match value[1:]:
-        case ["cancel", _]:
+    match value:
+        case [_, "cancel", _]:
             return True
-        case ["amend", _, price]:
+        case [_, "amend", _, price]:
             return tick(price)
-        case ["new", _, price, size]:
+        case [_, "new", _, price, size]:
             return tick(price) and positive(size)
     return False
 

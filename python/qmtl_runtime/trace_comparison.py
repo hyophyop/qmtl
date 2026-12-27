@@ -3,17 +3,58 @@
 from dataclasses import dataclass
 
 from . import comparison_fields as evidence
-from .transport import Failure
+from .recording import graph
+from .transport import Failure, fields, identifier
 
-FEATURE = "trace-compare@1"
 _COMMANDS = {"evaluate": "hypothetical", "simulate": "simulated"}
 _DECISION = ("judged", "intent", "market", "target", "bid", "lots", "partial", "reason", "missing")
 
 
-def identity(receipt: dict) -> dict:
+@dataclass(frozen=True, slots=True)
+class Lookup:
+    run: str
+    request_id: str
+    plan: dict
+    artifact: str
+
+    @classmethod
+    def parse(cls, raw):
+        fields(raw, {"run", "request_id", "plan", "artifact"})
+        plan = raw["plan"]
+        if not isinstance(plan, dict) or identifier(plan.get("kind")) not in _COMMANDS:
+            raise Failure("wrong_scope", stage="compare")
+        fields(
+            plan, {"kind", "strategy", "input", "placement", "latency", "artifact"}, {"operations"}
+        )
+        identifier(plan["input"])
+        return cls(
+            identifier(raw["run"]), identifier(raw["request_id"]), plan, identifier(raw["artifact"])
+        )
+
+    def wire(self):
+        return dict(
+            run=self.run, request_id=self.request_id, artifact=self.artifact, plan=self.plan
+        )
+
+    def receipt(self, project):
+        return dict(
+            self.wire(),
+            project=project,
+            world="paper",
+            action=self.plan["kind"],
+            graph=graph(self.plan),
+        )
+
+
+def action_of(receipt: dict) -> str:
     action = receipt["action"]
     if receipt["world"] != "paper" or action not in _COMMANDS:
         raise Failure("wrong_scope", stage="compare")
+    return action
+
+
+def identity(receipt: dict) -> dict:
+    action = action_of(receipt)
     return dict(
         run=receipt["run"],
         request_id=receipt["request_id"],
@@ -67,7 +108,9 @@ def private(row):
     if (
         isinstance(value, dict)
         and type(value.get("version")) is int
-        and value == {"version": 0, "values": {}}
+        and value["version"] == 0
+        and len(value) == 2
+        and value.get("values") == {}
     ):
         return None
     return value
@@ -112,7 +155,7 @@ def compare(left: Observation, right: Observation) -> dict:
     if left.source["input"] != right.source["input"]:
         return result("different_input")
     for a, b in zip(left.rows, right.rows):
-        if position(a) != position(b):
+        if a["automatic"] != b["automatic"] or a["event"] != b["event"]:
             return stop(a, b)
         n += 1
         for key, project in AXES.items():

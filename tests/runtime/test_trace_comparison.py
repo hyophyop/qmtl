@@ -5,8 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 from qmtl import Failure, Quotes, Recording, Session, read_strategy, simulate, worker
-from qmtl.comparison import check
+from qmtl_runtime.comparison_reply import check
 from qmtl_runtime.gateway import Gateway
+from qmtl_runtime.paper import Paper
 from qmtl_runtime.trace_comparison import Observation, compare
 from qmtl_runtime.transport import encode
 
@@ -223,13 +224,24 @@ def test_no_cross_version_reply_or_second_read_of_one_run():
         def __init__(self):
             self.admit = admission
             self.settings = SimpleNamespace(project="test")
-            self.dag = SimpleNamespace(call=self.observe)
+            self.dag = SimpleNamespace(
+                call=lambda request: Paper.compare(
+                    SimpleNamespace(handle=self.observe, settings=self.settings), request
+                )
+            )
 
         def _lookup(self, subject, request):
             receipt = dict(
                 world="paper",
                 action="evaluate",
-                plan=dict(kind="evaluate", input="data", strategy={"ir": 3}),
+                plan=dict(
+                    kind="evaluate",
+                    input="data",
+                    strategy={"ir": 3},
+                    placement="worker",
+                    latency="exploratory",
+                    artifact="build",
+                ),
             )
             return SimpleNamespace(identity=encode(receipt), artifact="build", request_id="single")
 

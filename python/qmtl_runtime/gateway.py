@@ -15,7 +15,7 @@ from . import operation_catalog
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from .review_capabilities import ReviewCapabilities
-from . import authoring, forecast, recording, trace_comparison
+from . import authoring, comparison_reply, forecast, recording, trace_comparison
 from .catalog import Catalog, read_catalog
 from .transport import Failure, decode, encode, fields, identifier
 
@@ -311,34 +311,34 @@ class Gateway:
             raise Failure("wrong_scope", stage="compare")
         left, right = identifier(request["left"]), identifier(request["right"])
         require_current(access, self.admit(subject, "paper", "lookup"))
-        bindings = []
 
-        def observe(run):
+        def lookup(run):
             row = self._lookup(subject, {"op": "lookup", "run": run})
-            original = decode(row.identity)
-            if original["world"] != "paper" or original["action"] not in ("evaluate", "simulate"):
-                raise Failure("wrong_scope", stage="compare")
-            binding = original.get("binding")
-            if binding and binding["data"] is not None:
-                authoring.check_source(read_catalog(self.settings.root, subject), binding)
-                bindings.append(binding)
-            plan = original["plan"]
-            observed = self.dag.call(dict(
-                op="paper", operation="lookup", subject=subject, run=run,
-                world="paper", plan=plan, artifact=row.artifact,
-            ))
-            receipt = dict(original, run=run, request_id=row.request_id, graph=recording.graph(plan))
-            return trace_comparison.Observation.read(receipt, observed)
+            saved = decode(row.identity)
+            trace_comparison.action_of(saved)
+            return trace_comparison.Lookup(
+                run, row.request_id, saved["plan"], row.artifact
+            ), saved.get("binding")
 
-        a = observe(left)
-        b = a if left == right else observe(right)
-        result = trace_comparison.compare(a, b)
-        if bindings:
-            catalog = read_catalog(self.settings.root, subject)
-            for binding in bindings:
-                authoring.check_source(catalog, binding)
+        a, source = lookup(left)
+        b, other = (a, None) if left == right else lookup(right)
+        sources = [s for s in (source, other) if s and s["data"] is not None]
+
+        def check_sources():
+            if sources:
+                catalog = read_catalog(self.settings.root, subject)
+                for binding in sources:
+                    authoring.check_source(catalog, binding)
+
+        check_sources()
+        result = self.dag.call(
+            dict(op="compare_paper", subject=subject, left=a.wire(), right=b.wire())
+        )
+        check_sources()
         require_current(access, self.admit(subject, "paper", "lookup"))
-        return dict(result, project=self.settings.project, world="paper", read_version=access.version)
+        project = self.settings.project
+        reply = dict(result, project=project, world="paper", read_version=access.version)
+        return comparison_reply.check(reply, a.receipt(project), b.receipt(project))
 
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
         if admin:
