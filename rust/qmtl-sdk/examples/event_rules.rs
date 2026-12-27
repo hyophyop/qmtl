@@ -1,8 +1,8 @@
 //! Read and edit an exported rule before choosing an evaluation or a paper run.
 use qmtl::{
-    AsyncSession, Expression, Failure, Id, Placement, Primitive, RangeTicksV2, Recording, Result,
-    Session, Strategy, bid, boolean, choose, closed_bar, fill, full, inventory, is_fill, lots,
-    minutes, on, on_either, op, partial_bid, quote, state, ticks, timer, unchanged,
+    AsyncSession, Expression, Failure, Id, Lots, Placement, Primitive, RangeTicksV2, Recording,
+    Result, Session, Strategy, Ticks, bid, boolean, choose, closed_bar, fill, full, inventory,
+    is_fill, lots, minutes, on, on_either, op, partial_bid, quote, state, ticks, timer, unchanged,
 };
 use serde_json::{Value, json};
 use std::{env, fs};
@@ -76,6 +76,31 @@ fn edit_state(strategy: &Strategy, action: &str) -> Result<Strategy> {
     added
         .replace_update(&prev, strict)?
         .with_output("buy", choose(armed.value(), prior, full([])))
+}
+
+fn amount_state() -> Result<Strategy> {
+    let x = quote("X")?;
+    let armed = state("armed", false)?;
+    let last = state("last", Ticks(0))?;
+    let held = state("held", Lots(0))?;
+    let clip = state("clip", Lots(1))?;
+    let confirmed = armed.value() & held.value().le(inventory("X")?);
+    let desired = full([bid("buy", last.value(), clip.value())?]);
+    let signal = (x.ask() - x.bid()).ge(ticks(5));
+    on(&x)
+        .events([fill("X")?, timer(100)?])
+        .update(&armed, &choose(is_fill(), armed.value(), signal))
+        .update(&last, &choose(is_fill(), last.value(), x.bid()))
+        .update(&held, &inventory("X")?)
+        .update(&clip, &lots(2))
+        .update(&state("trail", Ticks(-1))?, &last.value())
+        .choose(is_fill(), full([]), choose(confirmed, desired, full([])))?
+        .reset_on_expiry(["last", "clip", "armed"])
+}
+
+fn edit_amount(strategy: &Strategy) -> Result<Strategy> {
+    let (trail, old) = strategy.update_as::<Ticks>("trail")?;
+    strategy.replace_update(&trail, old + ticks(1))
 }
 
 fn reactions() -> Result<Strategy> {
@@ -166,6 +191,9 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     if action == "strict" {
         return Ok(bar_age(None)?.wire());
     }
+    if action == "amount_state" {
+        return Ok(amount_state()?.wire());
+    }
     if action == "reactions" {
         return Ok(reactions()?.wire());
     }
@@ -174,6 +202,7 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     }
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
+        "edit_amount" => return Ok(edit_amount(&strategy)?.wire()),
         "read" => return Ok(strategy.wire()),
         "explain" => return Ok(strategy.explain()),
         "check_async" | "check_review_async" => {

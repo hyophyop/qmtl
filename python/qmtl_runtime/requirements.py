@@ -6,6 +6,7 @@ from .operation_rules import Shape
 from .transport import Failure
 
 OBSERVED = "operation-observed@1"
+AMOUNT_STATE = "strategy-amount-state@1"
 
 # Negotiation order is independent of traversal and advertisement order.
 FEATURES = (
@@ -16,6 +17,7 @@ FEATURES = (
     "strategy-call-sharing@1",
     "strategy-bar-age@1",
     OBSERVED,
+    AMOUNT_STATE,
 )
 _TERMS = {
     "is_fill": "strategy-reactions@1",
@@ -89,6 +91,8 @@ def requirements(strategy: dict) -> Requirements:
         for i, row in enumerate(updates):
             if not isinstance(row, list) or len(row) != 3:
                 raise Failure("invalid_input", stage="strategy")
+            if isinstance(row[1], list) and AMOUNT_STATE not in sites:
+                sites[AMOUNT_STATE] = f"/decision/updates/{i}/1"
             history = _visit(row[2], ("/decision/updates", i, 2), sites, history)
         history = _visit(d.get("output"), ("/decision/output",), sites, history)
     return Requirements(history, tuple((name, sites[name]) for name in FEATURES if name in sites))

@@ -112,6 +112,32 @@ def reactions():
     )
 
 
+def amount_state():
+    """Use the prior bid, size and inventory, even on a quote that rewrites them."""
+    x = quote("X")
+    armed = state("armed", False)
+    last = state("last", ticks(0))
+    held = state("held", lots(0))
+    clip = state("clip", lots(1))
+    confirmed = armed.value & (held.value <= inventory("X"))
+    desired = full(bid("buy", last.value, clip.value))
+    return (
+        on(x, fill("X"), timer(100))
+        .update(armed, choose(is_fill(), armed.value, x.ask - x.bid >= ticks(5)))
+        .update(last, choose(is_fill(), last.value, x.bid))
+        .update(held, inventory("X"))
+        .update(clip, lots(2))
+        .update(state("trail", ticks(-1)), last.value)
+        .choose(is_fill(), full(), choose(confirmed, desired, full()))
+        .reset_on_expiry("last", "clip", "armed")
+    )
+
+
+def edit_amount(strategy):
+    trail, old = strategy.update_for("trail")
+    return strategy.replace_update(trail, old + ticks(1))
+
+
 def edit(strategy):
     if isinstance(strategy, Quotes) and strategy.operation is not None:
         # Change the clamp, preserving both operands, the name and its revision.
@@ -153,11 +179,15 @@ def perform(profile, action, source, tape, key):
         return bar_age().wire()
     if action == "strict":
         return bar_age(None).wire()
+    if action == "amount_state":
+        return amount_state().wire()
     if action == "reactions":
         return reactions().wire()
     if action == "declare":
         return {"A": goal().wire(), "M": pair().wire()}
     strategy = read_strategy(Path(source).read_bytes())
+    if action == "edit_amount":
+        return edit_amount(strategy).wire()
     if action == "read":
         return strategy.wire()
     if action == "explain":

@@ -16,10 +16,11 @@ enum Feature {
     Sharing,
     BarAge,
     ObservedInput,
+    AmountState,
 }
 use Feature::*;
 
-const OPTIONAL: [Feature; 7] = [
+const OPTIONAL: [Feature; 8] = [
     Composition,
     Events,
     Reactions,
@@ -27,6 +28,7 @@ const OPTIONAL: [Feature; 7] = [
     Sharing,
     BarAge,
     ObservedInput,
+    AmountState,
 ];
 
 impl Feature {
@@ -40,6 +42,7 @@ impl Feature {
             Sharing => "strategy-call-sharing@1",
             BarAge => "strategy-bar-age@1",
             ObservedInput => "operation-observed@1",
+            AmountState => "strategy-amount-state@1",
         }
     }
 
@@ -148,6 +151,11 @@ fn required(strategy: &Value) -> Result<Sites> {
     } else {
         if let Some(updates) = d["updates"].as_array() {
             for (i, update) in updates.iter().enumerate() {
+                if update[1].is_array() {
+                    sites
+                        .entry(AmountState)
+                        .or_insert_with(|| format!("/decision/updates/{i}/1"));
+                }
                 indices.extend([i, 2]);
                 visit(&update[2], "/decision/updates", &mut indices, &mut sites, 0)?;
                 indices.clear();

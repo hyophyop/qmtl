@@ -27,6 +27,7 @@ from .trace_comparison_checks import trace_comparison_checks
 from .optional_input_checks import optional_input_checks
 from .first_result_checks import first_result_checks
 from .reaction_checks import reaction_checks
+from .amount_state_checks import amount_state_checks
 from .sharing_checks import sharing_checks
 
 
@@ -74,6 +75,7 @@ def main():
     market_review_checks(install_env)
     event_checks(install_env)
     reaction_checks(install_env)
+    amount_state_checks(install_env)
     bar_age_checks(install_env)
     state_edit_checks(install_env)
     feature_sites_checks(install_env)

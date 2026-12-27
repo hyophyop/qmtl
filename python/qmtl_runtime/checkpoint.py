@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 
+from .private_state import declared, matches, unit
 from .recording import fingerprint
 from .transport import LIMIT, Failure, decode, encode, fields
 
@@ -63,7 +64,7 @@ def checkpoint(digest: str, state: dict, rows: list[dict]) -> dict:
             type(private["version"]) is not int
             or private["version"] < 0
             or not isinstance(private["values"], dict)
-            or not all(type(v) is bool for v in private["values"].values())
+            or not all(unit(v) is not None for v in private["values"].values())
         ):
             raise broken()
         if rows and encode(private) != encode(rows[-1].get("private")):
@@ -72,9 +73,7 @@ def checkpoint(digest: str, state: dict, rows: list[dict]) -> dict:
     return final
 
 
-def restore(
-    raw: bytes, digest: str, rows: list[dict], *, expect_private: bool | None = None
-) -> dict:
+def restore(raw: bytes, digest: str, rows: list[dict], *, strategy: dict | None = None) -> dict:
     if not isinstance(raw, bytes):
         raise broken()
     try:
@@ -82,12 +81,16 @@ def restore(
         state = final["state"]
         if not isinstance(state, dict):
             raise broken()
-        if expect_private is not None and ("private" in state) != expect_private:
-            raise broken()
+        if strategy is not None:
+            needs_state = strategy.get("ir") == 3
+            if needs_state != ("private" in state):
+                raise broken()
+            if needs_state and not matches(declared(strategy), state["private"]):
+                raise broken()
         if rows and ("private" in rows[0]) != ("private" in state):
             raise broken()
         if checkpoint(digest, state, rows) != final:
             raise broken()
         return state
-    except Failure:
+    except (Failure, KeyError, TypeError, AttributeError, ValueError, IndexError):
         raise broken() from None

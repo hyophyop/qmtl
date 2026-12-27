@@ -345,9 +345,8 @@ class Paper:
                 journal = calls.Journal(self.db, calls.Dispatch.for_job(run, job["digest"], plan))
                 waiting = journal.verify(rows, final is not None)
                 trace["pending"] = [item["key"] for item in decode(waiting)]
-            private = plan.get("strategy", {}).get("ir") == 3
             state = (
-                restore(final, job["digest"], rows, expect_private=private)
+                restore(final, job["digest"], rows, strategy=plan.get("strategy", {}))
                 if final is not None
                 else None
             )

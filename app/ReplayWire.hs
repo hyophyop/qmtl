@@ -5,6 +5,8 @@ import Control.Monad (unless,when)
 import Data.Aeson
 import Data.Aeson.Types (Parser,Pair)
 import Data.Text (Text)
+import Data.Map.Strict (Map)
+import Qmtl.Strategy.Composition (Cell)
 import Numeric.Natural (Natural)
 import qualified Qmtl.Execution.Account as A
 import Qmtl.Execution.Authority (coordinates)
@@ -15,7 +17,7 @@ import Qmtl.Strategy.State
 import Qmtl.Strategy.Replay
 import qualified Qmtl.Stream as Q
 import StrategyWire
-import CompositionWire (invocation)
+import CompositionWire (encodeCell,invocation)
 
 readStamp :: Object -> Parser Stamp
 readStamp o = do
@@ -143,10 +145,10 @@ receipt Idle = ["command" .= Null]
 receipt (Declined why) = ["command" .= Null,"blocked" .= why]
 receipt (Recorded issue) = ["command" .= command (A.instruction issue),"consumed" .= A.issuedVersion issue]
 
-privateFields :: ToJSON values => Maybe (Natural,values) -> [Pair]
+privateFields :: Maybe (Natural,Map Text Cell) -> [Pair]
 privateFields Nothing = []
 privateFields (Just (revision',slots)) =
-  ["private" .= object ["version" .= revision', "values" .= slots]]
+  ["private" .= object ["version" .= revision', "values" .= fmap encodeCell slots]]
 
 barWindow :: (W.Query,W.Report) -> Value
 barWindow (spec,report'@(W.Report required finding)) = object

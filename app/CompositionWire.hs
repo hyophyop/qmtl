@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module CompositionWire (body, encodeBody, invocation) where
+module CompositionWire (body, encodeBody, invocation, encodeCell) where
 
 import Control.Monad (unless,when)
 import Data.Aeson
@@ -12,26 +12,44 @@ import Qmtl.Strategy.Definition (Refusal(..))
 
 body :: Object -> Parser (Either Refusal Body)
 body o = case KM.lookup "share_calls" o of
-  Nothing -> Right <$> parseBody Separate o
+  Nothing -> parseBody Separate o
   Just (String "identical@1") | KM.lookup "op" o == Just (String "compose@1") ->
-    Right <$> parseBody Identical o
+    parseBody Identical o
   _ -> pure (Left (Refusal "unsupported_operation" "share_calls"))
 
-parseBody :: CallPolicy -> Object -> Parser Body
+seed :: Text -> Value -> Either Refusal Cell
+seed _ (Bool b) = Right (Flag b)
+seed name value = case parseMaybe parseJSON value of
+  Just [String "ticks",n] -> TickCount <$> amount n
+  Just [String "lots",n] -> LotCount <$> amount n
+  _ -> invalid
+  where
+    invalid = Left (Refusal "type_mismatch" name)
+    amount n@(Number _) = case parseMaybe parseJSON n of
+      Just i -> Right i
+      Nothing -> Left (Refusal "overflow" name)
+    amount _ = Left (Refusal "type_mismatch" name)
+
+encodeCell :: Cell -> Value
+encodeCell (Flag b) = Bool b
+encodeCell (TickCount n) = toJSON [String "ticks",toJSON n]
+encodeCell (LotCount n) = toJSON [String "lots",toJSON n]
+
+parseBody :: CallPolicy -> Object -> Parser (Either Refusal Body)
 parseBody policy o = do
   let allowed keys = unless (all (`elem` ("op":keys)) (KM.keys o)) (fail "unsupported_schema")
   op <- o .: "op" :: Parser Text
   case op of
     "on_close@1" -> do
       allowed ["output"]
-      OnClose <$> (o .: "output" >>= term 0)
+      Right . OnClose <$> (o .: "output" >>= term 0)
     "on_either@1" -> do
       allowed ["slot","ttl_ms","output"]
-      OnEither <$> o .: "slot" <*> o .: "ttl_ms" <*> (o .: "output" >>= term 0)
+      Right <$> (OnEither <$> o .: "slot" <*> o .: "ttl_ms" <*> (o .: "output" >>= term 0))
     "handle@1" -> do
       allowed ["slot","handler","state","inputs"]
       (ok,px) <- o .: "inputs"
-      Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px
+      Right <$> (Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px)
     "compose@1" -> do
       allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry","share_calls"]
       expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
@@ -39,10 +57,16 @@ parseBody policy o = do
         (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
         _ -> fail "unsupported_trigger"
       resets <- traverse parseJSON (KM.lookup "reset_on_expiry" o)
-      changes <- o .: "updates" :: Parser [(Text,Bool,Value)]
-      let update (k,v,t) = (,,) k v <$> term 0 t
-      Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0)
-        <*> pure (Expiry expiry resets) <*> traverse parseJSON (KM.lookup "alignment" o) <*> pure policy
+      changes <- o .: "updates" :: Parser [(Text,Value,Value)]
+      slot <- o .: "slot"
+      output <- o .: "output" >>= term 0
+      alignment <- traverse parseJSON (KM.lookup "alignment" o)
+      let update (k,v,t) = do
+            expr <- term 0 t
+            pure ((\initialValue -> (k,initialValue,expr)) <$> seed k v)
+          build rows = Body slot rows output (Expiry expiry resets) alignment policy
+      buildRows <- traverse update changes
+      pure (build <$> sequence buildRows)
     _ | op `elem` ["target@1","quotes@1","cross@1"] -> fail "unsupported_schema"
       | otherwise -> fail "unsupported_operation"
 
@@ -54,7 +78,10 @@ term depth value = do
   case parts of
     [String "op",spec,arg] -> Invoke <$> parseJSON spec <*> child arg
     [String "read",String k] -> pure (Read k)
-    [String "previous",String k] -> pure (Previous k)
+    [String "previous",String k] -> pure (Previous k Logical)
+    [String "previous",String k,String "ticks"] -> pure (Previous k InTicks)
+    [String "previous",String k,String "lots"] -> pure (Previous k InLots)
+    [String "previous",String k,_] -> pure (InvalidParameter "type_mismatch" k)
     [String "next",String k] -> pure (Next k)
     [String "ticks",n] -> Ticks <$> parseJSON n
     [String "lots",n] -> Lots <$> parseJSON n
@@ -89,7 +116,7 @@ encodeBody (Handle slot spec cell ok px) = object
    "inputs" .= [encodeTerm ok,encodeTerm px]]
 encodeBody (Body slot changes result (Expiry expiry resets) alignment policy) = object $
   ["op" .= String "compose@1","slot" .= slot,
-   "updates" .= [(k,v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
+   "updates" .= [(k,encodeCell v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
   ++ ["alignment" .= label | Just label <- [alignment]]
   ++ ["share_calls" .= String "identical@1" | policy==Identical]
   ++ ["reset_on_expiry" .= names | Just names <- [resets]]
@@ -101,7 +128,9 @@ encodeTerm :: Term -> Value
 encodeTerm x = toJSON $ case x of
   Invoke spec arg -> [String "op",toJSON spec,encodeTerm arg]
   Read k -> [String "read",String k]
-  Previous k -> [String "previous",String k]
+  Previous k Logical -> [String "previous",String k]
+  Previous k InTicks -> [String "previous",String k,String "ticks"]
+  Previous k InLots -> [String "previous",String k,String "lots"]
   Next k -> [String "next",String k]
   Ticks n -> [String "ticks",toJSON n]
   Lots n -> [String "lots",toJSON n]
