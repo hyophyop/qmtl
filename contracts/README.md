@@ -13,6 +13,7 @@
 | [멀티 웹소켓 수신](../docs/ko/contracts/market_data.md) | [market_data.json](fixtures/market_data.json) · [market_receiver.json](fixtures/market_receiver.json) | 연결 수와 그룹 배치, 최초 유효본·충돌·복구, 채널별 공백 판정과 구독 공유 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
 | [논리 구독·명령과 물리 연결](../docs/ko/architecture/network.md) | [network_paths.json](fixtures/network_paths.json) | 선택·만료와 경로 세대, 전송 권한·미결 의무, 한도와 [기법별 순이득](../docs/ko/verification/network_cost.md) |
+| [채널 대조](../docs/ko/contracts/market_data.md) · [경로 실험](../docs/ko/verification/network_cost.md) | [network_channels.json](fixtures/network_channels.json) · [path_experiments.json](fixtures/path_experiments.json) | 합성 호가 형식, 관측·신호·명령 차이, 앞 구간에서 고정한 조합과 뒤 구간의 비용, 적용 전 재검사 |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
