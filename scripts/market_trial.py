@@ -72,7 +72,7 @@ class Meter:
 
 
 def readers(db, events, arm, spec, path, folder, scope):
-    writers = scope.enter_context(closing(market_store.Writers(path)))
+    writer = scope.enter_context(closing(market_store.Writer(path)))
     names = sorted(set(e.quote.name for e in events))
     plan = Binance.book_ticker(names, connections=arm.paths, shards=arm.shards).latest(
         spec["ttl_us"], spec["minimum_bps"]
@@ -86,7 +86,7 @@ def readers(db, events, arm, spec, path, folder, scope):
         change(db, job, check_job(db, job, initial=True), Phase.STARTED)
         selected = {}
         for name in names:
-            current = Lane(job, name, replay(db, job, name), writers.borrow, micros)
+            current = Lane(job, name, replay(db, job, name), writer.transaction, micros)
             selected[name] = current
             lanes[run, name] = current
             files[run, name] = scope.enter_context(

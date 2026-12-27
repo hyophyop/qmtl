@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
-from queue import Empty, Full, LifoQueue
-from contextlib import contextmanager
+from threading import Lock
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from hashlib import sha256
@@ -244,7 +244,11 @@ def selected(db: sqlite3.Connection, job: Job, name: str, update: int) -> Quote 
 
 
 def record(
-    db: sqlite3.Connection, job: Job, name: str, before: Checkpoint, events: tuple[Event, ...]
+    transaction: AbstractContextManager[sqlite3.Connection],
+    job: Job,
+    name: str,
+    before: Checkpoint,
+    events: tuple[Event, ...],
 ) -> Checkpoint:
     if not events:
         return before
@@ -258,7 +262,7 @@ def record(
         index += 1
         digest = _extend(digest, kind, body)
         rows.append((job.run, name, index, source_id, kind, body, digest))
-    with db:
+    with transaction as db:
         moved = db.execute(
             "update market_tails set entries=?,digest=? "
             "where run=? and symbol=? and entries=? and digest=?",
@@ -271,13 +275,17 @@ def record(
 
 
 def commit_pending(
-    db: sqlite3.Connection, job: Job, name: str, before: Checkpoint, clock: Clock
+    transaction: AbstractContextManager[sqlite3.Connection],
+    job: Job,
+    name: str,
+    before: Checkpoint,
+    clock: Clock,
 ) -> Checkpoint:
     picks = before.history.pending
     decisions = tuple(
         observe(job.plan, pick, i, clock) for i, pick in enumerate(picks, before.history.count + 1)
     )
-    return record(db, job, name, before, decisions)
+    return record(transaction, job, name, before, decisions)
 
 
 def _open(path: str) -> sqlite3.Connection:
@@ -295,38 +303,23 @@ def _open(path: str) -> sqlite3.Connection:
 def writer(path: str):
     db = _open(path)
     try:
-        yield db
+        with db:
+            yield db
     finally:
         db.close()
 
 
-class Writers:
-    """Bound idle handles, not lanes. The holder alone owns its SQLite connection."""
+class Writer:
+    """One WAL writer. Only DML and its commit hold the database handle."""
 
     def __init__(self, path: str):
-        self.path = path
-        self.idle: LifoQueue[sqlite3.Connection] = LifoQueue(maxsize=8)
+        self.db = _open(path)
+        self.owner = Lock()
 
     @contextmanager
-    def borrow(self):
-        try:
-            db = self.idle.get_nowait()
-        except Empty:
-            db = _open(self.path)
-        try:
-            yield db
-        except BaseException:
-            db.close()
-            raise
-        else:
-            try:
-                self.idle.put_nowait(db)
-            except Full:
-                db.close()
+    def transaction(self):
+        with self.owner, self.db:
+            yield self.db
 
     def close(self):
-        while True:
-            try:
-                self.idle.get_nowait().close()
-            except Empty:
-                return
+        self.db.close()

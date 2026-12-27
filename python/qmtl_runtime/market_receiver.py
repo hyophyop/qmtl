@@ -128,9 +128,8 @@ class Lane:
         self.stop_at(Interruption(Hold(reason, start), self.now()))
 
     def _commit(self, cut: Checkpoint, batch: tuple) -> Checkpoint:
-        with self.open_writer() as db:
-            saved = record(db, self.job, self.name, cut, batch)
-            return commit_pending(db, self.job, self.name, saved, self.now)
+        saved = record(self.open_writer(), self.job, self.name, cut, batch)
+        return commit_pending(self.open_writer(), self.job, self.name, saved, self.now)
 
     async def _drain(self):
         while self.queue and not self.error:
