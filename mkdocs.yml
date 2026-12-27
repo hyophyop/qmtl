@@ -47,6 +47,7 @@ nav:
       - verification/send_paths.md
       - verification/path_experiments.md
       - verification/dispatch.md
+      - verification/dispatch_ordering.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

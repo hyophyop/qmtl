@@ -2,7 +2,7 @@
 -- | The current executor cut. No request can override a later quote, an
 -- applied revocation or a required failure domain with older evidence.
 module Qmtl.Execution.Context
-  ( Environment, initial, Change(..), change, Cut(..), validate, preview, ruleFor
+  ( Environment, initial, Change(..), Outcome(..), change, Cut(..), validate, preview, ruleFor
   ) where
 
 import Control.Monad (unless,when)
@@ -11,9 +11,8 @@ import Data.Text (Text)
 import Numeric.Natural (Natural)
 import Qmtl.Execution.Authority
 import Qmtl.Execution.Venue
-import Qmtl.Strategy.Definition (validName)
+import Qmtl.Execution.Feed
 
-data Feed = Current !Text !Natural !Integer | Missing deriving (Eq,Show)
 data Environment = Environment
   { rulesByMarket :: !(M.Map Text Rules)
   , grants :: !(M.Map (Scope,Activity) (Natural,Permit))
@@ -45,7 +44,7 @@ initial coverage items
 ruleFor :: Environment -> Text -> Either Text Rules
 ruleFor env market = maybe (Left "unsupported_market") Right (M.lookup market (rulesByMarket env))
 
-change :: Integer -> Change -> Environment -> Either Text Environment
+change :: Integer -> Change -> Environment -> Either Text (Environment,Outcome)
 change now event env = case event of
   Install rev policy -> do
     let key = (holder policy,purpose policy)
@@ -54,7 +53,7 @@ change now event env = case event of
     _ <- ruleFor env (marketOf (holder policy))
     case M.lookup key (grants env) of
       Just (old,prior)
-        | old==rev && prior==policy -> pure env
+        | old==rev && prior==policy -> pure (env,Recorded)
         | old>=rev || epoch prior > epoch policy -> Left "stale_policy"
       _ -> pure (install key rev policy)
   Revoke owner action rev committed -> do
@@ -63,23 +62,19 @@ change now event env = case event of
     unless (old==rev && committed<=now &&
             maybe True (==committed) (revokedAt prior)) (Left "stale_policy")
     case installedAt prior of
-      Just _ -> pure env
+      Just _ -> pure (env,Recorded)
       Nothing -> pure (install key rev prior {revokedAt=Just committed,installedAt=Just now})
-  Disconnect m -> update m Missing
-  Resync m session n expiry -> readQuote m session n expiry
-  Quote m session n expiry -> case M.lookup m (feeds env) of
-    Nothing | n==1 -> readQuote m session n expiry
-    Just (Current before prior _) | before==session && prior+1==n ->
-      readQuote m session n expiry
-    _ -> update m Missing
+  Disconnect m -> update m (\feed -> Right (disconnect feed,Recorded))
+  Resync m session n expiry -> update m (observe now Snapshot session n expiry)
+  Quote m session n expiry -> update m (observe now Increment session n expiry)
   where
-    install key rev policy = env {grants=M.insert key (rev,policy) (grants env)}
-    update m state = do
+    install key rev policy = (env {grants=M.insert key (rev,policy) (grants env)},Recorded)
+    update m step = do
       _ <- ruleFor env m
-      pure env {feeds=M.insert m state (feeds env)}
-    readQuote m session n expiry = do
-      unless (validName session && n>0 && expiry>=now) (Left "invalid_quote")
-      update m (Current session n expiry)
+      (feed,result) <- step (M.lookup m (feeds env))
+      case result of
+        Repeated -> pure (env,Repeated)
+        _ -> pure (env {feeds=M.insert m feed (feeds env)},result)
 
 marketOf :: Scope -> Text
 marketOf s = let (_,_,_,m) = coordinates s in m
@@ -93,8 +88,8 @@ validate :: Environment -> Integer -> Natural -> Scope -> Activity -> Cut
 validate env now ownerEpoch owner action cut = do
   unless (expectedEpoch cut==ownerEpoch) (Left "ownership_lost")
   (_,permit) <- lookupGrant env owner action
-  let (complete,fresh) = case M.lookup (marketOf owner) (feeds env) of
-        Just (Current session n expiry) -> (True,observation cut==Just (session,n) && now<expiry)
+  let (complete,fresh) = case M.lookup (marketOf owner) (feeds env) >>= latest of
+        Just (session,n,expiry) -> (True,observation cut==Just (session,n) && now<expiry)
         _ -> (False,False)
       proof = Evidence now (due cut) ownerEpoch complete fresh (channel cut) (evidence cut)
                 (recovery env) (caughtUp cut)

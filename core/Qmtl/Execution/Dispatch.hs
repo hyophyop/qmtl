@@ -75,8 +75,11 @@ apply :: Integer -> State -> Fact -> Either Text Step
 apply now s event = case event of
   Inspect -> pure (Step s NoChange)
   Change input -> do
-    updated <- change now input env
-    pure (Step s {context=updated} Stored)
+    (updated,result) <- change now input env
+    pure (Step s {context=updated} $ case result of
+      Recorded -> Stored
+      Repeated -> NoChange
+      Withheld why -> Blocked why)
   Finish k ident -> case partial s of
     Just (Pending _ original matched staged) | k==original && ident==matched ->
       pure (Step s {current=staged,partial=Nothing} (FillDecision k ident))
@@ -93,15 +96,21 @@ apply now s event = case event of
     Reconciliation -> inspectGrant owner action cut
     _ -> Left "invalid_action"
   Send expected cut command -> issue expected cut command
-  Accepted k style -> do
-    details <- locate k
-    rule <- forOrder details
-    receipt <- accepted rule now style
-    (updated,result) <- applyNotice (Acknowledged k) a
-    case M.lookup k (receipts s) of
-      Just _ -> pure (Step s NoChange)
-      Nothing ->
-        pure (Step s {current=updated,receipts=M.insert k receipt (receipts s)} (applied result))
+  Accepted k style -> case M.lookup k (receipts s) of
+    Just prior
+      | receiptStyle prior == style -> pure (Step s NoChange)
+      | otherwise -> Left "conflict"
+    Nothing -> do
+      details <- locate k
+      when (status details == Closed Rejected) (Left "conflict")
+      let storeReceipt receipt state = state {receipts=M.insert k receipt (receipts state)}
+      if filled details > 0
+        then pure (Step (storeReceipt (afterFill style) s) NoChange)
+        else do
+          rule <- forOrder details
+          receipt <- accepted rule now style
+          (updated,result) <- applyNotice (Acknowledged k) a
+          pure (Step (storeReceipt receipt s {current=updated}) (applied result))
   Stage side k ident size -> do
     (staged,result) <- trade k ident size
     case result of
@@ -141,10 +150,11 @@ apply now s event = case event of
     inspectGrant owner action cut = do
       preview env now (generation a) owner action cut
       pure (Step s Stored)
+    requireActive k = case M.lookup k (receipts s) of
+      Just receipt -> unless (effectiveWhilePending receipt now) (Left "not_active")
+      Nothing -> pure ()
     trade k ident size = do
-      case M.lookup k (receipts s) of
-        Just receipt | not (effectiveWhilePending receipt now) -> Left "not_active"
-        _ -> pure ()
+      requireActive k
       applyNotice (Trade k ident size) a
     issue expected cut command = do
       let k = commandOrder command
@@ -158,6 +168,7 @@ apply now s event = case event of
             Nothing -> pure ()
           pure (Reduction k,Nothing)
         Reprice _ _ _ -> do
+          requireActive k
           rules' <- forOrder o
           size <- amendment rules' (filled o) (leaves o)
           pure (Exposure,Just size)

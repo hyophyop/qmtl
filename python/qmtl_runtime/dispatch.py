@@ -266,6 +266,24 @@ class Checkpoint:
         return Checkpoint(current, request_bytes, length), tuple(applied)
 
 
+@dataclass(frozen=True, slots=True)
+class Replayed(Checkpoint):
+    """A complete kernel replay matched every immutable row, including dispatches."""
+
+    issued: tuple[Issued, ...]
+
+    def view(self) -> Prefix:
+        rows = self.snapshot.rows
+        # Callers own the decoded containers. Never cache a mutable Prefix.
+        return Prefix(
+            tuple(row.key for row in rows),
+            self.snapshot.events(),
+            tuple(decode(row.response) for row in rows),
+            self.snapshot.tail,
+            self.issued,
+        )
+
+
 class Journal:
     """Finite replay, checked against every committed prefix before extension."""
 
@@ -343,23 +361,33 @@ class Journal:
         require(count == len(rows))
         return Snapshot(tail, rows)
 
-    def _restore(self, snapshot: Snapshot) -> tuple[Checkpoint, Prefix]:
+    def _restore(self, snapshot: Snapshot) -> tuple[Replayed, Prefix]:
         self._checkpoint = None
         events = snapshot.events()
         reply = self._kernel.exchange("accountReplay", config=self._config, events=events)
         prefix = snapshot.checked(self._origin, events, tuple(reply.value))
-        return Checkpoint(snapshot, reply.request_bytes, reply.response_bytes), prefix
+        return Replayed(snapshot, reply.request_bytes, reply.response_bytes, prefix.issued), prefix
+
+    def _matching(self, snapshot: Snapshot) -> Checkpoint | None:
+        current = self._checkpoint
+        if current and current.snapshot == snapshot and self._kernel.alive():
+            return current
+        return None
 
     def read(self) -> Prefix:
         with self._transaction(write=False) as db:
-            checkpoint, prefix = self._restore(self._snapshot(db))
+            snapshot = self._snapshot(db)
+            current = self._matching(snapshot)
+            if isinstance(current, Replayed):
+                return current.view()
+            checkpoint, prefix = self._restore(snapshot)
         self._checkpoint = checkpoint
         return prefix
 
     def _resume(self, db) -> Checkpoint:
         snapshot = self._snapshot(db)
-        current = self._checkpoint
-        if current and current.snapshot == snapshot and self._kernel.alive():
+        current = self._matching(snapshot)
+        if current:
             return current
         checked, _ = self._restore(snapshot)
         self._checkpoint = checked
