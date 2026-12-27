@@ -4,7 +4,7 @@ module Qmtl.Strategy.Input
   ( Stamp, stamp, occurred, received, applied
   , Candle, candle, closeAt, revision, confirmed, high, low, closePrice
   , Datum, datum, time, message, Message(..), ticks, millis
-  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, boundedWidth, minuteEnd, revisions, Change(..)
+  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, Span, spanAt, requiredWidth, boundedWidth, selectedEnd, minuteEnd, revisions, Change(..)
   ) where
 
 import Control.Monad (unless)
@@ -13,7 +13,7 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
-import qualified Qmtl.Bar as B
+import Qmtl.Bar.Eligibility (eligible)
 import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.Definition (bounded,validName)
 import qualified Qmtl.Stream as Q
@@ -85,34 +85,54 @@ widthAt :: Integer -> Window -> Either Integer Integer
 widthAt = widthFor 60
 
 widthFor :: Natural -> Integer -> Window -> Either Integer Integer
-widthFor count cut = endingAt count cut (minuteEnd cut)
+widthFor count cut = requiredWidth cut . spanAt cut count
 
 minuteEnd :: Integer -> Integer
 minuteEnd cut = cut - cut `mod` 60000
 
--- Pick only the newest visible final bar. If that anchor is usable, the
--- earlier bars must be consecutive and visible at the original cut.
-boundedWidth :: Integer -> Window -> W.Query -> W.Report
-boundedWidth cut history@(Window bars) query = W.Report required (inspect required)
+-- The anchor and the as-yet unforced range can survive later events in
+-- this minute. Age and acceptance are deliberately absent from this value.
+data Span = Absent | Span !Candle (Either Integer Integer) deriving (Eq,Show)
+
+spanAt :: Integer -> Natural -> Window -> Span
+spanAt cut count history@(Window bars) = inspect (minuteEnd cut)
   where
-    required = minuteEnd cut
-    policy = B.AllowPrevious (W.maxAgeMs query)
     inspect before = case M.lookupLE before bars of
-      Nothing -> W.NoClose
+      Nothing -> Absent
       Just (end,b@(Candle s _ _ _ _ _))
         | applied s > cut -> inspect (end-1)
-        | otherwise ->
-          let bar = W.Anchor end (revision b) (fromInteger (cut-end))
-              calendar = B.schedule [required,end]
-              selection = B.select policy cut calendar [observedAt cut b]
-          in case B.outcome selection of
-            Right close -> either (W.Gap bar) (W.Ready bar) (endingAt (W.count query) cut close history)
-            Left B.Expired -> W.Expired bar
-            Left _ -> W.NoClose
+        | otherwise -> Span b (endingAt count cut end history)
 
-observedAt :: Integer -> Candle -> B.Evidence
-observedAt cut b@(Candle s _ final _ _ _) =
-  B.Evidence (closeAt b) (Just (received s)) (applied s <= cut) final
+-- Candle construction guarantees end <= receipt <= application. Check
+-- eligibility with the same D3 predicate as the general calendar selector.
+visible :: Integer -> Integer -> Maybe Natural -> Candle -> Bool
+visible cut required limit b@(Candle s _ final _ _ _) =
+  eligible cut required (limit==Nothing) (maybe 0 toInteger limit)
+    (closeAt b) (received s) (applied s<=cut) final
+
+requiredWidth :: Integer -> Span -> Either Integer Integer
+requiredWidth cut (Span b value) | closeAt b==minuteEnd cut = value
+requiredWidth cut _ = Left (minuteEnd cut)
+
+-- A rejected anchor requests the scheduled window during preparation.
+-- A live anchor with a gap must keep its end while asking for the hole.
+selectedEnd :: Integer -> W.Query -> Span -> Integer
+selectedEnd cut spec (Span b _)
+  | visible cut (minuteEnd cut) (Just (W.maxAgeMs spec)) b = closeAt b
+selectedEnd cut _ _ = minuteEnd cut
+
+boundedWidth :: Integer -> W.Query -> Span -> W.Report
+boundedWidth cut spec window = W.Report required finding
+  where
+    required = minuteEnd cut
+    finding = case window of
+      Absent -> W.NoClose
+      Span b value ->
+        let end = closeAt b
+            bar = W.Anchor end (revision b) (fromInteger (cut-end))
+        in if visible cut required (Just (W.maxAgeMs spec)) b
+           then either (W.Gap bar) (W.Ready bar) value
+           else W.Expired bar
 
 endingAt :: Natural -> Integer -> Integer -> Window -> Either Integer Integer
 endingAt count cut lastClose bars = do
@@ -123,11 +143,8 @@ endingAt count cut lastClose bars = do
   where
     exact end = case selectCandle bars end of
       Nothing -> Left end
-      Just b ->
-        let evidence = observedAt cut b
-        in case B.outcome (B.select B.RequiredClose cut (B.schedule [end]) [evidence]) of
-          Right _ -> Right b
-          Left _ -> Left end
+      Just b | visible cut end Nothing b -> Right b
+             | otherwise -> Left end
     extend (hi,lo) end = do
       b <- exact end
       pure (max hi (high b), min lo (low b))

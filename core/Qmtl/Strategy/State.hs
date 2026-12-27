@@ -35,12 +35,14 @@ data Step = Skipped !Text | Judged !Intent !(Maybe Integer) !(Maybe Integer)
 -- distinguishing a retry from an input with different content at the same key.
 data Book = Book !Stamp !Q.Quote deriving (Eq,Show)
 data SignalRow = SignalRow !Natural !Integer !Integer !Integer deriving (Eq,Show)
+data Cache = Single !Integer !(Either Integer Integer)
+           | Series !Integer !(M.Map Natural Span) deriving (Eq,Show)
 data DecisionState = State
   { program :: !Program, mode :: !Evaluation, current :: !Integer
   , books :: !(M.Map Text Book)
   , seen :: !(M.Map (Text,Natural) Q.Quote)
   , lastSequence :: !(M.Map Text (Q.Source,Natural))
-  , history :: !Window, cached :: !(Maybe (Integer,M.Map Natural (Either Integer Integer)))
+  , history :: !Window, cached :: !(Maybe Cache)
   , computations :: !F.Counts
   , private :: !(Maybe C.Private), invocations :: ![C.Call]
   , barWindows :: !(M.Map W.Query W.Report)
@@ -83,12 +85,10 @@ barVersions = revisions . history
 historyNeeds :: C.Checked -> DecisionState -> [(Integer,Natural)]
 historyNeeds c s =
   [(required,n) | n <- S.toList (C.windows c)] ++
-  [(endOf (boundedWidth (current s) (history s) spec),W.count spec) | spec <- S.toList (C.limits c)]
+  [(selectedEnd cut spec (spanAt cut (W.count spec) (history s)),W.count spec) | spec <- S.toList (C.limits c)]
   where
-    required = minuteEnd (current s)
-    endOf (W.Report _ (W.Ready (W.Anchor end _ _) _)) = end
-    endOf (W.Report _ (W.Gap (W.Anchor end _ _) _)) = end
-    endOf _ = required
+    cut = current s
+    required = minuteEnd cut
 
 signalPosition :: DecisionState -> Maybe Natural
 signalPosition s = case signal s of
@@ -109,29 +109,27 @@ due event s = do
 produced :: DecisionState -> F.Counts
 produced = computations
 
-recent :: Integer -> DecisionState -> Maybe (M.Map Natural (Either Integer Integer))
-recent at s
-  | mode s==Incremental, Just (key,x)<-cached s, at `div` 60000==key = Just x
+hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
+hot at s
+  | mode s==Incremental, Just (Single end x)<-cached s, minuteEnd at==end = Just x
   | otherwise = Nothing
 
-hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
-hot at s = recent at s >>= M.lookup 60
-
--- Keep this cache inside one consumer. A changed minute or an accepted
--- correction discards it. A branch not taken does not force a closed range.
-ranges :: C.Checked -> DecisionState -> (DecisionState,Natural -> Either Integer Integer)
+-- A new candle or correction clears the table. Reuse only the range
+-- over the selected bars, never an earlier event's acceptance decision.
+ranges :: C.Checked -> DecisionState -> (DecisionState,Natural -> Span)
 ranges c s
   | mode s==Reference = (s,compute)
   | otherwise =
-    let table = case recent (current s) s of
-          Just ready -> ready
-          Nothing -> cut `seq` bars `seq` Pending.fromSet compute (C.windows c)
-        next = s {cached=Just (cut `div` 60000,table)}
+    let table = case cached s of
+          Just (Series end ready) | end==minuteEnd cut -> ready
+          _ -> cut `seq` bars `seq` Pending.fromSet compute counts
+        counts = S.union (C.windows c) (S.map W.count (C.limits c))
+        next = s {cached=Just (Series (minuteEnd cut) table)}
     in (next,\n -> Pending.findWithDefault (compute n) n table)
   where
     cut = current s
     bars = history s
-    compute count = widthFor count cut bars
+    compute count = spanAt cut count bars
 
 -- Optional pre-production for an authorized peer. A missing or late trigger
 -- remains the consumer's own decision. Its order and inventory never move.
@@ -149,8 +147,7 @@ range values s = case hot (current s) s of
   Just x -> pure (s,x)
   Nothing -> do
     (x,work) <- F.widthFor values (current s) (history s)
-    let bucket = current s `div` 60000
-    pure (s {cached=Just (bucket,M.singleton 60 x),computations=computations s<>work},x)
+    pure (s {cached=Just (Single (minuteEnd (current s)) x),computations=computations s<>work},x)
 
 judge :: F.Values -> Natural -> C.Cause -> DecisionState -> Either Text (DecisionState,Step)
 judge values owned cause s = case decision (program s) of
@@ -164,7 +161,9 @@ judge values owned cause s = case decision (program s) of
           in if use then Just (Q.bid q,Q.ask q) else Nothing
         quotes = M.mapMaybe aligned (books s)
         (next,bars) = ranges c s
-    (later,outcome,edge,width,calls,proof) <- C.step c cause earlier quotes owned bars (boundedWidth (current s) (history s))
+        required = requiredWidth (current s) . bars
+        limited spec = boundedWidth (current s) spec (bars (W.count spec))
+    (later,outcome,edge,width,calls,proof) <- C.step c cause earlier quotes owned required limited
     let result = case outcome of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
