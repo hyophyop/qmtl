@@ -97,11 +97,11 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 ## M10
 
-**[멀티 웹소켓 시장 데이터 수신과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)
+**[멀티 웹소켓 시장 데이터 수신과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162) · [#2174](https://github.com/hyophyop/qmtl/issues/2174)
 
 [멀티 웹소켓 수신](contracts/market_data.md)을 Python과 Rust에서 같은 설정으로 선언한다. Binance Spot 공개 최우선 호가부터 최초 유효본과 채널별 순서를 검증한다. 연결 교체와 재시작 뒤 같은 판단을 재생하고 종목 분산·구독 공유 전후에 소비자별 관측을 대조한다.
 
-같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.
+M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으로 삼는다. 새 설치판의 수신 결과와 이전 판본의 검증 기록을 구분한다.
 
 ## M11
 
@@ -120,3 +120,7 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 **[거래소와 실행 환경별 경로 검증](https://github.com/hyophyop/qmtl/milestone/18)** · [#2172](https://github.com/hyophyop/qmtl/issues/2172) · [#2173](https://github.com/hyophyop/qmtl/issues/2173)
 
 [채널별 관측](contracts/market_data.md)을 대조하고 실제 구독 수·주소·호스트를 바꿔 [비용과 한계](verification/network_cost.md)를 확인한다. 검증한 조합과 미확인 범위를 기록한다.
+
+## M10 이후의 공통 수신 검증
+
+같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

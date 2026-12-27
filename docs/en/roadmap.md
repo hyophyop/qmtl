@@ -97,11 +97,11 @@ Locate the first deadline miss for [required actions](verification/latency.md) i
 
 ## M10
 
-**[Market data over multiple WebSockets and latency evaluation](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)
+**[Market data over multiple WebSockets and latency evaluation](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162) · [#2174](https://github.com/hyophyop/qmtl/issues/2174)
 
 Declare [multiple WebSocket connections](contracts/market_data.md) with equivalent settings in Python and Rust. Start with the public Binance Spot best bid and offer. Check first valid copies and channel order. Replay decisions after connection replacement and restart. Compare each consumer’s observations before and after sharding and sharing.
 
-Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
+Use M10 reception and processing costs as the baseline for later path trials. Distinguish reception on a fresh install from earlier verification records.
 
 ## M11
 
@@ -120,3 +120,7 @@ Test [pre-send recovery](architecture/execution.md) against a mock venue. Compar
 **[Verify paths per venue and environment](https://github.com/hyophyop/qmtl/milestone/18)** · [#2172](https://github.com/hyophyop/qmtl/issues/2172) · [#2173](https://github.com/hyophyop/qmtl/issues/2173)
 
 Compare [channel observations](contracts/market_data.md) and vary actual subscription counts, addresses and hosts to measure [costs and limits](verification/network_cost.md). Record tested combinations and outstanding gaps.
+
+## Shared receive checks from M10 onward
+
+Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
