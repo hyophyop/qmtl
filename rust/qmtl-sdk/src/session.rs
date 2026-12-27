@@ -18,6 +18,8 @@ mod first_result;
 #[cfg(unix)]
 mod handshake;
 mod references;
+mod run_reference;
+pub use run_reference::RunReference;
 mod strategy_features;
 use strategy_features::StrategyFeatures;
 

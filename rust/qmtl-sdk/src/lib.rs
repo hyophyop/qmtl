@@ -7,7 +7,9 @@ mod graph;
 pub use graph::{Dag, Field, InvalidTags, Tags};
 mod session;
 pub use session::authoring::{Data, DataRef, Plan, Stage, Submission, World, WorldRun};
-pub use session::{AsyncSession, Failure, Feed, Id, Mode, Reference, Run, Session, State};
+pub use session::{
+    AsyncSession, Failure, Feed, Id, Mode, Reference, Run, RunReference, Session, State,
+};
 mod wire;
 pub use wire::decode_message;
 

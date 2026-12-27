@@ -53,6 +53,7 @@ from .operations import (
     op,
     operation,
 )
+from .run_reference import RunReference
 from .session import AsyncSession, Session
 from .strategy import (
     Cross,
@@ -114,6 +115,7 @@ __all__ = [
     "World",
     "AsyncWorld",
     "Run",
+    "RunReference",
     "AsyncRun",
     "Request",
     "Plan",

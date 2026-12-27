@@ -17,6 +17,7 @@ from qmtl_runtime.transport import Failure, decode, encode, identifier
 from . import references
 from .authoring import draft
 from .operations import Operation, Registry
+from .run_reference import RunReference
 from .strategy import same_plan
 
 if TYPE_CHECKING:
@@ -126,6 +127,14 @@ class World:
         references.verify(
             self._session._references, self._session.project, scope, response["receipt"]
         )
+        return run
+
+    def reopen(self, reference: RunReference | str) -> Run:
+        """Read just the original accepted run. Does not submit or resume it."""
+        key = reference if isinstance(reference, RunReference) else RunReference.parse(reference)
+        run = _run(self, self._session.lookup(run=key.run))
+        if run.reference() != key:
+            raise Failure("recovery_required", stage="reference")
         return run
 
     def _reference_scope(self) -> str:
@@ -308,6 +317,10 @@ class Run:
     def receipt(self):
         return decode(self._accepted.wire)
 
+    def reference(self) -> RunReference:
+        """Produce an offline reference that can cross SDK and session boundaries."""
+        return RunReference._from_receipt(self.receipt)
+
     def summary(self) -> dict:
         """The immutable observation returned with this handle. Use wait for a fresh one."""
         return decode(self._summary)
@@ -383,6 +396,9 @@ class AsyncWorld:
     async def requests(self):
         return await asyncio.to_thread(self._world.requests)
 
+    async def reopen(self, reference: RunReference | str) -> AsyncRun:
+        return AsyncRun(await asyncio.to_thread(self._world.reopen, reference))
+
     async def lookup(self, request_id: str) -> AsyncRun:
         return AsyncRun(await asyncio.to_thread(self._world.lookup, request_id))
 
@@ -429,6 +445,9 @@ class AsyncRun:
     @property
     def receipt(self):
         return self._run.receipt
+
+    def reference(self) -> RunReference:
+        return self._run.reference()
 
     def summary(self):
         return self._run.summary()
