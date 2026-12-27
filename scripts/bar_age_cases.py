@@ -16,9 +16,9 @@ def event(record):
     kind, *parts = record
     if kind == "bar":
         return dict(candle(*parts), market=DATA["market"], type=kind)
-    seq, received, applied = parts
-    row = quote(DATA["market"], seq, received, DATA["buy"][0], 7)
-    row["at"][2] = applied
+    seq, occurred, applied = parts
+    row = quote(DATA["market"], seq, applied, DATA["buy"][0], 7)
+    row["at"][0] = occurred
     return row
 
 

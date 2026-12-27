@@ -139,6 +139,12 @@ def test_age_limits_do_not_leak_into_other_terms_or_unselected_branches(engine):
     assert not any("bar_windows" in row for row in play(engine, dead))
 
 
+def test_public_fixture_applies_each_quote_on_receipt():
+    for event, record in zip(tape()["events"], DATA["events"], strict=True):
+        if record[0] == "quote":
+            assert event["at"] == [record[2], record[3], record[3]]
+
+
 def test_expiry_is_relative_to_application_not_receipt_or_required_close(engine):
     data = tape()
     data["events"] = data["events"][:2]

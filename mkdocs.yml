@@ -56,6 +56,7 @@ nav:
       - verification/reactions.md
       - verification/named_inputs.md
       - verification/call_sharing.md
+      - verification/bar_age.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

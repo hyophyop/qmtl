@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. [조합·전용 상태 복구](../verification/composition.md)도 제공한다. 두 언어에서 [틱 내림 연산과 연속 확인 처리기](../verification/operations.md)를 등록하고 상대 언어의 빌드를 검증할 수 있다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다. [두 시장의 심사와 기록](../verification/market_review.md)은 필요한 기능과 적용한 계정 한도를 보여 준다. [완료 봉·두 시장·외부 신호의 편집](../verification/event_rules.md)에서 다른 언어로 조건을 바꾸고 중단한 실행을 복구한다. [체결과 만료](../verification/reactions.md)에서는 `is_fill()`로 체결을 구분하고 `reset_on_expiry`로 초기화할 상태를 선택한다. [이름으로 입력 연결하기](../verification/named_inputs.md)에서 두 SDK의 명명된 연산과 단축 문법을 대조한다. [등록 계산 공유](../verification/call_sharing.md)에서는 한 사건에 첫 호출만 남기고 다음 사건의 요청과 구분한다.
+**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. [조합·전용 상태 복구](../verification/composition.md)도 제공한다. 두 언어에서 [틱 내림 연산과 연속 확인 처리기](../verification/operations.md)를 등록하고 상대 언어의 빌드를 검증할 수 있다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다. [두 시장의 심사와 기록](../verification/market_review.md)은 필요한 기능과 적용한 계정 한도를 보여 준다. [완료 봉·두 시장·외부 신호의 편집](../verification/event_rules.md)에서 다른 언어로 조건을 바꾸고 중단한 실행을 복구한다. [체결과 만료](../verification/reactions.md)에서는 `is_fill()`로 체결을 구분하고 `reset_on_expiry`로 초기화할 상태를 선택한다. [이름으로 입력 연결하기](../verification/named_inputs.md)에서 두 SDK의 명명된 연산과 단축 문법을 대조한다. [등록 계산 공유](../verification/call_sharing.md)에서는 한 사건에 첫 호출만 남기고 다음 사건의 요청과 구분한다. [완료 봉 선택](../verification/bar_age.md)은 최신 봉의 지연·정정과 나이 상한을 대조한다.
 
 ## 첫 전략과 첫 결과
 
