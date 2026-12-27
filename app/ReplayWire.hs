@@ -60,6 +60,7 @@ parseEvent o = do
       require ["id","cumulative"]
       CancelledAt <$> o .: "id" <*> o .: "cumulative" >>= make
     "timer" -> require ["id"] >> o .: "id" >>= make . Alarm
+    "advance" -> require [] >> make Advance
     "restore" -> require [] >> make Restore
     "signal" -> do
       require ["version","ticks","expires"]
@@ -84,6 +85,7 @@ eventRow e = object ("at" .= times (time e) : content)
       CancelledAt ident n -> [kind "cancel_final","id" .= ident,"cumulative" .= n]
       Alarm ident -> [kind "timer","id" .= ident]
       SignalValue v x end -> [kind "signal","version" .= v,"ticks" .= x,"expires" .= end]
+      Advance -> [kind "advance"]
       Restore -> [kind "restore"]
 
 config :: Object -> Parser Config
@@ -139,12 +141,18 @@ receipt Idle = ["command" .= Null]
 receipt (Declined why) = ["command" .= Null,"blocked" .= why]
 receipt (Recorded issue) = ["command" .= command (A.instruction issue),"consumed" .= A.issuedVersion issue]
 
+privateFields :: ToJSON values => Maybe (Natural,values) -> [Pair]
+privateFields Nothing = []
+privateFields (Just (revision',slots)) =
+  ["private" .= object ["version" .= revision', "values" .= slots]]
+
 frame :: Frame -> Value
 frame r = object $
   ["event" .= eventRow (event r),"automatic" .= automatic r,
    "plan" .= proposalValue (proposed r),"inventory" .= held r,"positions" .= watermark r,
    "timer" .= alarm r,"ledger" .= ledgerVersion r,"used" .= using r,
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
+  ++ privateFields (privateState r)
   ++ intentFields (result r) ++ receipt (report r)
   ++ ["markets_state" .= marketsState r | not (null (marketsState r))]
 
@@ -191,4 +199,5 @@ replayRequest o = do
           "timer" .= expiry s,"positions" .= positions s,"bars" .= barVersions s,
           "quotes" .= quotes,"inventory" .= inventory final,"ledger" .= book,
           "applied" .= length events,"signal" .= signalPosition s]
+          ++ privateFields (privateView s)
           ++ ["markets_state" .= marketViews final | not (null (marketViews final))])])

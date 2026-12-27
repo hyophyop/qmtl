@@ -20,6 +20,7 @@ REMEDIES = {
     "ambiguous_data": "Choose one readable name and revision.",
     "conflicting_options": "Specify one data source, action and placement.",
     "request_id_required": "Keep an explicit request ID and restore the private reference directory.",
+    "symbolic_condition": "Use & for strict conjunction or choose(condition, yes, no) for selection.",
     "reference_unavailable": "Restore the private request directory before submitting.",
     "timeout": "Look up the same run. Waiting did not stop execution.",
     "capacity_exceeded": "Check planned groups and available connection slots before resuming.",

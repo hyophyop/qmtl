@@ -13,6 +13,7 @@ from qmtl_runtime.transport import Failure, decode, encode, identifier
 
 from . import references
 from .authoring import draft
+from .strategy import same_plan
 
 if TYPE_CHECKING:
     from .session import Session
@@ -33,14 +34,8 @@ def _matches(dag, plan, binding):
         return False
     if "backfill" in dag and references.fingerprint(dag["backfill"]) != plan["backfill"]:
         return False
-    if dag["strategy"]["ir"] == 2:
-        left, right = dag["strategy"], plan["strategy"]
-        if {**left, "ports": sorted(left["ports"]), "triggers": sorted(left["triggers"])} != {
-            **right,
-            "ports": sorted(right["ports"]),
-            "triggers": sorted(right["triggers"]),
-        }:
-            return False
+    if not same_plan(dag["strategy"], plan["strategy"]):
+        return False
     data = dag["source"]
     if isinstance(data, dict):
         return binding["data"] is None and references.fingerprint(data) == plan["input"]

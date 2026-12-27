@@ -5,6 +5,7 @@ module StrategyWire
   ( strategy, logical, compileRequest, strict, reason, refusal, errors
   ) where
 
+import qualified CompositionWire as C
 import Control.Monad (unless, when)
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
@@ -98,9 +99,11 @@ strategy o = do
     (Just x,_) -> parseJSON x
     (_,Just x) -> parseJSON x
     _ -> fail "unsupported_schema"
-  unless (v == (2::Natural)) (fail "unsupported_schema")
-  draft <- Draft <$> o .: "markets" <*> o .: "triggers" <*> o .: "ports"
-                 <*> (o .: "decision" >>= parseRule)
+  rule <- case v::Natural of
+    2 -> o .: "decision" >>= parseRule
+    3 | KM.member "ir" o -> Compose <$> (o .: "decision" >>= C.body)
+    _ -> fail "unsupported_schema"
+  draft <- Draft <$> o .: "markets" <*> o .: "triggers" <*> o .: "ports" <*> pure rule
   pure (compile draft)
 
 triggerName :: Trigger -> Text
@@ -110,6 +113,7 @@ triggerName OnFill = "fill"
 triggerName OnTimer = "timer"
 
 encodeRule :: Rule -> Value
+encodeRule (Compose c) = C.encodeBody c
 encodeRule (Goal n size) = object ["op" .= String "target@1","threshold" .= n,"lots" .= size]
 encodeRule (Compare n size ttl) = object
   ["op" .= String "cross@1","minimum" .= n,"lots" .= size,
@@ -122,9 +126,13 @@ encodeRule (Make n width cap size ttl support) = object $
      | Just (Registration name rev expr) <- [support]]
 
 logical :: Program -> Value
-logical p = object ["ir" .= (2::Int), "markets" .= marketNames p,
+logical p = object ["ir" .= (version::Int), "markets" .= marketNames p,
                     "triggers" .= map triggerName (triggers p), "ports" .= connections p,
                     "decision" .= encodeRule (parameters p)]
+  where
+    version = case decision p of
+      Composed _ -> 3
+      _ -> 2
 
 refusal :: Refusal -> Value
 refusal (Refusal code field) = object ["rejected" .= code,"port" .= field]

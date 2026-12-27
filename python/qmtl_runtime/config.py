@@ -16,6 +16,7 @@ FEATURES = (
     "trace@1",
     "generation@1",
     "strategy@2",
+    "strategy@3",
     "authoring@1",
     "recording@1",
     "campaign@1",

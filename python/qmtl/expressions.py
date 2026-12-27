@@ -1,0 +1,288 @@
+"""Pure expression builders. Only the kernel can authorize and execute a program."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import NoReturn
+
+from qmtl_runtime.transport import Failure, identifier
+
+PORTS = {
+    "ask": ("quote.ask", "ticks"),
+    "bid": ("quote.bid", "ticks"),
+    "inventory": ("self.inventory", "lots"),
+    "minute": ("closed.minute", "bars"),
+}
+
+
+def refuse(code: str, port: str) -> NoReturn:
+    raise Failure(code, stage="strategy", context={"port": port})
+
+
+def number(n, site):
+    if type(n) is not int or not -(2**63) <= n < 2**63:
+        refuse("overflow", site)
+    return n
+
+
+def count(n):
+    if type(n) is not int or not 1 <= n <= 512:
+        refuse("invalid_size", "count")
+    return n
+
+
+def port(name):
+    if not isinstance(name, str):
+        refuse("invalid_port", "read")
+    m, _, k = name.partition(".")
+    if k not in PORTS:
+        refuse("invalid_port", name)
+    identifier(m)
+    return (name, *PORTS[k])
+
+
+def require(value, unit, at):
+    if not isinstance(value, Expr) or value.unit != unit:
+        refuse("type_mismatch", at)
+    return value
+
+
+def unit(tag, args):
+    match (tag, *args):
+        case ("read", name):
+            return port(name)[2]
+        case ("ticks" | "lots", n):
+            number(n, tag)
+            return tag
+        case ("bool", bool()):
+            return "bool"
+        case ("previous", k):
+            identifier(k)
+            return "bool"
+        case ("rangeTicks@1", x, n):
+            require(x, "bars", "range.bars")
+            count(n)
+            return "ticks"
+        case ("subtractTicks@1", a, b):
+            require(a, "ticks", "subtract.lhs")
+            require(b, "ticks", "subtract.rhs")
+            return "ticks"
+        case ("ge@1" | "le@1" | "add@1", a, b):
+            op = "add" if tag == "add@1" else "compare"
+            if not isinstance(a, Expr) or a.unit not in ("ticks", "lots"):
+                refuse("type_mismatch", op + ".lhs")
+            require(b, a.unit, op + ".rhs")
+            return a.unit if tag == "add@1" else "bool"
+        case ("and@1", a, b):
+            require(a, "bool", "and.lhs")
+            require(b, "bool", "and.rhs")
+            return "bool"
+        case ("choose", guard, yes, no):
+            require(guard, "bool", "choose.if")
+            if not isinstance(yes, Expr) or yes.unit == "bars":
+                refuse("type_mismatch", "choose.yes")
+            require(no, yes.unit, "choose.no")
+            return yes.unit
+        case ("bid", str(k), p, n):
+            if k != "buy":
+                refuse("unauthorized_effect", k)
+            require(p, "ticks", "buy.price")
+            require(n, "lots", "buy.lots")
+            if n.tag == "lots" and n.args[0] <= 0:
+                refuse("invalid_size", "buy.lots")
+            return "full"
+        case ("empty",):
+            return "full"
+        case ("next", str(k)):
+            refuse("cycle", k)
+        case ("command", str(k)):
+            refuse("unauthorized_effect", k)
+        case _:
+            refuse("unsupported_operation", str(tag))
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class Expr:
+    tag: str
+    args: tuple
+    unit: str = field(init=False)
+    depth: int = field(init=False, repr=False)
+    nodes: int = field(init=False, repr=False)
+
+    def __init__(self, tag, *args):
+        if not isinstance(tag, str):
+            refuse("invalid_input", "expression")
+        kind = unit(tag, args)
+        children = [x for x in args if isinstance(x, Expr)]
+        depth = 1 + max((x.depth for x in children), default=-1)
+        nodes = 1 + sum(x.nodes for x in children)
+        if depth > 32 or nodes > 8192:
+            refuse("buffer_limit", "expression")
+        object.__setattr__(self, "tag", tag)
+        object.__setattr__(self, "args", args)
+        object.__setattr__(self, "unit", kind)
+        object.__setattr__(self, "depth", depth)
+        object.__setattr__(self, "nodes", nodes)
+
+    def __bool__(self):
+        raise Failure(
+            "symbolic_condition",
+            stage="strategy",
+            context={"expression": self.tag, "use": "& or choose(condition, yes, no)"},
+        )
+
+    def __and__(self, other):
+        return Expr("and@1", self, other)
+
+    def __sub__(self, other):
+        return Expr("subtractTicks@1", self, other)
+
+    def __add__(self, other):
+        return Expr("add@1", self, other)
+
+    def __ge__(self, other):
+        return Expr("ge@1", self, other)
+
+    def __le__(self, other):
+        return Expr("le@1", self, other)
+
+    def walk(self):
+        yield self
+        for x in self.args:
+            if isinstance(x, Expr):
+                yield from x.walk()
+
+    def wire(self):
+        return [self.tag, *(a.wire() if isinstance(a, Expr) else a for a in self.args)]
+
+    def window(self, bars):
+        if self.tag == "rangeTicks@1":
+            return Expr(self.tag, self.args[0], count(bars))
+        return Expr(self.tag, *(a.window(bars) if isinstance(a, Expr) else a for a in self.args))
+
+
+def parse_expr(value, at, depth=0):
+    if depth > 32:
+        refuse("buffer_limit", at)
+    if not isinstance(value, list) or not value or not isinstance(value[0], str):
+        refuse("invalid_input", at)
+    tag, *args = value
+    if tag == "read" and len(args) == 1 and isinstance(args[0], str):
+        if args[0].startswith("label."):
+            refuse("noncausal_input", at)
+    op = {
+        "ge@1": "compare",
+        "le@1": "compare",
+        "add@1": "add",
+        "subtractTicks@1": "subtract",
+        "and@1": "and",
+    }.get(tag)
+    sites = (op + ".lhs", op + ".rhs") if op else ()
+    return Expr(
+        tag,
+        *(
+            parse_expr(x, sites[i] if i < len(sites) else at, depth + 1)
+            if isinstance(x, list)
+            else x
+            for i, x in enumerate(args)
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Quote:
+    market: str
+
+    def __post_init__(self):
+        identifier(self.market)
+
+    @property
+    def ask(self):
+        return Expr("read", f"{self.market}.ask")
+
+    @property
+    def bid(self):
+        return Expr("read", f"{self.market}.bid")
+
+
+@dataclass(frozen=True, slots=True)
+class ClosedMinutes:
+    market: str
+    bars: int
+
+    def __post_init__(self):
+        identifier(self.market)
+        count(self.bars)
+
+    def range_ticks(self):
+        return Expr("rangeTicks@1", Expr("read", f"{self.market}.minute"), self.bars)
+
+
+@dataclass(frozen=True, slots=True)
+class Minutes:
+    market: str
+
+    def __post_init__(self):
+        identifier(self.market)
+
+    def closed(self, bars):
+        return ClosedMinutes(self.market, bars)
+
+
+@dataclass(frozen=True, slots=True)
+class State:
+    name: str
+    initial: bool
+
+    def __post_init__(self):
+        identifier(self.name)
+        if type(self.initial) is not bool:
+            refuse("type_mismatch", self.name)
+
+    @property
+    def value(self):
+        return Expr("previous", self.name)
+
+
+def quote(market):
+    return Quote(market)
+
+
+def minutes(market):
+    return Minutes(market)
+
+
+def state(name, initial):
+    return State(name, initial)
+
+
+def inventory(market):
+    return Expr("read", f"{identifier(market)}.inventory")
+
+
+def lots(n):
+    return Expr("lots", n)
+
+
+def ticks(n):
+    return Expr("ticks", n)
+
+
+def boolean(b):
+    return Expr("bool", b)
+
+
+def choose(condition, yes, no):
+    return Expr("choose", condition, yes, no)
+
+
+def bid(slot, price, size):
+    return Expr("bid", slot, price, size)
+
+
+def full(*orders):
+    if not orders:
+        return Expr("empty")
+    if len(orders) > 1:
+        refuse("conflicting_write", "buy")
+    return require(orders[0], "full", "buy")

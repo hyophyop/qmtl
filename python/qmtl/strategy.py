@@ -7,6 +7,8 @@ from enum import StrEnum
 
 from qmtl_runtime.transport import Failure, decode, encode, fields, identifier, natural
 
+from .composition import Program, expanded
+
 
 def _size(value: int) -> int:
     if natural(value) == 0:
@@ -72,8 +74,63 @@ def _price_ports() -> list[list[str]]:
     return [["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"]]
 
 
+class _Template:
+    __slots__ = ()
+
+    def export(self) -> bytes:
+        return encode(self.wire())
+
+
+def _ordered(d):
+    return {**d, "ports": sorted(d["ports"]), "triggers": sorted(d["triggers"])}
+
+
+def _legacy(raw: dict):
+    from .expressions import refuse
+
+    if not isinstance(raw, dict) or raw.get("ir") != 2:
+        refuse("unsupported_schema", "ir")
+    try:
+        m = raw["markets"]
+        d = raw["decision"]
+        n = d["lots"]
+        match d["op"]:
+            case "quotes@1":
+                if "filter" in d:
+                    refuse("unsupported_operation", "filter")
+                maker = Quotes(m[0], d["minimum"], d["maximum"], d["ceiling"], n, d.get("ttl_ms"))
+            case "target@1":
+                maker = Target(m[0], d["threshold"], n)
+            case "cross@1":
+                maker = Cross(m[0], m[1], d["minimum"], n, d["ttl_ms"])
+            case _:
+                refuse("unsupported_operation", "decision")
+        if encode(_ordered(maker.wire())) != encode(_ordered(raw)):
+            refuse("invalid_input", "decision")
+        return maker
+    except (TypeError, IndexError, KeyError):
+        refuse("invalid_input", "decision")
+
+
+def read_strategy(payload: bytes) -> Strategy:
+    """Read a supported v2 template or a v3 program without dropping fields."""
+    if not isinstance(payload, bytes):
+        raise Failure("invalid_input", stage="strategy")
+    raw = decode(payload)
+    if isinstance(raw, dict) and raw.get("ir") == 3:
+        return Program._from_wire(raw)
+    return _legacy(raw)
+
+
+def same_plan(declared, actual):
+    if declared["ir"] == 3 and actual["ir"] == 2:
+        maker = _legacy(actual)
+        return isinstance(maker, Quotes) and maker.expand().wire() == declared
+    return encode(_ordered(declared)) == encode(_ordered(actual))
+
+
 @dataclass(frozen=True, slots=True)
-class Target:
+class Target(_Template):
     market: str
     threshold: int
     lots: int
@@ -94,7 +151,7 @@ class Target:
 
 
 @dataclass(frozen=True, slots=True)
-class Quotes:
+class Quotes(_Template):
     market: str
     minimum: int
     maximum: int
@@ -113,6 +170,12 @@ class Quotes:
             _size(self.ttl_ms)
         if self.operation is not None and not isinstance(self.operation, Registration):
             raise Failure("no_artifact", stage="strategy")
+
+    def expand(self) -> Program:
+        return expanded(self)
+
+    def window(self, bars: int) -> Program:
+        return expanded(self, bars)
 
     def wire(self) -> dict:
         decision = {
@@ -146,7 +209,7 @@ class Quotes:
 
 
 @dataclass(frozen=True, slots=True)
-class Cross:
+class Cross(_Template):
     left: str
     right: str
     minimum: int
@@ -176,7 +239,7 @@ class Cross:
         }
 
 
-Strategy = Target | Quotes | Cross
+Strategy = Target | Quotes | Cross | Program
 
 
 class TrialKind(StrEnum):
@@ -204,7 +267,8 @@ class Recording:
         if natural(value["schema"]) != 1:
             raise Failure("unsupported_state_version", stage="recording")
         fields(
-            value["config"], {"cut", "inventory", "capacity", "first_order", "max_age", "policy_end"}
+            value["config"],
+            {"cut", "inventory", "capacity", "first_order", "max_age", "policy_end"},
         )
         for key, maximum in (("history", 512), ("events", 1024)):
             if not isinstance(value[key], list) or not all(isinstance(x, dict) for x in value[key]):
@@ -231,9 +295,7 @@ class Trial:
     artifact: str = "current"
 
     def __post_init__(self):
-        if not isinstance(self.strategy, (Target, Quotes, Cross)) or not isinstance(
-            self.recording, Recording
-        ):
+        if not isinstance(self.strategy, Strategy) or not isinstance(self.recording, Recording):
             raise Failure("invalid_input", stage="strategy")
         if (
             not isinstance(self.kind, TrialKind)

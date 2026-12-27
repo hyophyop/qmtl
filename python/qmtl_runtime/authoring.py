@@ -11,6 +11,7 @@ from .data_ref import DataRef
 from .kernel import Kernel
 from .permissions import Access
 from .receipts import Receipt
+from .requirements import history_for
 from .transport import Failure, decode, encode, fields, identifier
 
 
@@ -111,7 +112,7 @@ def prepare(
         [request, access.version, settings.artifact, settings.custody, "authoring@1"]
     )
     strategy = plan.get("strategy")
-    history = 60 if strategy and strategy["decision"]["op"] == "quotes@1" else 0
+    history = history_for(strategy)
     choices = [
         {
             "placement": p,

@@ -1,0 +1,61 @@
+"""Bind durable decisions to the same slot, program, input, build and run.
+
+The job digest already covers subject, run, build and the full normalized plan.
+A digest detects torn or mixed data. Authority always comes from WorldService.
+"""
+
+from __future__ import annotations
+
+from .recording import fingerprint
+from .transport import Failure, decode, encode, fields
+
+
+def broken():
+    return Failure("recovery_required", stage="recorded_prefix")
+
+
+def prefix(digest: str, rows: list[dict]) -> str:
+    if rows and "private" in rows[0]:
+        return fingerprint(["transitions@1", digest, rows])
+    return fingerprint(rows)
+
+
+def checkpoint(digest: str, state: dict, rows: list[dict]) -> dict:
+    marker = prefix(digest, rows)
+    final = {"state": state, "prefix": marker}
+    if "private" in state:
+        if type(state.get("schema")) is not int or state["schema"] != 1:
+            raise broken()
+        private = fields(state["private"], {"version", "values"})
+        if (
+            type(private["version"]) is not int
+            or private["version"] < 0
+            or not isinstance(private["values"], dict)
+            or not all(type(v) is bool for v in private["values"].values())
+        ):
+            raise broken()
+        if rows and encode(private) != encode(rows[-1].get("private")):
+            raise broken()
+        final["cut"] = fingerprint(["private@1", digest, marker, state])
+    return final
+
+
+def restore(
+    raw: bytes, digest: str, rows: list[dict], *, expect_private: bool | None = None
+) -> dict:
+    if not isinstance(raw, bytes):
+        raise broken()
+    try:
+        final = fields(decode(raw), {"state", "prefix"}, {"cut"})
+        state = final["state"]
+        if not isinstance(state, dict):
+            raise broken()
+        if expect_private is not None and ("private" in state) != expect_private:
+            raise broken()
+        if rows and ("private" in rows[0]) != ("private" in state):
+            raise broken()
+        if checkpoint(digest, state, rows) != final:
+            raise broken()
+        return state
+    except Failure:
+        raise broken() from None

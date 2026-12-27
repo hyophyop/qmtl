@@ -11,6 +11,7 @@ module Qmtl.Strategy.Replay
 import Control.Monad (unless,when)
 import Data.Foldable (foldlM)
 import Data.Text (Text)
+import Data.Map.Strict (Map)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import Qmtl.Execution.Account hiding (Trade)
@@ -18,6 +19,7 @@ import qualified Qmtl.Execution.Account as A
 import Qmtl.Execution.Authority
 import Qmtl.Execution.Planner
 import Qmtl.Strategy.Definition
+import qualified Qmtl.Strategy.Composition as C
 import Qmtl.Strategy.Input
 import Qmtl.Strategy.State
 import qualified Qmtl.Strategy.Features as F
@@ -46,6 +48,7 @@ data Frame = Frame
   , report :: !Report, held :: !Natural, watermark :: ![(Text,Natural)]
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
+  , privateState :: !(Maybe (Natural,Map Text Bool))
   , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)
 
@@ -92,6 +95,7 @@ launchFor name evaluation program config history = do
         Target x _ _ -> x
         Quotes x _ _ _ _ _ _ _ -> x
         Cross x _ _ _ _ _ -> x
+        Composed c -> C.primary c
   scopeKey <- scope "recording" name "simulated" market
   a <- account "simulated" (riskLimit config)
   secondary <- case decision program of
@@ -234,7 +238,7 @@ commit (Prepared synthetic e r output change pending) = do
       active = activeOrder (slot next)
       row = Frame e synthetic output change record (inventory next) (positions (state next))
             (expiry (state next)) (version after) (used after) (reserved after) (available after)
-            active (signalPosition (state next)) (marketViews next)
+            (privateView (state next)) active (signalPosition (state next)) (marketViews next)
   pure (next,[row])
 
 -- Optional probes force observations explicitly, without traversing the

@@ -13,6 +13,7 @@ cabal build exe:qmtl-kernel
   cd "$rust"
   cargo fmt --all -- --check
   cargo test --locked --all-targets
+  cargo test --locked --doc
   cargo clippy --locked --all-targets -- -D warnings
   cargo package --offline --locked --allow-dirty --no-verify
 )

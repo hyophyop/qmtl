@@ -78,11 +78,7 @@ impl Data<'_> {
 impl Strategy {
     pub fn explain(&self) -> Value {
         let strategy = self.wire();
-        let history = if strategy["decision"]["op"] == "quotes@1" {
-            60
-        } else {
-            0
-        };
+        let history = self.history();
         json!({"history":history,"triggers":strategy["triggers"],"strategy":strategy,"world":null,"build":null,"placement":null,"trade":false})
     }
 }
@@ -378,8 +374,22 @@ fn matches(dag: &Value, plan: &Value, binding: &Value) -> bool {
         }
         Some(normalized)
     }
-    if dag["strategy"]["ir"] == 2 && sorted(&dag["strategy"]) != sorted(&plan["strategy"]) {
-        return false;
+    if let Some(sent) = dag.get("strategy") {
+        let actual = &plan["strategy"];
+        if sent["ir"] == 3 && actual["ir"] == 2 {
+            let Ok(maker) = Strategy::read(actual.to_string().as_bytes()) else {
+                return false;
+            };
+            if maker
+                .expand()
+                .ok()
+                .is_none_or(|program| program.wire() != *sent)
+            {
+                return false;
+            }
+        } else if sorted(sent).is_none_or(|s| Some(s) != sorted(actual)) {
+            return false;
+        }
     }
     match &dag["source"] {
         Value::Object(_) => binding["data"].is_null() && plan["input"] == digest(&dag["source"]),
@@ -480,6 +490,7 @@ impl AsyncSession {
             .map_err(|_| Failure::broken())?
     }
     async fn inspect(&self, draft: Draft) -> Result<Prepared> {
+        self.check_strategy(&draft.dag)?;
         if draft.dag["kind"] == "campaign" && !self.campaign {
             return Err(Failure::at(
                 "campaign",
