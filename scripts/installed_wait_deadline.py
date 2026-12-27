@@ -24,7 +24,10 @@ def python_client(profile, tokens, asynchronous):
             stack.callback(lambda: invoke(session.close()))
         else:
             session = stack.enter_context(Session.connect(profile))
-            invoke = lambda value: value
+
+            def invoke(value):
+                return value
+
         world = session.world("paper")
         a, b = (invoke(world.reopen(saved)) for saved in tokens)
 
@@ -59,7 +62,7 @@ def peer(path, script):
     entries = iter(script)
     errors = []
     calls = []
-    released = {}
+    released = {gate: threading.Event() for _, _, gate in script if gate > 0}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -75,7 +78,6 @@ def peer(path, script):
                 calls.append([len(raw), len(payload), gate])
                 if gate > 0:
                     # Expiry must let the client read B while A is still outstanding.
-                    released[gate] = threading.Event()
                     assert released[gate].wait(12), "wait did not return before the next read"
                 elif gate < 0:
                     released[-gate].set()

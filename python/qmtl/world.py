@@ -348,24 +348,23 @@ class Run:
         wait = Wait(self.request_id, self.run, timeout, stage, time.monotonic_ns())
         if wait.deadline_ns is None:
             observed = self._refresh()
-            wait.delay(observed.summary(), time.monotonic_ns())
+            wait.delay(observed._progress, time.monotonic_ns())
             return observed
-        try:
-            while True:
-                reading = self._read_before(wait)
-                left = wait.remaining(time.monotonic_ns())
-                try:
-                    observed = reading.result(timeout=min(left, TIMEOUT_MAX))
-                except TimeoutError:
-                    reading.cancel()
-                    raise wait.expired() from None
-                delay = wait.delay(observed.summary(), time.monotonic_ns())
-                if delay is None:
-                    return observed
-                time.sleep(delay)
-        except Failure:
-            wait.remaining(time.monotonic_ns())
-            raise
+        while True:
+            reading = self._read_before(wait)
+            left = wait.remaining(time.monotonic_ns())
+            try:
+                observed = reading.result(timeout=min(left, TIMEOUT_MAX))
+            except TimeoutError:
+                reading.cancel()
+                raise wait.expired() from None
+            except Failure:
+                wait.remaining(time.monotonic_ns())
+                raise
+            delay = wait.delay(observed._progress, time.monotonic_ns())
+            if delay is None:
+                return observed
+            time.sleep(delay)
 
     def resume(self) -> Run:
         return self._refresh("resume")
@@ -475,7 +474,7 @@ class AsyncRun:
             async with asyncio.timeout(wait.remaining(time.monotonic_ns())):
                 while True:
                     observed = await asyncio.wrap_future(self._run._read_before(wait))
-                    delay = wait.delay(observed.summary(), time.monotonic_ns())
+                    delay = wait.delay(observed._progress, time.monotonic_ns())
                     if delay is None:
                         return AsyncRun(observed)
                     await asyncio.sleep(delay)

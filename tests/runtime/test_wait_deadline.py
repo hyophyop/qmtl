@@ -60,7 +60,7 @@ def handle(monkeypatch, read, *, workers=None):
 
     def observe(scope, value, *, expected):
         assert scope is world and expected is accepted
-        return sdk.Run(scope, accepted, encode(value), {})
+        return sdk.Run(scope, accepted, encode(value), value)
 
     monkeypatch.setattr(sdk, "_run", observe)
     return observe(world, status(DATA["cached"]), expected=accepted)

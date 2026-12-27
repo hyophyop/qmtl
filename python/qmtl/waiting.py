@@ -46,15 +46,15 @@ class Wait:
             raise self.expired()
         return left / _SECOND
 
-    def delay(self, summary: dict, now_ns: int) -> float | None:
+    def delay(self, progress: dict, now_ns: int) -> float | None:
         """Return None for a checked observation, or the interval before checking again."""
         left = self.remaining(now_ns)
         if (
-            summary["complete"]
-            or summary["state"] not in _PHASES
+            progress["complete"]
+            or progress["state"] not in _PHASES
             or self.stage is not None
-            and summary["stage"] in _PHASES
-            and _PHASES.index(summary["stage"]) >= _PHASES.index(self.stage)
+            and progress["stage"] in _PHASES
+            and _PHASES.index(progress["stage"]) >= _PHASES.index(self.stage)
         ):
             return None
         if left is None:
