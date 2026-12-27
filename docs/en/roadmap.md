@@ -253,6 +253,12 @@ Count lookup and validation in [both SDK waits](contracts/strategy_authoring.md)
 
 Check [run status in both SDKs](contracts/strategy_authoring.md). Reject replies that mix acceptance with reconciliation. Preserve holds, recording authority under review, completed recording and reconciled stops separately. Read the original run again after rejection.
 
+## M36
+
+**[Reusing closed-bar targets and two-market changes](https://github.com/hyophyop/qmtl/milestone/41)** · [#2220](https://github.com/hyophyop/qmtl/issues/2220)
+
+Reuse [closed-bar and two-market decisions](contracts/strategy_authoring.md) in the other language. Verify original outputs, input changes, market roles, receive deadlines, the first command and resumption after interruption.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

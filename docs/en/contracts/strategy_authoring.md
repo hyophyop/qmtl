@@ -184,6 +184,40 @@ let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
+### Reconnecting closed-bar targets and two-market changes
+
+Read the two declarations in the [event output cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json) and use the earlier output as a branch of a new condition. Call `expand()` on templates first. The same calls apply to custom declarations.
+
+```python
+from qmtl import choose, lots, on_either, partial_bid, ticks
+
+bar, prior = target.closed_target()
+capped = bar.target(choose(bar.close >= ticks(10), lots(3), prior))
+
+pair, previous = cross.either_change()
+x, y = pair.primary, pair.peer
+rule = on_either(x, y, ttl_ms=51)
+offer = partial_bid("buy", x.bid, lots(1))
+edited = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
+```
+
+```rust
+use qmtl::{choose, lots, on_either, partial_bid, ticks};
+
+let (bar, prior) = target.closed_target()?;
+let capped = bar.target(choose(bar.close().ge(ticks(10)), lots(3), prior))?;
+
+let (pair, previous) = cross.either_change()?;
+let (x, y) = (pair.primary(), pair.peer());
+let rule = on_either(x, y, 51)?;
+let offer = partial_bid("buy", x.bid(), lots(1))?;
+let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
+```
+
+- `closed_target()` returns the closed bar and target quantity expression for `on_close@1`. `either_change()` returns the two-market rule and partial change expression for `on_either@1`. It preserves the primary and peer in declared order and the original lifetime (Python `pair.ttl_ms`, Rust `pair.ttl_ms()`). Requesting another form returns `invalid_port` at `target` or `buy`, respectively.
+- Passing the original expression to `bar.target(prior)` or `pair.emit(previous)` reproduces the expanded declaration. Edits preserve the original and derive the new input dependencies. Foreign markets, incompatible units and output scopes, and invalid lifetimes are refused before transmission. Rust rejects unit mismatches at compile time.
+- [Bar revisions, receive deadlines and order scopes](../architecture/sdk.md) still apply. A zero target changes the target quantity. A partial `unchanged()` retains an existing order. Use `with_output` above to replace the full managed buy set.
+
 ### Decide with a previous quote and quantity
 
 Remember the previous bid and the quantity to use next. The first quote produces no order. Given bids of four then five ticks, the original rule wants two lots at four ticks on its second decision. The edited rule wants five ticks. Each run owns its own state.

@@ -184,6 +184,40 @@ let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
+### 완료 봉과 두 시장의 출력을 다시 연결하기
+
+[사건별 출력 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json)의 두 선언을 읽어 기존 출력을 새 조건의 한 가지로 사용한다. 템플릿이면 먼저 `expand()`로 펼친다. 직접 작성한 선언에도 같은 호출을 쓴다.
+
+```python
+from qmtl import choose, lots, on_either, partial_bid, ticks
+
+bar, prior = target.closed_target()
+capped = bar.target(choose(bar.close >= ticks(10), lots(3), prior))
+
+pair, previous = cross.either_change()
+x, y = pair.primary, pair.peer
+rule = on_either(x, y, ttl_ms=51)
+offer = partial_bid("buy", x.bid, lots(1))
+edited = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
+```
+
+```rust
+use qmtl::{choose, lots, on_either, partial_bid, ticks};
+
+let (bar, prior) = target.closed_target()?;
+let capped = bar.target(choose(bar.close().ge(ticks(10)), lots(3), prior))?;
+
+let (pair, previous) = cross.either_change()?;
+let (x, y) = (pair.primary(), pair.peer());
+let rule = on_either(x, y, 51)?;
+let offer = partial_bid("buy", x.bid(), lots(1))?;
+let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
+```
+
+- `closed_target()`은 `on_close@1`의 완료 봉과 목표 수량 식을, `either_change()`는 `on_either@1`의 두 시장 규칙과 부분 변경 식을 반환한다. 두 시장 규칙은 선언의 주시장·상대시장 순서와 원래 유효기간(Python `pair.ttl_ms`, Rust `pair.ttl_ms()`)을 보존한다. 다른 형태에 요청하면 각각 `invalid_port`와 위치 `target` 또는 `buy`를 반환한다.
+- 가져온 식을 그대로 `bar.target(prior)` 또는 `pair.emit(previous)`에 연결하면 펼친 선언과 같다. 편집해도 원본은 보존한다. 새 식에 필요한 입력을 다시 계산한다. 다른 시장·단위·출력 범위와 잘못된 유효기간은 전송 전에 거절한다. Rust에서는 입력과 출력의 단위가 맞지 않으면 컴파일되지 않는다.
+- [봉 정정·두 시장의 수신 기한·주문 범위](../architecture/sdk.md)는 유지한다. 목표 0은 목표량을 바꾼다. 부분 변경의 `unchanged()`는 기존 주문을 유지한다. 전체 매수 집합의 교체는 위의 `with_output`을 쓴다.
+
 ### 직전 호가와 수량으로 판단하기
 
 직전 매수 호가와 다음에 쓸 수량을 따로 기억한다. 처음에는 주문하지 않는다. 4틱, 5틱 순으로 호가가 오면 원래 규칙은 두 번째 판단에서 4틱에 2로트를 원한다. 수정한 규칙은 5틱을 원한다. 두 선언의 상태는 각 실행에 속한다.

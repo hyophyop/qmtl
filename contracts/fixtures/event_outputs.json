@@ -1,0 +1,50 @@
+{
+  "concepts":["SDK-AUTHORING","SDK-COMPOSITION","SDK-STRATEGY-IR","DEC-POSITION-TARGET","DEC-QUOTE-INTENT"],
+  "input":{
+    "events":"event_rules.json",
+    "target":{"form":"A","limit":10,"cap":3,"first_close":10},
+    "pair":{
+      "markets":["X","Y"], "ttl_ms":100,
+      "prior":["choose",["ge@1",["subtractTicks@1",["read","Y.ask"],["read","X.bid"]],["ticks",4]],
+               ["partial_bid","buy",["read","X.bid"],["lots",1]],["unchanged"]],
+      "initial_bid":5, "override_at":2, "replace_ttl_ms":51, "boundary_ms":50,
+      "tail":[["X",43,55,4,8],["Y",103,60,4,7],["X",44,160,4,9]]
+    },
+    "rename":["Z","A"]
+  },
+  "expected":{
+    "target":{
+      "ports":["X.close"],
+      "rule":["choose",["ge@1",["read","X.close"],["ticks",10]],["lots",3],"$original"],
+      "bar":["unconfirmed",8,"duplicate",0,3],
+      "with_quote":["no_trigger","unconfirmed",3,"duplicate",0],
+      "first_difference":[5,3],
+      "commands":[[3,["O8","new","X",4,2]],[5,["C9","cancel","O8"]]],
+      "reserved_after_cancel":2
+    },
+    "pair":{
+      "original_ports":["X.bid","Y.ask"],
+      "ports":["X.ask","X.bid","Y.ask"],
+      "rule":["choose",["ge@1",["subtractTicks@1",["read","X.ask"],["read","Y.ask"]],["ticks",2]],
+              ["partial_bid","buy",["read","X.bid"],["lots",1]],"$original"],
+      "original":["unavailable","unchanged","unchanged","bid","bid","unchanged","unavailable"],
+      "edited":["unavailable","unchanged","bid","bid","bid","unchanged","unavailable"],
+      "boundary":["unavailable","unchanged","unavailable","bid","bid","unchanged","unavailable"],
+      "reordered":["unavailable","unchanged","unchanged","bid","bid","unchanged","unavailable"],
+      "first_difference":3,
+      "commands":[[3,["O8","new","X",4,1]]],
+      "reordered_commands":[[4,["O8","new","X",4,1]]],
+      "boundary_commands":[[4,["O8","new","X",4,1]]],
+      "held_rows":[6,7]
+    },
+    "stop_after":{"target":3,"pair":3},
+    "invalid":[
+      ["target_as_pair","invalid_port","buy"],["pair_as_target","invalid_port","target"],
+      ["managed_as_pair","invalid_port","buy"],["managed_as_target","invalid_port","target"],
+      ["foreign_bar","invalid_port","Z.close"],["foreign_quote","invalid_port","Z.ask"],
+      ["no_close","missing_port","X.close"],["no_peer","unsupported_alignment","markets"],
+      ["negative","invalid_size","target"],["zero_ttl","invalid_size","ttl_ms"],
+      ["full_in_partial","type_mismatch","buy"],["ticks_in_target","type_mismatch","target"]
+    ]
+  }
+}
