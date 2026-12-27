@@ -50,8 +50,8 @@ accepted=8a2d4c75bc674d7e91556c9756afd9ca193dfa8b
 probe=86c271e1732997d46d46765fdfbe553ebdbf84e2
 validated=37e04608dd76d08f465ad68caf8320c9d76e7914
 checks=1a705fc84093ae40760d810bb8d7e837fc87fbec
-git show "$probe:scripts/request_recovery_probe.py"
-git show "$validated:python/qmtl/world.py"
+git show "${probe}:scripts/request_recovery_probe.py"
+git show "${validated}:python/qmtl/world.py"
 git worktree add --detach ../qmtl-accepted "$checks"
 cd ../qmtl-accepted
 bash scripts/compare_request_recovery.sh "$accepted^" "$checks" --handles --groups 1020

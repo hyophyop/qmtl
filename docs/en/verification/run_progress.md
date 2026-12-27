@@ -79,7 +79,7 @@ first_check=215c2072ad8b316716e4bedeec87acf2bed2c300
 typed_check=4000b20535cfcb8da86e9c6614734dddfc5b3cbe
 tmp=$(mktemp -d)
 git worktree add --detach "$tmp/typed" "$typed_check"
-git show "$first_check:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
+git show "${first_check}:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
 cd "$tmp/typed"
 export PYTHONPATH="$PWD/python"
 uv run --locked python -m scripts.rechecked_command_probe --prior "$tmp/prior.py"

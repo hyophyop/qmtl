@@ -60,7 +60,7 @@ first=e57e884768fa2fc2b68021e4b216f38362e81bf8
 trial=9af73b05177f14234145929472b8edafb0594366
 interim=65c15fd656c0e043e90cb6a7f7f826f79b988b8e
 checked=27c355cb4c46fe66d23c2a2b2f506811e57d01b1
-git show "$trial:scripts/market_role_checks.py"
+git show "${trial}:scripts/market_role_checks.py"
 tmp=$(mktemp -d)
 git archive "$first" python/qmtl | tar -x -C "$tmp"
 for version in "$first" "$interim"
@@ -68,7 +68,7 @@ do
   tree="$tmp/$version"
   mkdir -p "$tree"
   git archive "$version" rust/qmtl-sdk | tar -x -C "$tree"
-  git show "$trial:scripts/market_role_cost.rs" > "$tree/rust/qmtl-sdk/examples/market_role_cost.rs"
+  git show "${trial}:scripts/market_role_cost.rs" > "$tree/rust/qmtl-sdk/examples/market_role_cost.rs"
   cargo build --release --locked --manifest-path "$tree/rust/qmtl-sdk/Cargo.toml" \
       --target-dir "$tree/build" --example market_role_cost
   cp "$tree/build/release/examples/market_role_cost" "$tree/measure"

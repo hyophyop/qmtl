@@ -41,9 +41,9 @@ api=820ee7d9d70eb57f7a7559764718205bf1ff4327
 checks=af1e465b954fee20fc9540e50461963152ae0439
 probe=957149f70aead1adab11a9be1315a1070197123e
 optimized=c67cdf9d4928a7a560b7bba572d01dbd27f4966f
-git show "$api:python/qmtl/run_reference.py"
-git show "$checks:scripts/installed_run_reference.py"
-git show "$probe:scripts/run_reference_probe.py"
+git show "${api}:python/qmtl/run_reference.py"
+git show "${checks}:scripts/installed_run_reference.py"
+git show "${probe}:scripts/run_reference_probe.py"
 git worktree add --detach ../qmtl-reopen "$optimized"
 cd ../qmtl-reopen
 bash scripts/check_install.sh

@@ -35,7 +35,7 @@ first=10923e64d9e0eb33ac8c284978f1c214dd4f19c8
 drivers=93d3ca695038ed43bd2ade697262e65db3e13509
 session=751cbb564ba58e72967895a64d0a9d0a1d6148dc
 paired=08f8b4e297661051d2ca7a5cfd59e80234ac7580
-git show "$first:python/qmtl/waiting.py"
+git show "${first}:python/qmtl/waiting.py"
 git diff "$drivers" "$session" -- python/qmtl
 tmp=$(mktemp -d)
 git worktree add --detach "$tmp/checked" "$paired"

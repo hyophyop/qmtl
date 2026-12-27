@@ -37,8 +37,8 @@
 interop=4a0d3be1304bccccba8e97191e15c053893d0c26
 ledger=9a3690b1c90c68bf02a0004545bdc21e0e62c587
 probe=50450937d17b1d50bc28e02978a41afc4958bcbc
-git show "$interop:scripts/installed_portable.py"
-git show "$ledger:scripts/portable_authoring_checks.py"
+git show "${interop}:scripts/installed_portable.py"
+git show "${ledger}:scripts/portable_authoring_checks.py"
 git worktree add --detach ../qmtl-portable "$probe"
 cd ../qmtl-portable
 uv run --locked python -m scripts.portable_probe
