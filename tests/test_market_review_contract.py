@@ -137,3 +137,22 @@ def test_first_ready_and_required_writes_are_independent_of_observed_sends():
         last = [seq + pairs - 1 for seq in pattern["seq"]]
         commands = [n, 0, 0] if name == "control" else [1, 1, pairs - 1]
         assert W["load"][name] == [n, *commands, *last]
+
+
+
+def test_confirmed_attribution_requires_a_closed_recording_ledger():
+    end = W["closed_at"]
+    x = M["markets"][0]
+    first, last = [r[3] for r in D["events"][:end] if r[0] == x and type(r[1]) is int]
+    fill_price = W["orders"][1][-1]
+    assert fill_price == last and W["orders"][1][2] == D["events"][end-2][1]
+    assert W["orders"][1][1] == "amend" and W["account"][2] > 0
+    unit, fee = POLICY["unit"], POLICY["fee"]
+    cash = POLICY["cash"] - fill_price * unit - fee
+    inventory = D["opening"] + 1
+    nav = cash + inventory * last * unit
+    net = nav - (POLICY["cash"] + D["opening"] * first * unit)
+    assert W["closed_account"] == [2, 1, 0, cash, inventory, fee, net, nav]
+    assert W["attribution"] == dict(
+        draft=None, pending=None, reconciled=net, exclusion_estimate=None
+    )

@@ -40,6 +40,8 @@
     "peak":3,"new_fills":1,"inventory":2,"reserved":1,
     "account":[3,1,1,99490,2,10,290,100690],
     "first_record":[1,0,1,100000,1,0,0,100400],
+    "closed_at":7,"closed_account":[2,1,0,99490,2,10,90,100490],
+    "attribution":{"draft":null,"pending":null,"reconciled":90,"exclusion_estimate":null},
     "final_market":"X","final_seq":43,"cash_available":98980,
     "changed_time":"conflict","missing_peer":"evaluation_failed","stale":"evaluation_failed","short":"evaluation_failed",
     "standing":"replay_only","capacity_pair":"insufficient_capacity","required":"unqualified",
