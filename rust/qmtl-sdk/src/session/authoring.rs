@@ -132,6 +132,12 @@ enum Choice {
     Preset,
 }
 
+enum Refresh {
+    Lookup,
+    Trace,
+    Resume,
+}
+
 struct Draft {
     id: Id,
     automatic: bool,
@@ -411,7 +417,13 @@ fn graph(plan: &Value) -> String {
     digest(plan.get("strategy").unwrap_or(plan))
 }
 
-fn validate(run: Run, prior: Option<&Value>, plan: Option<&Value>) -> Result<Run> {
+enum Expected<'a> {
+    Prepared(&'a Value),
+    Accepted(&'a Run),
+    Recovery,
+}
+
+fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
     let receipt = &run.data["receipt"];
     let summary = &run.data["summary"];
     let progress = &run.data["progress"];
@@ -422,13 +434,15 @@ fn validate(run: Run, prior: Option<&Value>, plan: Option<&Value>) -> Result<Run
             "Select a world submission.",
         ));
     }
-    if receipt["action"] != receipt["plan"]["kind"]
-        || prior.is_some_and(|p| p != receipt)
-        || plan.is_some_and(|p| {
-            ["plan", "graph", "binding"]
-                .iter()
-                .any(|&k| p[k] != receipt[k])
-        })
+    let matches = match expected {
+        Expected::Prepared(plan) => ["plan", "graph", "binding"]
+            .iter()
+            .all(|&key| plan[key] == receipt[key]),
+        Expected::Accepted(original) => &original.data["receipt"] == receipt,
+        Expected::Recovery => true,
+    };
+    if !matches
+        || receipt["action"] != receipt["plan"]["kind"]
         || ["world", "run", "request_id", "action"]
             .iter()
             .any(|&k| summary[k] != receipt[k])
@@ -568,20 +582,24 @@ impl AsyncSession {
         let body = json!({"op":"submit","world":"paper","dag":draft.dag,"request_id":id.as_str(),"confirmation":details["confirmation"]});
         let reply = self.message(&body).await.map_err(|err| with_key(err, id))?;
         let run = Run::parse(reply, Reference::Request(id), self.project(), false)?;
-        validate(run, None, Some(&details))
+        validate(run, Expected::Prepared(&details))
     }
-    async fn refresh(&self, by: &Id, op: &str, prior: Option<&Value>) -> Result<Run> {
-        let key = Reference::Request(by);
+    async fn refresh(&self, original: &Run, op: Refresh) -> Result<Run> {
+        let key = Reference::Run(&original.run);
         let run = match op {
-            "lookup" => self.lookup(key).await?,
-            "resume" => self.resume(key).await.map_err(|err| with_key(err, by))?,
-            "trace" => self.trace(key).await?,
-            _ => return Err(Failure::invalid()),
+            Refresh::Lookup => self.lookup(key).await?,
+            Refresh::Trace => self.trace(key).await?,
+            Refresh::Resume => self
+                .resume(key)
+                .await
+                .map_err(|err| with_key(err, &original.request))?,
         };
-        let run = validate(run, prior, None)?;
-        if prior.is_some() {
-            return Ok(run);
-        }
+        validate(run, Expected::Accepted(original))
+    }
+
+    async fn recover(&self, id: &Id) -> Result<Run> {
+        let run = self.lookup(Reference::Request(id)).await?;
+        let run = validate(run, Expected::Recovery)?;
         let scope = match run.data.get("reference_scope") {
             Some(value) => references::digest(value)?.to_owned(),
             None => self.reference_scope().await?,
@@ -606,9 +624,7 @@ impl AsyncSession {
             .checked_add(timeout)
             .ok_or_else(Failure::invalid)?;
         loop {
-            let observed = self
-                .refresh(&original.request, "lookup", Some(&original.data["receipt"]))
-                .await?;
+            let observed = self.refresh(original, Refresh::Lookup).await?;
             let status = &observed.data["summary"];
             let reached = Stage::from_wire(&status["stage"])
                 .zip(stage)
@@ -660,7 +676,7 @@ impl<'a> World<'a, AsyncSession> {
     pub async fn lookup(&self, id: &Id) -> Result<WorldRun<'a, AsyncSession>> {
         Ok(WorldRun {
             session: self.session,
-            observed: self.session.refresh(id, "lookup", None).await?,
+            observed: self.session.recover(id).await?,
         })
     }
 }
@@ -684,19 +700,17 @@ impl<'a> Plan<'a, AsyncSession> {
     }
 }
 impl<'a> WorldRun<'a, AsyncSession> {
-    async fn refresh(&self, op: &str) -> Result<Run> {
-        self.session
-            .refresh(self.request_id(), op, Some(self.receipt()))
-            .await
+    async fn refresh(&self, op: Refresh) -> Result<Run> {
+        self.session.refresh(&self.observed, op).await
     }
     pub async fn status(&self) -> Result<Value> {
-        Ok(self.refresh("lookup").await?.data["summary"].take())
+        Ok(self.refresh(Refresh::Lookup).await?.data["summary"].take())
     }
     pub async fn result(&self) -> Result<Value> {
-        Ok(self.refresh("lookup").await?.data["progress"].take())
+        Ok(self.refresh(Refresh::Lookup).await?.data["progress"].take())
     }
     pub async fn trace(&self) -> Result<Value> {
-        Ok(self.refresh("trace").await?.data["progress"].take())
+        Ok(self.refresh(Refresh::Trace).await?.data["progress"].take())
     }
     /// Find first differences on the aligned prefix without advancing either run.
     pub async fn compare(&self, other: &Self) -> Result<Value> {
@@ -722,7 +736,7 @@ impl<'a> WorldRun<'a, AsyncSession> {
     pub async fn resume(&self) -> Result<Self> {
         Ok(WorldRun {
             session: self.session,
-            observed: self.refresh("resume").await?,
+            observed: self.refresh(Refresh::Resume).await?,
         })
     }
     pub async fn withdraw(&self) -> Result<Self> {
@@ -762,7 +776,7 @@ impl<'a> World<'a, Session> {
             observed: self
                 .session
                 .runtime
-                .block_on(self.session.client.refresh(id, "lookup", None))?,
+                .block_on(self.session.client.recover(id))?,
         })
     }
 }
@@ -792,21 +806,19 @@ impl<'a> Plan<'a, Session> {
     }
 }
 impl<'a> WorldRun<'a, Session> {
-    fn refresh(&self, op: &str) -> Result<Run> {
-        self.session.runtime.block_on(self.session.client.refresh(
-            self.request_id(),
-            op,
-            Some(self.receipt()),
-        ))
+    fn refresh(&self, op: Refresh) -> Result<Run> {
+        self.session
+            .runtime
+            .block_on(self.session.client.refresh(&self.observed, op))
     }
     pub fn status(&self) -> Result<Value> {
-        Ok(self.refresh("lookup")?.data["summary"].take())
+        Ok(self.refresh(Refresh::Lookup)?.data["summary"].take())
     }
     pub fn result(&self) -> Result<Value> {
-        Ok(self.refresh("lookup")?.data["progress"].take())
+        Ok(self.refresh(Refresh::Lookup)?.data["progress"].take())
     }
     pub fn trace(&self) -> Result<Value> {
-        Ok(self.refresh("trace")?.data["progress"].take())
+        Ok(self.refresh(Refresh::Trace)?.data["progress"].take())
     }
     /// Find first differences on the aligned prefix without advancing either run.
     pub fn compare(&self, other: &Self) -> Result<Value> {
@@ -838,7 +850,7 @@ impl<'a> WorldRun<'a, Session> {
     pub fn resume(&self) -> Result<Self> {
         Ok(WorldRun {
             session: self.session,
-            observed: self.refresh("resume")?,
+            observed: self.refresh(Refresh::Resume)?,
         })
     }
     pub fn withdraw(&self) -> Result<Self> {

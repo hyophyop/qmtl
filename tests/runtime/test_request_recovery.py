@@ -11,6 +11,25 @@ WANT = json.loads((FIXTURES / "request_recovery.json").read_bytes())["expected"]
 MAKER = Quotes("X", 5, 12, 2, 1)
 
 
+def test_refresh_only_addresses_the_accepted_run(tmp_path, kernel_path, monkeypatch):
+    with Session.local(tmp_path) as session:
+        held = session.world("paper").submit(MAKER, request_id="q7", data="day1").wait()
+        exchange = session._call
+        calls = []
+
+        def read(message):
+            assert message == {"op": message["op"], "run": held.run}
+            calls.append(message["op"])
+            response = exchange(message)
+            assert "reference_scope" not in response
+            return response
+
+        monkeypatch.setattr(session, "_call", read)
+        for method in (held.status, held.result, held.trace, held.wait, held.resume):
+            method()
+        assert calls == ["lookup", "lookup", "trace", "lookup", "resume"]
+
+
 def test_checked_lookup_is_read_only_and_scoped(tmp_path, kernel_path, monkeypatch):
     with Session.local(tmp_path) as session:
         world = session.world("paper")
@@ -23,7 +42,7 @@ def test_checked_lookup_is_read_only_and_scoped(tmp_path, kernel_path, monkeypat
         def call(message):
             calls.append(message["op"])
             response = exchange(message)
-            if message["op"] == "lookup":
+            if message["op"] == "lookup" and "request_id" in message:
                 assert len(response["reference_scope"]) == 64
                 if variant == "previous":
                     del response["reference_scope"]

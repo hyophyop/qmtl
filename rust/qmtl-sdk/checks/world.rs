@@ -16,6 +16,54 @@ fn check_unknown<T>(result: Result<T, Failure>, id: &Id) -> Result<Value, Failur
     }
 }
 
+fn announce(run: &Id) {
+    println!("{}", json!({"held":run.as_str()}));
+}
+
+fn next_observation() -> Result<bool, Failure> {
+    use std::io::{Write, stdin, stdout};
+    stdout().flush().map_err(|_| Failure::invalid())?;
+    let mut line = String::new();
+    stdin()
+        .read_line(&mut line)
+        .map_err(|_| Failure::invalid())?;
+    match line.trim() {
+        "observe" => Ok(true),
+        "close" => Ok(false),
+        _ => Err(Failure::invalid()),
+    }
+}
+
+fn stage(result: Result<Value, Failure>) -> Value {
+    match result {
+        Ok(mut value) => value["stage"].take(),
+        Err(error) if error.error == "outcome_unknown" => json!([error.error, error.context]),
+        Err(error) => json!(error.error),
+    }
+}
+
+async fn held_async(path: &str, id: Id) -> Result<Value, Failure> {
+    let session = AsyncSession::connect(path).await?;
+    let held = session.world("paper")?.lookup(&id).await?;
+    announce(held.run());
+    while next_observation()? {
+        let results = [
+            stage(held.status().await),
+            stage(held.result().await),
+            stage(held.trace().await),
+            stage(
+                held.wait_until(Some(Stage::Accepted), Duration::ZERO)
+                    .await
+                    .map(|r| r.summary().clone()),
+            ),
+            stage(held.resume().await.map(|r| r.summary().clone())),
+        ];
+        println!("{}", json!(results));
+    }
+    session.close().await?;
+    Ok(json!({"closed":true}))
+}
+
 fn sync(path: &str, action: &str, id: Id, strategy: &Strategy) -> Result<Value, Failure> {
     let session = Session::connect(path)?;
     let world = session.world("paper")?;
@@ -42,6 +90,24 @@ fn sync(path: &str, action: &str, id: Id, strategy: &Strategy) -> Result<Value, 
                 return Err(Failure::invalid());
             }
             check_unknown(request.submit(), &key)?
+        }
+        "held" => {
+            let held = world.lookup(&id)?;
+            announce(held.run());
+            while next_observation()? {
+                let results = [
+                    stage(held.status()),
+                    stage(held.result()),
+                    stage(held.trace()),
+                    stage(
+                        held.wait_until(Some(Stage::Accepted), Duration::ZERO)
+                            .map(|r| r.summary().clone()),
+                    ),
+                    stage(held.resume().map(|r| r.summary().clone())),
+                ];
+                println!("{}", json!(results));
+            }
+            json!({"closed":true})
         }
         "explicit" => {
             let original = world.lookup(&id)?;
@@ -161,11 +227,17 @@ fn main() -> Result<(), Failure> {
     };
     let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     let report = match action.as_str() {
-        "local" | "connect" => tokio::runtime::Builder::new_current_thread()
+        "local" | "connect" | "held_async" => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| Failure::invalid())?
-            .block_on(run_async(path, action == "local", &strategy))?,
+            .block_on(async {
+                if action == "held_async" {
+                    held_async(path, Id::parse(id)?).await
+                } else {
+                    run_async(path, action == "local", &strategy).await
+                }
+            })?,
         _ => sync(path, action, Id::parse(id)?, &strategy)?,
     };
     println!("{report}");

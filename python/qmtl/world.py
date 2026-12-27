@@ -7,7 +7,7 @@ import math
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from qmtl_runtime import comparison_reply, first_result
 from qmtl_runtime.config import COMPARISON
@@ -116,20 +116,14 @@ class World:
         return self.request(strategy, **options).submit()
 
     def lookup(self, request_id: str) -> Run:
-        return self._read("lookup", request_id)
-
-    def _read(self, operation, request_id, receipt=None):
-        response = self._session._call(dict(op=operation, request_id=identifier(request_id)))
-        run = _run(self, response, receipt=receipt)
-        if receipt is None:
-            scope = (
-                references.digest(response["reference_scope"])
-                if "reference_scope" in response
-                else self._reference_scope()
-            )
-            references.verify(
-                self._session._references, self._session.project, scope, response["receipt"]
-            )
+        response = self._session._call(dict(op="lookup", request_id=identifier(request_id)))
+        run = _run(self, response)
+        scope = (
+            references.digest(response["reference_scope"])
+            if "reference_scope" in response
+            else self._reference_scope()
+        )
+        references.verify(self._session._references, self._session.project, scope, response["receipt"])
         return run
 
     def _reference_scope(self) -> str:
@@ -289,8 +283,17 @@ class Run:
         """The immutable observation returned with this handle. Use wait for a fresh one."""
         return decode(self._summary)
 
-    def _refresh(self, operation="lookup") -> Run:
-        return self._world._read(operation, self.request_id, self.receipt)
+    def _refresh(self, operation: Literal["lookup", "trace", "resume"] = "lookup") -> Run:
+        original = self.receipt
+        try:
+            response = self._world._session._call(dict(op=operation, run=original["run"]))
+        except Failure as error:
+            if operation != "resume" or error.code != "outcome_unknown":
+                raise
+            raise Failure(
+                error.code, stage=error.stage, context={"request_id": original["request_id"]}
+            ) from None
+        return _run(self._world, response, receipt=original)
 
     def status(self) -> dict:
         return self._refresh().summary()
