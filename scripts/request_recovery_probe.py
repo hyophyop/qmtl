@@ -94,6 +94,42 @@ def refreshes(previous, current, name, old, new):
     }
 
 
+def timed(variants, groups, reverse, log):
+    times = {key: [] for key in variants}
+    orders = tuple(permutations(variants))
+    if reverse:
+        orders = orders[::-1]
+    for n in range(-12, groups):
+        for key in orders[n % len(orders)]:
+            run_id, call = variants[key]
+            start = perf_counter_ns()
+            run = call()
+            assert run.run == run_id
+            log.write(encode([n, key, run.run]) + b"\n")
+            log.flush()
+            elapsed = perf_counter_ns() - start
+            if n >= 0:
+                times[key].append(elapsed)
+    return {key: describe(samples) for key, samples in times.items()}
+
+
+def validation(world, name, groups, reverse, log):
+    """Hold transport and decoded response fixed. Include the former receipt parse."""
+    held = world.lookup(name)
+    response = world._session.lookup(run=held.run)
+
+    def recheck():
+        assert response["receipt"] == held.receipt
+        return _run(world, response)
+
+    def reuse():
+        return _run(world, response, expected=held._accepted)
+
+    assert recheck().summary() == reuse().summary() == held.summary()
+    checks = {"recheck": (held.run, recheck), "reuse": (held.run, reuse)}
+    return timed(checks, groups, reverse, log)
+
+
 def measure(previous, current, name, groups, reverse, log, methods):
     old, baseline, size = prepare(previous, name)
     new, expected, current_size = prepare(current, name)
@@ -102,31 +138,18 @@ def measure(previous, current, name, groups, reverse, log, methods):
         k: v for k, v in expected.items() if k != "run"
     }
     variants = methods(previous, current, name, old, new)
-    stats, times, runs = {}, {}, {}
+    stats, requests = {}, {}
     for key, (session, call) in variants.items():
         with traffic(session._target.channel) as (counts, sent):
             report = expected if session is current else baseline
             assert call().summary() == report
-            runs[key] = report["run"]
+            requests[key] = (report["run"], call)
         stats[key] = volume(counts, sent)
         assert len(counts) == (2 if key == "fallback" else 1)
-        times[key] = []
-
-    orders = tuple(permutations(variants))
-    if reverse:
-        orders = orders[::-1]
-    for n in range(-12, groups):
-        for key in orders[n % len(orders)]:
-            start = perf_counter_ns()
-            run = variants[key][1]()
-            assert run.run == runs[key]
-            log.write(encode([n, key, run.run]) + b"\n")
-            log.flush()
-            elapsed = perf_counter_ns() - start
-            if n >= 0:
-                times[key].append(elapsed)
-    for key, samples in times.items():
-        stats[key].update(describe(samples))
+    for key, percentiles in timed(requests, groups, reverse, log).items():
+        stats[key].update(percentiles)
+    if methods is refreshes:
+        stats["validation"] = validation(new, name, groups, reverse, log)
     return dict(case=name, rows=expected["rows"], reference_bytes=size, **stats)
 
 
