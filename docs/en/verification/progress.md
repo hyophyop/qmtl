@@ -40,6 +40,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M11 | [#2175](https://github.com/hyophyop/qmtl/pull/2175) | [ae9a0e7d](https://github.com/hyophyop/qmtl/commit/ae9a0e7d8d0848e109752d554121a3b60eff5ad0) | [Path generations and dispatch latency](network_measurements.md) |
 | M12 | [#2176](https://github.com/hyophyop/qmtl/pull/2176) | [878ae111](https://github.com/hyophyop/qmtl/commit/878ae11113b1719d98e2fff08251fb12acd6fa96) | [Mock sending and unresolved reserves](send_paths.md) |
 | M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [Channels and path selection](path_experiments.md) |
+| M14 | [#2186](https://github.com/hyophyop/qmtl/pull/2186) | [6ddc829f](https://github.com/hyophyop/qmtl/commit/6ddc829f888905c91e3137bc7d4ad040bea9a5d5) | [Quote sessions and acceptance order](dispatch_ordering.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -240,3 +241,8 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M13 · Channels and path selection
 
 [Channel and path verification](path_experiments.md) found the first signal and mock command differences at the second synthetic observation on both venues. Of 21 six-path subsets requiring path 8, only the minimum-cost prefix missed an event in the following interval. Slots are released only on confirmed termination. An aborted candidate generation cannot be reused. The 1,183 Python tests including two review regressions, Haskell, Rust and installed checks passed. Concurrent venue capture, six Tokyo connections and host or OS measurements were omitted as requested. Measurements for 15 physical loads and 20 techniques are empty. No automatic selection or trading authority was enabled.
+
+## M14 · Quote sessions and acceptance order
+
+- Replayed all 25 [quote session and acceptance cases](dispatch_ordering.md) as full, single, batched and restarted runs. Nineteen differed before the fix. Disconnects preserve the highest position and original expiry. Late acceptance and duplicates after a fill cannot renew the wait or dispatch again.
+- Local checks passed 1,239 Python tests, Haskell and Rust checks, installation, recovery and docs. Across 32 pairs of four repeated reads of an unchanged journal, kernel IPC fell from 380,800 to 0 bytes. Startup, initial replay and storage costs remain. No order deadline is established.

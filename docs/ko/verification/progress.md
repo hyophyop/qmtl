@@ -40,6 +40,7 @@ bash scripts/run_ci_local.sh
 | M11 | [#2175](https://github.com/hyophyop/qmtl/pull/2175) | [ae9a0e7d](https://github.com/hyophyop/qmtl/commit/ae9a0e7d8d0848e109752d554121a3b60eff5ad0) | [경로 세대와 전송 지연](network_measurements.md) |
 | M12 | [#2176](https://github.com/hyophyop/qmtl/pull/2176) | [878ae111](https://github.com/hyophyop/qmtl/commit/878ae11113b1719d98e2fff08251fb12acd6fa96) | [모의 송신과 미확정 예약](send_paths.md) |
 | M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [채널과 경로 선택](path_experiments.md) |
+| M14 | [#2186](https://github.com/hyophyop/qmtl/pull/2186) | [6ddc829f](https://github.com/hyophyop/qmtl/commit/6ddc829f888905c91e3137bc7d4ad040bea9a5d5) | [호가 세션과 접수 순서](dispatch_ordering.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -240,3 +241,8 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M13 · 채널과 경로 선택
 
 [채널과 경로 검증](path_experiments.md)에서 두 거래소 모두 합성 입력의 두 번째 관측부터 신호와 모의 명령이 달라졌다. 8번 경로가 필수인 6경로 조합 21개 중 앞 구간 비용이 최소인 조합만 다음 구간에서 누락을 보였다. 종료를 확인한 슬롯만 해제하며 교체를 중단한 후보의 세대를 재사용하지 않는다. 리뷰에 따른 회귀 시험 2개를 포함해 Python 1,183개, Haskell·Rust와 설치 검사가 통과했다. 요청에 따라 거래소 동시 수집과 도쿄 6연결, 호스트·OS 실측은 생략했다. 물리 부하 15개와 기법 20개의 측정 결과는 비어 있다. 자동 선택과 실전 권한은 없다.
+
+## M14 · 호가 세션과 접수 순서
+
+- [호가 세션과 접수 순서](dispatch_ordering.md) 25건을 전체·단건·묶음과 재시작에서 비교했다. 수정 전 19건에서 차이가 났다. 단절 뒤 과거 위치와 원래 만료를 지키고 체결 뒤의 늦은 접수·중복이 대기나 발행을 반복하지 않는다.
+- 로컬 검사에서 Python 1,239개, Haskell·Rust, 설치·복구와 문서가 통과했다. 같은 저널을 네 번 읽으면 커널 IPC가 32쌍 합계 380,800 → 0바이트였다. 기동과 최초 재생, 저장장치 비용은 남는다. 주문 기한 충족은 확인하지 않았다.
