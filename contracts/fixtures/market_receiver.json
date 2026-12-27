@@ -4,6 +4,7 @@
     "symbols": ["SOLUSDT", "BTCUSDT", "ETHUSDT", "BTCUSDT"],
     "connections": 4, "shards": 2, "ttl_us": 50, "minimum_bps": 1,
     "capacities": {"per_connection": 64, "project": 32},
+    "history": {"before": 44, "skipped": [47, 49, 52], "fresh": 57, "after_page_one": 60, "limit": 2},
     "events": ["register", "resume", "open_1", "open_2", "first_44", "duplicate_44", "lose_1", "lose_2", "open_new_1", "old_44", "fresh_46", "unsubscribe", "resume"],
     "rejections": [
       {"connections": 0}, {"connections": true}, {"connections": 4.0},
@@ -26,6 +27,13 @@
     "requested": 8,
     "logical_inputs": 3,
     "rejections": ["invalid_input","invalid_input","invalid_input","invalid_input","invalid_input","capacity_exceeded","invalid_input","invalid_input","unsupported_observation","unsupported_channel"],
+    "history": {
+      "hold": {"reason": "queue_overflow", "from": 47, "through": 52, "skipped": 3},
+      "representative": 57,
+      "through": 5, "pages": [[1,2],[3,4],[5]],
+      "kinds": ["pick", "apply", "hold", "pick", "apply"],
+      "applied": [44, 57], "next_read": [44, 57, 60]
+    },
     "active": [0,0,1,2,2,2,1,0,1,1,1,0,0],
     "observable": [false,false,false,false,true,true,true,false,false,false,true,false,false],
     "selected": [44,46],

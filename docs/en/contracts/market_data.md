@@ -33,6 +33,12 @@ Plan version 1 sorts distinct symbols lexically and distributes them round-robin
 
 In the [status comparison](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_receiver.json), active counts are subscribed public connections in the current generation. A socket alone cannot make an observation ready. Distinguish connection shortfalls, waiting for the first valid copy per symbol, expiry and recovery holds. After service restart reconcile saved selections and applications and stay disconnected until explicit resume. After total disconnection, latest snapshot recovery requires a verified update newer than the last applied one. Retired copies and older IDs cannot extend validity.
 
+### Reading execution history
+
+In both SDKs `market_history` checks read access and returns committed rows for the same run and symbol in ordinal order. The first page fixes the last ordinal and digest. Request 1 to 256 rows per page. Pass the returned `next` unchanged to continue. The last page has a null `next`. Reject cursors for other runs or symbols. Missing rows or a missing endpoint cannot count as a shorter success. New observations cannot move an established endpoint. Reads remain available after unsubscribe. Above 64 symbols, `trace` summarizes each symbol by row count and digest. Use this query for individual rows.
+
+In the [history case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_receiver.json) selection and application of update 44 precede three omissions at the queue limit, 47, 49 and 52. The hold spans the first and last IDs actually skipped. The count is independent of the ID difference. Further omissions during a flush continue in subsequent records. The first application after the hold, 57, represents the restored snapshot. No decisions are manufactured for the hold. Even when 60 is applied after the first query, the original read ends at 57.
+
 ## First valid copy and application order
 
 ```text
