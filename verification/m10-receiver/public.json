@@ -1,0 +1,448 @@
+{
+  "observed": {
+    "all_paths": 14202,
+    "barrier_utc_us": 1798347580546818,
+    "by_path": {
+      "1": {
+        "common": 14202,
+        "open_us": 356101,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "2": {
+        "common": 14202,
+        "open_us": 328438,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "3": {
+        "common": 14202,
+        "open_us": 321745,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "4": {
+        "common": 14202,
+        "open_us": 327884,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "5": {
+        "common": 14202,
+        "open_us": 321286,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "6": {
+        "common": 14202,
+        "open_us": 316949,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "7": {
+        "common": 14202,
+        "open_us": 241500,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      },
+      "8": {
+        "common": 14202,
+        "open_us": 331802,
+        "path_only": 0,
+        "reference_only": 0,
+        "unique": 14202
+      }
+    },
+    "by_symbol": {
+      "BTCUSDT": 8128,
+      "ETHUSDT": 4379,
+      "SOLUSDT": 1695
+    },
+    "comparisons": [
+      {
+        "common": 14202,
+        "complete_paths": {
+          "adopted_us": {
+            "max": 0,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "p999": 0,
+            "positive": 0
+          },
+          "checked_us": {
+            "max": -6,
+            "min": -1650,
+            "n": 14202,
+            "negative": 14202,
+            "p50": -9,
+            "p95": -8,
+            "p99": -7,
+            "p999": -6,
+            "positive": 0
+          },
+          "earliest_us": {
+            "max": 0,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "p999": 0,
+            "positive": 0
+          }
+        },
+        "paired": {
+          "adopted_us": {
+            "max": 0,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "p999": 0,
+            "positive": 0
+          },
+          "checked_us": {
+            "max": -6,
+            "min": -1650,
+            "n": 14202,
+            "negative": 14202,
+            "p50": -9,
+            "p95": -8,
+            "p99": -7,
+            "p999": -6,
+            "positive": 0
+          },
+          "earliest_us": {
+            "max": 0,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "p999": 0,
+            "positive": 0
+          }
+        },
+        "paths": [
+          1
+        ],
+        "reference_only": 0,
+        "selected": 14202,
+        "subset_only": 0,
+        "unselected_common": 0,
+        "wins": {
+          "1": 14202
+        }
+      },
+      {
+        "common": 14202,
+        "complete_paths": {
+          "adopted_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 70,
+            "p95": 1754,
+            "p99": 3522,
+            "p999": 4705,
+            "positive": 10792
+          },
+          "checked_us": {
+            "max": 31757,
+            "min": -1067,
+            "n": 14202,
+            "negative": 3410,
+            "p50": 54,
+            "p95": 1731,
+            "p99": 3485,
+            "p999": 4696,
+            "positive": 10792
+          },
+          "earliest_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 70,
+            "p95": 1754,
+            "p99": 3522,
+            "p999": 4705,
+            "positive": 10792
+          }
+        },
+        "paired": {
+          "adopted_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 70,
+            "p95": 1754,
+            "p99": 3522,
+            "p999": 4705,
+            "positive": 10792
+          },
+          "checked_us": {
+            "max": 31757,
+            "min": -1067,
+            "n": 14202,
+            "negative": 3410,
+            "p50": 54,
+            "p95": 1731,
+            "p99": 3485,
+            "p999": 4696,
+            "positive": 10792
+          },
+          "earliest_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 70,
+            "p95": 1754,
+            "p99": 3522,
+            "p999": 4705,
+            "positive": 10792
+          }
+        },
+        "paths": [
+          1,
+          2
+        ],
+        "reference_only": 0,
+        "selected": 14202,
+        "subset_only": 0,
+        "unselected_common": 0,
+        "wins": {
+          "1": 3410,
+          "2": 10792
+        }
+      },
+      {
+        "common": 14202,
+        "complete_paths": {
+          "adopted_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 113,
+            "p95": 2464,
+            "p99": 5796,
+            "p999": 9008,
+            "positive": 11939
+          },
+          "checked_us": {
+            "max": 31757,
+            "min": -1067,
+            "n": 14202,
+            "negative": 2263,
+            "p50": 97,
+            "p95": 2453,
+            "p99": 5787,
+            "p999": 9002,
+            "positive": 11939
+          },
+          "earliest_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 113,
+            "p95": 2464,
+            "p99": 5796,
+            "p999": 9008,
+            "positive": 11939
+          }
+        },
+        "paired": {
+          "adopted_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 113,
+            "p95": 2464,
+            "p99": 5796,
+            "p999": 9008,
+            "positive": 11939
+          },
+          "checked_us": {
+            "max": 31757,
+            "min": -1067,
+            "n": 14202,
+            "negative": 2263,
+            "p50": 97,
+            "p95": 2453,
+            "p99": 5787,
+            "p999": 9002,
+            "positive": 11939
+          },
+          "earliest_us": {
+            "max": 31766,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 113,
+            "p95": 2464,
+            "p99": 5796,
+            "p999": 9008,
+            "positive": 11939
+          }
+        },
+        "paths": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "reference_only": 0,
+        "selected": 14202,
+        "subset_only": 0,
+        "unselected_common": 0,
+        "wins": {
+          "1": 2263,
+          "2": 9523,
+          "3": 1910,
+          "4": 506
+        }
+      },
+      {
+        "common": 14202,
+        "complete_paths": {
+          "adopted_us": {
+            "max": 31859,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 1078,
+            "p95": 4321,
+            "p99": 8884,
+            "p999": 14928,
+            "positive": 13495
+          },
+          "checked_us": {
+            "max": 31853,
+            "min": -1067,
+            "n": 14202,
+            "negative": 707,
+            "p50": 1057,
+            "p95": 4314,
+            "p99": 8877,
+            "p999": 14921,
+            "positive": 13495
+          },
+          "earliest_us": {
+            "max": 31859,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 1078,
+            "p95": 4321,
+            "p99": 8884,
+            "p999": 14928,
+            "positive": 13495
+          }
+        },
+        "paired": {
+          "adopted_us": {
+            "max": 31859,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 1078,
+            "p95": 4321,
+            "p99": 8884,
+            "p999": 14928,
+            "positive": 13495
+          },
+          "checked_us": {
+            "max": 31853,
+            "min": -1067,
+            "n": 14202,
+            "negative": 707,
+            "p50": 1057,
+            "p95": 4314,
+            "p99": 8877,
+            "p999": 14921,
+            "positive": 13495
+          },
+          "earliest_us": {
+            "max": 31859,
+            "min": 0,
+            "n": 14202,
+            "negative": 0,
+            "p50": 1078,
+            "p95": 4321,
+            "p99": 8884,
+            "p999": 14928,
+            "positive": 13495
+          }
+        },
+        "paths": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "reference_only": 0,
+        "selected": 14202,
+        "subset_only": 0,
+        "unselected_common": 0,
+        "wins": {
+          "1": 707,
+          "2": 758,
+          "3": 783,
+          "4": 48,
+          "5": 44,
+          "6": 6232,
+          "7": 2453,
+          "8": 3177
+        }
+      }
+    ],
+    "counts": {
+      "application_bytes": 16619496,
+      "conflicting_events": 0,
+      "duplicate": 36298,
+      "frames": 113616,
+      "selected": 14202,
+      "stale": 63116
+    },
+    "disconnects": [],
+    "elapsed_us": 180000000,
+    "events": 14202,
+    "host": {
+      "affinity": null,
+      "cpus": 10,
+      "machine": "arm64",
+      "python": "3.11.18",
+      "release": "25.5.0",
+      "sqlite": "3.55.0",
+      "system": "Darwin"
+    },
+    "version": "0f5012b40fef323ca530956c2b3e6ece93275b84"
+  },
+  "sha256": "79c7185b8bd3459009dadec2501af3ee0cdfcb9ee118091186d910a73b0fdbbd",
+  "tape": "8151cb2e2082b4f833f341ad0ca491b9e00794b5bf025770d5f1b0075d48e3dd"
+}
