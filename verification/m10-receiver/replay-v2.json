@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "applies_to": "processing matrix only. Keep the live protocol, public tape and non-rotating tuning runs unchanged.",
+  "withdrawn": {
+    "version": "32f636557",
+    "matrix_sha256": "9bf5af15f5aa13a6b9e5762369a2fbf352dc05c2201ad1327f5bd02d5366af52",
+    "evidence_commit": "a66e8935",
+    "reason": "The first rotation used the fastest of eight for scoring two routes. In burst it retired 40 frames before observing them. Repeat the whole matrix with causal scheduling. Do not pool runs."
+  },
+  "rotation": {
+    "paths": [1, 2],
+    "prefix": 40,
+    "score": "Median nonnegative delay to the earlier recorded receipt within each pair. Higher loses, break equal scores by retiring slot 2. The other six routes cannot affect scores.",
+    "decision": "After both paths deliver the prefix in replay FIFO order and index 40 is due. Preserve old copies already delivered. Disconnect before the first remaining equal-time frame. Use path 3 only for new inputs due after its recorded opening time has elapsed.",
+    "basis": "This is a prefix-based scheduling experiment. Use the original pair receipt clocks for offline scores and charge the scheduling work at the handover. No live quality controller or prediction of a replacement path's future latency."
+  },
+  "hotspot": {
+    "base": "burst",
+    "population": "The first 78 increasing common BTC snapshots plus ETH at index 26 and SOL at index 53 with zero-based indices. Then resume the next 60 round-robin updates from the three per-symbol frontiers.",
+    "sentinels": [26, 53],
+    "arms": ["4", "shards"],
+    "order": "After each original block of 20. Four replicas then three groups of four, reversed in the second repetition."
+  }
+}
+
