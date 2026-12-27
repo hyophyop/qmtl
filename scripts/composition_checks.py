@@ -9,6 +9,7 @@ from .sdk_conformance import FIXTURES, ROOT, Installed, control, emit, external
 def composition_checks(install: Installed):
     contract = json.loads((FIXTURES / "composition.json").read_text())
     want = contract["expected"]
+    named = json.loads((FIXTURES / "named_inputs.json").read_text())["expected"]
     shutil.copy2(ROOT / "examples/python/composition.py", install.root / "compose.py")
     py = [install.tools / "python", "compose.py"]
     rs = [install.tools / "qmtl-composition"]
@@ -26,6 +27,10 @@ def composition_checks(install: Installed):
             assert invoke(writer, "write", key) == {"saved": 3}
             files.append([(folder / n).read_bytes() for n in ("maker", "maker30", "confirmed")])
             assert json.loads(files[-1][1]) == contract["input"]["strategy"]
+            first_named = invoke(reader, "named", f"ports{i}")
+            assert first_named == invoke(writer, "named", f"ports{i}")
+            assert first_named["signals"] == named["signals"]
+            assert first_named["gap"] == named["gap"] and first_named["hypothetical"] == []
             expected = invoke(reader, "evaluate", f"base{i}")
             control(path, "hold_stage", service="dag", stage="first_transition")
             earlier = invoke(reader, "pause", key)
@@ -62,6 +67,8 @@ def composition_checks(install: Installed):
         stage="composition",
         graph=graphs.pop(),
         exchanges=len(files),
+        named_retries=len(files),
+        conflicts=4 * len(files),
         bytes=[len(x) for x in files[0]],
         votes=[42, 45],
         versions=want["versions"],

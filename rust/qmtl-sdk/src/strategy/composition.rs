@@ -10,8 +10,10 @@ use std::{
 mod check;
 mod events;
 pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
+mod named;
+pub use named::{AddV1, AndV1, GeV1, LeV1, NamedOperation, RangeTicksV1, SubtractTicksV1, op};
 pub(crate) mod operations;
-pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary, op};
+pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary};
 
 pub(super) fn refusal(code: &str, port: &str) -> Failure {
     Failure::at(
