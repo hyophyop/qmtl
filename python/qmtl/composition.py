@@ -433,17 +433,29 @@ class Program:
         _, yes, no = self.output.args
         return replace(self, output=choose(condition, yes, no))
 
+    def closed_target(self) -> tuple[ClosedBar, Expr]:
+        """Return the confirmed bar and its entire target, including zero."""
+        if not isinstance(self.rule, ClosedBar) or not isinstance(self.output, Expr):
+            refuse("invalid_port", "target")
+        return self.rule, self.output
+
+    def either_change(self) -> tuple[EitherQuotes, Expr]:
+        """Return both ordered quote sources, their deadline and the partial output."""
+        if not isinstance(self.rule, EitherQuotes) or not isinstance(self.output, Expr):
+            refuse("invalid_port", "buy")
+        return self.rule, self.output
+
     def with_target_fallback(self, value: Expr) -> Program:
         """Keep the outer condition and its true target."""
-        if not isinstance(self.rule, ClosedBar) or self.output.tag != "choose":
+        bar, target = self.closed_target()
+        if target.tag != "choose":
             refuse("invalid_port", "target")
-        guard, yes, _ = self.output.args
-        return self.rule.target(choose(guard, yes, value))
+        guard, yes, _ = target.args
+        return bar.target(choose(guard, yes, value))
 
     def offset_bids(self, offset: Expr) -> Program:
         """Shift each proposed price without turning a keep into a bid."""
-        if not isinstance(self.rule, EitherQuotes):
-            refuse("invalid_port", "buy")
+        pair, change = self.either_change()
         require(offset, "ticks", "buy.price")
 
         def shift(node):
@@ -455,7 +467,7 @@ class Program:
                 return Expr(node.tag, slot, price + offset, size)
             return node
 
-        return self.rule.emit(shift(self.output))
+        return pair.emit(shift(change))
 
     def with_events(self, *events):
         if not isinstance(self.rule, Rule):
