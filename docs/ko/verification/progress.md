@@ -50,6 +50,7 @@ bash scripts/run_ci_local.sh
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [이름 있는 입력과 매개변수로 전략 조합](named_inputs.md) |
 | M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [한 사건 안에서 같은 등록 계산 공유](call_sharing.md) |
 | M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [허용한 나이 안에서 완료 봉 선택](bar_age.md) |
+| M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [저장한 전략의 전용 상태와 출력 편집](state_edit.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -303,3 +304,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2199](https://github.com/hyophyop/qmtl/issues/2199)의 [완료 봉과 나이 상한](bar_age.md)에서 61,999ms와 62,000ms를 허용하고 62,001ms에 보류했다. 정정 뒤 창의 폭은 10틱에서 8틱으로 바뀌었다. 11행에서 42·47번 호가는 매수 의도, 2행과 7행은 모의 신규·취소 요청이었다. 체결은 없었다. 심사 준비에서 두 정책이 함께 요구하는 봉의 누락을 놓쳤던 경우도 보충 전후에 다시 검사했다.
 
 로컬 전체 검사(Python 1,560건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 설치판은 네 차례 복구, 잘못된 입력 18건과 요청 충돌 4건의 거절을 확인했다. 512봉·96호가의 로컬 증분 재생에서 512쌍의 p99는 20.729→8.834ms, 1,024쌍은 28.669→13.150ms였다. 요청과 응답 크기는 같았다. 짧은 창은 최대 지연이 늘었다.
+
+## M24 · 저장한 전략의 전용 상태와 출력 편집
+
+[#2201](https://github.com/hyophyop/qmtl/issues/2201)의 [상태와 출력 편집](state_edit.md)을 두 SDK에서 대조했다. 15행에서 `armed`만 추가하면 판단은 같았다. `previous`에 3틱 조건만 추가하면 11행부터, 두 변경 뒤 출력에 이전 `armed`까지 요구하면 2행부터 판단이 달라졌다. 모의 신규·취소 요청은 2·7행에서 13·15행으로 이동했다. 취소 확인과 체결은 없었다.
+
+양방향 편집과 네 차례 재개, 기존 요청 충돌 6건과 잘못된 파일 8건의 거절을 확인했다. 로컬 전체 검사(Python 1,589건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 최종 8,192회 재검사에서 p99는 Python 501.8→476.5µs, Rust 122.0→97.7µs였다. 입출력 합계는 같고 Python 최대는 세 번 모두 늘었다.

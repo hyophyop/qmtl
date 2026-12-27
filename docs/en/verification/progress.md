@@ -50,6 +50,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [Strategy composition with named inputs and parameters](named_inputs.md) |
 | M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [Sharing identical registered calculations within an event](call_sharing.md) |
 | M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [Selecting finalized bars within an explicit age limit](bar_age.md) |
+| M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [Editing private state and outputs in a saved strategy](state_edit.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -303,3 +304,9 @@ Local checks (1,522 Python tests, Haskell, Rust, documentation and both installa
 [Issue #2199](https://github.com/hyophyop/qmtl/issues/2199) covered [closed bars and age limits](bar_age.md). Ages of 61,999 and 62,000ms passed, and 62,001ms held. A revision reduced width from 10 to 8 ticks. In 11 rows, quotes 42 and 47 produced buy intentions. Rows 2 and 7 recorded a simulated new order and a cancellation request. No fills occurred. Preparation for review originally missed an absent bar when combining both policies. Tests covered both sides of the backfill.
 
 The local suite (1,560 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Installed clients recovered four times and rejected 18 bad inputs and four conflicting requests. Local incremental replay with 512 bars and 96 quotes took 20.729→8.834ms at p99 in 512 pairs and 28.669→13.150ms in 1,024 pairs. Request and response sizes stayed the same. The maximum rose for short windows.
+
+## M24 · Editing private state and outputs in a saved strategy
+
+[Issue #2201](https://github.com/hyophyop/qmtl/issues/2201) covered [private state and output edits](state_edit.md) in both SDKs. Adding `armed` alone left decisions unchanged over 15 rows. The three-tick filter on `previous` changed the first decision at row 11. Gating the output on prior `armed` after both edits moved the first difference to row 2. The simulated new order and cancel request moved from rows 2 and 7 to rows 13 and 15. Neither a cancellation confirmation nor a fill occurred.
+
+Both edit directions and four resumptions passed. The clients rejected six conflicting requests and eight invalid files. The local suite (1,589 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. In the last 8,192 edits, p99 went from 501.8 to 476.5µs in Python and 122.0 to 97.7µs in Rust. Aggregate I/O stayed the same. The Python maximum rose in all three runs.
