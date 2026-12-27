@@ -157,6 +157,12 @@ Connect a multi-market strategy to [world review](contracts/core_loop.md) and id
 
 Expand [target and two-market partial quote templates](architecture/sdk.md) in both SDKs and compare with directly authored rules. Preserve the inputs, order and operation versions of [existing expressions that read a signal](contracts/strategy_authoring.md). After editing in the other language, check recovery of the original, the first difference for a change, refusal locations and cost.
 
+## M20
+
+**[Quote and fill decisions and state recovery at expiry](https://github.com/hyophyop/qmtl/milestone/25)** · [#2194](https://github.com/hyophyop/qmtl/issues/2194)
+
+Author [quote and fill decisions](architecture/sdk.md) in both SDKs and select state to reset at expiry. Check [outstanding quantities and private state](contracts/strategy_authoring.md) across duplicate fills, superseded timers and simultaneous inputs in either order. Resume from the other installed SDK and compare decisions and commands.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

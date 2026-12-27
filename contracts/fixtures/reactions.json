@@ -1,0 +1,77 @@
+{
+  "concepts": ["SDK-AUTHORING","SDK-COMPOSITION","DEC-QUOTE-INTENT","EXEC-RESERVATION","TIME-OBSERVATION"],
+  "input": {
+    "declaration": {
+      "ir":3, "markets":["X"], "triggers":["quote","fill","timer"],
+      "ports":[["X.ask","quote.ask","ticks"],["X.bid","quote.bid","ticks"],["X.inventory","self.inventory","lots"]],
+      "decision":{
+        "op":"compose@1","slot":"buy","ttl_ms":100,"expiry":["invalidate","withdraw"],
+        "reset_on_expiry":["armed","cold"],
+        "updates":[
+          ["armed",false,["choose",["is_fill"],["previous","armed"],
+            ["ge@1",["subtractTicks@1",["read","X.ask"],["read","X.bid"]],["ticks",5]]]],
+          ["cold",true,["bool",false]],
+          ["filled",false,["choose",["is_fill"],["ge@1",["read","X.inventory"],["lots",1]],["previous","filled"]]]
+        ],
+        "output":["choose",["is_fill"],
+          ["choose",["ge@1",["read","X.inventory"],["lots",1]],["empty"],["bid","buy",["ticks",1],["lots",1]]],
+          ["choose",["previous","armed"],["bid","buy",["read","X.bid"],["lots",2]],["empty"]]]
+      }
+    },
+    "capacity":4,"inventory":0,"first_order":8,
+    "events":[
+      ["quote",0,41,4,9],
+      ["quote",10,42,4,9],
+      ["fill",20,"O8","F8",1],
+      ["fill",21,"O8","F8",1],
+      ["timer",100,41],
+      ["cancel_final",101,"C9",1],
+      ["advance",110],
+      ["timer",110,42],
+      ["quote",110,43,4,9],
+      ["quote",120,44,4,9],
+      ["advance",220],
+      ["fill",221,"O10","F10",1],
+      ["cancel_final",222,"C11",1]
+    ],
+    "same_time_order":[9,7,8],
+    "late_next_quote_ms":111,
+    "stop_after":7
+  },
+  "expected": {
+    "features":["strategy@3","strategy-reactions@1"],
+    "columns":["intent","version","armed","cold","filled","inventory","reserved","command"],
+    "rows":[
+      ["empty",1,true,false,false,0,0,null],
+      ["bid",2,true,false,false,0,2,["O8","new","X",4,2]],
+      ["empty",3,true,false,true,1,1,["C9","cancel","O8"]],
+      ["duplicate",3,true,false,true,1,1,null],
+      ["superseded",3,true,false,true,1,1,null],
+      ["confirmed",3,true,false,true,1,0,null],
+      ["withdraw",4,false,true,true,1,0,null],
+      ["superseded",4,false,true,true,1,0,null],
+      ["empty",5,true,false,true,1,0,null],
+      ["bid",6,true,false,true,1,2,["O10","new","X",4,2]],
+      ["withdraw",7,false,true,true,1,2,["C11","cancel","O10"]],
+      ["empty",8,false,false,true,2,1,null],
+      ["confirmed",8,false,false,true,2,0,null]
+    ],
+    "expiry_first":["withdraw","superseded","empty"],
+    "quote_first":["bid","no_trigger","superseded"],
+    "quote_first_versions":[4,4,4],
+    "no_reset":["withdraw","superseded","bid"],
+    "no_reset_versions":[3,3,4],
+    "automatic":{"at_ms":110,"timer":42,"version":4,"next_intent":"empty"},
+    "invalid":[
+      ["without_fill","unsupported_trigger","fill"],
+      ["fill_in_dead_branch","unsupported_trigger","fill"],
+      ["without_expiry","unsupported_trigger","expiry"],
+      ["unknown_state","foreign_state","other"],
+      ["double_reset","conflicting_write","cold"],
+      ["empty_reset","invalid_port","reset_on_expiry"],
+      ["wrong_unit","type_mismatch","add.rhs"],
+      ["unselected_sell","unauthorized_effect","sell"]
+    ],
+    "extra_commands":0,"live_orders":0
+  }
+}

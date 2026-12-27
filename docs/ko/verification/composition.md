@@ -18,7 +18,7 @@
 
 ## 파일과 확정 상태
 
-[기록용 선언](../architecture/sdk.md)의 `strategy@3`을 전송 전 확인한다. `export()`로 저장한 바이트는 Python의 `read_strategy(payload)` 또는 Rust의 `Strategy::read(&payload)?`로 연다. `Program.read`는 3판 전용이다. 2판의 A·B·B1·M을 읽는다. 별도 연산 필터가 있는 2판 선언의 재편집은 `filter` 위치에서 멈추며 원본을 보존한다. `expand()`로 바꿔 쓸 수 있는 템플릿은 B와 B1이다. [독립 입력과 결과](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/composition.json)의 거부 12건은 잘못된 가지가 선택되지 않아도 코드와 위치를 비교한다.
+[기록용 선언](../architecture/sdk.md)의 `strategy@3`을 전송 전 확인한다. `export()`로 저장한 바이트는 Python의 `read_strategy(payload)` 또는 Rust의 `Strategy::read(&payload)?`로 연다. `Program.read`는 3판 전용이다. 2판의 A·B·B1·M을 읽는다. M16은 B와 B1의 `expand()`를 검증했다. [M19](event_rules.md)에서 A와 M도 펼치고 외부 신호를 사용하는 2판 필터도 같은 판본에서 편집한다. 이 필터의 3판 확장은 `filter`에서 거부한다. [독립 입력과 결과](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/composition.json)의 거부 12건은 잘못된 가지가 선택되지 않아도 코드와 위치를 비교한다.
 
 [설치 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/composition_checks.py)에서 B·30봉·이전 상태 선언의 크기는 각 302·540·813바이트다. 두 방향에서 상대 SDK가 읽고 다시 저장한 선언과 그래프를 대조한다. 41번 직후 소유 서비스를 종료하고 다시 시작한다. 원래 요청을 찾아 명시적으로 재개한 뒤 상대 언어에서도 재개해 같은 결과를 확인한다.
 

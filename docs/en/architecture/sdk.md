@@ -214,6 +214,15 @@ The [independent declaration and refusal sites](https://github.com/hyophyop/qmtl
 
 A v2 `filter` preserves the registration name, `revision=1` and the integer tree from root depth zero through depth eight. Apply the `signal` first. On a later quote or triggering fill, use it strictly before its original `expires`. Receipt alone does not trigger a judgment. Missing and expired observations hold at `signal`. Preserve operands, source bindings, revision and intermediate overflow. Refuse unsupported versions, fields or expressions without changing the source or accepting a request.
 
+### Applied fills and state reset at expiry
+
+The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json) adds two choices to `compose@1`. Either requires both `strategy@3` and `strategy-reactions@1` before submission. Omitting them preserves the previous graph, state and wire format.
+
+- Boolean `["is_fill"]` is true only for a decision on a newly applied fill of this strategy’s order. It is false on a quote. A fill decision reads inventory after one posting and the previous private state. Unmatched conditional liquidity and duplicate notices cause no decision. A rule without a `fill` trigger rejects this expression even in an unselected branch with `unsupported_trigger` at `fill`. A quote or fill choice reads only the inputs required by its selected branch.
+- `decision.reset_on_expiry` is a nonempty list of private state names to reset. It requires an explicit expiry timer with `["invalidate","withdraw"]`. Declare each name once and store them sorted. A repeated name yields `conflicting_write`, an unowned name yields `foreign_state` and missing expiry yields `unsupported_trigger`. The reset is separate from quote and fill updates.
+- Valid expiry invalidates the quote and requests withdrawal. Restore all listed states to their own initial values together and advance the state version once, including writes of the same values. Preserve the other states. Without the list the state version is unchanged. Expiry invokes no ordinary decision, update or registered calculation. A withdrawal request alone releases no outstanding reservation.
+- If time advances past the expiry derived from the original receipt, apply expiry first. At equal times follow recording order. Superseded timers and redelivery of the same key create no transition or command. Recovery checks the current quote, original deadline, state version, orders and fills at the same committed cut.
+
 ### Verified operation calls
 
 The initial execution scope of the [function examples](../contracts/strategy_authoring.md) and [independent checks](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/operations.json) is a recording world offering `strategy@3` and `operations@1`. Convert supported Python and Rust syntax into a calculation with closed dependencies. Never transmit client source, binaries or arbitrary invocation addresses. Reject unsupported expressions, calls and external effects during conversion.
