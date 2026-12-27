@@ -34,6 +34,7 @@ bash scripts/run_ci_local.sh
 | M7 | [#2151](https://github.com/hyophyop/qmtl/pull/2151) | [fc497900](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac) | [설치와 대사](product.md) |
 | M8 | [#2164](https://github.com/hyophyop/qmtl/pull/2164) | [e14a7809](https://github.com/hyophyop/qmtl/commit/e14a7809c7e585755c3b20f497b4b42b347f8ea8) | [평가와 복구](consistency.md) |
 | M9 | [#2165](https://github.com/hyophyop/qmtl/pull/2165) | [2959774c](https://github.com/hyophyop/qmtl/commit/2959774c9fe82e9a9ae11a44b4e7c18328ba82a4) | [전송 지연과 복구](dispatch.md) |
+| M10 | [#2166](https://github.com/hyophyop/qmtl/pull/2166) | [95b02ca3](https://github.com/hyophyop/qmtl/commit/95b02ca39e9a8484b9ddf871d65e46c0b9f35432) | [공개 시세 수신과 판단 복구](receiver.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -218,3 +219,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M9 · 전송 지연 조사와 개선
 
 [원래 기록과 반복 대조](dispatch.md)는 필수 판단이 처음 늦어진 구간, 확정할 수 있는 입력의 범위와 복구 시험을 연결한다. [M10](../roadmap.md#m10)에서 시세 수신 이득과 처리 비용을 나눠 확인한다.
+
+## M10 · 공개 시세 수신과 판단 복구
+
+[수신과 재생](receiver.md)에서 경로 수와 별개로 최초 유효본과 만료를 고정한다. 설치한 두 SDK로 연구용 접수·조회·종료와 종료 뒤 이력 읽기를 검증했다. [원본과 집계](https://github.com/hyophyop/qmtl/tree/95b02ca39e9a8484b9ddf871d65e46c0b9f35432/verification/m10-receiver)에서 첫 실험과 복구 수정 뒤 재측정의 분모·누락·기한을 각각 확인한다. 모든 기록 명령은 합성 사례다. 5ms 무초과와 실전 전송은 지원 범위 밖이다. 로컬 전체 검사에서 Python 시험 840개, Haskell과 Rust 시험, 문서와 설치 검사를 통과했다. [M11](../roadmap.md#m11)에서 원장 확정과 수신 대기 비용을 구분한다.
