@@ -247,7 +247,10 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
         accepted = _Accepted(current, expected)
     if (
         current["action"] != current["plan"]["kind"]
-        or any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
+        or report.get("world") != current["world"]
+        or report.get("run") != current["run"]
+        or report.get("request_id") != current["request_id"]
+        or report.get("action") != current["action"]
         or report.get("data") != current["binding"]["data"]
         or report.get("placement") != current["plan"].get("placement")
         or report.get("state") != status["state"]

@@ -4,7 +4,9 @@ import argparse
 import json
 import os
 import platform
+import sys
 import tempfile
+from importlib import util
 from pathlib import Path
 from unittest.mock import patch
 
@@ -81,6 +83,13 @@ def main():
     if not __debug__ or any(n <= 0 or n % 2 for n in (args.groups, args.replays)):
         parser.error("Keep assertions enabled and use even positive sample counts.")
     prior = baseline(args.before)
+    # The projection belongs to both packages. Compare each SDK with its own
+    # reader while keeping the transport, server and captured payload fixed.
+    reader = args.before.parent / "qmtl_runtime" / "first_result.py"
+    spec = util.spec_from_file_location("qmtl_runtime.prior_result", reader)
+    previous = util.module_from_spec(spec)
+    spec.loader.exec_module(previous)
+    sys.modules["prior_sdk.world"].first_result = previous
     with (
         client(args.tools.resolve()) as session,
         prior(session._target, None, session._references) as previous,

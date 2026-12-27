@@ -217,6 +217,17 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_can_retain_recorded_orders_but_withdrawal_cannot_claim_them() {
+        let recorded = json!({"stage":"committed","decision":{"goal":"stop"},"orders":[["old"]]});
+        let counts = json!({"commands":1,"rows":0,"hypothetical":0});
+        assert!(evidence_matches(&json!("campaign"), &recorded, &counts));
+        assert!(!evidence_matches(&json!("withdraw"), &recorded, &counts));
+        let mut wrong = counts;
+        wrong["rows"] = false.into();
+        assert!(!evidence_matches(&json!("campaign"), &recorded, &wrong));
+    }
+
+    #[test]
     fn nullable_review_fields_are_still_required() {
         let approved = Observation {
             state: "approved",
