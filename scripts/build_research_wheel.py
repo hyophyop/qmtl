@@ -62,7 +62,7 @@ def public_receiver() -> tuple[bytes, bytes]:
     return payload.getvalue(), license_text.encode()
 
 
-def build(output: Path, *, client_only: bool = False) -> Path:
+def build(output: Path, *, client_only: bool = False, sources: Path = ROOT / "python") -> Path:
     package = "qmtl_client" if client_only else "qmtl_research"
     distribution = package.replace("_", "-")
     info = f"{package}-{VERSION}.dist-info"
@@ -87,10 +87,10 @@ def build(output: Path, *, client_only: bool = False) -> Path:
             archive.writestr(member, data)
 
         for folder in ("qmtl", "qmtl_runtime"):
-            for src in sorted((ROOT / "python" / folder).rglob("*.py")):
+            for src in sorted((sources / folder).rglob("*.py")):
                 if client_only and folder == "qmtl_runtime" and src.name not in client_files:
                     continue
-                add(src.relative_to(ROOT / "python").as_posix(), src.read_bytes())
+                add(src.relative_to(sources).as_posix(), src.read_bytes())
         entry_points = b"[console_scripts]\nqmtl=qmtl.cli:main\n"
         if not client_only:
             kernel = Path(

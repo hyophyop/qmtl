@@ -120,14 +120,25 @@ class World:
 
     def _read(self, operation, request_id, receipt=None):
         response = self._session._call(dict(op=operation, request_id=identifier(request_id)))
-        return _run(self, response, receipt=receipt)
+        run = _run(self, response, receipt=receipt)
+        if receipt is None:
+            scope = (
+                references.digest(response["reference_scope"])
+                if "reference_scope" in response
+                else self._reference_scope()
+            )
+            references.verify(
+                self._session._references, self._session.project, scope, response["receipt"]
+            )
+        return run
+
+    def _reference_scope(self) -> str:
+        response = self._session._call({"op": "references", "world": "paper"})
+        return references.digest(response.get("scope"))
 
     def requests(self) -> tuple[str, ...]:
-        response = self._session._call({"op": "references", "world": "paper"})
         return references.requests(
-            self._session._references,
-            self._session.project,
-            references.digest(response.get("scope")),
+            self._session._references, self._session.project, self._reference_scope()
         )
 
 
@@ -202,7 +213,8 @@ def _observed(world: World, response: dict, receipt, plan) -> Run:
     if plan and any(current.get(k) != plan[k] for k in ("graph", "plan", "binding")):
         raise _invalid()
     if (
-        any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
+        current["action"] != current["plan"]["kind"]
+        or any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
         or report.get("data") != current["binding"]["data"]
         or report.get("placement") != current["plan"].get("placement")
         or report.get("state") != status["state"]

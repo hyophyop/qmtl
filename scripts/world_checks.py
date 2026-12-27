@@ -29,9 +29,9 @@ def observed(label, result):
     assert result["input_ready"] == (label == "first") and result["next"]
 
 
-def lose(install, cmd, profile, path, label):
+def lose(install, cmd, profile, path, label, action="lose"):
     with subprocess.Popen(
-        [*cmd, profile, "lose", label],
+        [*cmd, profile, action, label],
         env=install.env,
         cwd=install.root,
         stdin=subprocess.PIPE,
@@ -51,15 +51,16 @@ def lose(install, cmd, profile, path, label):
     return key
 
 
+def clients(install: Installed):
+    shutil.copy2(ROOT / "scripts/installed_world.py", install.root / "installed_world.py")
+    return [install.tools / "python", "installed_world.py"], [install.tools / "qmtl-world-check"]
+
+
 def world_checks(install: Installed):
     base = install.root
-    python = install.tools / "python"
-    rust = install.tools / "qmtl-world-check"
-    shutil.copy2(ROOT / "scripts/installed_world.py", base / "installed_world.py")
-    py = [python, "installed_world.py"]
-    rs = [rust]
+    py, rs = clients(install)
     for cmd in [
-        [python, "-c", "from world import first;import json;print(json.dumps(first('world-py')))"],
+        [py[0], "-c", "from world import first;import json;print(json.dumps(first('world-py')))"],
         [install.tools / "qmtl-world", "world-rs"],
     ]:
         observed("first", install.invoke(cmd, timeout=210))

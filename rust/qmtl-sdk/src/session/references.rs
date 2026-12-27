@@ -90,12 +90,39 @@ mod store {
         format!("{}.qref", hex(id.as_str().as_bytes()))
     }
 
-    fn load(path: &Path, project: &str, scope: &str) -> Result<(Id, String)> {
-        let file = OpenOptions::new()
+    struct Saved {
+        id: Id,
+        plan: Value,
+        binding: Value,
+    }
+
+    impl Saved {
+        fn check(&self, actual: &Value) -> Result<()> {
+            if self.plan != actual["plan"] || self.binding != actual["binding"] {
+                return Err(Failure::at(
+                    "reference",
+                    "request_conflict",
+                    "Check the original plan or use a new request ID.",
+                ));
+            }
+            Ok(())
+        }
+    }
+
+    fn load(path: &Path, project: &str, scope: &str) -> Result<Saved> {
+        read(path, project, scope)?.ok_or_else(corrupt)
+    }
+
+    fn read(path: &Path, project: &str, scope: &str) -> Result<Option<Saved>> {
+        let file = match OpenOptions::new()
             .read(true)
             .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
             .open(path)
-            .map_err(|_| corrupt())?;
+        {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(corrupt()),
+        };
         let meta = file.metadata().map_err(|_| corrupt())?;
         if !meta.is_file() || !private(&meta) || meta.len() > LIMIT + 65 {
             return Err(corrupt());
@@ -108,7 +135,7 @@ mod store {
         if seal != format!("{:x}\n", Sha256::digest(body)).as_bytes() {
             return Err(corrupt());
         }
-        let row = decode_message(body).map_err(|_| corrupt())?;
+        let mut row = decode_message(body).map_err(|_| corrupt())?;
         let id =
             Id::parse(row["request_id"].as_str().ok_or_else(corrupt)?).map_err(|_| corrupt())?;
         if row.as_object().map(|m| m.len()) != Some(12)
@@ -129,7 +156,27 @@ mod store {
         {
             return Err(corrupt());
         }
-        Ok((id, row["identity"].as_str().ok_or_else(corrupt)?.to_owned()))
+        Ok(Some(Saved {
+            id,
+            plan: row["plan"].take(),
+            binding: row["binding"].take(),
+        }))
+    }
+
+    pub(crate) fn verify(
+        root: &Path,
+        project: &str,
+        scope: &str,
+        id: &Id,
+        receipt: &Value,
+    ) -> Result<()> {
+        let Some(dir) = folder(root, scope, false).map_err(|_| corrupt())? else {
+            return Ok(());
+        };
+        if let Some(saved) = read(&dir.join(filename(id)), project, scope)? {
+            saved.check(receipt)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn requests(root: &Path, project: &str, scope: &str) -> Result<Vec<Id>> {
@@ -140,7 +187,7 @@ mod store {
         for entry in fs::read_dir(dir).map_err(|_| corrupt())? {
             let path = entry.map_err(|_| corrupt())?.path();
             if path.extension().is_some_and(|x| x == "qref") {
-                result.push(load(&path, project, scope)?.0)
+                result.push(load(&path, project, scope)?.id)
             }
         }
         result.sort_by(|a, b| a.as_str().cmp(b.as_str()));
@@ -178,14 +225,7 @@ mod store {
         fs::remove_file(&temp).map_err(failed)?;
         match published {
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {
-                let (_, identity) = load(&target, project, scope)?;
-                if row["identity"] != identity {
-                    return Err(Failure::at(
-                        "reference",
-                        "request_conflict",
-                        "Look up the original ID or use a new request.",
-                    ));
-                }
+                load(&target, project, scope)?.check(row)?;
             }
             result => result.map_err(failed)?,
         }
@@ -194,7 +234,12 @@ mod store {
 }
 
 #[cfg(unix)]
-pub(super) use store::{keep, requests};
+pub(super) use store::{keep, requests, verify};
+
+#[cfg(not(unix))]
+pub(super) fn verify(_: &Path, _: &str, _: &str, _: &Id, _: &Value) -> Result<()> {
+    Err(unavailable(false))
+}
 
 #[cfg(not(unix))]
 pub(super) fn keep(_: &Path, _: &Value, automatic: bool) -> Result<()> {

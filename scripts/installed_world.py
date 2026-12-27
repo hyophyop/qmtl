@@ -18,15 +18,45 @@ from qmtl import (
 MAKER = Quotes("X", 5, 12, 2, 1)
 
 
+def recovery(world, action, argument):
+    if action == "stage":
+        plans = [world.explain(MAKER, data="day1", request_id=key) for key in json.loads(argument)]
+        print(json.dumps([p.details["binding"]["data"] for p in plans]), flush=True)
+        assert input() == "submit"
+        for plan in plans:
+            try:
+                plan.submit()
+            except Failure as error:
+                assert error.code == "recheck_required"
+            else:
+                raise AssertionError("Accepted a stale plan")
+        return list(world.requests())
+    if action == "other":
+        key, options = json.loads(argument)
+        maker = MAKER.window(options.pop("window")) if "window" in options else MAKER
+        return world.submit(maker, request_id=key, **options).summary()
+    try:
+        if action == "worker":
+            world.submit(MAKER, data="day1", placement=worker, request_id=argument)
+        else:
+            assert action == "timeout"
+            world.lookup(argument).wait(timeout=0)
+    except Failure as error:
+        return [error.code, error.context.get("run")] if action == "timeout" else [error.code]
+    raise AssertionError(action)
+
+
 def check_sync(path, action, key):
     with Session.connect(path) as session:
         world = session.world("paper")
-        if action == "lose":
+        if action in ("stage", "other", "worker", "timeout"):
+            return recovery(world, action, key)
+        if action in ("lose", "lose_evaluation"):
+            options = dict(action=simulate, placement=worker) if action == "lose" else {}
             req = world.request(
                 MAKER,
                 data="day1",
-                action=simulate,
-                placement=worker,
+                **options,
                 request_id=None if key == "auto" else key,
             )
             key = req.request_id
