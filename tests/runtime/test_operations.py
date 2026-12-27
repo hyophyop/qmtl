@@ -9,7 +9,6 @@ import pytest
 from qmtl import (
     Failure,
     Full,
-    Session,
     Ticks,
     bid,
     full,
@@ -23,8 +22,6 @@ from qmtl import (
     ticks,
     worker,
 )
-from qmtl_runtime.deployment import Deployment
-from qmtl_runtime.owner import profile
 from qmtl_runtime.transport import encode
 
 from examples.python.operations import confirm_bid, half_edge, handler, pair, third, two
@@ -33,18 +30,6 @@ ROOT = Path("contracts/fixtures")
 CASE = json.loads((ROOT / "operations.json").read_bytes())
 DATA, WANT = CASE["input"], CASE["expected"]
 AUTHOR = json.loads((ROOT / "strategy_authoring.json").read_bytes())["expected"]
-
-
-@pytest.fixture
-def world(tmp_path, kernel_path):
-    with Deployment(
-        tmp_path / "project", kernel_path, mode="distributed", diagnostics=True
-    ) as owner:
-        path = tmp_path / "profile.json"
-        path.write_bytes(encode(profile(owner.client(), owner.mode)))
-        path.chmod(0o600)
-        with Session.connect(path) as s:
-            yield owner, s.world("paper")
 
 
 def test_declared_computations_validate_types_and_effects_without_calling():

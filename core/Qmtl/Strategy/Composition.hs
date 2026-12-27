@@ -2,8 +2,8 @@
 -- | The constructor of Checked and the typed expression constructors are private.
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
-  ( Term(..), Body(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, freshness
-  , Signature, Call(..), ttl, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
+  ( Term(..), Body(..), Expiry(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, freshness
+  , Signature, Call(..), Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
 import Control.Monad (unless, when)
@@ -20,7 +20,7 @@ import Qmtl.Plan (Ports, ports)
 import Qmtl.Strategy.Types
 
 -- Terms cross the protocol boundary. Only typed expressions are executed.
-data Term = Read !Text | Previous !Text | Next !Text
+data Term = Read !Text | Previous !Text | Next !Text | IsFill
           | Ticks !Integer | Lots !Integer | Boolean !Bool
           | Width !Term !Integer | Binary !Text !Term !Term
           | Choose !Term !Term !Term | Bid !Text !Term !Term | Empty | Command !Text
@@ -29,13 +29,16 @@ data Term = Read !Text | Previous !Text | Next !Text
           deriving (Eq,Show)
 type Update = (Text,Bool,Term)
 type Signature = (Text,Integer,Text,Integer)
-data Body = Body !Text ![Update] !Term !(Maybe (Natural,[Text])) !(Maybe Text)
+data Expiry = Expiry !(Maybe (Natural,[Text])) !(Maybe [Text]) deriving (Eq,Show)
+data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text)
           | Handle !Text !Signature !(Text,Bool) !Term !Term
           | OnClose !Term | OnEither !Text !Natural !Term
           deriving (Eq,Show)
 
 -- The event source determines the output and the input scope.
-data Method = Graph !(M.Map Text (Expr Bool)) !(Expr Request)
+data Cause = QuoteArrival | AppliedFill deriving (Eq,Show)
+data Validity = Indefinite | Timed !Natural !(M.Map Text Bool) deriving (Eq,Show)
+data Method = Graph !Validity !(M.Map Text (Expr Bool)) !(Expr Request)
             | Handler !Signature !Text !(Expr Bool) !(Expr (Amount Tick))
             | Closing !(Expr (Amount Lot)) | Paired !Natural !(Expr Patch)
             deriving (Eq,Show)
@@ -55,6 +58,7 @@ data Expr a where
   Inventory :: Expr (Amount Lot)
   Range :: !Natural -> Expr (Amount Tick)
   Apply :: !Signature -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
+  FromFill :: Expr Bool
   Prior :: !Text -> Expr Bool
   Literal :: (Eq a, Show a) => !a -> Expr a
   Difference :: !(Expr (Amount Tick)) -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
@@ -80,8 +84,8 @@ markets :: Checked -> [Text]
 markets p = primary p : maybe [] pure (peer p)
 
 ttl :: Checked -> Maybe Natural
-ttl program = case normalized program of
-  Body _ _ _ expiry _ -> fst <$> expiry
+ttl program = case method program of
+  Graph (Timed lifetime _) _ _ -> Just lifetime
   _ -> Nothing
 
 -- Freshness for an either-market judgment never installs an expiry timer.
@@ -162,8 +166,8 @@ scope names events declaration = do
         Just "same_time" -> pure SameTime
         _ -> deny "unsupported_alignment" "markets"
       case expiry of
-        Just (t,["invalidate","withdraw"]) | "timer" `elem` events -> positive t
-        Nothing | "timer" `notElem` events -> pure ()
+        Expiry (Just (t,["invalidate","withdraw"])) _ | "timer" `elem` events -> positive t
+        Expiry Nothing Nothing | "timer" `notElem` events -> pure ()
         _ -> deny "unsupported_trigger" "expiry"
       let extra = [("fill",OnFill) | "fill" `elem` events] ++ [("timer",OnTimer) | "timer" `elem` events]
       pure (kind,("quote",OnQuote):extra)
@@ -176,6 +180,23 @@ scope names events declaration = do
     buy slot = unless (slot=="buy") (deny "unauthorized_effect" slot)
     positive age = unless (age>0 && age<=9223372036854775807) (deny "invalid_size" "ttl_ms")
 
+-- Compile the requested names to their owned initial values once. A timer
+-- can only restore this subset and never evaluates the ordinary writes.
+validity :: M.Map Text Bool -> Expiry -> Either Refusal (Validity,Expiry)
+validity _ e@(Expiry Nothing Nothing) = pure (Indefinite,e)
+validity _ (Expiry Nothing _) = deny "unsupported_trigger" "expiry"
+validity cells (Expiry schedule@(Just (ttlMs,_)) names) = do
+  resets <- case names of
+    Nothing -> pure M.empty
+    Just [] -> deny "invalid_port" "reset_on_expiry"
+    Just keys -> foldlM include M.empty keys
+  pure (Timed ttlMs resets,Expiry schedule (M.keys resets <$ names))
+  where
+    include seen k
+      | M.member k seen = deny "conflicting_write" k
+      | Just value <- M.lookup k cells = pure (M.insert k value seen)
+      | otherwise = deny "foreign_state" k
+
 check :: [Text] -> [Text] -> [Port] -> Body -> Either Refusal Checked
 check names events refs declaration = do
   (sources,market,other,eventsToRun) <- scope names events declaration
@@ -187,7 +208,7 @@ check names events refs declaration = do
   when (length slots>32) (deny "buffer_limit" "updates")
   cells <- foldlM addCell M.empty slots
   inputs <- foldlM (bind sources market other) M.empty refs
-  let infer = lower (M.keysSet cells) inputs
+  let infer = lower eventsToRun (M.keysSet cells) inputs
       update (k,_,expr) = (,) k <$> (infer k expr >>= truth k)
       terms = map nodes roots
       needed = S.fromList [k | Read k <- concat terms]
@@ -197,9 +218,10 @@ check names events refs declaration = do
   (body,action) <- case declaration of
     Body slot changes result life paired -> do
       let ordered = sortOn (\(k,_,_) -> k) changes
+      (life',schedule) <- validity cells life
       setters <- M.fromList <$> traverse update ordered
       choice <- infer slot result >>= desire slot
-      pure (Body slot ordered result life paired,Graph setters choice)
+      pure (Body slot ordered result schedule paired,Graph life' setters choice)
     Handle _ spec (key,_) ok px -> do
       signature "handler" "confirm_bid" spec
       eligible <- infer "eligible" ok >>= truth "eligible"
@@ -280,8 +302,8 @@ checkSize minimumSize key term = case term of
   Choose _ y n -> checkSize minimumSize key y >> checkSize minimumSize key n
   _ -> pure ()
 
-lower :: S.Set Text -> M.Map Text Some -> Text -> Term -> Either Refusal Some
-lower keys inputs = go
+lower :: [Trigger] -> S.Set Text -> M.Map Text Some -> Text -> Term -> Either Refusal Some
+lower events keys inputs = go
   where
     go at term = case term of
       Read k
@@ -291,6 +313,8 @@ lower keys inputs = go
         | otherwise -> deny "invalid_port" k
       Previous k | k `S.member` keys -> pure (Test (Prior k))
                  | otherwise -> deny "foreign_state" k
+      IsFill | OnFill `elem` events -> pure (Test FromFill)
+             | otherwise -> deny "unsupported_trigger" "fill"
       Next k -> deny "cycle" k
       Ticks n -> PriceValue . Literal . Amount <$> checked at n
       Lots n -> SizeValue . Literal . Amount <$> checked at n
@@ -360,7 +384,7 @@ type Missing = (Text,Maybe Integer)
 type Metrics = (First Integer,First Integer,[Call])
 -- In the pair rule the left and right spreads are inputs to the gap.
 data Edge = FirstSpread | OuterGap
-data Observed = Prices !Edge !(M.Map Text (Integer,Integer)) | Final !Integer
+data Observed = Prices !Cause !Edge !(M.Map Text (Integer,Integer)) | Final !Integer
 data Observations = Observations
   { observed :: !Observed, held :: Natural
   , window :: Natural -> Either Integer Integer, prior :: M.Map Text Bool
@@ -418,9 +442,12 @@ execute obs = go
     go (Literal v) = pure v
     go Close = case observed obs of
       Final value -> number mempty value
-      Prices _ _ -> Eval (Left "missing_bar")
+      Prices {} -> Eval (Left "missing_bar")
+    go FromFill = case observed obs of
+      Prices cause _ _ -> pure (cause==AppliedFill)
+      Final _ -> Eval (Left "unsupported_trigger")
     go (Price m ask) = case observed obs of
-      Prices _ ps | Just (b,a) <- M.lookup m ps -> number mempty (if ask then a else b)
+      Prices _ _ ps | Just (b,a) <- M.lookup m ps -> number mempty (if ask then a else b)
       _ -> missingValue "quote" Nothing
     go Inventory = number mempty (toInteger (held obs))
     go (Prior k) = case M.lookup k (prior obs) of
@@ -434,7 +461,7 @@ execute obs = go
       where
         -- Only the current metric changes priority. Operands and calls still run left to right.
         priority = case observed obs of
-          Prices OuterGap _ -> flip (<>)
+          Prices _ OuterGap _ -> flip (<>)
           _ -> (<>)
     go (Apply spec@(_,_,_,divisor) arg) = selected (go arg) $ \(Amount x) ->
       let y = x `div` divisor in number (mempty,mempty,[Unary spec x y]) y
@@ -465,7 +492,7 @@ closeStep program close = case method program of
 
 evaluateMethod :: Observations -> Method
                -> Either Text (M.Map Text Bool,Metrics,Either Missing Outcome)
-evaluateMethod obs (Graph writes output) = do
+evaluateMethod obs (Graph _ writes output) = do
   updates <- traverse (runEval . execute obs) writes
   ((edge,width,calls),choice) <- runEval (execute obs output)
   let applied = M.mapMaybe (either (const Nothing) Just . snd) updates
@@ -485,22 +512,31 @@ evaluateMethod obs (Paired _ output) = do
   pure (M.empty,metrics,Requoted <$> result)
 evaluateMethod _ Closing {} = Left "unsupported_trigger"
 
-step :: Checked -> Private -> M.Map Text (Integer,Integer) -> Natural
+applyWrites :: Private -> M.Map Text Bool -> Private
+applyWrites state@(Private version values) writes
+  | M.null writes = state
+  | otherwise = Private (version+1) (writes `M.union` values)
+
+expire :: Checked -> Private -> Private
+expire program state = case method program of
+  Graph (Timed _ resets) _ _ -> applyWrites state resets
+  _ -> state
+
+step :: Checked -> Cause -> Private -> M.Map Text (Integer,Integer) -> Natural
      -> (Natural -> Either Integer Integer)
      -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call])
-step program (Private version values) quotes inventory range = do
+step program cause state@(Private _ values) quotes inventory range = do
   unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
   let edgeView = case method program of
         Paired {} -> OuterGap
         _ -> FirstSpread
-      obs = Observations (Prices edgeView quotes) inventory range values
+      obs = Observations (Prices cause edgeView quotes) inventory range values
   -- Alignment belongs to the whole event, before writes or lazy selection.
   (changed,(edge,width,calls),choice) <- case peer program of
     Just y | M.notMember y quotes ||
              (freshness program/=Nothing && M.notMember (primary program) quotes)
            -> pure (M.empty,mempty,Left ("alignment",Nothing))
     _ -> evaluateMethod obs (method program)
-  let revision = if M.null changed then version else version+1
-      next = Private revision (changed `M.union` values)
+  let next = applyWrites state changed
       intent = either (uncurry Unready) id choice
   pure (next,intent,getFirst edge,getFirst width,calls)

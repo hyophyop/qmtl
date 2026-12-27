@@ -63,6 +63,7 @@ class Rule:
     expiry: Expiry | None = None
     updates: tuple[tuple[State, Expr], ...] = ()
     peer: Quote | None = None
+    resets: tuple[str, ...] | None = None
 
     def __post_init__(self):
         if (
@@ -90,6 +91,21 @@ class Rule:
                 refuse("conflicting_write", slot.name)
             keys.add(slot.name)
             require(value, "bool", slot.name)
+        if self.resets is not None:
+            if not self.expiry:
+                refuse("unsupported_trigger", "expiry")
+            if not isinstance(self.resets, tuple) or not self.resets:
+                refuse("invalid_port", "reset_on_expiry")
+            selected = set()
+            for name in self.resets:
+                if not isinstance(name, str):
+                    refuse("invalid_port", "reset_on_expiry")
+                if name in selected:
+                    refuse("conflicting_write", name)
+                if name not in keys:
+                    refuse("foreign_state", name)
+                selected.add(name)
+            object.__setattr__(self, "resets", tuple(sorted(selected)))
 
     @property
     def triggers(self):
@@ -230,6 +246,8 @@ def _event_inputs(rule, value):
         allowed = ("ask", "bid")
     required = set()
     for node in value.walk():
+        if node.tag == "is_fill":
+            refuse("unsupported_trigger", "fill")
         if node.tag == "previous":
             refuse("foreign_state", node.args[0])
         if node.tag == "read":
@@ -294,6 +312,8 @@ class Program:
         peer_consumed = False
         required = set()
         for node in self.expressions():
+            if node.tag == "is_fill" and not self.rule.on_fill:
+                refuse("unsupported_trigger", "fill")
             if node.tag == "previous" and node.args[0] not in slots:
                 refuse("foreign_state", node.args[0])
             if node.tag == "read":
@@ -364,10 +384,14 @@ class Program:
     def with_events(self, *events):
         if not isinstance(self.rule, Rule):
             refuse("unsupported_trigger", "triggers")
-        return Program(
-            replace(on(self.rule.source, *events), updates=self.rule.updates, peer=self.rule.peer),
-            self.output,
-        )
+        changed = on(self.rule.source, *events)
+        return replace(self, rule=replace(self.rule, on_fill=changed.on_fill, expiry=changed.expiry))
+
+    def reset_on_expiry(self, *names: str) -> Program:
+        """Restore just these private slots when the current quote expires."""
+        if not isinstance(self.rule, Rule) or isinstance(self.output, Handler):
+            refuse("unsupported_trigger", "expiry")
+        return replace(self, rule=replace(self.rule, resets=names))
 
     def wire(self):
         ports = [list(row) for row in self._inputs]
@@ -401,6 +425,8 @@ class Program:
         )
         if self.rule.expiry:
             d.update(ttl_ms=self.rule.expiry.ttl_ms, expiry=["invalidate", "withdraw"])
+            if self.rule.resets:
+                d["reset_on_expiry"] = list(self.rule.resets)
         markets = [self.market]
         if self.rule.peer:
             markets.append(self.rule.peer.market)
@@ -441,7 +467,7 @@ class Program:
         if d.get("op") == "handle@1":
             fields(d, {"op", "slot", "state", "handler", "inputs"})
         elif d.get("op") == "compose@1":
-            fields(d, {"op", "slot", "output", "updates"}, {"ttl_ms", "expiry", "alignment"})
+            fields(d, {"op", "slot", "output", "updates"}, {"ttl_ms", "expiry", "alignment", "reset_on_expiry"})
         elif d.get("op") in ("target@1", "quotes@1", "cross@1"):
             refuse("unsupported_schema", "ir")
         else:
@@ -487,6 +513,10 @@ class Program:
                 refuse("invalid_input", "updates")
             k, initial, value = row
             rule = rule.update(State(k, initial), parse_expr(value, k))
+        if "reset_on_expiry" in d:
+            if not isinstance(d["reset_on_expiry"], list):
+                refuse("invalid_port", "reset_on_expiry")
+            rule = replace(rule, resets=tuple(d["reset_on_expiry"]))
         return cls(rule, parse_expr(d["output"], "buy"))
 
     def _ports(self, inputs):

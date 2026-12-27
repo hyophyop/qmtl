@@ -9,7 +9,6 @@ from qmtl import (
     Field,
     Program,
     Recording,
-    Session,
     campaign,
     choose,
     closed_bar,
@@ -27,9 +26,6 @@ from qmtl import (
 from qmtl.authoring import draft
 from qmtl_runtime.authoring import prepare
 from qmtl_runtime.catalog import EXAMPLES
-from qmtl_runtime.deployment import Deployment
-from qmtl_runtime.kernel import Kernel
-from qmtl_runtime.owner import profile
 from qmtl_runtime.permissions import INITIAL
 from qmtl_runtime.recording import parse
 from qmtl_runtime.transport import decode, encode
@@ -53,24 +49,6 @@ from scripts.event_cases import (
 )
 from scripts.strategy_cases import check_standing, main_case, signal_case, standing_case
 from scripts.world_planning import Context
-
-
-@pytest.fixture(scope="module")
-def engine(kernel_path):
-    with Kernel(kernel_path) as service:
-        yield service
-
-
-@pytest.fixture
-def world(tmp_path, kernel_path):
-    with Deployment(
-        tmp_path / "project", kernel_path, mode="distributed", diagnostics=True
-    ) as owner:
-        path = tmp_path / "profile.json"
-        path.write_bytes(encode(profile(owner.client(), owner.mode)))
-        path.chmod(0o600)
-        with Session.connect(path) as s:
-            yield owner, s.world("paper")
 
 
 def strategy(name):

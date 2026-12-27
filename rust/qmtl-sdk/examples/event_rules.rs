@@ -1,7 +1,8 @@
 //! Read and edit an exported rule before choosing an evaluation or a paper run.
 use qmtl::{
-    Expression, Failure, Id, Placement, Primitive, Recording, Result, Session, Strategy, choose,
-    closed_bar, lots, on_either, partial_bid, quote, ticks, unchanged,
+    Expression, Failure, Id, Placement, Primitive, Recording, Result, Session, Strategy, bid,
+    boolean, choose, closed_bar, fill, full, inventory, is_fill, lots, on, on_either, partial_bid,
+    quote, state, ticks, timer, unchanged,
 };
 use serde_json::{Value, json};
 use std::{env, fs};
@@ -24,6 +25,32 @@ fn pair() -> Result<Strategy> {
     )?;
     assert_eq!(rule, Strategy::cross("X", "Y", 2, 1, 100)?.expand()?);
     Ok(rule)
+}
+
+fn reactions() -> Result<Strategy> {
+    let x = quote("X")?;
+    let armed = state("armed", false)?;
+    let cold = state("cold", true)?;
+    let filled = state("filled", false)?;
+    let held = inventory("X")?.ge(lots(1));
+    let signal = (x.ask() - x.bid()).ge(ticks(5));
+    let on_trade = choose(
+        held.clone(),
+        full([]),
+        full([bid("buy", ticks(1), lots(1))?]),
+    );
+    let on_quote = choose(
+        armed.value(),
+        full([bid("buy", x.bid(), lots(2))?]),
+        full([]),
+    );
+    on(&x)
+        .events([fill("X")?, timer(100)?])
+        .update(&armed, &choose(is_fill(), armed.value(), signal))
+        .update(&cold, &boolean(false))
+        .update(&filled, &choose(is_fill(), held, filled.value()))
+        .choose(is_fill(), on_trade, on_quote)?
+        .reset_on_expiry(["cold", "armed"])
 }
 
 fn edit(strategy: Strategy) -> Result<Strategy> {
@@ -63,12 +90,16 @@ fn stricter(strategy: Strategy) -> Result<Strategy> {
 }
 
 fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> Result<Value> {
+    if action == "reactions" {
+        return Ok(reactions()?.wire());
+    }
     if action == "declare" {
         return Ok(json!({"A":goal()?.wire(),"M":pair()?.wire()}));
     }
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
         "read" => return Ok(strategy.wire()),
+        "keep_confirmation" => return Ok(strategy.reset_on_expiry(["cold"])?.wire()),
         "edit" => return Ok(edit(strategy)?.wire()),
         "stricter" => return Ok(stricter(strategy)?.wire()),
         _ => (),

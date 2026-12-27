@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from qmtl import Quotes
 from qmtl_runtime.catalog import example
-from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import Failure
 
 ROOT = Path("contracts/fixtures")
@@ -15,12 +14,6 @@ CASE = json.loads((ROOT / "composition.json").read_text())
 DATA = CASE["input"]
 WANT = CASE["expected"]
 ORIGINAL = json.loads((ROOT / "strategy_authoring.json").read_text())["expected"]
-
-
-@pytest.fixture(scope="module")
-def engine(kernel_path):
-    with Kernel(kernel_path) as service:
-        yield service
 
 
 def make(count=30, *, confirm=False, fill=False, timer=False):

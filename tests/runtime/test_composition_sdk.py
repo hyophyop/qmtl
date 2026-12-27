@@ -13,7 +13,6 @@ from qmtl import (
     Failure,
     Program,
     Quotes,
-    Session,
     bid,
     explain,
     fill,
@@ -30,8 +29,6 @@ from qmtl import (
     timer,
     worker,
 )
-from qmtl_runtime.deployment import Deployment
-from qmtl_runtime.owner import profile
 from qmtl_runtime.transport import encode
 
 CASE = json.loads(Path("contracts/fixtures/composition.json").read_text())
@@ -48,18 +45,6 @@ def direct(bars=30, *, confirm=False):
         return on(q).choose(ok, yes, full())
     prev = state("previous", initial=False)
     return on(q).update(prev, ok).choose(prev.value & ok, yes, full())
-
-
-@pytest.fixture()
-def world(tmp_path, kernel_path):
-    with Deployment(
-        tmp_path / "project", kernel_path, mode="distributed", diagnostics=True
-    ) as owner:
-        path = tmp_path / "profile.json"
-        path.write_bytes(encode(profile(owner.client(), owner.mode)))
-        path.chmod(0o600)
-        with Session.connect(path) as s:
-            yield owner, s.world("paper")
 
 
 def test_construct_edit_and_round_trip():

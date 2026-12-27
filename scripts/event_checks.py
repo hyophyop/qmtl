@@ -23,10 +23,15 @@ def store(folder, name, document):
     return path
 
 
-def event_checks(install: Installed):
+def clients(install: Installed):
     py = [install.tools / "python", "event_rules.py"]
     rs = [install.tools / "qmtl-event-rules"]
     shutil.copy2(ROOT / "examples/python/event_rules.py", install.root / py[-1])
+    return py, rs
+
+
+def event_checks(install: Installed):
+    py, rs = clients(install)
     directory = install.root / "event_rules"
     directory.mkdir()
     for cmd in (py, rs):

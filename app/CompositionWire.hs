@@ -24,15 +24,16 @@ body o = do
       (ok,px) <- o .: "inputs"
       Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px
     "compose@1" -> do
-      allowed ["slot","updates","output","expiry","ttl_ms","alignment"]
+      allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry"]
       expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
         (Nothing,Nothing) -> pure Nothing
         (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
         _ -> fail "unsupported_trigger"
+      resets <- traverse parseJSON (KM.lookup "reset_on_expiry" o)
       changes <- o .: "updates" :: Parser [(Text,Bool,Value)]
       let update (k,v,t) = (,,) k v <$> term 0 t
       Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0)
-        <*> pure expiry <*> traverse parseJSON (KM.lookup "alignment" o)
+        <*> pure (Expiry expiry resets) <*> traverse parseJSON (KM.lookup "alignment" o)
     _ | op `elem` ["target@1","quotes@1","cross@1"] -> fail "unsupported_schema"
       | otherwise -> fail "unsupported_operation"
 
@@ -54,6 +55,7 @@ term depth value = do
     [String "bid",String k,p,n] -> Bid k <$> child p <*> child n
     [String "partial_bid",String k,p,n] -> PartialBid k <$> child p <*> child n
     [String "unchanged"] -> pure Unchanged
+    [String "is_fill"] -> pure IsFill
     [String "empty"] -> pure Empty
     [String "command",String k] -> pure (Command k)
     [String op,a,b] | op `elem` ["subtractTicks@1","add@1","ge@1","le@1","and@1"] ->
@@ -68,10 +70,11 @@ encodeBody (OnEither slot ttlMs result) = object
 encodeBody (Handle slot spec cell ok px) = object
   ["op" .= String "handle@1","slot" .= slot,"handler" .= spec,"state" .= cell,
    "inputs" .= [encodeTerm ok,encodeTerm px]]
-encodeBody (Body slot changes result expiry alignment) = object $
+encodeBody (Body slot changes result (Expiry expiry resets) alignment) = object $
   ["op" .= String "compose@1","slot" .= slot,
    "updates" .= [(k,v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
   ++ ["alignment" .= label | Just label <- [alignment]]
+  ++ ["reset_on_expiry" .= names | Just names <- [resets]]
   ++ case expiry of
     Nothing -> []
     Just (t,effect) -> ["ttl_ms" .= t,"expiry" .= effect]
@@ -85,6 +88,7 @@ encodeTerm x = toJSON $ case x of
   Ticks n -> [String "ticks",toJSON n]
   Lots n -> [String "lots",toJSON n]
   Boolean b -> [String "bool",Bool b]
+  IsFill -> [String "is_fill"]
   Width port n -> [String "rangeTicks@1",encodeTerm port,toJSON n]
   Binary op a b -> [String op,encodeTerm a,encodeTerm b]
   Choose c y n -> [String "choose",encodeTerm c,encodeTerm y,encodeTerm n]

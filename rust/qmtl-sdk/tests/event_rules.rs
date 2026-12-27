@@ -150,3 +150,50 @@ fn registration_is_an_editable_bounded_tree_with_ordered_ports() -> Result<()> {
     denied(&raw, "no_artifact", "filter");
     Ok(())
 }
+
+#[test]
+fn reset_selection_is_atomic_and_cannot_outlive_its_timer() -> Result<()> {
+    let example: Value =
+        serde_json::from_slice(include_bytes!("../../../contracts/fixtures/reactions.json"))
+            .unwrap();
+    let raw = &example["input"]["declaration"];
+    let program = read(raw)?;
+    assert_eq!(program.wire(), *raw);
+    assert_eq!(program.reset_on_expiry(["cold", "armed"])?, program);
+    assert_eq!(
+        program.with_events([timer(100)?, qmtl::fill("X")?])?,
+        program
+    );
+    assert_eq!(
+        program.reset_on_expiry(["cold"])?.wire()["decision"]["reset_on_expiry"],
+        json!(["cold"])
+    );
+    for (events, port) in [([timer(100)?], "fill"), ([qmtl::fill("X")?], "expiry")] {
+        let err = program.with_events(events).unwrap_err();
+        assert_eq!(err.error, "unsupported_trigger");
+        assert_eq!(err.context.unwrap()["port"], port);
+    }
+    for (bad, code, port) in [
+        (Value::Null, "invalid_port", "reset_on_expiry"),
+        (json!(false), "invalid_port", "reset_on_expiry"),
+        (json!([1]), "invalid_port", "reset_on_expiry"),
+        (json!(["cold", "cold"]), "conflicting_write", "cold"),
+        (json!(["alien"]), "foreign_state", "alien"),
+        (json!([]), "invalid_port", "reset_on_expiry"),
+    ] {
+        let mut changed = raw.clone();
+        changed["decision"]["reset_on_expiry"] = bad;
+        denied(&changed, code, port);
+    }
+    let x = quote("X")?;
+    let armed = qmtl::state("armed", false)?;
+    let rule = on(&x)
+        .events([timer(100)?])
+        .update(&armed, &qmtl::is_fill());
+    assert_eq!(
+        rule.emit(full([])).unwrap_err().context.unwrap()["port"],
+        "fill"
+    );
+    assert_eq!(program.wire(), *raw);
+    Ok(())
+}

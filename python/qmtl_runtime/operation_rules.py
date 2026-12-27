@@ -103,15 +103,28 @@ class Spec:
         return [[args, self.calculate(args)] for args in arguments]
 
 
-def needs_operations(strategy):
-    def contains(value):
-        if isinstance(value, dict):
-            return any(map(contains, value.values()))
-        if isinstance(value, list):
-            return bool(value) and (value[0] == "op" or any(map(contains, value)))
-        return value == "handle@1"
+def contains_term(decision, tag):
+    """Inspect both arms and every write. Slot names are never expression tags."""
+    def contains(expr):
+        if not isinstance(expr, list) or not expr:
+            return False
+        if expr[0] == "op":
+            return tag == "op" or contains(expr[2])
+        return expr[0] == tag or any(contains(part) for part in expr[1:] if isinstance(part, list))
 
-    return contains(strategy.get("decision"))
+    return contains(decision.get("output")) or any(
+        contains(expr) for _, _, expr in decision.get("updates", ())
+    )
+
+
+def needs_operations(strategy):
+    decision = strategy["decision"]
+    return decision["op"] == "handle@1" or contains_term(decision, "op")
+
+
+def needs_reactions(strategy):
+    decision = strategy["decision"]
+    return "reset_on_expiry" in decision or contains_term(decision, "is_fill")
 
 
 def used(strategy: dict):

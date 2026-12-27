@@ -59,6 +59,7 @@ pub(super) fn quantity(node: &Value, minimum: i64, site: &str) -> Result<()> {
 
 struct Scope<'a> {
     feeds: Feeds,
+    on_fill: bool,
     market: &'a str,
     peer: Option<&'a str>,
     keys: BTreeSet<String>,
@@ -115,6 +116,13 @@ impl Scope<'_> {
                 Ok(Ticks)
             }
             ("read", [Value::String(key)]) => self.read(key, at),
+            ("is_fill", []) => {
+                if self.on_fill {
+                    Ok(Bool)
+                } else {
+                    Err(refusal("unsupported_trigger", "fill"))
+                }
+            }
             ("previous", [Value::String(key)]) => {
                 if !self.keys.contains(key) {
                     return Err(refusal("foreign_state", key));
@@ -204,6 +212,32 @@ impl Scope<'_> {
     }
 }
 
+fn check_resets(d: &mut Value, keys: &BTreeSet<String>) -> Result<()> {
+    let Some(raw) = d.get("reset_on_expiry") else {
+        return Ok(());
+    };
+    if d.get("ttl_ms").is_none() {
+        return Err(refusal("unsupported_trigger", "expiry"));
+    }
+    let invalid = || refusal("invalid_port", "reset_on_expiry");
+    let names = raw
+        .as_array()
+        .filter(|items| !items.is_empty())
+        .ok_or_else(invalid)?;
+    let mut selected = BTreeSet::new();
+    for value in names {
+        let name = value.as_str().ok_or_else(invalid)?;
+        if !keys.contains(name) {
+            return Err(refusal("foreign_state", name));
+        }
+        if !selected.insert(name) {
+            return Err(refusal("conflicting_write", name));
+        }
+    }
+    d["reset_on_expiry"] = json!(selected);
+    Ok(())
+}
+
 pub(super) fn declared(
     market: Id,
     peer: Option<Id>,
@@ -218,6 +252,9 @@ pub(super) fn declared(
     };
     let mut scope = Scope {
         feeds,
+        on_fill: triggers
+            .as_array()
+            .is_some_and(|ts| ts.iter().any(|t| t == "fill")),
         market: market.as_str(),
         peer: peer.as_ref().map(Id::as_str),
         keys: BTreeSet::new(),
@@ -302,6 +339,7 @@ pub(super) fn declared(
             scope.infer(&row[2], key, 0)?.require(Unit::Bool, key)?;
         }
         updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
+        check_resets(&mut d, &scope.keys)?;
         scope
             .infer(&d["output"], "buy", 0)?
             .require(Unit::Full, "buy")?;
@@ -382,6 +420,7 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             "updates",
             "output",
             "expiry",
+            "reset_on_expiry",
             "ttl_ms",
             "alignment",
         ],

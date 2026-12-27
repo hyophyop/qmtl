@@ -449,6 +449,7 @@ pub struct AsyncSession {
     authoring: bool,
     composition: bool,
     strategy_events: bool,
+    strategy_reactions: bool,
     operations: bool,
     references: std::path::PathBuf,
     campaign: bool,
@@ -489,6 +490,7 @@ impl AsyncSession {
             authoring: false,
             composition: false,
             strategy_events: false,
+            strategy_reactions: false,
             operations: false,
             references,
             campaign: false,
@@ -531,6 +533,7 @@ impl AsyncSession {
         }
         session.composition = features.iter().any(|v| v == "strategy@3");
         session.strategy_events = features.iter().any(|v| v == "strategy-events@1");
+        session.strategy_reactions = features.iter().any(|v| v == "strategy-reactions@1");
         session.operations = features.iter().any(|v| v == "operations@1");
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
@@ -661,6 +664,7 @@ impl AsyncSession {
         .with(json!({"port":"operations@1"})))
     }
     fn check_strategy(&self, dag: &Value) -> Result<()> {
+        use crate::strategy::composition::operations::contains_term;
         if dag["strategy"]["ir"] == 3 && !self.composition {
             return Err(Failure::at(
                 "strategy",
@@ -682,11 +686,18 @@ impl AsyncSession {
             )
             .with(json!({"port":"strategy-events@1"})));
         }
-        if !self.operations
-            && crate::strategy::composition::operations::needs_operations(
-                &dag["strategy"]["decision"],
-            )
+        let decision = &dag["strategy"]["decision"];
+        if !self.strategy_reactions
+            && (decision.get("reset_on_expiry").is_some() || contains_term(decision, "is_fill"))
         {
+            return Err(Failure::at(
+                "strategy",
+                "unsupported_capability",
+                "Use a Gateway with strategy-reactions@1.",
+            )
+            .with(json!({"port":"strategy-reactions@1"})));
+        }
+        if !self.operations && (decision["op"] == "handle@1" || contains_term(decision, "op")) {
             self.require_operations()?;
         }
         Ok(())

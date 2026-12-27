@@ -89,7 +89,7 @@ def unit(tag, args):
         case ("ticks" | "lots", n):
             number(n, tag)
             return tag
-        case ("bool", bool()):
+        case ("bool", bool()) | ("is_fill",):
             return "bool"
         case ("previous", k):
             identifier(k)
@@ -311,6 +311,11 @@ def lots(n):
 
 def ticks(n):
     return Expr("ticks", n)
+
+
+def is_fill() -> Expr:
+    """True only on a new posting to this strategy's own inventory."""
+    return Expr("is_fill")
 
 
 def boolean(b):
