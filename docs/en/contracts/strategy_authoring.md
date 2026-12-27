@@ -298,6 +298,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 | Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md) |
 | Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
 | Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [sharing a call within an event](../verification/call_sharing.md) |
+| Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |
 | Compare before and after submission | [Required features and their first use](../verification/feature_sites.md), [first differences on the common prefix](../verification/trace_comparison.md), [two-market review and account limits](../verification/market_review.md) |
 
 ## User acceptance tests
