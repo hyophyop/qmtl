@@ -12,19 +12,18 @@ impl Binding<'_> {
         let args = term.as_array_mut().ok_or_else(Failure::invalid)?;
         match args[0].as_str() {
             Some("read") => {
-                let (source, field) = args[1]
-                    .as_str()
-                    .and_then(|s| s.split_once('.'))
-                    .ok_or_else(Failure::invalid)?;
-                let dest = if source == self.primary.0 {
-                    self.primary.1
-                } else {
-                    self.peer
-                        .filter(|(name, _)| source == *name)
-                        .ok_or_else(Failure::invalid)?
-                        .1
+                let Value::String(key) = &mut args[1] else {
+                    return Err(Failure::invalid());
                 };
-                args[1] = Value::String(format!("{dest}.{field}"));
+                let (source, _) = key.split_once('.').ok_or_else(Failure::invalid)?;
+                let destination = if source == self.primary.0 {
+                    self.primary.1
+                } else if let Some((_, dest)) = self.peer.filter(|(name, _)| *name == source) {
+                    dest
+                } else {
+                    return Err(Failure::invalid());
+                };
+                key.replace_range(..source.len(), destination);
             }
             Some("op") => self.expression(&mut args[2])?,
             _ => {
@@ -71,13 +70,12 @@ impl Strategy {
         if other.is_some() != peer.is_some() || Some(primary) == peer {
             return Err(refusal("unsupported_alignment", "markets"));
         }
-        let mut wire = self.expanded_wire()?;
-        let mut d = wire["decision"].take();
+        let (mut d, triggers) = self.edit_parts()?;
         Binding {
             primary: (old, primary),
             peer: other.zip(peer),
         }
         .decision(&mut d)?;
-        check::declared(market, right, d, wire["triggers"].take(), None)
+        check::declared(market, right, d, triggers, None)
     }
 }

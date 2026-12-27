@@ -311,7 +311,7 @@ class Program:
             if isinstance(self.rule, (ClosedBar, EitherQuotes))
             else self._quote_inputs()
         )
-        if any(key.startswith("label.") for key, _, _ in inputs):
+        if "label" in self.markets():
             # Report the same expression site on local construction and import.
             if isinstance(self.rule, Rule):
                 for slot, value in self.rule.updates:
@@ -384,15 +384,22 @@ class Program:
     def with_markets(self, primary: str, peer: str | None = None) -> Program:
         """Rebind input roles simultaneously without changing state or operation names."""
         old = self.markets()
-        new = (identifier(primary),) if peer is None else (identifier(primary), identifier(peer))
+        new = (primary,) if peer is None else (primary, peer)
+        for name in new:
+            identifier(name)
         if len(old) != len(new) or primary == peer:
             refuse("unsupported_alignment", "markets")
+        if old == new:
+            return self
         names = dict(zip(old, new, strict=True))
 
         def rebind(term: Expr) -> Expr:
             if term.tag == "read":
                 market, _, field = term.args[0].partition(".")
                 return Expr("read", names[market] + "." + field)
+            # A constant or previous-state read never depends on a market.
+            if not term.depth:
+                return term
             return Expr(term.tag, *(rebind(x) if isinstance(x, Expr) else x for x in term.args))
 
         if isinstance(self.rule, ClosedBar):
@@ -580,13 +587,11 @@ class Program:
             d.update(ttl_ms=self.rule.expiry.ttl_ms, expiry=["invalidate", "withdraw"])
             if self.rule.resets:
                 d["reset_on_expiry"] = list(self.rule.resets)
-        markets = [self.market]
         if self.rule.peer:
-            markets.append(self.rule.peer.market)
             d["alignment"] = "same_time"
         return dict(
             ir=3,
-            markets=markets,
+            markets=list(self.markets()),
             ports=ports,
             triggers=self.rule.triggers,
             decision=d,

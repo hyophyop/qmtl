@@ -385,13 +385,20 @@ impl Strategy {
         Ok(wire)
     }
 
-    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
+    // An edit infers ports from its new reads. Keep only the decision and triggers.
+    fn edit_parts(&self) -> Result<(Value, Value)> {
+        if let Decision::Composed(p) = &self.decision {
+            return Ok((p.wire["decision"].clone(), p.wire["triggers"].clone()));
+        }
         let mut wire = self.expanded_wire()?;
-        let mut d = wire["decision"].take();
+        Ok((wire["decision"].take(), wire["triggers"].take()))
+    }
+
+    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
+        let (mut d, triggers) = self.edit_parts()?;
         change(&mut d)?;
-        let peer = wire["markets"][1].as_str().map(Id::parse).transpose()?;
-        // An edit can add or remove reads. Infer the required ports again.
-        check::declared(self.market.clone(), peer, d, wire["triggers"].take(), None)
+        let peer = self.markets().1.map(Id::parse).transpose()?;
+        check::declared(self.market.clone(), peer, d, triggers, None)
     }
 
     pub(crate) fn history(&self) -> usize {

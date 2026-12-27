@@ -18,12 +18,14 @@ def round_trip(install, folder, writer, reader, name):
     assert "error" not in result, (name, result)
     changed = result["changed"]
     assert result["primary"] == old["markets"][0]
-    assert result["peer"] == next(iter(old["markets"][1:]), None)
+    assert result["peer"] == (old["markets"][1] if len(old["markets"]) == 2 else None)
     assert changed["markets"] == roles and changed["triggers"] == old["triggers"]
     assert [p[0] for p in changed["ports"]] == WANT["ports"][name]
     moved = store(folder, name + "new", changed)
     reverse = edit(install, writer, moved, *old["markets"])
-    assert reverse == dict(primary=roles[0], peer=next(iter(roles[1:]), None), changed=old)
+    assert reverse == dict(
+        primary=roles[0], peer=roles[1] if len(roles) == 2 else None, changed=old
+    )
     assert edit(install, writer, moved, *roles)["changed"] == changed
     assert sent.read_bytes() == original
     return sent, moved
