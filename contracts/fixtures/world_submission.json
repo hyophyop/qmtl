@@ -1,0 +1,35 @@
+{
+  "concepts":["SDK-AUTHORING","CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input":{
+    "source":"strategy_authoring.json",
+    "columns":["name","revision","readers","default"],
+    "catalog":[
+      ["day1",7,["ann","bob"],true],
+      ["day1",8,["bob"],false],
+      ["day1",9,["eve"],false],
+      ["gap",7,["ann","bob"],false],
+      ["notes",4,["eve"],false]
+    ],
+    "resolve":[["ann",null],["ann","day1"],["ann","day1@7"],["ann","day1@8"],
+               ["ann","notes"],["bob","day1"],["bob","day1@8"],["eve",null],["none","day1"]],
+    "first":{"name":"day1","scope":["project","ann","paper"],"read_version":1,"build":"K1"},
+    "changes":["none","read_version","build","revision","content","custody","revoked"],
+    "journal_columns":["explicit","durable","reply"],
+    "submissions":[[false,false,"absent"],[true,false,"absent"],[true,true,"lost"],[false,true,"accepted"]],
+    "wait":[["accepted",0],["complete",3],["read_revoked",4]]
+  },
+  "expected":{
+    "resolve":[["day1@7"],["day1@7"],["day1@7"],["missing_data"],["missing_data"],
+               ["ambiguous_data","day1@7","day1@8"],["day1@8"],["missing_data"],["missing_data"]],
+    "first":{"action":"evaluate","requested":"auto","placement":"local","data":"day1@7",
+             "interval_ms":[0,50],"rows":6,"decisions":5,"duplicates":1,"seq":41,
+             "intent":"empty","width_ticks":13,"commands":0,"measured_pnl":null,"live":false},
+    "gap":{"seq":41,"intent":"unavailable","missing_end_ms":-1740000,"commands":0},
+    "confirmed":["accepted","recheck_required","recheck_required","recheck_required",
+                 "recheck_required","recheck_required","read_revoked"],
+    "journal_columns":["status","submit_calls","automatic_resends"],
+    "submissions":[["request_id_required",0,0],["reference_unavailable",0,0],
+                   ["outcome_unknown",1,0],["accepted",1,0]],
+    "wait":["timeout","complete","read_revoked"]
+  }
+}
