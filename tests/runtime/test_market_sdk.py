@@ -31,6 +31,22 @@ def test_plan_only_and_bound_receipts(tmp_path):
         req = dict(op="trace", request_id="market-example-2")
         value = session.trace(req["request_id"])
         assert not value["progress"]["new_exposure_allowed"]
+        replay = deepcopy(value)
+        run = replay["receipt"]["run"]
+        page_request = dict(op="trace", run=run, page=dict(symbol="BTCUSDT", cursor=None, limit=1))
+        seal = "c" * 64
+        row = dict(ordinal=1, kind="apply", value={}, digest=seal)
+        replay["progress"]["trace"]["page"] = dict(
+            symbol="BTCUSDT", after=0, through=1, rows=[row], next=None, digest=seal
+        )
+        for kind, payload in [
+            ("apply", {}),
+            ("pick", {"quote": {"s": "BTCUSDT"}}),
+            ("hold", {"reason": "queue_overflow", "from": 49, "through": 47}),
+        ]:
+            row.update(kind=kind, value=payload)
+            with pytest.raises(Failure, match="invalid_response"):
+                _validated_run(replay, page_request, session.project)
         for path, new in [
             (["receipt", "graph"], "f" * 64),
             (["receipt", "plan", "requested"], 1),
@@ -39,6 +55,13 @@ def test_plan_only_and_bound_receipts(tmp_path):
             (["progress", "groups", 0, "active"], 1),
             (["progress", "groups", 0, "symbols"], ["ETHUSDT"]),
             (["progress", "symbols"], {}),
+            (["progress", "state"], "following"),
+            (["progress", "symbols", "BTCUSDT", "observable"], True),
+            (["progress", "symbols", "BTCUSDT", "state"], "wide"),
+            (["progress", "symbols", "BTCUSDT", "state"], "waiting_input"),
+            (["progress", "trace", "observation", "ttl_us"], 1),
+            (["progress", "trace", "access_version"], 99),
+            (["progress", "trace", "policy_version"], True),
             (["progress", "trace", "symbols"], {}),
             (["progress", "new_exposure_allowed"], True),
             (["progress", "trace", "send"], "live"),
@@ -72,3 +95,39 @@ def test_async_registration_and_stop_by_run(tmp_path):
                 await session.market_history("public", symbol="ETHUSDT")
 
     asyncio.run(exercise())
+
+
+def test_inactive_group_cannot_borrow_a_second_groups_observation():
+    from qmtl.market_response import matches
+
+    plan = Binance.book_ticker(["BTCUSDT", "SOLUSDT"], shards=2).latest(50, 1)
+    receipt = dict(plan=plan.plan(), graph=plan.graph, run="r")
+    waiting = dict(state="inactive", observable=False)
+    wide = dict(state="wide", observable=True, position=41, decision_count=1, expires_us=150)
+    groups = [
+        dict(
+            symbols=["BTCUSDT"],
+            active=0,
+            paths=[dict(connection=1, generation=None, reason="connecting")],
+        ),
+        dict(symbols=["SOLUSDT"], active=1, paths=[dict(connection=1, generation=3, reason=None)]),
+    ]
+    progress = dict(
+        groups=groups,
+        graph=plan.graph,
+        run="r",
+        trading=False,
+        new_exposure_allowed=False,
+        state="following",
+        active=1,
+        requested=2,
+        complete=False,
+        symbols={"BTCUSDT": waiting, "SOLUSDT": wide},
+    )
+    assert matches(receipt, progress, {"op": "lookup"}, {"version": 1})
+    progress["symbols"]["BTCUSDT"] = wide
+    assert not matches(receipt, progress, {"op": "lookup"}, {"version": 1})
+    progress["symbols"]["BTCUSDT"] = dict(state="source_conflict_market", observable=False)
+    assert not matches(receipt, progress, {"op": "lookup"}, {"version": 1})
+    progress["state"] = "recovery_required"
+    assert matches(receipt, progress, {"op": "lookup"}, {"version": 1})

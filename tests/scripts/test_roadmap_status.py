@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.roadmap_status import REPO, Stage, assignments, lines, nodes, report, roadmap
+from scripts.roadmap_status import REPO, Stage, assignments, design_coverage, lines, nodes, report, roadmap
 
 
 def test_both_maps_assign_issues_once_and_distinguish_dependencies():
@@ -77,3 +77,18 @@ def test_a_merged_pr_and_closed_milestone_can_still_have_work():
     ]:
         assert text in rendered
     assert "done" not in rendered and "\x1b" not in rendered
+
+
+
+def test_design_recovery_uses_the_local_table_without_issue_inference():
+    coverage = design_coverage()
+    all_ids = [concept for ids in coverage.values() for concept in ids]
+    assert len(all_ids) == len(set(all_ids)) and "PLAN-NETWORK-PATHS" in all_ids
+    summary, *details = lines({"design": coverage})
+    assert f"partial={len(coverage['partial'])}" in summary
+    assert len(details) == len(all_ids)
+
+
+def test_mismatched_design_tables_do_not_report_completion(tmp_path):
+    with pytest.raises(ValueError):
+        design_coverage(tmp_path)

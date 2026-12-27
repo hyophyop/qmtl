@@ -63,6 +63,14 @@ N개 연결 → 채널 검증과 복사본 선택 → 논리 스트림 → 소�
 
 [시간 계약](../architecture/time.md)의 매 이벤트 판단에는 필수 사건의 순서·공백 검출 근거가 필요하다. 예를 들어 `bookTicker`의 `u`만으로 모든 변경을 입증해야 하는 요청은 거부한다. 최신 최우선 호가만 필요한 소비자는 독립 스냅샷 병합을 명시적으로 허용할 수 있다. 생략 범위와 대표 사건을 남긴다. 연결 수를 늘려도 이 선택은 바뀌지 않는다. 두 SDK의 예제는 원천만 선언하며, 소비자의 관측 조건은 별도로 검사한다. 스냅샷으로 현재 상태를 복원해도 과거의 필수 판단이 복원되지는 않는다.
 
+### M13 격리 대조
+
+[독립 입력](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/network_channels.json)은 합성 메시지다. 이 검사는 기존 SDK 구독을 바꾸거나 시세·주문 권한을 부여하지 않는다.
+
+- **Binance Spot** · JSON `bookTicker`와 [SBE 최우선 호가](https://github.com/binance/binance-spot-api-docs/blob/master/sbe-market-data-streams.md)는 같은 원천 세션·종목에서 `u`와 `bookUpdateId`로 대응시킨다. [스키마 1 판본 0](https://github.com/binance/binance-spot-api-docs/blob/master/sbe/schemas/stream_1_0.xml)의 메시지 10001을 대상으로 가격과 수량을 각 지수로 정확히 환산한다. 같은 ID의 양쪽 가격·수량이 모두 같아야 일치한다. SBE 원천 시각은 별도 근거다. 혼잡 시 중간 갱신이 생략될 수 있다. 수신 시각 동률, 한쪽에만 있는 사건과 내용 충돌을 따로 센다.
+- **Predict** · [최우선](https://dev.predict.fun/websocket/topics/top-of-book)과 [전체](https://dev.predict.fun/websocket/topics/order-book)는 가까운 변화를 합칠 수 있다. 같은 시장의 두 상태를 같은 판단 위치에서 비교하더라도 공통 사건 ID를 만들지 않는다. 최우선에는 원천 시각과 깊이가 없다. 전체의 `updateTimestampMs`와 `version`으로 연속 순번을 만들 수 없다. 수량만 바뀐 상태, 하위 호가와 정산 중인 수량을 구분한다. 현재 구독·읽기 권한·호가와 [시장 상태](https://dev.predict.fun/concepts/markets)·[거래 상태](https://dev.predict.fun/websocket/topics/trading-status)의 준비를 따로 확인한다. 즉시 매칭을 가정한 모의 신규는 현재 근거에서 두 상태가 모두 허용할 때만 비교한다.
+- **비교 기준** · 두 입력을 따로 순서대로 재생한다. 사례의 판단은 최우선 매수 수량이 하한 이상인지이며 처음은 거짓이다. 참으로 바뀌면 모의 신규, 거짓으로 돌아가면 모의 취소로 표시한다. 채택한 순서의 1번부터 관측·신호·명령이 처음 달라지는 위치를 각자 남긴다. 다른 채널의 입력으로 기준 경로의 만료를 연장하거나 판단을 추가하지 않는다. 공백·충돌·권한 상실 후에는 기준 경로에서 현재 세대와 접근권, 요구한 범위와 신선도를 다시 확인한다.
+
 ## 공유와 장애 복구
 
 [재사용 조건](../architecture/computation.md), 구독과 수신 설정, 소비자별 권한·순서·기한을 함께 만족하면 한 수신기를 공유한다. 각 소비자의 적용 위치와 대기 한도는 독립적이다. 느린 소비자나 권한을 잃은 소비자 때문에 다른 소비자의 입력을 누락하거나 접근 범위를 넓히지 않는다. 마지막 소비자가 떠날 때 공유 구독을 해제한다. 관련 없는 시장을 전역 큐에 묶지 않는다.

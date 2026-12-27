@@ -7,17 +7,20 @@ trial. Only a new transaction can return bytes to the recording transport.
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-import sqlite3
 from typing import NamedTuple
 
 from .artifact import artifact
+from .dispatch_gate import Current, Prepared, Refusal
+from .dispatch_path import Attempt, Issued
 from .kernel import Kernel, Reply
 from .recording import fingerprint
-from .transport import Failure, LIMIT, decode, encode, identifier
+from .transport import LIMIT, Failure, decode, encode, identifier
 
 
 class Authority(Enum):
@@ -49,6 +52,7 @@ class Prefix:
     events: tuple[dict, ...]
     frames: tuple[dict, ...]
     digest: str
+    issued: tuple[Issued, ...] = ()
 
 
 def recoverable(frame: dict) -> dict:
@@ -98,8 +102,30 @@ def evidence_for(event: dict, location: Authority) -> dict:
     return {**event, "cut": {**cut, "recorded": location.coverage}}
 
 
-def chain(digest: str, key: str, event: dict, frame: dict):
-    return fingerprint([digest, key, event, frame])
+def chain(digest: str, key: str, event: dict, frame: dict, attempt: Attempt | None = None):
+    parts = [digest, key, event, frame]
+    if attempt is not None:
+        parts.append(attempt.wire())
+    return fingerprint(parts)
+
+
+def recorded_dispatch(command: dict | None, attempt: Attempt | None) -> bytes:
+    if attempt is None:
+        return encode(command)
+    require(command is not None and command["command"]["id"] == attempt.command)
+    return encode(dict(consumption=command, path=attempt.wire()))
+
+
+def recorded_path(body: bytes, command: dict | None) -> Attempt | None:
+    if body == encode(command):
+        return None
+    require(command is not None and isinstance(body, bytes))
+    try:
+        path = Attempt.parse(decode(body)["path"])
+    except (Failure, TypeError, KeyError) as exc:
+        raise Failure("recovery_required", stage="dispatch") from exc
+    require(body == recorded_dispatch(command, path))
+    return path
 
 
 class Entry(NamedTuple):
@@ -136,13 +162,17 @@ class Snapshot:
     def checked(self, origin: str, events: tuple[dict, ...], frames: tuple[dict, ...]) -> Prefix:
         require(len(frames) == len(self.rows))
         previous = origin
+        issued = []
         for i, (row, event, frame) in enumerate(zip(self.rows, events, frames, strict=True), 1):
-            previous = chain(previous, row.key, event, frame)
+            command = command_record(frame)
+            attempt = recorded_path(row.dispatch, command)
+            if attempt is not None:
+                issued.append(Issued.restore(row.key, attempt, command))
+            previous = chain(previous, row.key, event, frame, attempt)
             require(row.position == i and row.digest == previous)
             require(row.body == encode(event) and row.response == encode(frame))
-            require(row.dispatch == encode(command_record(frame)))
         require(self.tail == previous)
-        return Prefix(tuple(row.key for row in self.rows), events, frames, previous)
+        return Prefix(tuple(row.key for row in self.rows), events, frames, previous, tuple(issued))
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +180,7 @@ class RecordingInput:
     key: str
     event: dict
     body: bytes
+    path: Attempt | None = None
 
     @classmethod
     def parse(cls, pair: tuple[str, dict], location: Authority) -> RecordingInput:
@@ -216,17 +247,21 @@ class Checkpoint:
             dispatch = command_record(frame)
             if dispatch is not None:
                 require(item.event.get("type") == "send" and len(entries) + 1 == len(inputs))
-            digest = chain(digest, item.key, item.event, frame)
+            attempt = item.path if dispatch is not None else None
+            digest = chain(digest, item.key, item.event, frame, attempt)
             entry = Entry(
                 count + len(entries) + 1,
                 item.key,
                 item.body,
                 encode(frame),
                 digest,
-                encode(dispatch),
+                recorded_dispatch(dispatch, attempt),
             )
             entries.append(entry)
-            applied.append(Applied(frame, False, None if dispatch is None else entry.dispatch))
+            payload = None
+            if dispatch is not None:
+                payload = entry.dispatch if attempt is None else encode(dispatch)
+            applied.append(Applied(frame, False, payload))
         current = Snapshot(digest, previous.rows + tuple(entries))
         return Checkpoint(current, request_bytes, length), tuple(applied)
 
@@ -351,14 +386,18 @@ class Journal:
             raise Failure("message_limit")
         return updated, results
 
-    def apply(self, key: str, event: dict) -> Applied:
-        return self.apply_ready(((key, event),))[0]
+    def apply(self, key: str, event: dict, *, attempt: Attempt | None = None) -> Applied:
+        return self.apply_ready(((key, event),), attempt=attempt)[0]
 
-    def apply_ready(self, offered: tuple[tuple[str, dict], ...]) -> tuple[Applied, ...]:
+    def apply_ready(
+        self, offered: tuple[tuple[str, dict], ...], *, attempt: Attempt | None = None
+    ) -> tuple[Applied, ...]:
         """Commit a nonempty prefix of immediately available replayable inputs.
 
         Advance the source by the returned length only. Never offer events
         that depend on a reply until that reply has actually been received.
+        A physical attempt is valid only for the final send in this prefix.
+        On replay a changed physical route never changes a prior logical result.
         """
         if not isinstance(offered, tuple) or not offered:
             raise Failure("invalid_input")
@@ -369,17 +408,57 @@ class Journal:
             if duplicate is not None:
                 return (duplicate,)
             inputs = ready_prefix(first, offered, previous.snapshot, self._location)
-            updated, results = self._advance(previous, inputs)
-            entries = updated.snapshot.rows[len(previous.snapshot.rows) :]
-            db.executemany("insert into entries values(?,?,?,?,?,?)", entries)
-            db.execute(
-                "update metadata set n=?,tail=? where id=1",
-                (entries[-1].position, updated.snapshot.tail),
-            )
-            # A successful statement may still have skipped or changed a row.
-            require(self._snapshot(db) == updated.snapshot)
+            if attempt is not None:
+                if not isinstance(attempt, Attempt) or len(inputs) != len(offered):
+                    raise Failure("invalid_input", stage="dispatch")
+                attempt.check(inputs[-1].event)
+                inputs = (*inputs[:-1], replace(inputs[-1], path=attempt))
+            updated, results = self._persist(db, previous, inputs)
         self._checkpoint = updated
         return results
+
+    def _persist(
+        self, db: sqlite3.Connection, previous: Checkpoint, inputs: tuple[RecordingInput, ...]
+    ) -> tuple[Checkpoint, tuple[Applied, ...]]:
+        updated, results = self._advance(previous, inputs)
+        entries = updated.snapshot.rows[len(previous.snapshot.rows) :]
+        db.executemany("insert into entries values(?,?,?,?,?,?)", entries)
+        db.execute(
+            "update metadata set n=?,tail=? where id=1",
+            (entries[-1].position, updated.snapshot.tail),
+        )
+        # A successful statement may still have skipped or changed a row.
+        require(self._snapshot(db) == updated.snapshot)
+        return updated, results
+
+    def issue(self, prepared: Prepared, observe: Callable[[], Current]) -> Applied | Refusal:
+        """Check a synchronous slot owner at the account's serialization point.
+
+        A retry identifies the original *proposal*. Time and route were picked
+        by the owner, so neither can turn that receipt into a new dispatch.
+        """
+        if not isinstance(prepared, Prepared):
+            raise Failure("invalid_input", stage="dispatch")
+        intent = prepared.intent
+        with self._transaction(write=True) as db:
+            previous = self._resume(db)
+            for row in previous.snapshot.rows:
+                if row.key == intent.key:
+                    prior = decode(row.body)
+                    event = evidence_for(intent.event(prior["at"]), self._location)
+                    if encode(event) != row.body:
+                        raise Failure("request_conflict", stage="dispatch")
+                    return Applied(decode(row.response), True, None)
+            current = observe()
+            if not isinstance(current, Current):
+                raise Failure("invalid_input", stage="dispatch")
+            if (refused := current.refusal(prepared)) is not None:
+                return refused
+            event = evidence_for(intent.event(current.now_us), self._location)
+            item = RecordingInput(intent.key, event, encode(event), prepared.attempt)
+            updated, (result,) = self._persist(db, previous, (item,))
+        self._checkpoint = updated
+        return result
 
     def __enter__(self):
         return self

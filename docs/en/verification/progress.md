@@ -6,6 +6,8 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 Start on `next` or its development branch. The repository default points elsewhere. This read-only query compares both roadmaps with GitHub. Check open issues, unchecked items on closed issues, unresolved PR reviews and differences between milestones and the documents. `--json` includes the latest comment for completed issues and full merge commit IDs. Each stage links to the evidence collected at that revision.
 
+`uv run --locked python -m scripts.roadmap_status --design-only` validates both local coverage tables and their referenced paths, then lists rule IDs by status. It runs without GitHub. Check milestone completion and design coverage separately.
+
 ```sh
 git status --short --branch
 git fetch origin next codex/next-core
@@ -34,6 +36,10 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M7 | [#2151](https://github.com/hyophyop/qmtl/pull/2151) | [fc497900](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac) | [Installation and reconciliation](product.md) |
 | M8 | [#2164](https://github.com/hyophyop/qmtl/pull/2164) | [e14a7809](https://github.com/hyophyop/qmtl/commit/e14a7809c7e585755c3b20f497b4b42b347f8ea8) | [Valuation and recovery](consistency.md) |
 | M9 | [#2165](https://github.com/hyophyop/qmtl/pull/2165) | [2959774c](https://github.com/hyophyop/qmtl/commit/2959774c9fe82e9a9ae11a44b4e7c18328ba82a4) | [Dispatch latency and recovery](dispatch.md) |
+| M10 | [#2166](https://github.com/hyophyop/qmtl/pull/2166) | [95b02ca3](https://github.com/hyophyop/qmtl/commit/95b02ca39e9a8484b9ddf871d65e46c0b9f35432) | [Public market data and decision recovery](receiver.md) |
+| M11 | [#2175](https://github.com/hyophyop/qmtl/pull/2175) | [ae9a0e7d](https://github.com/hyophyop/qmtl/commit/ae9a0e7d8d0848e109752d554121a3b60eff5ad0) | [Path generations and dispatch latency](network_measurements.md) |
+| M12 | [#2176](https://github.com/hyophyop/qmtl/pull/2176) | [878ae111](https://github.com/hyophyop/qmtl/commit/878ae11113b1719d98e2fff08251fb12acd6fa96) | [Mock sending and unresolved reserves](send_paths.md) |
+| M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [Channels and path selection](path_experiments.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -218,3 +224,19 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M9 · Dispatch latency and improvements
 
 [Historical observations and paired trials](dispatch.md) link the first deadline crossing to the scope of each commit and to recovery tests. [M10](../roadmap.md#m10) separates gains in market data receipt from processing cost.
+
+## M10 · Public market data and decision recovery
+
+[Reception and replay](receiver.md) preserve the first valid copy and its expiry across path counts. Both installed SDKs exercised research registration, lookup, stop and history after stop. [Raw evidence and summaries](https://github.com/hyophyop/qmtl/tree/95b02ca39e9a8484b9ddf871d65e46c0b9f35432/verification/m10-receiver) separate denominators, omissions and deadlines by run before and after recovery changes. Recording commands are synthetic. A zero-miss 5ms deadline and live dispatch remain unsupported. Full local verification passed 840 Python tests, Haskell and Rust tests, documentation and installation checks. [M11](../roadmap.md#m11) separates journal commit costs from receiver waits.
+
+## M11 · Path generations and dispatch latency
+
+[#2167](https://github.com/hyophyop/qmtl/issues/2167)–[#2169](https://github.com/hyophyop/qmtl/issues/2169) commit connection charges and generations together, recover each reader’s selection and original expiry and bind the route to one command and reservation. [Checks and records](network_measurements.md) separate three archived M10 runs, 30 instrumented trials, 10 configurations × five loads × three repeats and 30 interrupted processes. Each comparison retained all 2,805 required observations and 117 commands exactly once. All 117 commands exceeded 5 ms. Default routes and durability are unchanged. No exchange orders were sent.
+
+## M12 · Mock sending and unresolved reserves
+
+[Send records](send_paths.md) cover 1,764 local trials at 3 and 10 levels and three points of abrupt termination. Of 34,398 attempts, 33,894 completed through the response body, 252 arrived before body stalls and 252 did not arrive and retained reserves. No setting met 5ms for first new and 8ms for total refresh. Warming and dynamic selection stay off. Local verification passed 1,001 Python checks, installation and recovery of both SDKs, and Haskell contracts and proofs. Effects on live accounts and external networks remain untested.
+
+## M13 · Channels and path selection
+
+[Channel and path verification](path_experiments.md) found the first signal and mock command differences at the second synthetic observation on both venues. Of 21 six-path subsets requiring path 8, only the minimum-cost prefix missed an event in the following interval. Slots are released only on confirmed termination. An aborted candidate generation cannot be reused. The 1,183 Python tests including two review regressions, Haskell, Rust and installed checks passed. Concurrent venue capture, six Tokyo connections and host or OS measurements were omitted as requested. Measurements for 15 physical loads and 20 techniques are empty. No automatic selection or trading authority was enabled.

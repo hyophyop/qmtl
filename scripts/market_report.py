@@ -362,11 +362,21 @@ def calculate(folder):
     raw_hash, run = read_archive(folder / "processing.json.gz")
     valid_run(run, *reference, "matrix")
     require(all(candidate["host"] == run["host"] for _, candidate in hill), "different host")
-    return {
+    result = {
         "sha256": dict(iterations=hill_hash, processing=raw_hash, policy=run["policy"]),
         "iterations": improvements(hill),
         "matrix": processing(run),
     }
+    # Never pool timing samples taken while a second build was using the machine.
+    for label in ("concurrent", "confirmation"):
+        source = folder / f"{label}.json.gz"
+        if source.is_file():
+            seal, repeat = read_archive(source)
+            valid_run(repeat, *reference, "matrix")
+            require(repeat["host"] == run["host"], "different replay host")
+            result["sha256"][label] = seal
+            result[label] = processing(repeat)
+    return result
 
 
 def verify(folder=ARCHIVE):

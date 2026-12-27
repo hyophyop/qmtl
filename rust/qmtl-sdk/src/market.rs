@@ -2,6 +2,8 @@
 use crate::{Failure, forecast::digest};
 use serde_json::{Value, json};
 
+mod event;
+
 type Result<T> = std::result::Result<T, Failure>;
 const STREAMS: usize = 64;
 const SLOTS: usize = 32;
@@ -149,6 +151,93 @@ pub(crate) fn matches(dag: &Value, receipt: &Value) -> bool {
     reconstruct(&receipt["plan"]).is_some_and(|m| m.wire() == dag)
 }
 
+fn group_active(group: &Value, expected: u64, offline: Option<&str>) -> Option<u64> {
+    let active = group["active"].as_u64()?;
+    if let Some(reason) = offline {
+        return (group["shortfall"] == reason && active == 0 && group.get("paths").is_none())
+            .then_some(0);
+    }
+    let paths = group["paths"].as_array()?;
+    if group.get("shortfall").is_some() || paths.len() as u64 != expected {
+        return None;
+    }
+    let mut count = 0;
+    for (i, path) in paths.iter().enumerate() {
+        if path["connection"].as_u64()? != i as u64 + 1 {
+            return None;
+        }
+        match path.get("reason") {
+            Some(Value::Null) if path["generation"].as_i64()? > 0 => count += 1,
+            Some(Value::String(s)) if crate::Id::parse(s).is_ok() => (),
+            _ => return None,
+        }
+    }
+    (count == active).then_some(active)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Observation {
+    Waiting,
+    Following,
+    Recovery,
+}
+
+fn observation(info: &Value, active: u64) -> Option<Observation> {
+    use Observation::*;
+    let result = match info["state"].as_str()? {
+        "wide" | "narrow"
+            if active > 0
+                && info["position"].as_i64()? >= 0
+                && info["decision_count"].as_i64()? > 0
+                && info["expires_us"].as_u64()? > 0
+                && info["hold"].is_null() =>
+        {
+            Following
+        }
+        "source_conflict_market" | "source_session_changed" | "recovery_required" => Recovery,
+        "inactive" if active == 0 => Waiting,
+        "waiting_input" | "expired" if active > 0 => Waiting,
+        "disconnected" | "restart" | "queue_overflow" | "permission_changed" => Waiting,
+        _ => return None,
+    };
+    (info["observable"] == (result == Following)).then_some(result)
+}
+
+fn reception(
+    groups: &[Value],
+    per_group: u64,
+    symbols: &serde_json::Map<String, Value>,
+) -> Option<(u64, &'static str)> {
+    let offline = match groups.first()?.get("shortfall") {
+        None => None,
+        Some(reason) => Some(match reason.as_str()? {
+            "planned" => "planned",
+            "resume_required" => "resume_required",
+            "complete" => "complete",
+            _ => return None,
+        }),
+    };
+    let mut total = 0;
+    let mut availability = Observation::Waiting;
+    for group in groups {
+        let active = group_active(group, per_group, offline)?;
+        total += active;
+        for name in group["symbols"].as_array()? {
+            let info = symbols.get(name.as_str()?)?;
+            availability = availability.max(observation(info, active)?);
+        }
+    }
+    let state = match offline {
+        Some("complete") => "complete",
+        _ if availability == Observation::Recovery => "recovery_required",
+        Some(reason) => reason,
+        None if total == 0 => "connecting",
+        None if availability == Observation::Following => "following",
+        None => "waiting_input",
+    };
+    Some((total, state))
+}
+
 pub(crate) fn valid(receipt: &Value, progress: &Value) -> bool {
     let Some(market) = reconstruct(&receipt["plan"]) else {
         return false;
@@ -166,36 +255,15 @@ pub(crate) fn valid(receipt: &Value, progress: &Value) -> bool {
         return false;
     };
     if status.len() != names.len()
-        || !names
-            .iter()
-            .all(|name| name.as_str().is_some_and(|n| status.contains_key(n)))
+        || !groups.as_array().is_some_and(|gs| {
+            gs.len() == live.len() && gs.iter().zip(live).all(|(group, g)| *group == g["symbols"])
+        })
     {
         return false;
     }
-    let total = live.iter().try_fold(0u64, |sum, g| {
-        let active = g["active"].as_u64()?;
-        match g.get("paths") {
-            None if active == 0 && g["shortfall"].as_str().is_some_and(|s| !s.is_empty()) => (),
-            Some(Value::Array(paths)) if paths.len() as u64 == per_group.as_u64()? => {
-                let mut count = 0;
-                for (i, path) in paths.iter().enumerate() {
-                    if path["connection"].as_u64()? != i as u64 + 1 {
-                        return None;
-                    }
-                    match path.get("reason") {
-                        Some(Value::Null) if path["generation"].as_u64()? > 0 => count += 1,
-                        Some(Value::String(s)) if !s.is_empty() => (),
-                        _ => return None,
-                    }
-                }
-                if count != active {
-                    return None;
-                }
-            }
-            _ => return None,
-        }
-        (active <= per_group.as_u64()?).then_some(sum + active)
-    });
+    let Some((total, state)) = per_group.as_u64().and_then(|n| reception(live, n, status)) else {
+        return false;
+    };
     receipt["graph"] == market.graph()
         && receipt["artifact"].as_str().is_some_and(|s| !s.is_empty())
         && progress["trading"] == false
@@ -203,13 +271,9 @@ pub(crate) fn valid(receipt: &Value, progress: &Value) -> bool {
         && progress["requested"] == *requested
         && progress["run"] == receipt["run"]
         && progress["graph"] == receipt["graph"]
-        && groups.as_array().is_some_and(|gs| {
-            gs.len() == live.len() && gs.iter().zip(live).all(|(group, g)| *group == g["symbols"])
-        })
-        && total.is_some()
-        && total == progress["active"].as_u64()
-        && progress["complete"].as_bool() == Some(progress["state"] == "complete")
-        && (progress["complete"] != true || total == Some(0))
+        && progress["active"] == total
+        && progress["state"] == state
+        && progress["complete"] == (state == "complete")
 }
 
 fn symbol_valid(s: &str) -> bool {
@@ -254,7 +318,7 @@ pub(crate) fn history_query(symbol: &str, limit: u16, cursor: Option<&Value>) ->
     Ok(json!({"symbol":symbol,"limit":limit,"cursor":cursor}))
 }
 
-fn page_matches(page: &Value, query: &Value, run: &Value) -> bool {
+fn page_matches(page: &Value, query: &Value, run: &Value, connections: u64) -> bool {
     let cursor = &query["cursor"];
     let after = cursor["after"].as_u64().unwrap_or(0);
     let (Some(through), Some(limit), Some(rows)) = (
@@ -281,12 +345,7 @@ fn page_matches(page: &Value, query: &Value, run: &Value) -> bool {
         || !rows.iter().enumerate().all(|(index, row)| {
             row["ordinal"] == after + index as u64 + 1
                 && seal(&row["digest"])
-                && row["value"].is_object()
-                && match row["kind"].as_str() {
-                    Some("pick") => row["value"]["quote"]["s"] == query["symbol"],
-                    Some("apply" | "hold") => true,
-                    _ => false,
-                }
+                && event::valid(row, &query["symbol"], connections)
         })
     {
         return false;
@@ -304,18 +363,27 @@ fn page_matches(page: &Value, query: &Value, run: &Value) -> bool {
     })
 }
 
-pub(crate) fn valid_trace(progress: &Value, query: Option<&Value>) -> bool {
+pub(crate) fn valid_trace(reply: &Value, query: Option<&Value>) -> bool {
+    let progress = &reply["progress"];
     let info = &progress["trace"];
     let Some(status) = progress["symbols"].as_object() else {
         return false;
     };
-    if info["plan_version"] != 1 || info["send"] != "research_only" {
+    if info["plan_version"] != 1
+        || info["policy_version"] != 1
+        || info["access_version"] != reply["grant"]["version"]
+        || info["observation"] != reply["receipt"]["plan"]["logical"]["observation"]
+        || info["clock"] != "utc_us_monotonic_anchor"
+        || info["send"] != "research_only"
+    {
         return false;
     }
     match query {
         Some(q) => {
             q["symbol"].as_str().is_some_and(|s| status.contains_key(s))
-                && page_matches(&info["page"], q, &progress["run"])
+                && reply["receipt"]["plan"]["reception"]["connections"]
+                    .as_u64()
+                    .is_some_and(|n| page_matches(&info["page"], q, &progress["run"], n))
         }
         None => info["symbols"]
             .as_object()
@@ -326,6 +394,67 @@ pub(crate) fn valid_trace(progress: &Value, query: Option<&Value>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_active_symbol_can_be_observed_under_its_own_policy() {
+        let plan = Binance::book_ticker("BTCUSDT").latest(50, 1).unwrap();
+        let receipt = json!({"plan":plan.plan(), "run":"r","graph":plan.graph(),"artifact":"a"});
+        let mut status = json!({
+            "run":"r","graph":plan.graph(),"requested":1,"active":0,"complete":false,
+            "new_exposure_allowed":false, "trading":false,"state":"planned",
+            "symbols":{"BTCUSDT":{"state":"inactive","observable":false}},
+            "groups":[{"symbols":["BTCUSDT"],"active":0,"shortfall":"planned"}],
+        });
+        assert!(valid(&receipt, &status));
+        status["state"] = json!("following");
+        assert!(!valid(&receipt, &status));
+        status["symbols"]["BTCUSDT"] = json!({"observable":true,"state":"wide",
+            "decision_count":1,"position":41,"expires_us":150});
+        assert!(!valid(&receipt, &status));
+        status["active"] = json!(1);
+        status["groups"][0] = json!({"symbols":["BTCUSDT"],"active":1,
+            "paths":[{"connection":1,"generation":1,"reason":null}]});
+        assert!(valid(&receipt, &status));
+        status["symbols"]["BTCUSDT"]["observable"] = json!(false);
+        assert!(!valid(&receipt, &status));
+    }
+
+    #[test]
+    fn active_paths_are_scoped_to_their_own_group() {
+        let groups = [
+            json!({"symbols":["BTCUSDT"],"active":0,"paths":[{"connection":1,"generation":null,"reason":"connecting"}]}),
+            json!({"symbols":["SOLUSDT"],"active":1,"paths":[{"connection":1,"generation":3,"reason":null}]}),
+        ];
+        let mut status = json!({"BTCUSDT":{"state":"inactive","observable":false},
+            "SOLUSDT":{"state":"wide","observable":true,"position":41,"decision_count":1,"expires_us":150}});
+        let read = |s: &Value| reception(&groups, 1, s.as_object().unwrap());
+        assert_eq!(read(&status), Some((1, "following")));
+        status["BTCUSDT"] = status["SOLUSDT"].clone();
+        assert_eq!(read(&status), None);
+        status["BTCUSDT"] = json!({"state":"source_conflict_market","observable":false});
+        assert_eq!(read(&status), Some((1, "recovery_required")));
+    }
+
+    #[test]
+    fn a_cursor_does_not_certify_an_ill_formed_event() {
+        let query = history_query("BTCUSDT", 1, None).unwrap();
+        let mut page = json!({
+            "symbol":"BTCUSDT","after":0,"through":1,"digest":"c".repeat(64),"next":null,
+            "rows":[{"ordinal":1,"kind":"apply","value":{},"digest":"c".repeat(64)}]
+        });
+        for (kind, body) in [
+            ("apply", json!({})),
+            ("pick", json!({"quote":{"s":"BTCUSDT"}})),
+            (
+                "hold",
+                json!({"reason":"queue_overflow","from":49,"through":47}),
+            ),
+        ] {
+            page["rows"][0]["kind"] = json!(kind);
+            page["rows"][0]["value"] = body;
+            assert!(!page_matches(&page, &query, &json!("r"), 1));
+        }
+    }
 
     #[test]
     fn replicas_are_not_logical_inputs() {

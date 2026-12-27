@@ -3,15 +3,16 @@
 import asyncio
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 import pytest
 from qmtl import Binance, Failure
-from qmtl_runtime import market_live, market_receiver
+from qmtl_runtime import market_live, market_receiver, market_socket
 from qmtl_runtime.market_live import Network
 from qmtl_runtime.market_socket import clock
-from qmtl_runtime.market_store import writer
+from qmtl_runtime.market_store import DDL, Job, writer
 from qmtl_runtime.markets import Markets
 from qmtl_runtime.transport import encode
 
@@ -376,3 +377,238 @@ def test_first_write_error_is_visible_when_changing_a_live_subscription(
             status = call(service, run, "lookup")["symbols"][name]
             assert (status["position"], status["decision_count"]) == (42, count)
         assert stream.opened == 4
+
+
+@pytest.mark.parametrize("after", [600, 250])
+def test_generation_survives_restart_and_wall_clock_rollback(tmp_path, after):
+    path = tmp_path / "state.sqlite"
+    source = Public()
+    generations = []
+    for stamp in (600, after):
+        with writer(path) as db, closing(setup(path, db, source)) as service:
+            service.network.now = lambda: stamp
+            if not generations:
+                call(service, "A", "submit", connections=1)
+            call(service, "A", "resume", connections=1)
+            service.host.call(source.ready(len(generations) + 1))
+            path_info = call(service, "A", "trace", connections=1)["groups"][0]["paths"][0]
+            generations.append(path_info["generation"])
+            assert db.execute("select count(*) from market_attempts").fetchone()[0] == len(
+                generations
+            )
+    assert generations[1] > generations[0]
+
+
+def test_no_slot_reuse_while_cancelled_socket_is_still_closing(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_live, "MAX_CONNECTIONS", 1)
+    path = tmp_path / "state.sqlite"
+    source = Public()
+    closing_started = asyncio.Event()
+    release = asyncio.Event()
+
+    @asynccontextmanager
+    async def slow_close(names):
+        async with source.stream(names) as frames:
+            try:
+                yield frames
+            finally:
+                closing_started.set()
+                await release.wait()
+
+    async def race(network):
+        await source.ready(1)
+        other = Job("B", "B", "artifact", Binance.book_ticker(name).latest(10000000, 1))
+        closing_task = asyncio.create_task(network.remove("A", None))
+        try:
+            await asyncio.wait_for(closing_started.wait(), timeout=3)
+            with pytest.raises(Failure, match="capacity_exceeded"):
+                await network.check(other, 1)
+        finally:
+            release.set()
+            await closing_task
+        await network.check(other, 1)
+
+    with writer(path) as db, closing(setup(path, db, source)) as service:
+        service.network.open_stream = slow_close
+        call(service, "A", "submit", connections=1)
+        call(service, "A", "resume", connections=1)
+        service.host.call(race(service.network))
+        assert source.closed == 1
+
+
+def test_old_log_seeds_sequence_after_attempt_window_expired(tmp_path):
+    path = tmp_path / "state.sqlite"
+    source = Public()
+    with writer(path) as db, closing(setup(path, db, source)) as service:
+        call(service, "A", "submit", connections=1)
+        call(service, "A", "resume", connections=1)
+        service.host.call(source.ready(1))
+        service.host.call(source.send(service, 41))
+        old = call(service, "A", "trace", connections=1)["groups"][0]["paths"][0]["generation"]
+    with writer(path) as db:
+        db.execute("drop table market_path_sequence")
+        db.execute("delete from market_attempts")
+        db.executescript(DDL)
+        assert market_socket.allocate(db, 1, 1).generation == old + 1
+
+
+def test_attempt_and_generation_are_atomic_across_writers(tmp_path):
+    path = tmp_path / "state.sqlite"
+    with writer(path) as db:
+        db.executescript(DDL)
+        db.execute(market_socket.BUDGET)
+        db.execute(
+            "create trigger no_path before insert on market_path_sequence begin select raise(ignore); end"
+        )
+        with pytest.raises(Failure, match="recovery_required"):
+            market_socket.allocate(db, 1, 1)
+        assert not db.execute("select * from market_attempts").fetchall()
+        db.execute("drop trigger no_path")
+
+    def reserve_one(index):
+        with writer(path) as db:
+            return market_socket.allocate(db, 1, index)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        granted = list(pool.map(reserve_one, range(1, 9)))
+    assert sorted(p.generation for p in granted) == list(range(1, 9))
+    with writer(path) as db:
+        assert db.execute("select count(*) from market_attempts").fetchone() == (8,)
+        db.executemany("insert into market_attempts values(1)", [()] * (market_socket.ATTEMPTS - 8))
+        db.commit()
+        blocked = market_socket.allocate(db, 0, 1)
+        assert blocked == market_socket.Cooldown(market_socket.WINDOW_US + 1)
+        assert (
+            market_socket.allocate(db, market_socket.WINDOW_US + 1, 1).generation
+            == market_socket.WINDOW_US + 1
+        )
+
+
+def test_restart_uses_chosen_generation_and_private_cursors(tmp_path, monkeypatch):
+    from qmtl_runtime.market_store import replay
+    from qmtl_runtime.market_stream import Reason, Route
+
+    scenarios = json.loads(Path("contracts/fixtures/network_paths.json").read_bytes())
+    trial = scenarios["input"]["receive"]
+    expected = scenarios["expected"]["receive"]
+    race = case["input"]["race"]
+    path = tmp_path / "state.sqlite"
+    public = Public()
+    params = dict(ttl=race["ttl_us"])
+    at = 0
+    original = market_receiver.commit_pending
+
+    def crash_after_selection(db, job, symbol, cut, clock):
+        if any(p.quote.update == 43 for p in cut.history.pending):
+            raise sqlite3.OperationalError("power off before consumer commit")
+        return original(db, job, symbol, cut, clock)
+
+    def admit_path(path, now, connection):
+        return Route(connection, 1)
+
+    async def receive(group, row):
+        nonlocal at
+        connection, generation, u, bid, ask, received, at = row
+        data = dict(s=name, u=u, b=str(bid), a=str(ask), B="1", A="1")
+        result = group.frame(
+            Route(connection, generation),
+            encode(dict(stream="btcusdt@bookTicker", data=data)),
+            received_us=received,
+            session=race["session"],
+        )
+        for lanes in group.readers.values():
+            await lanes[name].flush()
+        return result
+
+    with (
+        monkeypatch.context() as harness,
+        writer(path) as db,
+        closing(setup(path, db, public)) as service,
+    ):
+        harness.setattr(market_live, "_reserve", admit_path)
+        harness.setattr(market_receiver, "SESSION", race["session"])
+        harness.setattr(market_receiver, "commit_pending", crash_after_selection)
+        service.network.now = lambda: at
+        for run in trial["readers_last_applied"]:
+            call(service, run, "submit", **params)
+            call(service, run, "resume", **params)
+        service.host.call(public.ready(4))
+        (group,) = service.network.groups.values()
+        jobs = {run: lanes[name].job for run, lanes in group.readers.items()}
+        for index, row in enumerate(race["copies_in_owner_order"]):
+            service.host.call(receive(group, row))
+            if index == 0:
+                for run in trial["revoked"]:
+                    public.versions[run] = 2
+                service.tick()
+        assert public.closed == 0
+
+        async def replace_generation():
+            group.opened(Route(2, 2))
+            group.lost(Route(2, 1), "disconnected")
+
+        service.host.call(replace_generation())
+        assert {str(i): p.generation for i, p in group.active.items()} == trial[
+            "active_generations"
+        ]
+        actions = [
+            service.host.call(receive(group, row)) for row in trial["next_copies_in_owner_order"]
+        ]
+        assert actions.count(Reason.RETIRED) == expected["retired_copies"]
+        assert group.readers["B"][name].error.code == "recovery_required"
+
+    at = trial["replay_at_us"]
+    with writer(path) as db, closing(setup(path, db, public)) as service:
+        service.network.now = lambda: at
+        before = {k: replay(db, j, name).history for k, j in jobs.items()}
+        assert {k: v.position for k, v in before.items()} == trial["readers_last_applied"]
+        assert [p.quote.update for p in before["B"].pending] == [43]
+        with pytest.raises(Failure, match="read_revoked"):
+            call(service, "A", "resume", **params)
+        assert not service.attached
+        call(service, "B", "resume", **params)
+        result = call(service, "B", "trace", **params)
+        assert result["trace"]["plan_version"] == 1
+        assert result["symbols"][name]["decision_count"] == 3
+        page = call(service, "B", "trace", page=dict(symbol=name, cursor=None, limit=64), **params)[
+            "trace"
+        ]["page"]
+        picks = [r["value"] for r in page["rows"] if r["kind"] == "pick"]
+        decisions = [r["value"] for r in page["rows"] if r["kind"] == "apply"]
+        assert all(p["session"] == expected["session"] for p in picks)
+        assert [
+            [p["quote"]["u"], p["connection"], p["generation"], d["expires_us"]]
+            for p, d in zip(picks, decisions, strict=True)
+        ] == expected["selected_seq_path_generation_expiry_us"]
+        assert [d["update"] for d in decisions if d["expires_us"] > at] == expected[
+            "fresh_on_replay"
+        ]
+        actual = {k: replay(db, j, name).history for k, j in jobs.items()}
+        assert {
+            k: list(range(before[k].position + 1, v.position + 1)) for k, v in actual.items()
+        } == expected["deliver_after_restart"]
+        assert actual["A"] == before["A"]
+        assert actual["B"].latest.pick == before["B"].pending[0]
+        assert not actual["B"].pending
+
+
+def test_legacy_attempt_is_durable_on_return(tmp_path):
+    path = tmp_path / "market.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute(market_socket.BUDGET)
+        assert market_socket.reserve(db, 1) == 0
+        with writer(path) as reader:
+            assert reader.execute("select at_us from market_attempts").fetchall() == [(1,)]
+
+
+def test_failed_generation_never_spends_an_autocommit_attempt(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "market.db", isolation_level=None)) as db:
+        db.executescript(DDL)
+        db.execute(market_socket.BUDGET)
+        db.execute(
+            "create trigger no_path before insert on market_path_sequence begin select raise(ignore); end"
+        )
+        with pytest.raises(Failure, match="recovery_required"):
+            market_socket.allocate(db, 10, 1)
+        assert db.execute("select * from market_attempts").fetchall() == []
+        assert not db.in_transaction

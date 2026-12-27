@@ -120,6 +120,41 @@ let page = &history.value()["progress"]["trace"]["page"];
 - **교체** — 점수 계산과 퇴역은 정상·집중에서 최대 57·39μs, 한 슬롯이 비는 시간은 최대 321.902·321.955ms였다. 고정 두 경로 대비 같은 사건의 기록 이득 중앙값은 정상 −44μs, 집중 +90μs였다. 정상 초과는 36→23건, 집중 초과는 255→267건이다. 모의 명령은 양쪽 모두 늦었다. 고정 경로를 유지하고 자동 교체를 채택하지 않았다.
 - **경로 수** — 정상 8경로가 1경로보다 600건 중 470건을 더 일찍 기록했고 130건은 늦었다. 집중 8경로는 중앙값이 줄고 p99가 24.015→73.572ms로 늘었다. 같은 환경에서도 목적에 따라 선택이 달라진다. 사용자가 복제 수를 지정하지 않으면 1개로 시작하고, 특정 부하에서의 중앙값과 단절 중 가용성 이득을 위해 수신 비용을 감당할 때 명시적으로 늘린다.
 
+## 설치판과 과거 기록의 검산
+
+[새 설치판 검증](https://github.com/hyophyop/qmtl/issues/2174)은 [기존 제품 검증](product.md)의 실행 순서를 따른다. 보존한 형식 1은 그때의 설치 시험만 요구한다. 형식 2는 아래 결과와 함께 평가·수신 기대값 두 파일 및 양쪽 수신 예제의 지문을 요구한다. 필수 결과가 하나라도 없거나 같은 조합으로 중복되면 검산을 중지한다.
+
+- Python과 Rust 각각에서 로컬과 접속으로 실행한다. 재생에 적용한 X 42번과 계정 평가에 사용한 X 60번을 구분한다. 평가 출처·잔고와 [평가 독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/campaign_consistency.json)를 대조한다.
+- 네 조합에 서버 모듈이 없는 Python 클라이언트 접속을 더한다. 각각 여섯 계획의 요청 수는 1·1·4·1·1·12다. 논리 그래프·활성 수·종료 결과를 대조하고 접속 세션 종료 후 기존 서비스 상태가 유지되는지 확인한다. 이 시험은 공개 시세를 구독하지 않는다.
+
+[3e83e22f](https://github.com/hyophyop/qmtl/commit/3e83e22f99e8408ed749f298aee25e6395198119)의 [설치 기록](https://github.com/hyophyop/qmtl/tree/next/verification/m10-receiver/installation)에는 단계별 기록 80개와 최초 실행 두 건이 있다. 설치판 네 조합과 캠페인 여덟 조합을 검산했다. 회복과 소유권 이전을 포함하며 실제 주문은 없다.
+
+깨끗한 커밋에서 별도 경로에 새 기록을 만든다. 앞서 보존한 형식 1의 측정값은 갱신하지 않는다. 서로 다른 판본의 지연을 합치지 않는다.
+
+```sh
+uv run --locked python -m scripts.product_trial verify verification/m7-product
+uv run --locked python -m scripts.product_trial verify verification/m10-receiver/installation
+trial="$(mktemp -d)"
+uv run --locked python -m scripts.product_trial capture "$trial/current"
+uv run --locked python -m scripts.product_trial verify "$trial/current"
+```
+
+## 복구 수정 후 재측정
+
+[복구 수정판](https://github.com/hyophyop/qmtl/commit/c6c5046e3aaf90ecfd087eae2c30d91fbdb1d988)에서도 같은 공개 입력과 교체 기준으로 22조건을 각 세 번 실행했다. [concurrent](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/concurrent.json.gz)는 같은 호스트의 다른 빌드와 겹쳤다. [confirmation](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/confirmation.json.gz)은 해당 빌드가 끝난 뒤에 따로 실행했다. 앞 표의 `matrix`와 합치지 않았다. 세 실행 모두 2026-12-27 UTC다.
+
+| 실행과 시각 | 대기 초과 | 판단 초과 | 기록 초과 | 모의 명령 초과 / 555 | 최장 회복 ms | 정상 기록 p50 ms 1 / 8경로 | 집중 기록 p99 ms 1 / 8경로 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `matrix` 05:30:57–05:39:22 | 1,871 | 3,210 | 3,535 | 555 | 23.597 | 2.528 / 1.662 | 24.015 / 73.572 |
+| `concurrent` 06:00:13–06:08:40 | 2,025 | 3,505 | 3,845 | 555 | 246.636 | 2.933 / 1.717 | 296.599 / 33.444 |
+| `confirmation` 06:12:50–06:21:14 | 2,012 | 3,903 | 4,358 | 555 | 0.000 | 3.307 / 2.590 | 16.147 / 18.725 |
+
+각 실행에서 예정 13,440건 중 단절 미수신은 120건, 필수 13,320건의 누락·중복·만료는 각각 0건이었다. 모든 큐가 비었고 1초 회복 기준을 지켰다. 모든 구성에서 기록 기한을 넘긴 사건은 있었다. 배경 부하를 강제로 통제하거나 CPU를 고정하지 않았으므로 실행 간 차이를 코드 한 곳의 효과로 단정할 수 없다.
+
+동시 부하에서 집중 1경로의 두 번째 반복 77번은 4.634ms에 수신하고 4.641ms에 선택했다. 적용 190.904ms, 판단 190.905ms, 확정 271.700ms, 기록 296.636ms였다. 가장 긴 구간은 선택부터 적용까지 186.263ms였다. 첫 번째와 세 번째 반복의 최장 기록은 각각 14.891ms, 14.849ms였다. 다른 빌드 종료 뒤 같은 반복의 77번은 4.585ms에 선택하고 12.710ms에 적용해 14.426ms에 기록했다.
+
+[SDK 응답 검사](https://github.com/hyophyop/qmtl/commit/23e099657315a69262b93a94cd7ddf0f3bb0a7d9)는 각 종목의 연결 그룹과 관측 가능 여부, 만료 정책·권한 판본과 이력 행을 대조한다. 활성 경로가 없는 종목에 다른 그룹의 관측을 붙이거나 내용이 빈 적용 행을 보내면 두 SDK가 거부한다. 설치판으로 공개 2경로에서 받은 호가 4건을 종료 뒤 두 SDK에서 8행으로 다시 읽었다. 위 처리 시험에는 SDK 조회 시간을 포함하지 않는다.
+
 ## 재현과 한계
 
 [개발 환경](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)에서 다음을 실행한다. 첫 검사는 보존한 원본과 [기대값 및 요약](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/observed.json)을 대조한다. `market_paging`은 같은 6만 행과 지문으로 세 페이지와 전체 조회의 비용을 다시 잰다. 시험 모음은 수명 주기·채널·권한·저장 손상과 결과 변조를 검사한다. 마지막은 임시 경로에 [처리 기록](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/processing.json.gz)을 새로 만든다. 같은 사건과 기한 판정 절차를 재현할 수 있다. 환경에 따라 실제 시간은 달라진다.
@@ -133,6 +168,8 @@ uv run --locked python -m scripts.market_paging
 uv run --locked python -m pytest -W error tests/runtime/test_market_*.py
 trial_dir="$(mktemp -d)"
 uv run --locked python -m scripts.market_trial verification/m10-receiver/public.json.gz "$trial_dir/processing.json.gz" --mode matrix
+cp verification/m10-receiver/iterations.json.gz verification/m10-receiver/public.json.gz verification/m10-receiver/public.json "$trial_dir/"
+uv run --locked python -m scripts.market_report --folder "$trial_dir" --write
 ```
 
 공개망 접속이 가능한 별도 시험에서만 `uv run --locked python -m scripts.market_capture "$trial_dir/public.json.gz"`를 실행한다. 새 수집은 다른 표본이다. 설치판 확인에는 저장소 밖에서 연구용 wheel의 Python으로 `python -I /path/to/scripts/market_smoke.py --rust /path/to/qmtl-market`를 실행한다. CI는 외부 시세와 실제 주문을 사용하지 않는다.

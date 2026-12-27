@@ -1,0 +1,110 @@
+{
+  "artifact": "bead514a428221487893a275377422e2bebf507d9444552876759c614d7ef325",
+  "counters": {
+    "direct": {
+      "mappings": 0,
+      "sha256": "27770350c50ee1b2ba8c3352832b862fb10bc7f3e588067632bcb1ad5c09e22e",
+      "shallow_bytes": 0,
+      "stored_bytes": 108
+    },
+    "off": {
+      "mappings": 2,
+      "sha256": "27770350c50ee1b2ba8c3352832b862fb10bc7f3e588067632bcb1ad5c09e22e",
+      "shallow_bytes": 544,
+      "stored_bytes": 108
+    }
+  },
+  "finished": "2026-12-27T07:18:09.481801+00:00",
+  "host": {
+    "affinity": null,
+    "cpus": 10,
+    "machine": "arm64",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "sqlite": "3.55.0",
+    "system": "Darwin"
+  },
+  "pairs": 10000,
+  "protocol": "0dc88927ee3c9a6e11b2234d923d2cb4f8d7a1da7c09017330c601201ba0c440",
+  "started": "2026-12-27T07:18:07.932005+00:00",
+  "study": "710ff594869cf5cc2717c6883f2f484af81b31b599c9003d85bc724c73a0ae9f",
+  "traced_peak_bytes": {
+    "direct": 2511,
+    "off": 2887
+  },
+  "version": "e18e4b22d7e6975de7fbc174efe78bb321f8cf86",
+  "windows": [
+    {
+      "cpu_ns": 51038292,
+      "method": "off",
+      "repeat": 0,
+      "wall_ns": 51087375
+    },
+    {
+      "cpu_ns": 43459209,
+      "method": "direct",
+      "repeat": 0,
+      "wall_ns": 43635792
+    },
+    {
+      "cpu_ns": 43330750,
+      "method": "direct",
+      "repeat": 1,
+      "wall_ns": 43425292
+    },
+    {
+      "cpu_ns": 52025375,
+      "method": "off",
+      "repeat": 1,
+      "wall_ns": 52067208
+    },
+    {
+      "cpu_ns": 50692541,
+      "method": "off",
+      "repeat": 2,
+      "wall_ns": 50712500
+    },
+    {
+      "cpu_ns": 42395625,
+      "method": "direct",
+      "repeat": 2,
+      "wall_ns": 42403084
+    },
+    {
+      "cpu_ns": 42089584,
+      "method": "direct",
+      "repeat": 3,
+      "wall_ns": 42104750
+    },
+    {
+      "cpu_ns": 50767416,
+      "method": "off",
+      "repeat": 3,
+      "wall_ns": 50790625
+    },
+    {
+      "cpu_ns": 51031291,
+      "method": "off",
+      "repeat": 4,
+      "wall_ns": 51068458
+    },
+    {
+      "cpu_ns": 42381000,
+      "method": "direct",
+      "repeat": 4,
+      "wall_ns": 42408416
+    },
+    {
+      "cpu_ns": 42527500,
+      "method": "direct",
+      "repeat": 5,
+      "wall_ns": 42562250
+    },
+    {
+      "cpu_ns": 52372834,
+      "method": "off",
+      "repeat": 5,
+      "wall_ns": 52691625
+    }
+  ]
+}

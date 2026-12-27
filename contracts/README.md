@@ -13,11 +13,13 @@
 | [멀티 웹소켓 수신](../docs/ko/contracts/market_data.md) | [market_data.json](fixtures/market_data.json) · [market_receiver.json](fixtures/market_receiver.json) | 연결 수와 그룹 배치, 최초 유효본·충돌·복구, 채널별 공백 판정과 구독 공유 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
 | [논리 구독·명령과 물리 연결](../docs/ko/architecture/network.md) | [network_paths.json](fixtures/network_paths.json) | 선택·만료와 경로 세대, 전송 권한·미결 의무, 한도와 [기법별 순이득](../docs/ko/verification/network_cost.md) |
+| [채널 대조](../docs/ko/contracts/market_data.md) · [경로 실험](../docs/ko/verification/network_cost.md) | [network_channels.json](fixtures/network_channels.json) · [path_experiments.json](fixtures/path_experiments.json) | 합성 호가 형식, 관측·신호·명령 차이, 앞 구간에서 고정한 조합과 뒤 구간의 비용, 적용 전 재검사 |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
 | [위임과 회수](../docs/ko/verification/replay.md) | [delegation.json](fixtures/delegation.json) | 중앙 경합, 추가 위임, 유휴량, 기한·소유 세대와 두 계정의 상위 한도 |
 | [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
+| [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
 | [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
@@ -26,8 +28,11 @@
 | [첫 분석의 연속 적용](../docs/ko/contracts/first_run.md) | [application_checkpoint.json](fixtures/application_checkpoint.json) | 중간·마지막 저장 누락, 확인 단절과 손상 후 재개 |
 | [월드와 계정](../docs/ko/architecture/portfolio.md) | [배분](fixtures/rebalancing.json) · [원장](fixtures/world_book.json) · [기여도](fixtures/contribution.json) | 승인 범위와 한도 축소, 미결 의무와 정정, 같은 자본에서의 제외 재생 |
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
+| [호가 재동기화와 늦은 접수](../docs/ko/architecture/execution.md) | [순서와 만료](fixtures/dispatch_ordering.json) | 예약 뒤 재동기화·세션 교체·만료, 접수와 체결 순서에 따른 활성화·잔량·추가 발행 |
 
 ## 읽는 법
+
+[기록용 순서 사례](fixtures/dispatch_ordering.json)의 각 호가 사례는 최초 호가와 발행 권한, 예약에서 시작한다. 값은 변경 이력·발행 검사 시각·명령이 사용한 위치다. 단절에는 종류와 시각만 있다. 주문 통지 사례는 호가 만료만 `notice_expiry_us`로 바꾼 초기 상태에서 4μs에 신규 발행을 마친 뒤 별도로 적용한다. 단순 취소 권한은 별도다. 추가 발행에서 최초 신규는 제외한다.
 
 각 JSON 파일은 추적표의 `concepts`, 고정한 `input`, 독립적으로 적은 `expected`로 구성한다. 같은 위치의 입력과 출력을 대응시킨다. `variants`의 각 변형은 원본에서 단독으로 실행한다. 필드 이름의 `_ms`와 `_us`는 밀리초와 마이크로초다. 수량과 가격은 정수 단위다.
 

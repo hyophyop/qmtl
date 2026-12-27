@@ -36,6 +36,10 @@ def archive():
     return json.loads(gzip.decompress((REVIEW / "raw.json.gz").read_bytes()))
 
 
+def check_matrix(archive, rows):
+    product_evidence.installed(rows, archive["version"]["artifact"], archive["format"])
+
+
 def test_compare_source_reads_the_worktree_and_additions_even_in_a_shallow_clone(tmp_path):
     from subprocess import run
     from scripts.verify_product import source_files
@@ -497,7 +501,7 @@ def test_damaged_sources_never_publish_partial_work(archive, field, changed):
     assert row[field] != changed
     row[field] = changed
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -520,7 +524,7 @@ def test_disjoint_history_must_refuse_the_clock_before_pinning_a_row(archive, de
         case "order":
             history["orders"].append("O")
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 def test_moving_one_ack_or_a_forecast_input_invalidates_installed_results(archive):
@@ -533,7 +537,7 @@ def test_moving_one_ack_or_a_forecast_input_invalidates_installed_results(archiv
     forecast = next(r for r in replaced if r["stage"] == "forecast")
     forecast["chain"]["fit"]["progress"]["trace"]["input"]["quotes"][-1][3] += 1
     with pytest.raises(AssertionError):
-        product_evidence.installed(replaced, archive["version"]["artifact"])
+        check_matrix(archive, replaced)
 
 
 @pytest.mark.parametrize(
@@ -656,7 +660,7 @@ def test_a_failed_write_and_each_recovery_are_observable(archive, change):
         case "restart":
             observations["change_outcome"].pop()
     with pytest.raises((AssertionError, ValueError)):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -685,7 +689,7 @@ def test_a_failed_append_preserves_the_parent_and_prior_commits(archive, change)
         case "revision":
             forecast["other_revision"] = "recovery_required"
     with pytest.raises((AssertionError, ValueError)):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize("matrix", range(4))
@@ -708,7 +712,7 @@ def test_existing_and_new_receipts_wait_for_the_same_ancestors(archive, matrix, 
         case "writes":
             trial["held_writes"]["reports"] += 1
     with pytest.raises((AssertionError, ValueError)):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -734,7 +738,7 @@ def test_sealed_receipts_precede_both_installed_dags(archive, change):
         case "missing":
             record["damage"].pop("lose_binding")
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -748,7 +752,7 @@ def test_startup_observations_bind_the_failed_service_and_its_existing_receipts(
     record = next(row for row in rows if row["stage"] == "matrix")
     record["startup"]["retained"][field] = value
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -774,7 +778,7 @@ def test_read_grants_require_confirmation_and_never_restore_old_approval(archive
         case "extra_command":
             observed["after_restore"]["extra_commands"] = 1
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)
 
 
 @pytest.mark.parametrize(
@@ -802,4 +806,4 @@ def test_interrupted_reply_is_not_an_answer_or_a_second_attempt(archive, change)
         case "type":
             calls["trace"]["attempts"] = True
     with pytest.raises(AssertionError):
-        product_evidence.installed(rows, archive["version"]["artifact"])
+        check_matrix(archive, rows)

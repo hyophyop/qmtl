@@ -1,0 +1,439 @@
+{
+  "artifact": "bead514a428221487893a275377422e2bebf507d9444552876759c614d7ef325",
+  "finished": "2026-12-27T07:18:07.706461+00:00",
+  "host": {
+    "affinity": null,
+    "cpus": 10,
+    "machine": "arm64",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "sqlite": "3.55.0",
+    "system": "Darwin"
+  },
+  "protocol": "0dc88927ee3c9a6e11b2234d923d2cb4f8d7a1da7c09017330c601201ba0c440",
+  "rows": [
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "off",
+      "point": "selected",
+      "recover_check_ns": 175807042,
+      "reserved": 4,
+      "setup_to_exit_ns": 344769916
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "off",
+      "point": "applied",
+      "recover_check_ns": 166574167,
+      "reserved": 4,
+      "setup_to_exit_ns": 336703166
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "off",
+      "point": "consumed",
+      "recover_check_ns": 163631625,
+      "reserved": 4,
+      "setup_to_exit_ns": 340977625
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "direct",
+      "point": "selected",
+      "recover_check_ns": 169968834,
+      "reserved": 4,
+      "setup_to_exit_ns": 293114625
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct",
+      "point": "applied",
+      "recover_check_ns": 169418458,
+      "reserved": 4,
+      "setup_to_exit_ns": 341588458
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct",
+      "point": "consumed",
+      "recover_check_ns": 173356583,
+      "reserved": 4,
+      "setup_to_exit_ns": 346630792
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "ready-observe",
+      "point": "selected",
+      "recover_check_ns": 175102125,
+      "reserved": 4,
+      "setup_to_exit_ns": 341746708
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready-observe",
+      "point": "applied",
+      "recover_check_ns": 172820333,
+      "reserved": 4,
+      "setup_to_exit_ns": 345410208
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready-observe",
+      "point": "consumed",
+      "recover_check_ns": 178313125,
+      "reserved": 4,
+      "setup_to_exit_ns": 336035000
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "ready",
+      "point": "selected",
+      "recover_check_ns": 174538500,
+      "reserved": 4,
+      "setup_to_exit_ns": 341119458
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready",
+      "point": "applied",
+      "recover_check_ns": 165379292,
+      "reserved": 4,
+      "setup_to_exit_ns": 334240625
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready",
+      "point": "consumed",
+      "recover_check_ns": 162050542,
+      "reserved": 4,
+      "setup_to_exit_ns": 287069417
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "workers-observe",
+      "point": "selected",
+      "recover_check_ns": 167186375,
+      "reserved": 4,
+      "setup_to_exit_ns": 284401917
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "workers-observe",
+      "point": "applied",
+      "recover_check_ns": 168724834,
+      "reserved": 4,
+      "setup_to_exit_ns": 333868708
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "workers-observe",
+      "point": "consumed",
+      "recover_check_ns": 165425708,
+      "reserved": 4,
+      "setup_to_exit_ns": 333539959
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "workers",
+      "point": "selected",
+      "recover_check_ns": 169172500,
+      "reserved": 4,
+      "setup_to_exit_ns": 340110541
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "workers",
+      "point": "applied",
+      "recover_check_ns": 167639292,
+      "reserved": 4,
+      "setup_to_exit_ns": 345906833
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "workers",
+      "point": "consumed",
+      "recover_check_ns": 177808042,
+      "reserved": 4,
+      "setup_to_exit_ns": 342058792
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "ready-workers",
+      "point": "selected",
+      "recover_check_ns": 180049542,
+      "reserved": 4,
+      "setup_to_exit_ns": 344439708
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready-workers",
+      "point": "applied",
+      "recover_check_ns": 178727750,
+      "reserved": 4,
+      "setup_to_exit_ns": 344598125
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "ready-workers",
+      "point": "consumed",
+      "recover_check_ns": 170377791,
+      "reserved": 4,
+      "setup_to_exit_ns": 342650375
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "direct-workers",
+      "point": "selected",
+      "recover_check_ns": 175568084,
+      "reserved": 4,
+      "setup_to_exit_ns": 340916083
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct-workers",
+      "point": "applied",
+      "recover_check_ns": 173138709,
+      "reserved": 4,
+      "setup_to_exit_ns": 349524458
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct-workers",
+      "point": "consumed",
+      "recover_check_ns": 165797583,
+      "reserved": 4,
+      "setup_to_exit_ns": 343430375
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "direct-ready",
+      "point": "selected",
+      "recover_check_ns": 171443709,
+      "reserved": 4,
+      "setup_to_exit_ns": 338041625
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct-ready",
+      "point": "applied",
+      "recover_check_ns": 171905291,
+      "reserved": 4,
+      "setup_to_exit_ns": 345691125
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "direct-ready",
+      "point": "consumed",
+      "recover_check_ns": 189511375,
+      "reserved": 4,
+      "setup_to_exit_ns": 343287542
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "e8fb4d59e31012d241858498dcff8c8f5a65670712384246705b282fc08e85bc",
+        "8eea4dc108b12ddc13c17351a87844e59e068cd4ab1fc0c2a246772fdcf533c6"
+      ],
+      "method": "all",
+      "point": "selected",
+      "recover_check_ns": 165493125,
+      "reserved": 4,
+      "setup_to_exit_ns": 401043500
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 331,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "all",
+      "point": "applied",
+      "recover_check_ns": 171376084,
+      "reserved": 4,
+      "setup_to_exit_ns": 291641291
+    },
+    {
+      "account": "b7caa81f2c51169b75b5967c8249295ccd417757dcf81ddef54bfe74c82b39b8",
+      "action": "reconcile",
+      "bytes": 0,
+      "market": [
+        "a067491984b1948976b78d6b4c05ae91c85dd326c47590f4c37484fb33e57474",
+        "a205e0617779276f251154ae77e91f907683b129a056b764c88373abe1db4b3b"
+      ],
+      "method": "all",
+      "point": "consumed",
+      "recover_check_ns": 166574542,
+      "reserved": 4,
+      "setup_to_exit_ns": 344328666
+    }
+  ],
+  "started": "2026-12-27T07:17:52.396831+00:00",
+  "study": "710ff594869cf5cc2717c6883f2f484af81b31b599c9003d85bc724c73a0ae9f",
+  "version": "e18e4b22d7e6975de7fbc174efe78bb321f8cf86"
+}

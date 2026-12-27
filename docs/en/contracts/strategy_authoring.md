@@ -36,6 +36,15 @@ The first result shows the request ID, run reference, evaluation interval and in
 
 Offer common submission alongside existing `Session.submit`, `run_strategy` and `submit_campaign` paths. Preserve the simulation default for Python `Trial` and the explicit choice in Rust `Trial`. When passing such an object to the new API, preserve its action and report conflicting actions or placements before sending. Both languages must expose detailed inputs, history supplements, recovery scope, deadlines and artifact selection.
 
+### Recording world inputs and request references
+
+The [selection, recheck and lost reply examples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_submission.json) cover `paper` with `authoring@1`. The only default in the example is `day1@7`. `gap@7` omits one closed bar from that recording. With no deadline requirement the example project's automatic placement chooses verified local computation. Explicit `worker` requires isolated computation. Unsupported deadlines cannot be relaxed.
+
+1. Check the current subject's read permission first. Resolve names and `name@revision` only within the readable set. Omission requires exactly one readable default. Inaccessible and absent names both give `missing_data`. `ambiguous_data` lists only readable candidates.
+2. `explain` fixes the input revision and content, placement request and choice, policy, read revision, build and custody. Changed premises at submission give `recheck_required`. Read revocation takes precedence. Planning grants no acceptance or execution rights. Compare an accepted key against its original interpretation. A retry cannot reinterpret a name at a different revision or create a different run.
+3. Both SDKs must durably record a private reference per project, subject and world before a write. Use `world.requests()` to find local request IDs including uncertain ones and `lookup` with current authority. Keep the request and resolution evidence, excluding endpoints and credentials. If recording an automatic ID fails, return `request_id_required`. If an explicit ID cannot be recorded either, stop with `reference_unavailable`. Report a lost reply as `outcome_unknown` with the original ID. Duplicate submission does not automatically resume accepted work.
+4. Waiting on a finite run performs reads only. Return at completion, a hold or the selected stage. If it is not reached by the deadline, report `timeout` with the request and run. An evaluation interval can finish with an unavailable decision. Distinguish the first hold and missing input, simulated commands and actual effects. Withdrawing a simulation is a separate request and conveys no cancellation confirmation.
+
 ## Beyond templates
 
 For a window change alone use `maker.window(30)` in Python or `maker.window(30)?` in Rust. Keep the original declaration intact. The following builds the same variant directly from inputs.

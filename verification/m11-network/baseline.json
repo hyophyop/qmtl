@@ -1,0 +1,3769 @@
+{
+  "concurrent": {
+    "artifact": "885219bd2d2b2a86f01c94136c2e6b6477ef0bb06ec11d5f07d28aac78f43ba6",
+    "deadline_us": 5000,
+    "loads": {
+      "burst": {
+        "completion_us": {
+          "max": 331695,
+          "n": 168,
+          "p50": 19244,
+          "p95": 120456,
+          "p99": 308132,
+          "p999": null
+        },
+        "first": {
+          "apply": 81,
+          "commit": 16,
+          "journal": 62,
+          "receive": 9
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 255445,
+            "n": 168,
+            "p50": 2731,
+            "p95": 58158,
+            "p99": 187071,
+            "p999": null
+          },
+          "commit": {
+            "max": 152489,
+            "n": 168,
+            "p50": 1335,
+            "p95": 26991,
+            "p99": 100477,
+            "p999": null
+          },
+          "decision": {
+            "max": 21,
+            "n": 168,
+            "p50": 4,
+            "p95": 7,
+            "p99": 14,
+            "p999": null
+          },
+          "executor": {
+            "max": 18663,
+            "n": 168,
+            "p50": 43,
+            "p95": 11145,
+            "p99": 16439,
+            "p999": null
+          },
+          "journal": {
+            "max": 41500,
+            "n": 168,
+            "p50": 6866,
+            "p95": 17054,
+            "p99": 29452,
+            "p999": null
+          },
+          "receive": {
+            "max": 6898,
+            "n": 168,
+            "p50": 2852,
+            "p95": 5033,
+            "p99": 6367,
+            "p999": null
+          },
+          "record": {
+            "max": 48383,
+            "n": 168,
+            "p50": 68,
+            "p95": 4730,
+            "p99": 40606,
+            "p999": null
+          },
+          "select": {
+            "max": 99,
+            "n": 168,
+            "p50": 42,
+            "p95": 80,
+            "p99": 95,
+            "p999": null
+          },
+          "write": {
+            "max": 2181,
+            "n": 168,
+            "p50": 103,
+            "p95": 1072,
+            "p99": 1484,
+            "p999": null
+          }
+        },
+        "required": 168,
+        "scheduled": 168,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 12267,
+              "commit": 13948,
+              "decision": 12268,
+              "executor": 25337,
+              "journal": 30667,
+              "receive": 3615,
+              "record": 14192,
+              "select": 3624,
+              "write": 30995
+            },
+            "index": 20,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 8643,
+              "commit": 1680,
+              "decision": 1,
+              "executor": 11145,
+              "journal": 5330,
+              "receive": 3615,
+              "record": 244,
+              "select": 9,
+              "write": 328
+            }
+          },
+          "commit": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3799,
+              "commit": 5141,
+              "decision": 3806,
+              "executor": 5249,
+              "journal": 12072,
+              "receive": 2491,
+              "record": 5222,
+              "select": 2562,
+              "write": 12139
+            },
+            "index": 0,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1237,
+              "commit": 1335,
+              "decision": 7,
+              "executor": 27,
+              "journal": 6823,
+              "receive": 2491,
+              "record": 81,
+              "select": 71,
+              "write": 67
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3969,
+              "commit": 4134,
+              "decision": 3975,
+              "executor": 4185,
+              "journal": 11347,
+              "receive": 3486,
+              "record": 4158,
+              "select": 3530,
+              "write": 11668
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 439,
+              "commit": 159,
+              "decision": 6,
+              "executor": 27,
+              "journal": 7162,
+              "receive": 3486,
+              "record": 24,
+              "select": 44,
+              "write": 321
+            }
+          },
+          "receive": {
+            "arm": "split",
+            "cumulative_us": {
+              "apply": 16008,
+              "commit": 19454,
+              "decision": 16009,
+              "executor": 24118,
+              "journal": 29336,
+              "receive": 5047,
+              "record": 19652,
+              "select": 5054,
+              "write": 29418
+            },
+            "index": 40,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 10954,
+              "commit": 3445,
+              "decision": 1,
+              "executor": 4466,
+              "journal": 5218,
+              "receive": 5047,
+              "record": 198,
+              "select": 7,
+              "write": 82
+            }
+          }
+        }
+      },
+      "disconnect": {
+        "completion_us": {
+          "max": 40438,
+          "n": 105,
+          "p50": 11576,
+          "p95": 18410,
+          "p99": 27371,
+          "p999": null
+        },
+        "first": {
+          "apply": 6,
+          "commit": 2,
+          "journal": 96,
+          "receive": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 3566,
+            "n": 105,
+            "p50": 418,
+            "p95": 1494,
+            "p99": 2570,
+            "p999": null
+          },
+          "commit": {
+            "max": 547,
+            "n": 105,
+            "p50": 174,
+            "p95": 314,
+            "p99": 522,
+            "p999": null
+          },
+          "decision": {
+            "max": 22,
+            "n": 105,
+            "p50": 6,
+            "p95": 8,
+            "p99": 17,
+            "p999": null
+          },
+          "executor": {
+            "max": 1309,
+            "n": 105,
+            "p50": 36,
+            "p95": 99,
+            "p99": 175,
+            "p999": null
+          },
+          "journal": {
+            "max": 36850,
+            "n": 105,
+            "p50": 8634,
+            "p95": 13076,
+            "p99": 19077,
+            "p999": null
+          },
+          "receive": {
+            "max": 8690,
+            "n": 105,
+            "p50": 2081,
+            "p95": 4812,
+            "p99": 4896,
+            "p999": null
+          },
+          "record": {
+            "max": 3067,
+            "n": 105,
+            "p50": 23,
+            "p95": 78,
+            "p99": 88,
+            "p999": null
+          },
+          "select": {
+            "max": 102,
+            "n": 105,
+            "p50": 50,
+            "p95": 79,
+            "p99": 100,
+            "p999": null
+          },
+          "write": {
+            "max": 994,
+            "n": 105,
+            "p50": 104,
+            "p95": 302,
+            "p99": 846,
+            "p999": null
+          }
+        },
+        "required": 105,
+        "scheduled": 120,
+        "unavailable": 15,
+        "witnesses": {
+          "apply": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 5724,
+              "commit": 6056,
+              "decision": 5727,
+              "executor": 6102,
+              "journal": 11704,
+              "receive": 3227,
+              "record": 6075,
+              "select": 3265,
+              "write": 11781
+            },
+            "index": 80,
+            "load": "disconnect",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 2459,
+              "commit": 329,
+              "decision": 3,
+              "executor": 27,
+              "journal": 5602,
+              "receive": 3227,
+              "record": 19,
+              "select": 38,
+              "write": 77
+            }
+          },
+          "commit": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 4938,
+              "commit": 5247,
+              "decision": 4943,
+              "executor": 5353,
+              "journal": 10907,
+              "receive": 2894,
+              "record": 5318,
+              "select": 2994,
+              "write": 10981
+            },
+            "index": 0,
+            "load": "disconnect",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 1944,
+              "commit": 304,
+              "decision": 5,
+              "executor": 35,
+              "journal": 5554,
+              "receive": 2894,
+              "record": 71,
+              "select": 100,
+              "write": 74
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3403,
+              "commit": 3704,
+              "decision": 3409,
+              "executor": 3805,
+              "journal": 9170,
+              "receive": 2695,
+              "record": 3768,
+              "select": 2774,
+              "write": 9266
+            },
+            "index": 0,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 629,
+              "commit": 295,
+              "decision": 6,
+              "executor": 37,
+              "journal": 5365,
+              "receive": 2695,
+              "record": 64,
+              "select": 79,
+              "write": 96
+            }
+          },
+          "receive": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 10286,
+              "commit": 10436,
+              "decision": 10292,
+              "executor": 10630,
+              "journal": 20899,
+              "receive": 8690,
+              "record": 10455,
+              "select": 8792,
+              "write": 21414
+            },
+            "index": 100,
+            "load": "disconnect",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 1494,
+              "commit": 144,
+              "decision": 6,
+              "executor": 175,
+              "journal": 10269,
+              "receive": 8690,
+              "record": 19,
+              "select": 102,
+              "write": 515
+            }
+          }
+        }
+      },
+      "hotspot": {
+        "completion_us": {
+          "max": 43400,
+          "n": 42,
+          "p50": 15635,
+          "p95": 34850,
+          "p99": 43400,
+          "p999": null
+        },
+        "first": {
+          "apply": 15,
+          "commit": 1,
+          "executor": 1,
+          "journal": 19,
+          "receive": 5,
+          "record": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 16119,
+            "n": 42,
+            "p50": 968,
+            "p95": 12770,
+            "p99": 16119,
+            "p999": null
+          },
+          "commit": {
+            "max": 7196,
+            "n": 42,
+            "p50": 721,
+            "p95": 7091,
+            "p99": 7196,
+            "p999": null
+          },
+          "decision": {
+            "max": 9,
+            "n": 42,
+            "p50": 5,
+            "p95": 8,
+            "p99": 9,
+            "p999": null
+          },
+          "executor": {
+            "max": 13931,
+            "n": 42,
+            "p50": 53,
+            "p95": 11627,
+            "p99": 13931,
+            "p999": null
+          },
+          "journal": {
+            "max": 29461,
+            "n": 42,
+            "p50": 6692,
+            "p95": 10105,
+            "p99": 29461,
+            "p999": null
+          },
+          "receive": {
+            "max": 7995,
+            "n": 42,
+            "p50": 2992,
+            "p95": 5402,
+            "p99": 7995,
+            "p999": null
+          },
+          "record": {
+            "max": 1869,
+            "n": 42,
+            "p50": 82,
+            "p95": 997,
+            "p99": 1869,
+            "p999": null
+          },
+          "select": {
+            "max": 139,
+            "n": 42,
+            "p50": 45,
+            "p95": 86,
+            "p99": 139,
+            "p999": null
+          },
+          "write": {
+            "max": 913,
+            "n": 42,
+            "p50": 96,
+            "p95": 566,
+            "p99": 913,
+            "p999": null
+          }
+        },
+        "required": 42,
+        "scheduled": 42,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 8953,
+              "commit": 16150,
+              "decision": 8954,
+              "executor": 16257,
+              "journal": 21739,
+              "receive": 4001,
+              "record": 16232,
+              "select": 4008,
+              "write": 21827
+            },
+            "index": 20,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 4945,
+              "commit": 7196,
+              "decision": 1,
+              "executor": 25,
+              "journal": 5482,
+              "receive": 4001,
+              "record": 82,
+              "select": 7,
+              "write": 88
+            }
+          },
+          "commit": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 3766,
+              "commit": 5526,
+              "decision": 3773,
+              "executor": 6124,
+              "journal": 13274,
+              "receive": 2822,
+              "record": 5712,
+              "select": 2890,
+              "write": 13331
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 876,
+              "commit": 1753,
+              "decision": 7,
+              "executor": 412,
+              "journal": 7150,
+              "receive": 2822,
+              "record": 186,
+              "select": 68,
+              "write": 57
+            }
+          },
+          "executor": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 3610,
+              "commit": 4399,
+              "decision": 3616,
+              "executor": 5137,
+              "journal": 12948,
+              "receive": 2562,
+              "record": 4657,
+              "select": 2642,
+              "write": 13023
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 968,
+              "commit": 783,
+              "decision": 6,
+              "executor": 480,
+              "journal": 7811,
+              "receive": 2562,
+              "record": 258,
+              "select": 80,
+              "write": 75
+            }
+          },
+          "journal": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 1503,
+              "commit": 1640,
+              "decision": 1508,
+              "executor": 1688,
+              "journal": 9632,
+              "receive": 980,
+              "record": 1658,
+              "select": 1034,
+              "write": 9950
+            },
+            "index": 80,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 469,
+              "commit": 132,
+              "decision": 5,
+              "executor": 30,
+              "journal": 7944,
+              "receive": 980,
+              "record": 18,
+              "select": 54,
+              "write": 318
+            }
+          },
+          "receive": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 9058,
+              "commit": 16150,
+              "decision": 9059,
+              "executor": 27822,
+              "journal": 33691,
+              "receive": 5077,
+              "record": 17147,
+              "select": 5084,
+              "write": 34063
+            },
+            "index": 60,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 3974,
+              "commit": 7091,
+              "decision": 1,
+              "executor": 10675,
+              "journal": 5869,
+              "receive": 5077,
+              "record": 997,
+              "select": 7,
+              "write": 372
+            }
+          },
+          "record": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 3663,
+              "commit": 4843,
+              "decision": 3670,
+              "executor": 5632,
+              "journal": 15595,
+              "receive": 2606,
+              "record": 5273,
+              "select": 2690,
+              "write": 15635
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 973,
+              "commit": 1173,
+              "decision": 7,
+              "executor": 359,
+              "journal": 9963,
+              "receive": 2606,
+              "record": 430,
+              "select": 84,
+              "write": 40
+            }
+          }
+        }
+      },
+      "normal": {
+        "completion_us": {
+          "max": 42896,
+          "n": 240,
+          "p50": 11144,
+          "p95": 16702,
+          "p99": 32908,
+          "p999": null
+        },
+        "first": {
+          "apply": 13,
+          "commit": 3,
+          "journal": 220,
+          "receive": 3,
+          "record": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 21593,
+            "n": 240,
+            "p50": 430,
+            "p95": 1006,
+            "p99": 4055,
+            "p999": null
+          },
+          "commit": {
+            "max": 1618,
+            "n": 240,
+            "p50": 170,
+            "p95": 439,
+            "p99": 876,
+            "p999": null
+          },
+          "decision": {
+            "max": 45,
+            "n": 240,
+            "p50": 5,
+            "p95": 8,
+            "p99": 13,
+            "p999": null
+          },
+          "executor": {
+            "max": 1326,
+            "n": 240,
+            "p50": 37,
+            "p95": 153,
+            "p99": 584,
+            "p999": null
+          },
+          "journal": {
+            "max": 27960,
+            "n": 240,
+            "p50": 7979,
+            "p95": 12470,
+            "p99": 16150,
+            "p999": null
+          },
+          "receive": {
+            "max": 7613,
+            "n": 240,
+            "p50": 1939,
+            "p95": 4485,
+            "p99": 5058,
+            "p999": null
+          },
+          "record": {
+            "max": 424,
+            "n": 240,
+            "p50": 23,
+            "p95": 82,
+            "p99": 265,
+            "p999": null
+          },
+          "select": {
+            "max": 177,
+            "n": 240,
+            "p50": 54,
+            "p95": 99,
+            "p99": 156,
+            "p999": null
+          },
+          "write": {
+            "max": 1561,
+            "n": 240,
+            "p50": 104,
+            "p95": 236,
+            "p99": 1129,
+            "p999": null
+          }
+        },
+        "required": 240,
+        "scheduled": 240,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 5873,
+              "commit": 5997,
+              "decision": 5878,
+              "executor": 6460,
+              "journal": 16417,
+              "receive": 2030,
+              "record": 6421,
+              "select": 2079,
+              "write": 17164
+            },
+            "index": 40,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 3794,
+              "commit": 119,
+              "decision": 5,
+              "executor": 39,
+              "journal": 9957,
+              "receive": 2030,
+              "record": 424,
+              "select": 49,
+              "write": 747
+            }
+          },
+          "commit": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 4855,
+              "commit": 5085,
+              "decision": 4861,
+              "executor": 5138,
+              "journal": 13650,
+              "receive": 4486,
+              "record": 5103,
+              "select": 4539,
+              "write": 13699
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 316,
+              "commit": 224,
+              "decision": 6,
+              "executor": 35,
+              "journal": 8512,
+              "receive": 4486,
+              "record": 18,
+              "select": 53,
+              "write": 49
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3558,
+              "commit": 3762,
+              "decision": 3565,
+              "executor": 3867,
+              "journal": 11203,
+              "receive": 3038,
+              "record": 3789,
+              "select": 3092,
+              "write": 11331
+            },
+            "index": 20,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 466,
+              "commit": 197,
+              "decision": 7,
+              "executor": 78,
+              "journal": 7336,
+              "receive": 3038,
+              "record": 27,
+              "select": 54,
+              "write": 128
+            }
+          },
+          "receive": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 29040,
+              "commit": 30683,
+              "decision": 29065,
+              "executor": 31532,
+              "journal": 39071,
+              "receive": 7350,
+              "record": 30948,
+              "select": 7447,
+              "write": 39350
+            },
+            "index": 0,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 21593,
+              "commit": 1618,
+              "decision": 25,
+              "executor": 584,
+              "journal": 7539,
+              "receive": 7350,
+              "record": 265,
+              "select": 97,
+              "write": 279
+            }
+          },
+          "record": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4854,
+              "commit": 4992,
+              "decision": 4857,
+              "executor": 5029,
+              "journal": 11950,
+              "receive": 4475,
+              "record": 5006,
+              "select": 4515,
+              "write": 12034
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 339,
+              "commit": 135,
+              "decision": 3,
+              "executor": 23,
+              "journal": 6921,
+              "receive": 4475,
+              "record": 14,
+              "select": 40,
+              "write": 84
+            }
+          }
+        }
+      }
+    },
+    "overall": {
+      "completion_us": {
+        "max": 331695,
+        "n": 555,
+        "p50": 12194,
+        "p95": 35876,
+        "p99": 134643,
+        "p999": null
+      },
+      "first": {
+        "apply": 115,
+        "commit": 22,
+        "executor": 1,
+        "journal": 397,
+        "receive": 18,
+        "record": 2
+      },
+      "intervals_us": {
+        "apply": {
+          "max": 255445,
+          "n": 555,
+          "p50": 472,
+          "p95": 11568,
+          "p99": 73810,
+          "p999": null
+        },
+        "commit": {
+          "max": 152489,
+          "n": 555,
+          "p50": 197,
+          "p95": 6120,
+          "p99": 30907,
+          "p999": null
+        },
+        "decision": {
+          "max": 45,
+          "n": 555,
+          "p50": 5,
+          "p95": 8,
+          "p99": 14,
+          "p999": null
+        },
+        "executor": {
+          "max": 18663,
+          "n": 555,
+          "p50": 39,
+          "p95": 8845,
+          "p99": 12536,
+          "p999": null
+        },
+        "journal": {
+          "max": 41500,
+          "n": 555,
+          "p50": 7622,
+          "p95": 14682,
+          "p99": 26421,
+          "p999": null
+        },
+        "receive": {
+          "max": 8690,
+          "n": 555,
+          "p50": 2332,
+          "p95": 4854,
+          "p99": 6367,
+          "p999": null
+        },
+        "record": {
+          "max": 48383,
+          "n": 555,
+          "p50": 25,
+          "p95": 689,
+          "p99": 6937,
+          "p999": null
+        },
+        "select": {
+          "max": 177,
+          "n": 555,
+          "p50": 51,
+          "p95": 84,
+          "p99": 126,
+          "p999": null
+        },
+        "write": {
+          "max": 2181,
+          "n": 555,
+          "p50": 104,
+          "p95": 834,
+          "p99": 1429,
+          "p999": null
+        }
+      },
+      "required": 555,
+      "scheduled": 570,
+      "unavailable": 15,
+      "witnesses": {
+        "apply": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 5873,
+            "commit": 5997,
+            "decision": 5878,
+            "executor": 6460,
+            "journal": 16417,
+            "receive": 2030,
+            "record": 6421,
+            "select": 2079,
+            "write": 17164
+          },
+          "index": 40,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 3794,
+            "commit": 119,
+            "decision": 5,
+            "executor": 39,
+            "journal": 9957,
+            "receive": 2030,
+            "record": 424,
+            "select": 49,
+            "write": 747
+          }
+        },
+        "commit": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 3799,
+            "commit": 5141,
+            "decision": 3806,
+            "executor": 5249,
+            "journal": 12072,
+            "receive": 2491,
+            "record": 5222,
+            "select": 2562,
+            "write": 12139
+          },
+          "index": 0,
+          "load": "burst",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1237,
+            "commit": 1335,
+            "decision": 7,
+            "executor": 27,
+            "journal": 6823,
+            "receive": 2491,
+            "record": 81,
+            "select": 71,
+            "write": 67
+          }
+        },
+        "executor": {
+          "arm": "shards",
+          "cumulative_us": {
+            "apply": 3610,
+            "commit": 4399,
+            "decision": 3616,
+            "executor": 5137,
+            "journal": 12948,
+            "receive": 2562,
+            "record": 4657,
+            "select": 2642,
+            "write": 13023
+          },
+          "index": 0,
+          "load": "hotspot",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 968,
+            "commit": 783,
+            "decision": 6,
+            "executor": 480,
+            "journal": 7811,
+            "receive": 2562,
+            "record": 258,
+            "select": 80,
+            "write": 75
+          }
+        },
+        "journal": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 3558,
+            "commit": 3762,
+            "decision": 3565,
+            "executor": 3867,
+            "journal": 11203,
+            "receive": 3038,
+            "record": 3789,
+            "select": 3092,
+            "write": 11331
+          },
+          "index": 20,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 466,
+            "commit": 197,
+            "decision": 7,
+            "executor": 78,
+            "journal": 7336,
+            "receive": 3038,
+            "record": 27,
+            "select": 54,
+            "write": 128
+          }
+        },
+        "receive": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 29040,
+            "commit": 30683,
+            "decision": 29065,
+            "executor": 31532,
+            "journal": 39071,
+            "receive": 7350,
+            "record": 30948,
+            "select": 7447,
+            "write": 39350
+          },
+          "index": 0,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 21593,
+            "commit": 1618,
+            "decision": 25,
+            "executor": 584,
+            "journal": 7539,
+            "receive": 7350,
+            "record": 265,
+            "select": 97,
+            "write": 279
+          }
+        },
+        "record": {
+          "arm": "4",
+          "cumulative_us": {
+            "apply": 3663,
+            "commit": 4843,
+            "decision": 3670,
+            "executor": 5632,
+            "journal": 15595,
+            "receive": 2606,
+            "record": 5273,
+            "select": 2690,
+            "write": 15635
+          },
+          "index": 0,
+          "load": "hotspot",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 973,
+            "commit": 1173,
+            "decision": 7,
+            "executor": 359,
+            "journal": 9963,
+            "receive": 2606,
+            "record": 430,
+            "select": 84,
+            "write": 40
+          }
+        }
+      }
+    },
+    "sha256": "a4b0d413a1e85aa28fd62b8b268e50380593505e7d9e15dea74da6ae18ab4ce0",
+    "version": "c6c5046e3aaf90ecfd087eae2c30d91fbdb1d988"
+  },
+  "confirmation": {
+    "artifact": "885219bd2d2b2a86f01c94136c2e6b6477ef0bb06ec11d5f07d28aac78f43ba6",
+    "deadline_us": 5000,
+    "loads": {
+      "burst": {
+        "completion_us": {
+          "max": 39248,
+          "n": 168,
+          "p50": 13890,
+          "p95": 33112,
+          "p99": 38852,
+          "p999": null
+        },
+        "first": {
+          "apply": 82,
+          "commit": 9,
+          "executor": 1,
+          "journal": 65,
+          "receive": 10,
+          "record": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 13824,
+            "n": 168,
+            "p50": 2397,
+            "p95": 10737,
+            "p99": 13546,
+            "p999": null
+          },
+          "commit": {
+            "max": 7152,
+            "n": 168,
+            "p50": 761,
+            "p95": 5981,
+            "p99": 7084,
+            "p999": null
+          },
+          "decision": {
+            "max": 46,
+            "n": 168,
+            "p50": 4,
+            "p95": 11,
+            "p99": 21,
+            "p999": null
+          },
+          "executor": {
+            "max": 13664,
+            "n": 168,
+            "p50": 44,
+            "p95": 10790,
+            "p99": 13103,
+            "p999": null
+          },
+          "journal": {
+            "max": 13743,
+            "n": 168,
+            "p50": 6119,
+            "p95": 9021,
+            "p99": 10938,
+            "p999": null
+          },
+          "receive": {
+            "max": 12934,
+            "n": 168,
+            "p50": 3247,
+            "p95": 5293,
+            "p99": 6915,
+            "p999": null
+          },
+          "record": {
+            "max": 4932,
+            "n": 168,
+            "p50": 68,
+            "p95": 584,
+            "p99": 4872,
+            "p999": null
+          },
+          "select": {
+            "max": 213,
+            "n": 168,
+            "p50": 43,
+            "p95": 128,
+            "p99": 212,
+            "p999": null
+          },
+          "write": {
+            "max": 1181,
+            "n": 168,
+            "p50": 114,
+            "p95": 545,
+            "p99": 863,
+            "p999": null
+          }
+        },
+        "required": 168,
+        "scheduled": 168,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 5438,
+              "commit": 5991,
+              "decision": 5444,
+              "executor": 6132,
+              "journal": 12901,
+              "receive": 2922,
+              "record": 6103,
+              "select": 3011,
+              "write": 13250
+            },
+            "index": 0,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 2427,
+              "commit": 547,
+              "decision": 6,
+              "executor": 29,
+              "journal": 6769,
+              "receive": 2922,
+              "record": 112,
+              "select": 89,
+              "write": 349
+            }
+          },
+          "commit": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4965,
+              "commit": 5179,
+              "decision": 4970,
+              "executor": 5228,
+              "journal": 11019,
+              "receive": 4487,
+              "record": 5194,
+              "select": 4539,
+              "write": 11124
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 426,
+              "commit": 209,
+              "decision": 5,
+              "executor": 34,
+              "journal": 5791,
+              "receive": 4487,
+              "record": 15,
+              "select": 52,
+              "write": 105
+            }
+          },
+          "executor": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4795,
+              "commit": 4984,
+              "decision": 4799,
+              "executor": 5017,
+              "journal": 10898,
+              "receive": 4448,
+              "record": 4997,
+              "select": 4482,
+              "write": 11002
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 313,
+              "commit": 185,
+              "decision": 4,
+              "executor": 20,
+              "journal": 5881,
+              "receive": 4448,
+              "record": 13,
+              "select": 34,
+              "write": 104
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 806,
+              "commit": 964,
+              "decision": 811,
+              "executor": 1055,
+              "journal": 6750,
+              "receive": 256,
+              "record": 1011,
+              "select": 314,
+              "write": 6845
+            },
+            "index": 100,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 492,
+              "commit": 153,
+              "decision": 5,
+              "executor": 44,
+              "journal": 5695,
+              "receive": 256,
+              "record": 47,
+              "select": 58,
+              "write": 95
+            }
+          },
+          "receive": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 19117,
+              "commit": 19739,
+              "decision": 19131,
+              "executor": 24444,
+              "journal": 31119,
+              "receive": 12934,
+              "record": 19782,
+              "select": 13002,
+              "write": 31273
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 6115,
+              "commit": 608,
+              "decision": 14,
+              "executor": 4662,
+              "journal": 6675,
+              "receive": 12934,
+              "record": 43,
+              "select": 68,
+              "write": 154
+            }
+          },
+          "record": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3802,
+              "commit": 4980,
+              "decision": 3807,
+              "executor": 5077,
+              "journal": 12906,
+              "receive": 2472,
+              "record": 5046,
+              "select": 2546,
+              "write": 12977
+            },
+            "index": 0,
+            "load": "burst",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 1256,
+              "commit": 1173,
+              "decision": 5,
+              "executor": 31,
+              "journal": 7829,
+              "receive": 2472,
+              "record": 66,
+              "select": 74,
+              "write": 71
+            }
+          }
+        }
+      },
+      "disconnect": {
+        "completion_us": {
+          "max": 32802,
+          "n": 105,
+          "p50": 11210,
+          "p95": 17841,
+          "p99": 24766,
+          "p999": null
+        },
+        "first": {
+          "apply": 6,
+          "commit": 6,
+          "executor": 1,
+          "journal": 90,
+          "record": 1,
+          "select": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 2469,
+            "n": 105,
+            "p50": 440,
+            "p95": 1726,
+            "p99": 2089,
+            "p999": null
+          },
+          "commit": {
+            "max": 1091,
+            "n": 105,
+            "p50": 180,
+            "p95": 494,
+            "p99": 766,
+            "p999": null
+          },
+          "decision": {
+            "max": 23,
+            "n": 105,
+            "p50": 5,
+            "p95": 16,
+            "p99": 20,
+            "p999": null
+          },
+          "executor": {
+            "max": 318,
+            "n": 105,
+            "p50": 37,
+            "p95": 153,
+            "p99": 305,
+            "p999": null
+          },
+          "journal": {
+            "max": 30185,
+            "n": 105,
+            "p50": 7357,
+            "p95": 13046,
+            "p99": 21925,
+            "p999": null
+          },
+          "receive": {
+            "max": 4872,
+            "n": 105,
+            "p50": 2191,
+            "p95": 4767,
+            "p99": 4851,
+            "p999": null
+          },
+          "record": {
+            "max": 2966,
+            "n": 105,
+            "p50": 26,
+            "p95": 99,
+            "p99": 581,
+            "p999": null
+          },
+          "select": {
+            "max": 321,
+            "n": 105,
+            "p50": 57,
+            "p95": 208,
+            "p99": 261,
+            "p999": null
+          },
+          "write": {
+            "max": 3110,
+            "n": 105,
+            "p50": 131,
+            "p95": 1037,
+            "p99": 1571,
+            "p999": null
+          }
+        },
+        "required": 105,
+        "scheduled": 120,
+        "unavailable": 15,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 5201,
+              "commit": 5321,
+              "decision": 5205,
+              "executor": 5364,
+              "journal": 11951,
+              "receive": 4810,
+              "record": 5336,
+              "select": 4860,
+              "write": 12065
+            },
+            "index": 140,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 341,
+              "commit": 116,
+              "decision": 4,
+              "executor": 28,
+              "journal": 6587,
+              "receive": 4810,
+              "record": 15,
+              "select": 50,
+              "write": 114
+            }
+          },
+          "commit": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4555,
+              "commit": 5058,
+              "decision": 4564,
+              "executor": 5122,
+              "journal": 11890,
+              "receive": 3767,
+              "record": 5087,
+              "select": 3894,
+              "write": 12012
+            },
+            "index": 60,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 661,
+              "commit": 494,
+              "decision": 9,
+              "executor": 35,
+              "journal": 6768,
+              "receive": 3767,
+              "record": 29,
+              "select": 127,
+              "write": 122
+            }
+          },
+          "executor": {
+            "arm": "8",
+            "cumulative_us": {
+              "apply": 4156,
+              "commit": 4934,
+              "decision": 4168,
+              "executor": 5072,
+              "journal": 15209,
+              "receive": 1426,
+              "record": 4995,
+              "select": 1687,
+              "write": 15883
+            },
+            "index": 80,
+            "load": "disconnect",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 2469,
+              "commit": 766,
+              "decision": 12,
+              "executor": 77,
+              "journal": 10137,
+              "receive": 1426,
+              "record": 61,
+              "select": 261,
+              "write": 674
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3547,
+              "commit": 3890,
+              "decision": 3552,
+              "executor": 3994,
+              "journal": 9909,
+              "receive": 2898,
+              "record": 3967,
+              "select": 2970,
+              "write": 10017
+            },
+            "index": 0,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 577,
+              "commit": 338,
+              "decision": 5,
+              "executor": 27,
+              "journal": 5915,
+              "receive": 2898,
+              "record": 77,
+              "select": 72,
+              "write": 108
+            }
+          },
+          "record": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 4823,
+              "commit": 4988,
+              "decision": 4828,
+              "executor": 5039,
+              "journal": 14814,
+              "receive": 4482,
+              "record": 5008,
+              "select": 4529,
+              "write": 14932
+            },
+            "index": 80,
+            "load": "disconnect",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 294,
+              "commit": 160,
+              "decision": 5,
+              "executor": 31,
+              "journal": 9775,
+              "receive": 4482,
+              "record": 20,
+              "select": 47,
+              "write": 118
+            }
+          },
+          "select": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 6898,
+              "commit": 7252,
+              "decision": 6921,
+              "executor": 7423,
+              "journal": 15987,
+              "receive": 4767,
+              "record": 7325,
+              "select": 5088,
+              "write": 16571
+            },
+            "index": 180,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1810,
+              "commit": 331,
+              "decision": 23,
+              "executor": 98,
+              "journal": 8564,
+              "receive": 4767,
+              "record": 73,
+              "select": 321,
+              "write": 584
+            }
+          }
+        }
+      },
+      "hotspot": {
+        "completion_us": {
+          "max": 34824,
+          "n": 42,
+          "p50": 13849,
+          "p95": 31893,
+          "p99": 34824,
+          "p999": null
+        },
+        "first": {
+          "apply": 15,
+          "commit": 6,
+          "journal": 16,
+          "receive": 5
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 10156,
+            "n": 42,
+            "p50": 1452,
+            "p95": 9000,
+            "p99": 10156,
+            "p999": null
+          },
+          "commit": {
+            "max": 5158,
+            "n": 42,
+            "p50": 684,
+            "p95": 5084,
+            "p99": 5158,
+            "p999": null
+          },
+          "decision": {
+            "max": 23,
+            "n": 42,
+            "p50": 4,
+            "p95": 16,
+            "p99": 23,
+            "p999": null
+          },
+          "executor": {
+            "max": 13490,
+            "n": 42,
+            "p50": 45,
+            "p95": 11661,
+            "p99": 13490,
+            "p999": null
+          },
+          "journal": {
+            "max": 9913,
+            "n": 42,
+            "p50": 6310,
+            "p95": 7553,
+            "p99": 9913,
+            "p999": null
+          },
+          "receive": {
+            "max": 5215,
+            "n": 42,
+            "p50": 3837,
+            "p95": 5073,
+            "p99": 5215,
+            "p999": null
+          },
+          "record": {
+            "max": 774,
+            "n": 42,
+            "p50": 70,
+            "p95": 523,
+            "p99": 774,
+            "p999": null
+          },
+          "select": {
+            "max": 399,
+            "n": 42,
+            "p50": 41,
+            "p95": 183,
+            "p99": 399,
+            "p999": null
+          },
+          "write": {
+            "max": 987,
+            "n": 42,
+            "p50": 115,
+            "p95": 725,
+            "p99": 987,
+            "p999": null
+          }
+        },
+        "required": 42,
+        "scheduled": 42,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 12600,
+              "commit": 13325,
+              "decision": 12601,
+              "executor": 13416,
+              "journal": 19204,
+              "receive": 3856,
+              "record": 13397,
+              "select": 3863,
+              "write": 19310
+            },
+            "index": 20,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 8737,
+              "commit": 724,
+              "decision": 1,
+              "executor": 19,
+              "journal": 5788,
+              "receive": 3856,
+              "record": 72,
+              "select": 7,
+              "write": 106
+            }
+          },
+          "commit": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 4172,
+              "commit": 5432,
+              "decision": 4177,
+              "executor": 5751,
+              "journal": 12111,
+              "receive": 2831,
+              "record": 5610,
+              "select": 2889,
+              "write": 12429
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1283,
+              "commit": 1255,
+              "decision": 5,
+              "executor": 141,
+              "journal": 6360,
+              "receive": 2831,
+              "record": 178,
+              "select": 58,
+              "write": 318
+            }
+          },
+          "journal": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 1234,
+              "commit": 1441,
+              "decision": 1239,
+              "executor": 1484,
+              "journal": 7182,
+              "receive": 767,
+              "record": 1460,
+              "select": 819,
+              "write": 7311
+            },
+            "index": 80,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 415,
+              "commit": 202,
+              "decision": 5,
+              "executor": 24,
+              "journal": 5698,
+              "receive": 767,
+              "record": 19,
+              "select": 52,
+              "write": 129
+            }
+          },
+          "receive": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 9090,
+              "commit": 13567,
+              "decision": 9090,
+              "executor": 23734,
+              "journal": 28757,
+              "receive": 5215,
+              "record": 14090,
+              "select": 5222,
+              "write": 28857
+            },
+            "index": 60,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 3868,
+              "commit": 4477,
+              "decision": 0,
+              "executor": 9644,
+              "journal": 5023,
+              "receive": 5215,
+              "record": 523,
+              "select": 7,
+              "write": 100
+            }
+          }
+        }
+      },
+      "normal": {
+        "completion_us": {
+          "max": 258629,
+          "n": 240,
+          "p50": 10338,
+          "p95": 20391,
+          "p99": 217637,
+          "p999": null
+        },
+        "first": {
+          "apply": 22,
+          "commit": 7,
+          "executor": 1,
+          "journal": 207,
+          "receive": 1,
+          "record": 2
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 155079,
+            "n": 240,
+            "p50": 414,
+            "p95": 2185,
+            "p99": 83082,
+            "p999": null
+          },
+          "commit": {
+            "max": 96933,
+            "n": 240,
+            "p50": 161,
+            "p95": 571,
+            "p99": 71365,
+            "p999": null
+          },
+          "decision": {
+            "max": 59,
+            "n": 240,
+            "p50": 5,
+            "p95": 12,
+            "p99": 20,
+            "p999": null
+          },
+          "executor": {
+            "max": 528,
+            "n": 240,
+            "p50": 35,
+            "p95": 121,
+            "p99": 313,
+            "p999": null
+          },
+          "journal": {
+            "max": 41978,
+            "n": 240,
+            "p50": 6629,
+            "p95": 13789,
+            "p99": 30156,
+            "p999": null
+          },
+          "receive": {
+            "max": 6244,
+            "n": 240,
+            "p50": 2483,
+            "p95": 4710,
+            "p99": 4880,
+            "p999": null
+          },
+          "record": {
+            "max": 13441,
+            "n": 240,
+            "p50": 20,
+            "p95": 112,
+            "p99": 10129,
+            "p999": null
+          },
+          "select": {
+            "max": 337,
+            "n": 240,
+            "p50": 53,
+            "p95": 137,
+            "p99": 183,
+            "p999": null
+          },
+          "write": {
+            "max": 20913,
+            "n": 240,
+            "p50": 136,
+            "p95": 960,
+            "p99": 6580,
+            "p999": null
+          }
+        },
+        "required": 240,
+        "scheduled": 240,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 5501,
+              "commit": 5612,
+              "decision": 5507,
+              "executor": 5676,
+              "journal": 15200,
+              "receive": 4868,
+              "record": 5636,
+              "select": 4925,
+              "write": 16444
+            },
+            "index": 180,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 576,
+              "commit": 105,
+              "decision": 6,
+              "executor": 40,
+              "journal": 9524,
+              "receive": 4868,
+              "record": 24,
+              "select": 57,
+              "write": 1244
+            }
+          },
+          "commit": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 4979,
+              "commit": 5251,
+              "decision": 4987,
+              "executor": 5322,
+              "journal": 11627,
+              "receive": 4522,
+              "record": 5277,
+              "select": 4579,
+              "write": 11766
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 400,
+              "commit": 264,
+              "decision": 8,
+              "executor": 45,
+              "journal": 6305,
+              "receive": 4522,
+              "record": 26,
+              "select": 57,
+              "write": 139
+            }
+          },
+          "executor": {
+            "arm": "replace",
+            "cumulative_us": {
+              "apply": 4627,
+              "commit": 4879,
+              "decision": 4647,
+              "executor": 5080,
+              "journal": 14327,
+              "receive": 2545,
+              "record": 4941,
+              "select": 2882,
+              "write": 14729
+            },
+            "index": 160,
+            "load": "normal",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 1745,
+              "commit": 232,
+              "decision": 20,
+              "executor": 139,
+              "journal": 9247,
+              "receive": 2545,
+              "record": 62,
+              "select": 337,
+              "write": 402
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3766,
+              "commit": 3967,
+              "decision": 3774,
+              "executor": 4097,
+              "journal": 9666,
+              "receive": 2922,
+              "record": 4057,
+              "select": 2994,
+              "write": 9795
+            },
+            "index": 0,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 772,
+              "commit": 193,
+              "decision": 8,
+              "executor": 40,
+              "journal": 5569,
+              "receive": 2922,
+              "record": 90,
+              "select": 72,
+              "write": 129
+            }
+          },
+          "receive": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 6846,
+              "commit": 7077,
+              "decision": 6852,
+              "executor": 7203,
+              "journal": 15660,
+              "receive": 6244,
+              "record": 7103,
+              "select": 6308,
+              "write": 15827
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 538,
+              "commit": 225,
+              "decision": 6,
+              "executor": 100,
+              "journal": 8457,
+              "receive": 6244,
+              "record": 26,
+              "select": 64,
+              "write": 167
+            }
+          },
+          "record": {
+            "arm": "split",
+            "cumulative_us": {
+              "apply": 3954,
+              "commit": 4723,
+              "decision": 3968,
+              "executor": 5700,
+              "journal": 12869,
+              "receive": 2316,
+              "record": 5172,
+              "select": 2458,
+              "write": 13548
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 1496,
+              "commit": 755,
+              "decision": 14,
+              "executor": 528,
+              "journal": 7169,
+              "receive": 2316,
+              "record": 449,
+              "select": 142,
+              "write": 679
+            }
+          }
+        }
+      }
+    },
+    "overall": {
+      "completion_us": {
+        "max": 258629,
+        "n": 555,
+        "p50": 11210,
+        "p95": 31893,
+        "p99": 42491,
+        "p999": null
+      },
+      "first": {
+        "apply": 125,
+        "commit": 28,
+        "executor": 3,
+        "journal": 378,
+        "receive": 16,
+        "record": 4,
+        "select": 1
+      },
+      "intervals_us": {
+        "apply": {
+          "max": 155079,
+          "n": 555,
+          "p50": 476,
+          "p95": 9401,
+          "p99": 13114,
+          "p999": null
+        },
+        "commit": {
+          "max": 96933,
+          "n": 555,
+          "p50": 215,
+          "p95": 5158,
+          "p99": 7084,
+          "p999": null
+        },
+        "decision": {
+          "max": 59,
+          "n": 555,
+          "p50": 5,
+          "p95": 14,
+          "p99": 21,
+          "p999": null
+        },
+        "executor": {
+          "max": 13664,
+          "n": 555,
+          "p50": 38,
+          "p95": 6880,
+          "p99": 11877,
+          "p999": null
+        },
+        "journal": {
+          "max": 41978,
+          "n": 555,
+          "p50": 6561,
+          "p95": 10938,
+          "p99": 24581,
+          "p999": null
+        },
+        "receive": {
+          "max": 12934,
+          "n": 555,
+          "p50": 2755,
+          "p95": 4838,
+          "p99": 5998,
+          "p999": null
+        },
+        "record": {
+          "max": 13441,
+          "n": 555,
+          "p50": 25,
+          "p95": 449,
+          "p99": 4932,
+          "p999": null
+        },
+        "select": {
+          "max": 399,
+          "n": 555,
+          "p50": 53,
+          "p95": 157,
+          "p99": 227,
+          "p999": null
+        },
+        "write": {
+          "max": 20913,
+          "n": 555,
+          "p50": 126,
+          "p95": 888,
+          "p99": 1459,
+          "p999": null
+        }
+      },
+      "required": 555,
+      "scheduled": 570,
+      "unavailable": 15,
+      "witnesses": {
+        "apply": {
+          "arm": "2",
+          "cumulative_us": {
+            "apply": 5501,
+            "commit": 5612,
+            "decision": 5507,
+            "executor": 5676,
+            "journal": 15200,
+            "receive": 4868,
+            "record": 5636,
+            "select": 4925,
+            "write": 16444
+          },
+          "index": 180,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 576,
+            "commit": 105,
+            "decision": 6,
+            "executor": 40,
+            "journal": 9524,
+            "receive": 4868,
+            "record": 24,
+            "select": 57,
+            "write": 1244
+          }
+        },
+        "commit": {
+          "arm": "2",
+          "cumulative_us": {
+            "apply": 4979,
+            "commit": 5251,
+            "decision": 4987,
+            "executor": 5322,
+            "journal": 11627,
+            "receive": 4522,
+            "record": 5277,
+            "select": 4579,
+            "write": 11766
+          },
+          "index": 80,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 400,
+            "commit": 264,
+            "decision": 8,
+            "executor": 45,
+            "journal": 6305,
+            "receive": 4522,
+            "record": 26,
+            "select": 57,
+            "write": 139
+          }
+        },
+        "executor": {
+          "arm": "replace",
+          "cumulative_us": {
+            "apply": 4627,
+            "commit": 4879,
+            "decision": 4647,
+            "executor": 5080,
+            "journal": 14327,
+            "receive": 2545,
+            "record": 4941,
+            "select": 2882,
+            "write": 14729
+          },
+          "index": 160,
+          "load": "normal",
+          "repeat": 1,
+          "stage_us": {
+            "apply": 1745,
+            "commit": 232,
+            "decision": 20,
+            "executor": 139,
+            "journal": 9247,
+            "receive": 2545,
+            "record": 62,
+            "select": 337,
+            "write": 402
+          }
+        },
+        "journal": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 3766,
+            "commit": 3967,
+            "decision": 3774,
+            "executor": 4097,
+            "journal": 9666,
+            "receive": 2922,
+            "record": 4057,
+            "select": 2994,
+            "write": 9795
+          },
+          "index": 0,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 772,
+            "commit": 193,
+            "decision": 8,
+            "executor": 40,
+            "journal": 5569,
+            "receive": 2922,
+            "record": 90,
+            "select": 72,
+            "write": 129
+          }
+        },
+        "receive": {
+          "arm": "shards",
+          "cumulative_us": {
+            "apply": 19117,
+            "commit": 19739,
+            "decision": 19131,
+            "executor": 24444,
+            "journal": 31119,
+            "receive": 12934,
+            "record": 19782,
+            "select": 13002,
+            "write": 31273
+          },
+          "index": 80,
+          "load": "burst",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 6115,
+            "commit": 608,
+            "decision": 14,
+            "executor": 4662,
+            "journal": 6675,
+            "receive": 12934,
+            "record": 43,
+            "select": 68,
+            "write": 154
+          }
+        },
+        "record": {
+          "arm": "split",
+          "cumulative_us": {
+            "apply": 3954,
+            "commit": 4723,
+            "decision": 3968,
+            "executor": 5700,
+            "journal": 12869,
+            "receive": 2316,
+            "record": 5172,
+            "select": 2458,
+            "write": 13548
+          },
+          "index": 80,
+          "load": "normal",
+          "repeat": 1,
+          "stage_us": {
+            "apply": 1496,
+            "commit": 755,
+            "decision": 14,
+            "executor": 528,
+            "journal": 7169,
+            "receive": 2316,
+            "record": 449,
+            "select": 142,
+            "write": 679
+          }
+        },
+        "select": {
+          "arm": "2",
+          "cumulative_us": {
+            "apply": 6898,
+            "commit": 7252,
+            "decision": 6921,
+            "executor": 7423,
+            "journal": 15987,
+            "receive": 4767,
+            "record": 7325,
+            "select": 5088,
+            "write": 16571
+          },
+          "index": 180,
+          "load": "disconnect",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1810,
+            "commit": 331,
+            "decision": 23,
+            "executor": 98,
+            "journal": 8564,
+            "receive": 4767,
+            "record": 73,
+            "select": 321,
+            "write": 584
+          }
+        }
+      }
+    },
+    "sha256": "ac19ac4cee9e308f36245cb86971609e86219df0014668cceec0d3b83a666b48",
+    "version": "c6c5046e3aaf90ecfd087eae2c30d91fbdb1d988"
+  },
+  "processing": {
+    "artifact": "98f938b96e113a9c1df58bab4f475ed3897ab4def2a3f6153cf12745ff0f31d6",
+    "deadline_us": 5000,
+    "loads": {
+      "burst": {
+        "completion_us": {
+          "max": 90422,
+          "n": 168,
+          "p50": 14514,
+          "p95": 35772,
+          "p99": 78315,
+          "p999": null
+        },
+        "first": {
+          "apply": 76,
+          "commit": 17,
+          "executor": 1,
+          "journal": 65,
+          "receive": 9
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 64055,
+            "n": 168,
+            "p50": 2124,
+            "p95": 11848,
+            "p99": 61814,
+            "p999": null
+          },
+          "commit": {
+            "max": 13392,
+            "n": 168,
+            "p50": 1057,
+            "p95": 5663,
+            "p99": 12875,
+            "p999": null
+          },
+          "decision": {
+            "max": 110,
+            "n": 168,
+            "p50": 5,
+            "p95": 16,
+            "p99": 85,
+            "p999": null
+          },
+          "executor": {
+            "max": 12350,
+            "n": 168,
+            "p50": 50,
+            "p95": 10765,
+            "p99": 11678,
+            "p999": null
+          },
+          "journal": {
+            "max": 61056,
+            "n": 168,
+            "p50": 6238,
+            "p95": 10094,
+            "p99": 14979,
+            "p999": null
+          },
+          "receive": {
+            "max": 10179,
+            "n": 168,
+            "p50": 2598,
+            "p95": 5047,
+            "p99": 5884,
+            "p999": null
+          },
+          "record": {
+            "max": 8634,
+            "n": 168,
+            "p50": 68,
+            "p95": 621,
+            "p99": 4750,
+            "p999": null
+          },
+          "select": {
+            "max": 473,
+            "n": 168,
+            "p50": 49,
+            "p95": 175,
+            "p99": 366,
+            "p999": null
+          },
+          "write": {
+            "max": 1552,
+            "n": 168,
+            "p50": 105,
+            "p95": 299,
+            "p99": 1107,
+            "p999": null
+          }
+        },
+        "required": 168,
+        "scheduled": 168,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 5063,
+              "commit": 5714,
+              "decision": 5070,
+              "executor": 5824,
+              "journal": 12532,
+              "receive": 2625,
+              "record": 5795,
+              "select": 2714,
+              "write": 12656
+            },
+            "index": 0,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 2349,
+              "commit": 644,
+              "decision": 7,
+              "executor": 29,
+              "journal": 6708,
+              "receive": 2625,
+              "record": 81,
+              "select": 89,
+              "write": 124
+            }
+          },
+          "commit": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 4547,
+              "commit": 5605,
+              "decision": 4554,
+              "executor": 5756,
+              "journal": 12529,
+              "receive": 2436,
+              "record": 5691,
+              "select": 2534,
+              "write": 12581
+            },
+            "index": 0,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 2013,
+              "commit": 1051,
+              "decision": 7,
+              "executor": 65,
+              "journal": 6773,
+              "receive": 2436,
+              "record": 86,
+              "select": 98,
+              "write": 52
+            }
+          },
+          "executor": {
+            "arm": "split",
+            "cumulative_us": {
+              "apply": 3248,
+              "commit": 3836,
+              "decision": 3259,
+              "executor": 6791,
+              "journal": 13407,
+              "receive": 1834,
+              "record": 3905,
+              "select": 2009,
+              "write": 14514
+            },
+            "index": 120,
+            "load": "burst",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 1239,
+              "commit": 577,
+              "decision": 11,
+              "executor": 2886,
+              "journal": 6616,
+              "receive": 1834,
+              "record": 69,
+              "select": 175,
+              "write": 1107
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4132,
+              "commit": 4324,
+              "decision": 4138,
+              "executor": 4409,
+              "journal": 10490,
+              "receive": 3516,
+              "record": 4341,
+              "select": 3570,
+              "write": 10596
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 562,
+              "commit": 186,
+              "decision": 6,
+              "executor": 68,
+              "journal": 6081,
+              "receive": 3516,
+              "record": 17,
+              "select": 54,
+              "write": 106
+            }
+          },
+          "receive": {
+            "arm": "8",
+            "cumulative_us": {
+              "apply": 18563,
+              "commit": 22077,
+              "decision": 18567,
+              "executor": 28343,
+              "journal": 34172,
+              "receive": 10179,
+              "record": 22095,
+              "select": 10221,
+              "write": 34274
+            },
+            "index": 80,
+            "load": "burst",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 8342,
+              "commit": 3510,
+              "decision": 4,
+              "executor": 6248,
+              "journal": 5829,
+              "receive": 10179,
+              "record": 18,
+              "select": 42,
+              "write": 102
+            }
+          }
+        }
+      },
+      "disconnect": {
+        "completion_us": {
+          "max": 25314,
+          "n": 105,
+          "p50": 10698,
+          "p95": 16120,
+          "p99": 17344,
+          "p999": null
+        },
+        "first": {
+          "apply": 2,
+          "commit": 3,
+          "executor": 2,
+          "journal": 98
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 2534,
+            "n": 105,
+            "p50": 458,
+            "p95": 1363,
+            "p99": 2136,
+            "p999": null
+          },
+          "commit": {
+            "max": 602,
+            "n": 105,
+            "p50": 172,
+            "p95": 474,
+            "p99": 544,
+            "p999": null
+          },
+          "decision": {
+            "max": 94,
+            "n": 105,
+            "p50": 6,
+            "p95": 17,
+            "p99": 23,
+            "p999": null
+          },
+          "executor": {
+            "max": 296,
+            "n": 105,
+            "p50": 37,
+            "p95": 132,
+            "p99": 209,
+            "p999": null
+          },
+          "journal": {
+            "max": 16270,
+            "n": 105,
+            "p50": 7614,
+            "p95": 12956,
+            "p99": 14913,
+            "p999": null
+          },
+          "receive": {
+            "max": 4043,
+            "n": 105,
+            "p50": 1203,
+            "p95": 3841,
+            "p99": 3966,
+            "p999": null
+          },
+          "record": {
+            "max": 158,
+            "n": 105,
+            "p50": 25,
+            "p95": 73,
+            "p99": 137,
+            "p999": null
+          },
+          "select": {
+            "max": 658,
+            "n": 105,
+            "p50": 56,
+            "p95": 209,
+            "p99": 521,
+            "p999": null
+          },
+          "write": {
+            "max": 6121,
+            "n": 105,
+            "p50": 121,
+            "p95": 604,
+            "p99": 1777,
+            "p999": null
+          }
+        },
+        "required": 105,
+        "scheduled": 120,
+        "unavailable": 15,
+        "witnesses": {
+          "apply": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 5492,
+              "commit": 5819,
+              "decision": 5513,
+              "executor": 5931,
+              "journal": 16311,
+              "receive": 3966,
+              "record": 5868,
+              "select": 4129,
+              "write": 16523
+            },
+            "index": 140,
+            "load": "disconnect",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 1363,
+              "commit": 306,
+              "decision": 21,
+              "executor": 63,
+              "journal": 10380,
+              "receive": 3966,
+              "record": 49,
+              "select": 163,
+              "write": 212
+            }
+          },
+          "commit": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4607,
+              "commit": 5224,
+              "decision": 4622,
+              "executor": 5507,
+              "journal": 13199,
+              "receive": 3225,
+              "record": 5361,
+              "select": 3391,
+              "write": 13803
+            },
+            "index": 20,
+            "load": "disconnect",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 1216,
+              "commit": 602,
+              "decision": 15,
+              "executor": 146,
+              "journal": 7692,
+              "receive": 3225,
+              "record": 137,
+              "select": 166,
+              "write": 604
+            }
+          },
+          "executor": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 4556,
+              "commit": 4863,
+              "decision": 4570,
+              "executor": 5206,
+              "journal": 13664,
+              "receive": 1612,
+              "record": 4910,
+              "select": 2022,
+              "write": 13918
+            },
+            "index": 40,
+            "load": "disconnect",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 2534,
+              "commit": 293,
+              "decision": 14,
+              "executor": 296,
+              "journal": 8458,
+              "receive": 1612,
+              "record": 47,
+              "select": 410,
+              "write": 254
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 3403,
+              "commit": 3583,
+              "decision": 3409,
+              "executor": 3671,
+              "journal": 9013,
+              "receive": 2624,
+              "record": 3640,
+              "select": 2716,
+              "write": 9125
+            },
+            "index": 0,
+            "load": "disconnect",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 687,
+              "commit": 174,
+              "decision": 6,
+              "executor": 31,
+              "journal": 5342,
+              "receive": 2624,
+              "record": 57,
+              "select": 92,
+              "write": 112
+            }
+          }
+        }
+      },
+      "hotspot": {
+        "completion_us": {
+          "max": 32541,
+          "n": 42,
+          "p50": 13991,
+          "p95": 31763,
+          "p99": 32541,
+          "p999": null
+        },
+        "first": {
+          "apply": 14,
+          "commit": 5,
+          "executor": 1,
+          "journal": 16,
+          "receive": 5,
+          "select": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 9646,
+            "n": 42,
+            "p50": 1520,
+            "p95": 8558,
+            "p99": 9646,
+            "p999": null
+          },
+          "commit": {
+            "max": 5009,
+            "n": 42,
+            "p50": 788,
+            "p95": 4969,
+            "p99": 5009,
+            "p999": null
+          },
+          "decision": {
+            "max": 16,
+            "n": 42,
+            "p50": 5,
+            "p95": 8,
+            "p99": 16,
+            "p999": null
+          },
+          "executor": {
+            "max": 12043,
+            "n": 42,
+            "p50": 53,
+            "p95": 11541,
+            "p99": 12043,
+            "p999": null
+          },
+          "journal": {
+            "max": 12994,
+            "n": 42,
+            "p50": 5984,
+            "p95": 10905,
+            "p99": 12994,
+            "p999": null
+          },
+          "receive": {
+            "max": 5497,
+            "n": 42,
+            "p50": 2618,
+            "p95": 5189,
+            "p99": 5497,
+            "p999": null
+          },
+          "record": {
+            "max": 978,
+            "n": 42,
+            "p50": 74,
+            "p95": 668,
+            "p99": 978,
+            "p999": null
+          },
+          "select": {
+            "max": 301,
+            "n": 42,
+            "p50": 52,
+            "p95": 105,
+            "p99": 301,
+            "p999": null
+          },
+          "write": {
+            "max": 418,
+            "n": 42,
+            "p50": 105,
+            "p95": 277,
+            "p99": 418,
+            "p999": null
+          }
+        },
+        "required": 42,
+        "scheduled": 42,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 12366,
+              "commit": 13328,
+              "decision": 12366,
+              "executor": 13431,
+              "journal": 18996,
+              "receive": 3835,
+              "record": 13401,
+              "select": 3842,
+              "write": 19101
+            },
+            "index": 20,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 8524,
+              "commit": 962,
+              "decision": 0,
+              "executor": 30,
+              "journal": 5565,
+              "receive": 3835,
+              "record": 73,
+              "select": 7,
+              "write": 105
+            }
+          },
+          "commit": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 4152,
+              "commit": 5438,
+              "decision": 4159,
+              "executor": 5716,
+              "journal": 11934,
+              "receive": 2363,
+              "record": 5603,
+              "select": 2448,
+              "write": 12003
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1704,
+              "commit": 1279,
+              "decision": 7,
+              "executor": 113,
+              "journal": 6218,
+              "receive": 2363,
+              "record": 165,
+              "select": 85,
+              "write": 69
+            }
+          },
+          "executor": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 3542,
+              "commit": 4433,
+              "decision": 3548,
+              "executor": 5504,
+              "journal": 12837,
+              "receive": 2556,
+              "record": 4661,
+              "select": 2625,
+              "write": 12895
+            },
+            "index": 0,
+            "load": "hotspot",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 917,
+              "commit": 885,
+              "decision": 6,
+              "executor": 843,
+              "journal": 7333,
+              "receive": 2556,
+              "record": 228,
+              "select": 69,
+              "write": 58
+            }
+          },
+          "journal": {
+            "arm": "4",
+            "cumulative_us": {
+              "apply": 2112,
+              "commit": 2346,
+              "decision": 2117,
+              "executor": 2483,
+              "journal": 8983,
+              "receive": 1497,
+              "record": 2370,
+              "select": 1549,
+              "write": 9089
+            },
+            "index": 80,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 563,
+              "commit": 229,
+              "decision": 5,
+              "executor": 113,
+              "journal": 6500,
+              "receive": 1497,
+              "record": 24,
+              "select": 52,
+              "write": 106
+            }
+          },
+          "receive": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 13755,
+              "commit": 14426,
+              "decision": 13756,
+              "executor": 25818,
+              "journal": 31656,
+              "receive": 5190,
+              "record": 15404,
+              "select": 5197,
+              "write": 31763
+            },
+            "index": 60,
+            "load": "hotspot",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 8558,
+              "commit": 670,
+              "decision": 1,
+              "executor": 10414,
+              "journal": 5838,
+              "receive": 5190,
+              "record": 978,
+              "select": 7,
+              "write": 107
+            }
+          },
+          "select": {
+            "arm": "shards",
+            "cumulative_us": {
+              "apply": 8009,
+              "commit": 12931,
+              "decision": 8009,
+              "executor": 25099,
+              "journal": 31427,
+              "receive": 4931,
+              "record": 13556,
+              "select": 5036,
+              "write": 31541
+            },
+            "index": 60,
+            "load": "hotspot",
+            "repeat": 2,
+            "stage_us": {
+              "apply": 2973,
+              "commit": 4922,
+              "decision": 0,
+              "executor": 11543,
+              "journal": 6328,
+              "receive": 4931,
+              "record": 625,
+              "select": 105,
+              "write": 114
+            }
+          }
+        }
+      },
+      "normal": {
+        "completion_us": {
+          "max": 35016,
+          "n": 240,
+          "p50": 10223,
+          "p95": 16232,
+          "p99": 22933,
+          "p999": null
+        },
+        "first": {
+          "apply": 4,
+          "commit": 3,
+          "executor": 2,
+          "journal": 228,
+          "receive": 2,
+          "record": 1
+        },
+        "intervals_us": {
+          "apply": {
+            "max": 2857,
+            "n": 240,
+            "p50": 461,
+            "p95": 1383,
+            "p99": 2388,
+            "p999": null
+          },
+          "commit": {
+            "max": 1182,
+            "n": 240,
+            "p50": 179,
+            "p95": 460,
+            "p99": 660,
+            "p999": null
+          },
+          "decision": {
+            "max": 36,
+            "n": 240,
+            "p50": 6,
+            "p95": 12,
+            "p99": 17,
+            "p999": null
+          },
+          "executor": {
+            "max": 1745,
+            "n": 240,
+            "p50": 38,
+            "p95": 162,
+            "p99": 755,
+            "p999": null
+          },
+          "journal": {
+            "max": 28504,
+            "n": 240,
+            "p50": 7409,
+            "p95": 13207,
+            "p99": 17700,
+            "p999": null
+          },
+          "receive": {
+            "max": 10244,
+            "n": 240,
+            "p50": 1514,
+            "p95": 3867,
+            "p99": 4287,
+            "p999": null
+          },
+          "record": {
+            "max": 3653,
+            "n": 240,
+            "p50": 24,
+            "p95": 79,
+            "p99": 118,
+            "p999": null
+          },
+          "select": {
+            "max": 467,
+            "n": 240,
+            "p50": 57,
+            "p95": 140,
+            "p99": 385,
+            "p999": null
+          },
+          "write": {
+            "max": 1422,
+            "n": 240,
+            "p50": 115,
+            "p95": 259,
+            "p99": 1085,
+            "p999": null
+          }
+        },
+        "required": 240,
+        "scheduled": 240,
+        "unavailable": 0,
+        "witnesses": {
+          "apply": {
+            "arm": "split",
+            "cumulative_us": {
+              "apply": 6075,
+              "commit": 6259,
+              "decision": 6083,
+              "executor": 6383,
+              "journal": 34887,
+              "receive": 3560,
+              "record": 6284,
+              "select": 3687,
+              "write": 35016
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 1,
+            "stage_us": {
+              "apply": 2388,
+              "commit": 176,
+              "decision": 8,
+              "executor": 99,
+              "journal": 28504,
+              "receive": 3560,
+              "record": 25,
+              "select": 127,
+              "write": 129
+            }
+          },
+          "commit": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 4526,
+              "commit": 5194,
+              "decision": 4534,
+              "executor": 5918,
+              "journal": 14479,
+              "receive": 2439,
+              "record": 5745,
+              "select": 2534,
+              "write": 14599
+            },
+            "index": 0,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1992,
+              "commit": 660,
+              "decision": 8,
+              "executor": 173,
+              "journal": 8561,
+              "receive": 2439,
+              "record": 551,
+              "select": 95,
+              "write": 120
+            }
+          },
+          "executor": {
+            "arm": "2",
+            "cumulative_us": {
+              "apply": 4484,
+              "commit": 4937,
+              "decision": 4492,
+              "executor": 5100,
+              "journal": 13223,
+              "receive": 3568,
+              "record": 4964,
+              "select": 3708,
+              "write": 13322
+            },
+            "index": 80,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 776,
+              "commit": 445,
+              "decision": 8,
+              "executor": 136,
+              "journal": 8123,
+              "receive": 3568,
+              "record": 27,
+              "select": 140,
+              "write": 99
+            }
+          },
+          "journal": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4045,
+              "commit": 4293,
+              "decision": 4057,
+              "executor": 4419,
+              "journal": 9946,
+              "receive": 2658,
+              "record": 4369,
+              "select": 2740,
+              "write": 10044
+            },
+            "index": 0,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1305,
+              "commit": 236,
+              "decision": 12,
+              "executor": 50,
+              "journal": 5527,
+              "receive": 2658,
+              "record": 76,
+              "select": 82,
+              "write": 98
+            }
+          },
+          "receive": {
+            "arm": "split",
+            "cumulative_us": {
+              "apply": 12049,
+              "commit": 12235,
+              "decision": 12056,
+              "executor": 14010,
+              "journal": 22787,
+              "receive": 10244,
+              "record": 12265,
+              "select": 10306,
+              "write": 22933
+            },
+            "index": 160,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1743,
+              "commit": 179,
+              "decision": 7,
+              "executor": 1745,
+              "journal": 8777,
+              "receive": 10244,
+              "record": 30,
+              "select": 62,
+              "write": 146
+            }
+          },
+          "record": {
+            "arm": "1",
+            "cumulative_us": {
+              "apply": 4416,
+              "commit": 4664,
+              "decision": 4422,
+              "executor": 8364,
+              "journal": 27752,
+              "receive": 3002,
+              "record": 8317,
+              "select": 3065,
+              "write": 28526
+            },
+            "index": 40,
+            "load": "normal",
+            "repeat": 0,
+            "stage_us": {
+              "apply": 1351,
+              "commit": 242,
+              "decision": 6,
+              "executor": 47,
+              "journal": 19388,
+              "receive": 3002,
+              "record": 3653,
+              "select": 63,
+              "write": 774
+            }
+          }
+        }
+      }
+    },
+    "overall": {
+      "completion_us": {
+        "max": 90422,
+        "n": 555,
+        "p50": 11311,
+        "p95": 31178,
+        "p99": 39955,
+        "p999": null
+      },
+      "first": {
+        "apply": 96,
+        "commit": 28,
+        "executor": 6,
+        "journal": 407,
+        "receive": 16,
+        "record": 1,
+        "select": 1
+      },
+      "intervals_us": {
+        "apply": {
+          "max": 64055,
+          "n": 555,
+          "p50": 528,
+          "p95": 9455,
+          "p99": 12844,
+          "p999": null
+        },
+        "commit": {
+          "max": 13392,
+          "n": 555,
+          "p50": 221,
+          "p95": 4999,
+          "p99": 5781,
+          "p999": null
+        },
+        "decision": {
+          "max": 110,
+          "n": 555,
+          "p50": 5,
+          "p95": 15,
+          "p99": 23,
+          "p999": null
+        },
+        "executor": {
+          "max": 12350,
+          "n": 555,
+          "p50": 41,
+          "p95": 6717,
+          "p99": 11541,
+          "p999": null
+        },
+        "journal": {
+          "max": 61056,
+          "n": 555,
+          "p50": 6847,
+          "p95": 12400,
+          "p99": 16827,
+          "p999": null
+        },
+        "receive": {
+          "max": 10244,
+          "n": 555,
+          "p50": 1872,
+          "p95": 4312,
+          "p99": 5560,
+          "p999": null
+        },
+        "record": {
+          "max": 8634,
+          "n": 555,
+          "p50": 28,
+          "p95": 440,
+          "p99": 978,
+          "p999": null
+        },
+        "select": {
+          "max": 658,
+          "n": 555,
+          "p50": 55,
+          "p95": 166,
+          "p99": 410,
+          "p999": null
+        },
+        "write": {
+          "max": 6121,
+          "n": 555,
+          "p50": 112,
+          "p95": 350,
+          "p99": 1199,
+          "p999": null
+        }
+      },
+      "required": 555,
+      "scheduled": 570,
+      "unavailable": 15,
+      "witnesses": {
+        "apply": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 5063,
+            "commit": 5714,
+            "decision": 5070,
+            "executor": 5824,
+            "journal": 12532,
+            "receive": 2625,
+            "record": 5795,
+            "select": 2714,
+            "write": 12656
+          },
+          "index": 0,
+          "load": "burst",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 2349,
+            "commit": 644,
+            "decision": 7,
+            "executor": 29,
+            "journal": 6708,
+            "receive": 2625,
+            "record": 81,
+            "select": 89,
+            "write": 124
+          }
+        },
+        "commit": {
+          "arm": "2",
+          "cumulative_us": {
+            "apply": 4526,
+            "commit": 5194,
+            "decision": 4534,
+            "executor": 5918,
+            "journal": 14479,
+            "receive": 2439,
+            "record": 5745,
+            "select": 2534,
+            "write": 14599
+          },
+          "index": 0,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1992,
+            "commit": 660,
+            "decision": 8,
+            "executor": 173,
+            "journal": 8561,
+            "receive": 2439,
+            "record": 551,
+            "select": 95,
+            "write": 120
+          }
+        },
+        "executor": {
+          "arm": "2",
+          "cumulative_us": {
+            "apply": 4484,
+            "commit": 4937,
+            "decision": 4492,
+            "executor": 5100,
+            "journal": 13223,
+            "receive": 3568,
+            "record": 4964,
+            "select": 3708,
+            "write": 13322
+          },
+          "index": 80,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 776,
+            "commit": 445,
+            "decision": 8,
+            "executor": 136,
+            "journal": 8123,
+            "receive": 3568,
+            "record": 27,
+            "select": 140,
+            "write": 99
+          }
+        },
+        "journal": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 4045,
+            "commit": 4293,
+            "decision": 4057,
+            "executor": 4419,
+            "journal": 9946,
+            "receive": 2658,
+            "record": 4369,
+            "select": 2740,
+            "write": 10044
+          },
+          "index": 0,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1305,
+            "commit": 236,
+            "decision": 12,
+            "executor": 50,
+            "journal": 5527,
+            "receive": 2658,
+            "record": 76,
+            "select": 82,
+            "write": 98
+          }
+        },
+        "receive": {
+          "arm": "split",
+          "cumulative_us": {
+            "apply": 12049,
+            "commit": 12235,
+            "decision": 12056,
+            "executor": 14010,
+            "journal": 22787,
+            "receive": 10244,
+            "record": 12265,
+            "select": 10306,
+            "write": 22933
+          },
+          "index": 160,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1743,
+            "commit": 179,
+            "decision": 7,
+            "executor": 1745,
+            "journal": 8777,
+            "receive": 10244,
+            "record": 30,
+            "select": 62,
+            "write": 146
+          }
+        },
+        "record": {
+          "arm": "1",
+          "cumulative_us": {
+            "apply": 4416,
+            "commit": 4664,
+            "decision": 4422,
+            "executor": 8364,
+            "journal": 27752,
+            "receive": 3002,
+            "record": 8317,
+            "select": 3065,
+            "write": 28526
+          },
+          "index": 40,
+          "load": "normal",
+          "repeat": 0,
+          "stage_us": {
+            "apply": 1351,
+            "commit": 242,
+            "decision": 6,
+            "executor": 47,
+            "journal": 19388,
+            "receive": 3002,
+            "record": 3653,
+            "select": 63,
+            "write": 774
+          }
+        },
+        "select": {
+          "arm": "shards",
+          "cumulative_us": {
+            "apply": 8009,
+            "commit": 12931,
+            "decision": 8009,
+            "executor": 25099,
+            "journal": 31427,
+            "receive": 4931,
+            "record": 13556,
+            "select": 5036,
+            "write": 31541
+          },
+          "index": 60,
+          "load": "hotspot",
+          "repeat": 2,
+          "stage_us": {
+            "apply": 2973,
+            "commit": 4922,
+            "decision": 0,
+            "executor": 11543,
+            "journal": 6328,
+            "receive": 4931,
+            "record": 625,
+            "select": 105,
+            "write": 114
+          }
+        }
+      }
+    },
+    "sha256": "860a7fafb3279177b81923b75fa17a9bae2108ae6f00cb7d9a272e10b73728fc",
+    "version": "cb3242c9ba716613d22cde59273e9fbd22bf4da5"
+  }
+}

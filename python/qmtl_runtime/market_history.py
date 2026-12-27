@@ -147,6 +147,7 @@ def observe(plan: Market, pick: Pick, order: int, clock: Clock) -> Decision:
 
 
 Event = Pick | Decision | Interruption
+EVENT_TYPES = {"pick": Pick, "apply": Decision, "hold": Interruption}
 
 
 @dataclass(frozen=True, slots=True)

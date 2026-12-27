@@ -8,8 +8,18 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.check_design_drift import (
+    VALID_TRACEABILITY_STATUSES,
+    _collect_traceability_docs,
+    check_design_drift,
+)
+
 REPO = "hyophyop/qmtl"
 URL = re.escape(f"https://github.com/{REPO}")
 BRANCHES = {"baseline": "next", "development": "codex/next-core"}
@@ -160,7 +170,29 @@ def report(stages, remote):
     )
 
 
+def design_coverage(root: Path = ROOT):
+    """Local checkout only. Milestone closure says nothing about untested scope."""
+    code, message = check_design_drift(root)
+    if code:
+        raise ValueError(message)
+    tables, errors = _collect_traceability_docs(root, ("ko", "en"))
+    if errors or not tables["ko"] or tables["ko"] != tables["en"]:
+        raise ValueError("Missing or inconsistent design traceability")
+    groups = {key: [] for key in sorted(VALID_TRACEABILITY_STATUSES)}
+    for concept, entry in sorted(tables["ko"].items()):
+        groups[entry["status"]].append(concept)
+    return groups
+
+
 def lines(data):
+    if "design" in data:
+        counts = (f"{key}={len(ids)}" for key, ids in data["design"].items())
+        yield "local design " + " ".join(counts)
+        if "branches" not in data:
+            for key, ids in data["design"].items():
+                for concept in ids:
+                    yield f"  {key} {concept}"
+            return
     for name, head in data["branches"].items():
         if not head:
             yield f"{name} missing"
@@ -192,9 +224,14 @@ def main():
     parser.add_argument(
         "--json", action="store_true", help="Include completed issue links and full SHAs"
     )
+    parser.add_argument(
+        "--design-only", action="store_true", help="Validate and list local design IDs without GitHub"
+    )
     opts = parser.parse_args()
-    stages = roadmap()
-    data = report(stages, fetch(stages))
+    data = {"design": design_coverage()}
+    if not opts.design_only:
+        stages = roadmap()
+        data.update(report(stages, fetch(stages)))
     print(json.dumps(data, ensure_ascii=False, indent=2) if opts.json else "\n".join(lines(data)))
 
 

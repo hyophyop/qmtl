@@ -72,6 +72,16 @@ Rule 1 in the [independent cases](https://github.com/hyophyop/qmtl/blob/next/con
 
 Change one prerequisite at a time during record preparation and check consumption and transmission. On a sender process crash, recover the original record on that host. On sender host loss, exclude all its records and reconcile using another host's pre-dispatch commitment. A separate kernel on one machine establishes no claim for physical machine or regional failure tolerance.
 
+### Recording quote resync and late acceptance
+
+In the [source and notice ordering examples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/dispatch_ordering.json), the recording executor checks each market's source session, sequence and original expiry. This boundary receives only normalized quote positions. The [receiver](../contracts/market_data.md) checks price and size equality. Sequence numbers here refer to recording positions with guaranteed successors.
+
+- The executor must retain the highest valid sequence and its expiry through disconnects and gaps. An already expired next quote invalidates the previous position. Expiry is exclusive. A duplicate must not restore a missing input or extend validity.
+- Reject a lower position as `stale_quote` and retain the current one. Conflicting expiry at the highest position gives `quote_conflict`. Repeating that position cannot resolve it. Broken continuity blocks new exposure and repricing with `gap`.
+- `resync` denotes a verified full snapshot of this market. After a gap it must match the highest position and original expiry or advance further. Conflict requires a higher position. Start a new source session explicitly through resync. Physical reconnects do not change source sessions. Reject superseded sessions as `retired_session`. This does not recover historical mandatory decisions.
+- When detailed acceptance precedes a fill, allow fills and amendments from the activation boundary above. Simple cancellation has a separate restriction. A fill already applied to both sides before acceptance proves effectiveness. Late acceptance must not restart activation or cancellation waits. Count each applied fill once. Conflicting acceptance conditions or acceptance contradicting a final rejection of the new order yield `conflict` without changing confirmed state. A bare `ack` contains no activation terms.
+- Verify original journals only with their original kernel. A different build must not extend kernel-bound history or reissue its commands. Hold damage or mismatch with `recovery_required` and reconcile existing obligations from the original history.
+
 ## Limits and cancellation races
 
 Check cash, available inventory and risk limits in their respective units. For each resource, available capacity equals the limit less committed usage and maximum remaining obligations. Include fees and unsettled amounts once. If a reduced limit makes capacity negative, report the excess and block new use.

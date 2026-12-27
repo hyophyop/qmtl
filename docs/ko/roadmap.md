@@ -119,7 +119,37 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 **[거래소와 실행 환경별 경로 검증](https://github.com/hyophyop/qmtl/milestone/18)** · [#2172](https://github.com/hyophyop/qmtl/issues/2172) · [#2173](https://github.com/hyophyop/qmtl/issues/2173)
 
-[채널별 관측](contracts/market_data.md)을 대조하고 실제 구독 수·주소·호스트를 바꿔 [비용과 한계](verification/network_cost.md)를 확인한다. 검증한 조합과 미확인 범위를 기록한다.
+[채널별 관측](contracts/market_data.md)을 대조하고 구독 수·주소·호스트별 [비용과 한계](verification/network_cost.md)를 판정할 수 있게 한다. 이번 범위는 구현과 독립 입력을 사용한 기능 검증까지다. 거래소 동시 수집, 도쿄 6경로를 포함한 실제 연결 수·호스트·OS 변경 실측은 생략한다. 고정 기록의 부분집합과 합성 결과로 실환경 성능을 판정하지 않는다.
+
+## M14
+
+**[재동기화와 늦은 통지 후 발행·대사 일관성](https://github.com/hyophyop/qmtl/milestone/19)** · [#2178](https://github.com/hyophyop/qmtl/issues/2178) · [#2179](https://github.com/hyophyop/qmtl/issues/2179)
+
+기록용 [발행 직전 검사](architecture/execution.md)에서 단절·재시작 전후의 호가 세션과 원래 만료를 확인한다. 접수와 체결 순서를 바꾸고 미완료 체결에서 재시작해도 잔량과 사용량이 맞는지 검산한다. 정정·취소와 재발행 여부를 각각 확인한다.
+
+## M15
+
+**[두 SDK의 월드 제출과 요청 복구](https://github.com/hyophyop/qmtl/milestone/20)** · [#2180](https://github.com/hyophyop/qmtl/issues/2180) · [#2181](https://github.com/hyophyop/qmtl/issues/2181)
+
+기존 전략으로 [월드 제출](contracts/strategy_authoring.md)을 시작한다. 두 언어와 두 모드에서 입력 판본·기본 동작·배치와 첫 판단 또는 보류 사유를 확인한다. 전송 전에 확정한 참조로 응답 유실 뒤 다른 언어에서 원래 실행을 찾는다. 조회·재개·철회를 구분한다.
+
+## M16
+
+**[조합 가능한 전략과 전용 상태 재생](https://github.com/hyophyop/qmtl/milestone/21)** · [#2182](https://github.com/hyophyop/qmtl/issues/2182) · [#2183](https://github.com/hyophyop/qmtl/issues/2183)
+
+[공통 선언](architecture/sdk.md)으로 템플릿과 직접 작성한 전략을 같은 경계에서 검사한다. 60봉·30봉과 선택한 가지, 이전 상태와 다음 상태, 호가·체결·만료의 첫 차이를 대조한다. 서로 다른 SDK와 재시작에서도 상태와 판단을 한 번씩 확정한다.
+
+## M17
+
+**[등록 연산과 사건 처리기](https://github.com/hyophyop/qmtl/milestone/22)** · [#2184](https://github.com/hyophyop/qmtl/issues/2184)
+
+두 SDK에서 [등록한 계산](contracts/strategy_authoring.md)의 의미와 허용 빌드를 구분한다. 음수 내림, 처리기 상태·출력과 결측 입력을 검산한다. 원래 호출과 기한·상태·관리 범위가 일치하는 최초 응답만 적용하고 중단 뒤에도 다시 적용하지 않는다.
+
+## M18
+
+**[월드 기능별 심사와 두 SDK 통합 검증](https://github.com/hyophyop/qmtl/milestone/23)** · [#2185](https://github.com/hyophyop/qmtl/issues/2185)
+
+여러 시장을 다루는 전략을 [월드 심사](contracts/core_loop.md)에 연결한다. 허용 기능이 빠지면 첫 사용 위치와 이유를 밝힌다. 설치한 양 SDK로 평가·기록 모사·심사·복구와 [부하별 검증](verification/replay.md)을 끝까지 대조한다. 실전 권한을 부여하지 않는다.
 
 ## M10 이후의 공통 수신 검증
 

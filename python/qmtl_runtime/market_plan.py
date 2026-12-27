@@ -262,62 +262,17 @@ class HistoryQuery:
         )
 
 
-def matches(receipt: dict, progress: dict, request: dict) -> bool:
-    """Bind even partial connection status to the request that was accepted."""
-    market = Market.from_plan(receipt["plan"])
-    if request["op"] == "submit" and Market.parse(request["dag"]) != market:
-        return False
-    if request["op"] == "unsubscribe" and progress["complete"] is not True:
-        return False
-    groups = progress["groups"]
-    if not isinstance(groups, list) or len(groups) != market.source.group_count:
-        return False
-    if not isinstance(progress["symbols"], dict) or set(progress["symbols"]) != set(
-        market.source.symbols
-    ):
-        return False
-    if request["op"] == "trace":
-        trace = progress["trace"]
-        if positive(trace["plan_version"]) != 1 or trace["send"] != "research_only":
-            return False
-        if "page" in request:
-            query = HistoryQuery.parse(request["page"])
-            query.check(receipt["run"], market.source)
-            if not query.matches(receipt["run"], trace["page"]):
-                return False
-        elif (
-            not isinstance(trace["symbols"], dict)
-            or trace["symbols"].keys() != progress["symbols"].keys()
-        ):
-            return False
-    active = 0
-    for status, group in zip(groups, market.source.groups, strict=True):
-        if status["symbols"] != list(group):
-            return False
-        count = natural(status["active"], upper=market.source.connections)
-        if "paths" in status:
-            paths = status["paths"]
-            if len(paths) != market.source.connections:
-                return False
-            for i, path in enumerate(paths, 1):
-                if positive(path["connection"]) != i:
-                    return False
-                if path["reason"] is None:
-                    positive(path["generation"])
-                else:
-                    identifier(path["reason"])
-            if sum(path["reason"] is None for path in paths) != count:
-                return False
-        elif count or not identifier(status["shortfall"]):
-            return False
-        active += count
-    return (
-        progress["trading"] is False
-        and progress["new_exposure_allowed"] is False
-        and progress["graph"] == receipt["graph"] == market.graph
-        and progress["run"] == receipt["run"]
-        and natural(progress["requested"]) == market.source.requested
-        and natural(progress["active"]) == active
-        and progress["complete"] is (progress["state"] == "complete")
-        and (not progress["complete"] or not active)
-    )
+QUARANTINE = ("source_conflict_market", "source_session_changed", "recovery_required")
+
+
+def reception_state(offline: str | None, active: int, symbols: dict[str, dict]) -> str:
+    """Preserve the stop fence and the highest priority hold across the whole plan."""
+    if offline == "complete":
+        return offline
+    if any(s["state"] in QUARANTINE for s in symbols.values()):
+        return "recovery_required"
+    if offline is not None:
+        return offline
+    if not active:
+        return "connecting"
+    return "following" if any(s["observable"] for s in symbols.values()) else "waiting_input"

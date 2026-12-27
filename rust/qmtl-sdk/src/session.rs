@@ -696,7 +696,7 @@ impl AsyncSession {
         }
         let reply = self.message(&request).await?;
         if reply["receipt"]["action"] == "receive" {
-            if !market::valid_trace(&reply["progress"], request.get("page")) {
+            if !market::valid_trace(&reply, request.get("page")) {
                 return Err(Failure::broken());
             }
         } else if request.get("page").is_some() {

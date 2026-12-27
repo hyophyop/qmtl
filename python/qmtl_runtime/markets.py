@@ -8,7 +8,7 @@ from . import market_socket
 from .admission import Admit
 from .market_history import Interruption
 from .market_live import Host, Network, View
-from .market_plan import MAX_STREAMS, HistoryQuery, Market
+from .market_plan import MAX_STREAMS, HistoryQuery, Market, reception_state
 from .market_store import (
     DDL,
     Job,
@@ -43,35 +43,19 @@ def _offline(job: Job, cuts: dict | None, reason: str, now: int) -> View:
 
 def _progress(
     job: Job,
-    phase: Phase,
     view: View,
     *,
     trace: bool,
     version: int,
-    attached: bool,
     page: dict | None,
 ) -> dict:
     active = sum(g["active"] for g in view.groups)
-    if phase == Phase.COMPLETE:
-        state = "complete"
-    elif any(
-        s["state"] in ("recovery_required", Reason.CONFLICT.value, Reason.SESSION.value)
-        for s in view.symbols.values()
-    ):
-        state = "recovery_required"
-    elif not attached:
-        state = "resume_required" if phase == Phase.STARTED else "planned"
-    elif not active:
-        state = "connecting"
-    elif any(s["observable"] for s in view.symbols.values()):
-        state = "following"
-    else:
-        state = "waiting_input"
+    state = reception_state(view.groups[0].get("shortfall"), active, view.symbols)
     result = dict(
         run=job.run,
         graph=job.plan.graph,
         state=state,
-        complete=phase == Phase.COMPLETE,
+        complete=state == "complete",
         active=active,
         requested=job.plan.source.requested,
         groups=view.groups,
@@ -255,10 +239,8 @@ class Markets:
             raise
         return _progress(
             job,
-            phase,
             view,
             trace=op == "trace",
             page=page,
             version=access.version,
-            attached=job.run in self.attached,
         )
