@@ -7,6 +7,7 @@
 - **Approval scope** — The contracts below fix observable outcomes and prohibited transitions for the new implementation. The linked sources own the rules. Six implementation hypotheses and operating budgets remain open. Update [implementation coverage](../architecture/implementation_traceability.md) from build and execution evidence.
 - **D2 follow-up design** — [Strategy authoring and submission](../contracts/strategy_authoring.md) connects basic use and direct composition to the same [Haskell validation boundary](../architecture/sdk.md). Preserve D1–D5 and existing wire rules. The new API and general execution await verification.
 - **M10 extension** — [Multiple WebSockets](../contracts/market_data.md) apply the observation rules across connections. Channel coverage and latency gains await verification.
+- **M11–M13 proposal** — Preserve observations and authority across [route changes](../architecture/network.md). Adopt techniques only where [overhead and rollback](../verification/network_cost.md) have been tested.
 
 ## Why Haskell and LiquidHaskell
 
