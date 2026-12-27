@@ -101,16 +101,19 @@ def main():
     args = parser.parse_args()
     if "market" in args.groups and not args.capture:
         parser.error("original market capture required")
-    root = args.directory
+    if "review" in args.groups and (not args.installed or args.groups != ["review"] or args.reverse):
+        parser.error("review requires only --groups review and --installed <package root>")
+    record(args.directory, args.groups, args.installed, args.capture, args.reverse)
+
+
+def record(root: Path, groups: list[str], installed: Path | None, capture=None, reverse=False):
     root.mkdir(parents=True, exist_ok=False)
-    review = "review" in args.groups
+    review = groups == ["review"]
     if review:
-        if not args.installed or args.groups != ["review"] or args.reverse:
-            parser.error("review requires only --groups review and --installed <package root>")
-        (kernel,) = (args.installed / "env/lib").glob("python*/site-packages/qmtl_runtime/_bin/qmtl-kernel")
+        (kernel,) = (installed / "env/lib").glob("python*/site-packages/qmtl_runtime/_bin/qmtl-kernel")
     else:
         kernel = kernel_path()
-    sdks = declarations(args.installed, package=review)
+    sdks = declarations(installed, package=review)
 
     def read(*cmd):
         return subprocess.check_output(cmd, text=True).strip()
@@ -140,8 +143,8 @@ def main():
         "residence": 2,
         "margin_ns": 30000,
         "fraction": [1, 5],
-        "groups": args.groups,
-        "reverse": args.reverse,
+        "groups": groups,
+        "reverse": reverse,
         "cases": {},
     }
 
@@ -155,9 +158,9 @@ def main():
         temp.replace(root / "manifest.json")
 
     checkpoint()
-    for group in args.groups:
-        runs = cases(group, args.capture)
-        for name, tape, sdk, options in reversed(list(runs)) if args.reverse else runs:
+    for group in groups:
+        runs = cases(group, capture)
+        for name, tape, sdk, options in reversed(list(runs)) if reverse else runs:
             key = f"{group}-{name}"
             use_socket = options.pop("local_socket", False)
             spec = tape.spec(sdks[sdk][0], **options)

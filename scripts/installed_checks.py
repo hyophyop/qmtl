@@ -27,12 +27,22 @@ def main():
     parser.add_argument("root", type=Path)
     reports = parser.add_mutually_exclusive_group()
     reports.add_argument("--campaign-only", type=Path)
+    reports.add_argument(
+        "--market-review", type=Path,
+        help="Test installed SDK review and record the synthetic workload in a new directory",
+    )
     reports.add_argument("--product-raw", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--retain-packages", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.retain_packages and not args.product_raw:
         parser.error("Retain packages only for a product review.")
     install_env = install(args.root.resolve())
+    if args.market_review:
+        from .latency_run import record
+
+        market_review_checks(install_env)
+        record(args.market_review, ["review"], install_env.root)
+        return
     if args.campaign_only:
         capture(install_env, args.campaign_only.resolve())
         return
