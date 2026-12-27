@@ -169,6 +169,7 @@ def install(root: Path) -> Installed:
         ("qmtl-market-review", "examples/market_review"),
         ("qmtl-event-rules", "examples/event_rules"),
         ("qmtl-world-check", "examples/verify_world"),
+        ("qmtl-compare", "examples/compare_recordings"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)

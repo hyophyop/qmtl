@@ -19,7 +19,7 @@ from typing import TypeVar
 import weakref
 
 from qmtl_runtime import market_plan
-from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.config import COMPARISON, MODES, validate_peer
 from qmtl_runtime.requirements import FEATURES as STRATEGY_FEATURES
 from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
@@ -234,6 +234,7 @@ class Session:
         self._references = references
         self._missing = frozenset(f for f in STRATEGY_FEATURES if f not in supported)
         self._has_authoring = "authoring@1" in supported
+        self._has_comparison = COMPARISON in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported

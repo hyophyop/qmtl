@@ -347,6 +347,8 @@ class Runs:
             return self.studies.handle(request)
         if op == "campaign":
             return self.campaigns.handle(request, self.paper.pause)
+        if op == "compare_paper":
+            return self.paper.compare(request)
         if op == "paper":
             return self.paper.handle(request)
         if op == "status":

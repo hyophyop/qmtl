@@ -59,6 +59,7 @@ nav:
       - verification/bar_age.md
       - verification/state_edit.md
       - verification/feature_sites.md
+      - verification/trace_comparison.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

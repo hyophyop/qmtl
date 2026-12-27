@@ -9,6 +9,8 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from qmtl_runtime import comparison_reply
+from qmtl_runtime.config import COMPARISON
 from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
 
@@ -286,6 +288,19 @@ class Run:
     def trace(self) -> dict:
         return self._refresh("trace")._progress
 
+    def compare(self, other: Run) -> dict:
+        """Locate the first observed differences on the common recording prefix."""
+        session = self._world._session
+        if not isinstance(other, Run) or other._world._session is not session:
+            raise Failure("wrong_scope", stage="compare")
+        left, right = self.receipt, other.receipt
+        body = comparison_reply.request(left, right)
+        if not session._has_comparison:
+            raise Failure(
+                "unsupported_capability", stage="compare", context={"port": COMPARISON}
+            )
+        return comparison_reply.check(session._call(body), left, right)
+
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:
         deadline = _limit(timeout, stage)
         while True:
@@ -384,6 +399,11 @@ class AsyncRun:
 
     async def trace(self):
         return await asyncio.to_thread(self._run.trace)
+
+    async def compare(self, other: AsyncRun) -> dict:
+        if not isinstance(other, AsyncRun):
+            raise Failure("wrong_scope", stage="compare")
+        return await asyncio.to_thread(self._run.compare, other._run)
 
     async def wait(self, *, timeout: float = 10, stage: str | None = None) -> AsyncRun:
         deadline = _limit(timeout, stage)

@@ -677,6 +677,15 @@ impl<'a> WorldRun<'a, AsyncSession> {
     pub async fn trace(&self) -> Result<Value> {
         Ok(self.refresh("trace").await?.data["progress"].take())
     }
+    /// Find first differences on the aligned prefix without advancing either run.
+    pub async fn compare(&self, other: &Self) -> Result<Value> {
+        if !std::ptr::eq(self.session, other.session) {
+            return Err(super::comparison::scope());
+        }
+        self.session
+            .comparison(self.receipt(), other.receipt())
+            .await
+    }
     pub async fn wait(&self) -> Result<Self> {
         self.wait_until(None, Duration::from_secs(10)).await
     }
@@ -777,6 +786,17 @@ impl<'a> WorldRun<'a, Session> {
     }
     pub fn trace(&self) -> Result<Value> {
         Ok(self.refresh("trace")?.data["progress"].take())
+    }
+    /// Find first differences on the aligned prefix without advancing either run.
+    pub fn compare(&self, other: &Self) -> Result<Value> {
+        if !std::ptr::eq(self.session, other.session) {
+            return Err(super::comparison::scope());
+        }
+        self.session.runtime.block_on(
+            self.session
+                .client
+                .comparison(self.receipt(), other.receipt()),
+        )
     }
     pub fn wait(&self) -> Result<Self> {
         self.wait_until(None, Duration::from_secs(10))

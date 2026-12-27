@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from . import operation_journal as calls
+from . import operation_journal as calls, trace_comparison
 from .checkpoint import Transitions, checkpoint, prefix, restore
 from .config import Settings
 from .kernel import Kernel
@@ -66,6 +66,31 @@ class Paper:
         self.world = settings.channel("world")
         self.pause: str | None = None
         db.executescript(DDL + calls.DDL)
+
+    def compare(self, request: dict) -> dict:
+        fields(request, {"op", "subject", "left", "right"})
+        subject = identifier(request["subject"])
+        left, right = (trace_comparison.Lookup.parse(request[k]) for k in ("left", "right"))
+        if left.run == right.run and left != right:
+            raise Failure("request_conflict", stage="compare")
+
+        def observe(side):
+            progress = self.handle(
+                dict(
+                    op="paper",
+                    operation="lookup",
+                    subject=subject,
+                    world="paper",
+                    run=side.run,
+                    artifact=side.artifact,
+                    plan=side.plan,
+                )
+            )
+            return trace_comparison.Observation.read(side.receipt(self.settings.project), progress)
+
+        a = observe(left)
+        b = a if left.run == right.run else observe(right)
+        return trace_comparison.compare(a, b)
 
     def handle(self, request: dict) -> dict:
         common = {"op", "operation", "world", "subject", "run", "plan", "artifact"}

@@ -12,9 +12,11 @@ from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
 PROTOCOL = 2
+COMPARISON = "trace-compare@1"
 FEATURES = (
     "d1@1",
     "trace@1",
+    COMPARISON,
     "generation@1",
     "strategy@2",
     "strategy@3",
