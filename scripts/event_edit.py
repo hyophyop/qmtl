@@ -16,11 +16,25 @@ SUITES = {
     "reactions": ("ordinary", "full"),
     "named": ("bars30", "bars60"),
     "state": ("saved", "crowded"),
+    "features": ("mixed", "names", "wide"),
 }
 
 
 def materialize(directory, suite):
     from examples.python.event_rules import edit
+
+    if suite == "features":
+        from .feature_sites_cases import WANT, declarations
+
+        for name in SUITES["features"]:
+            key = "mixed" if name == "wide" else name
+            rule = declarations()[key]
+            if name == "wide":
+                for i in range(30):
+                    rule["decision"]["updates"].append([f"s{i:02d}", False, ["bool", True]])
+            (directory / name).write_bytes(encode(rule))
+            (directory / (name + ".edited")).write_bytes(encode(WANT["uses"][key]))
+        return
 
     if suite == "state":
         from .state_edit_cases import declaration
@@ -134,6 +148,8 @@ def main():
         from examples.python.composition import named
     elif args.suite == "state":
         from examples.python.event_rules import edit_state
+    elif args.suite == "features":
+        from qmtl import explain
     for i in range(args.rounds):
         start = time.perf_counter_ns()
         size = 0
@@ -142,6 +158,8 @@ def main():
                 output = named(int(source)).export()
             elif args.suite == "state":
                 output = edit_state(read_strategy(source)).export()
+            elif args.suite == "features":
+                output = encode(explain(read_strategy(source))["required_features"])
             else:
                 output = revise(source, name)
             if output != expected:

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from qmtl import (
+    AsyncSession,
     Cross,
     Expression,
     Failure,
@@ -16,6 +17,7 @@ from qmtl import (
     choose,
     closed_bar,
     evaluate,
+    explain,
     fill,
     full,
     inventory,
@@ -136,6 +138,14 @@ def stricter(strategy):
     raise ValueError("Expected the goal or pair example")
 
 
+async def submit_async(profile, strategy, key, action):
+    async with await AsyncSession.connect(profile) as session:
+        run = await session.world("paper").submit(
+            strategy, data="day1", action=action, request_id=key
+        )
+        return run.receipt
+
+
 def perform(profile, action, source, tape, key):
     from pathlib import Path
 
@@ -150,6 +160,13 @@ def perform(profile, action, source, tape, key):
     strategy = read_strategy(Path(source).read_bytes())
     if action == "read":
         return strategy.wire()
+    if action == "explain":
+        return explain(strategy)
+    if action in ("check_async", "check_review_async"):
+        import asyncio
+
+        mode = campaign("joint", "pair") if action == "check_review_async" else evaluate
+        return asyncio.run(submit_async(profile, strategy, key, mode))
     if action in ("restore", "add_only", "replace_only", "state_edit"):
         return edit_state(strategy, action).wire()
     if action == "one_bar":
@@ -162,6 +179,9 @@ def perform(profile, action, source, tape, key):
         return edit(strategy).wire()
     with Session.connect(profile) as session:
         world = session.world("paper")
+        if action in ("check", "check_review"):
+            mode = campaign("joint", "pair") if action == "check_review" else evaluate
+            return world.submit(strategy, data="day1", action=mode, request_id=key).receipt
         if action == "recover":
             earlier = world.lookup(key)
             run = earlier.resume()
@@ -191,4 +211,6 @@ if __name__ == "__main__":
         answer = perform(*sys.argv[1:])
     except Failure as failure:
         answer = dict(error=failure.code, port=failure.context.get("port"))
+        if failure.code == "unsupported_capability":
+            answer.update(stage=failure.stage, consumer=failure.context.get("consumer"))
     print(json.dumps(answer, sort_keys=True, separators=(",", ":")))

@@ -10,6 +10,7 @@ from qmtl_runtime.transport import Failure, identifier
 
 from .campaign import Backfill, Campaign, Execution, Load, review_fields
 from .strategy import Placement, Recording, Strategy, Trial, TrialKind
+from .strategy_features import required
 
 evaluate = TrialKind.EVALUATE
 simulate = TrialKind.SIMULATE
@@ -72,6 +73,7 @@ def explain(strategy):
     return dict(
         strategy=graph,
         history=history_for(graph),
+        required_features=[[use.feature, use.consumer] for use in required(graph)],
         triggers=graph["triggers"],
         world=None,
         build=None,

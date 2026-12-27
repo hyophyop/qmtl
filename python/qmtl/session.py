@@ -287,8 +287,7 @@ class Session:
         if self._closed:
             raise Failure("session_closed", stage="session")
         if self._missing and (refusal := strategy_features.unsupported(self._missing, body)):
-            stage, port = refusal
-            raise Failure("unsupported_capability", stage=stage, context={"port": port})
+            raise Failure("unsupported_capability", stage=refusal.stage, context=refusal.context)
         try:
             response = self._target.channel.call(body)
             if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):

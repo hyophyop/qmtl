@@ -93,6 +93,7 @@ def test_offline_declaration_and_legacy_defaults():
     assert explain(MAKER) == dict(
         strategy=MAKER.wire(),
         history=60,
+        required_features=[["strategy@2", "/ir"]],
         triggers=["quote"],
         world=None,
         build=None,
