@@ -241,18 +241,16 @@ def test_revisions_cuts_and_independent_windows(engine):
 
 def test_same_time_clock_is_not_an_extra_quote(engine):
     q = example(gap=False)["events"][0]
-    clock = dict(type="advance", at=[100] * 3)
-    late = {**q, "at": [100] * 3, "seq": 42}
+    clock = DATA["clock"]
+    late = {**q, "at": clock["at"], "seq": 42}
     p = make(timer=True, confirm=True)
-    tape = example(gap=False)
-    tape["events"] = [q, clock, late, clock]
-    before = run(engine, p, tape)["rows"]
-    tape["events"] = [q, late, clock, clock]
-    after = run(engine, p, tape)["rows"]
-    assert [r["intent"] for r in before] == ["empty", "withdraw", "bid", "no_trigger"]
-    assert [r["intent"] for r in after] == ["empty", "bid", "no_trigger", "no_trigger"]
-    assert [r["private"]["version"] for r in before] == [1, 1, 2, 2]
-    assert [r["private"]["version"] for r in after] == [1, 2, 2, 2]
+    for index, order in enumerate(DATA["ties"]):
+        tape = example(gap=False)
+        quotes = iter((q, late))
+        tape["events"] = [next(quotes) if kind == "quote" else clock for kind in order]
+        rows = run(engine, p, tape)["rows"]
+        assert [r["intent"] for r in rows] == WANT["ties"][index]
+        assert [r["private"]["version"] for r in rows] == WANT["tie_versions"][index]
 
 
 def test_limits_are_applied_to_each_expression(engine):
