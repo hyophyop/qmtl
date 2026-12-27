@@ -8,7 +8,7 @@ After the [first run](first_run.md), start with the example below. The author ch
 
 The example project has a pinned input called `day1` and a recording world called `paper`. These examples request evaluation only. The project resolves `day1`. In another project change the input binding and keep the strategy code.
 
-Read the blocks of one language in order. The first creates a local project under a fresh output directory `folder`. Python uses `pathlib.Path` and `json`. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
+Read the blocks of one language in order. The command-line examples take one fresh directory path and decline an existing directory. Ignore field order and whitespace when comparing summaries. The first creates a local project under a fresh output directory `folder`. Python uses `pathlib.Path` and `json`. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
 
 ```python
 from qmtl import Quotes, Session
@@ -18,7 +18,7 @@ maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(json.dumps(run.wait().summary()))
+    print(json.dumps(run.wait().summary(), separators=(",", ":")))
 ```
 
 ```rust
@@ -125,7 +125,7 @@ For a window change alone use `maker.window(30)` in Python or `maker.window(30)?
 
 Change just the count of closed minute bars in B from 60 to 30. Each quote on `q` triggers evaluation. `lots` and `ticks` supply units. The managed scope of `full` is a single buy slot on X. Infer the scope of the empty set from the same output declaration. If ambiguous, require explicit markets and managed slots.
 
-Put the remaining blocks in order in one declaration function. Python checks constructors in module scope, so put `from qmtl import Full, Missing, Observed, Ticks, operation` at the top of the file. In Rust import `use qmtl::{Observed, Result, Strategy};` at module scope and pass the `registry` from `world.registry()?` to that function. The example world already has `desk.half_edge` and `desk.confirm_bid`. Register the last block’s `watch` in the same session using `world.register(watch)` in Python or `world.register(watch)?` in Rust. Export the 15 declarations without requesting more evaluations.
+Put the remaining blocks in order in one declaration function. Python checks constructors in module scope, so put `from qmtl import Full, Missing, Observed, Ticks, operation` at the top of the file. In Rust import `use qmtl::{Observed, Result, Strategy};` at module scope and pass the `registry` from `world.registry()?` to that function. The example world already has `desk.half_edge` and `desk.confirm_bid`. Register the last block’s `watch` in the same session using `world.register(watch)` in Python or `world.register(watch)?` in Rust. In Python call the declaration function and register the operation before leaving the `with` block above. Export the 15 declarations without requesting more evaluations.
 
 ```python
 from qmtl import bid, full, inventory, lots, minutes, on, quote, ticks

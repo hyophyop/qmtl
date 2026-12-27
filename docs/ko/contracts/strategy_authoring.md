@@ -8,7 +8,7 @@ Concept ID: `SDK-AUTHORING`
 
 예제 프로젝트에는 판본이 고정된 입력 `day1`과 기록용 월드 `paper`가 있다. 아래에서는 평가만 요청한다. `day1`은 프로젝트에 등록한 자료의 이름이다. 다른 프로젝트에서는 전략 코드를 유지하고 입력 바인딩만 바꾼다.
 
-같은 언어의 코드 조각을 위에서부터 읽는다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python은 `pathlib.Path`와 `json`을 사용한다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
+같은 언어의 코드 조각을 위에서부터 읽는다. 명령행 예제는 새 디렉터리 경로를 인자로 하나 받는다. 이미 있는 디렉터리에는 쓰지 않는다. 요약의 필드 순서와 들여쓰기는 결과 비교에서 제외한다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python은 `pathlib.Path`와 `json`을 사용한다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
 
 ```python
 from qmtl import Quotes, Session
@@ -18,7 +18,7 @@ maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(json.dumps(run.wait().summary()))
+    print(json.dumps(run.wait().summary(), separators=(",", ":")))
 ```
 
 ```rust
@@ -125,7 +125,7 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 
 다음은 같은 B 전략의 완료 분봉 수만 60에서 30으로 바꾼다. `q`의 호가마다 판단하며, `lots`와 `ticks`는 단위를 부여한다. `full`의 관리 범위는 X의 매수 슬롯 하나다. 빈 집합의 범위는 같은 출력의 선언에서 정한다. 유일하게 정할 수 없으면 시장과 관리 슬롯을 명시하도록 요구한다.
 
-나머지 조각은 같은 함수 안에서 순서대로 선언한다. Python의 연산 검사기는 모듈에 등록된 생성자를 확인하므로 파일 맨 위에서 `from qmtl import Full, Missing, Observed, Ticks, operation`을 실행한다. Rust는 모듈에서 `use qmtl::{Observed, Result, Strategy};`를 가져오고 `world.registry()?`로 얻은 `registry`를 함수에 넘긴다. 예제 월드에는 `desk.half_edge`와 `desk.confirm_bid`가 있다. 두 언어 모두 마지막 조각의 `watch`를 같은 세션에서 Python은 `world.register(watch)`, Rust는 `world.register(watch)?`로 등록한다. 이 단계에서는 전략 15개를 내보내고 평가를 더 요청하지 않는다.
+나머지 조각은 같은 함수 안에서 순서대로 선언한다. Python의 연산 검사기는 모듈에 등록된 생성자를 확인하므로 파일 맨 위에서 `from qmtl import Full, Missing, Observed, Ticks, operation`을 실행한다. Rust는 모듈에서 `use qmtl::{Observed, Result, Strategy};`를 가져오고 `world.registry()?`로 얻은 `registry`를 함수에 넘긴다. 예제 월드에는 `desk.half_edge`와 `desk.confirm_bid`가 있다. 두 언어 모두 마지막 조각의 `watch`를 같은 세션에서 Python은 `world.register(watch)`, Rust는 `world.register(watch)?`로 등록한다. Python에서는 위의 `with` 블록을 나오기 전에 작성 함수와 등록을 호출한다. 이 단계에서는 전략 15개를 내보내고 평가를 더 요청하지 않는다.
 
 ```python
 from qmtl import bid, full, inventory, lots, minutes, on, quote, ticks
