@@ -73,6 +73,23 @@ def bar_age(max_age_ms=62_000):
     )
 
 
+def edit_state(strategy, action="state_edit"):
+    """Read named parts of a saved full buy strategy before composing new ones."""
+    x = quote("X")
+    prev, old = strategy.update_for("previous")
+    prior = strategy.output_for("buy")
+    if action == "restore":
+        return strategy.replace_update(prev, old).with_output("buy", prior)
+    armed = state("armed", False)
+    strict = old & (x.ask - x.bid >= ticks(3))
+    if action == "replace_only":
+        return strategy.replace_update(prev, strict)
+    added = strategy.add_update(armed, prev.value & old)
+    if action == "add_only":
+        return added
+    return added.replace_update(prev, strict).with_output("buy", choose(armed.value, prior, full()))
+
+
 def reactions():
     """Keep confirmation across fills, but forget it when its quote expires."""
     x = quote("X")
@@ -133,6 +150,8 @@ def perform(profile, action, source, tape, key):
     strategy = read_strategy(Path(source).read_bytes())
     if action == "read":
         return strategy.wire()
+    if action in ("restore", "add_only", "replace_only", "state_edit"):
+        return edit_state(strategy, action).wire()
     if action == "one_bar":
         return strategy.window(1).wire()
     if action == "keep_confirmation":

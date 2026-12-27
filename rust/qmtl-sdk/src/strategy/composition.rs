@@ -8,6 +8,7 @@ use std::{
 };
 
 mod check;
+mod edit;
 mod events;
 pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
 mod named;
@@ -192,7 +193,7 @@ pub fn state(name: &str, initial: bool) -> Result<Previous> {
 }
 impl Previous {
     pub fn value(&self) -> Expr<bool> {
-        Expr::new(json!(["previous", self.0.as_str()]))
+        Expr::new(json!(["previous", self.name()]))
     }
 }
 #[derive(Clone, Debug)]
@@ -278,16 +279,16 @@ impl Rule {
             return Err(refusal("unauthorized_effect", "buy"));
         }
         if !self.updates.is_empty() {
-            return Err(refusal("conflicting_write", state.0.as_str()));
+            return Err(refusal("conflicting_write", state.name()));
         }
         if !self.events.is_empty() || self.peer.is_some() {
             return Err(refusal("unsupported_trigger", "triggers"));
         }
-        let d = json!({"op":"handle@1","slot":"buy","handler":f.0.wire(),"state":[state.0.as_str(),state.1],"inputs":[inputs.0.0,inputs.1.0]});
+        let d = json!({"op":"handle@1","slot":"buy","handler":f.0.wire(),"state":[state.name(),state.initial()],"inputs":[inputs.0.0,inputs.1.0]});
         check::declared(self.market, None, d, json!(["quote"]), None)
     }
     pub fn update(mut self, slot: &Previous, value: &Expr<bool>) -> Self {
-        self.updates.push(json!([slot.0.as_str(), slot.1, value.0]));
+        self.updates.push(slot.assignment(value.clone()));
         self
     }
     pub fn events(mut self, events: impl IntoIterator<Item = Event>) -> Self {
@@ -378,6 +379,15 @@ impl Strategy {
             _ => Err(Failure::invalid()),
         }
     }
+    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
+        let mut wire = self.expanded_wire()?;
+        let mut d = wire["decision"].take();
+        change(&mut d)?;
+        let peer = wire["markets"][1].as_str().map(Id::parse).transpose()?;
+        // An edit can add or remove reads. Infer the required ports again.
+        check::declared(self.market.clone(), peer, d, wire["triggers"].take(), None)
+    }
+
     pub(crate) fn history(&self) -> usize {
         match &self.decision {
             Decision::Composed(p) => p.history,

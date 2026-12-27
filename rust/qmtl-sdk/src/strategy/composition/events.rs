@@ -80,15 +80,6 @@ impl EitherQuotes {
 }
 
 impl Strategy {
-    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
-        let mut wire = self.expanded_wire()?;
-        let mut d = wire["decision"].take();
-        change(&mut d)?;
-        let peer = wire["markets"][1].as_str().map(Id::parse).transpose()?;
-        // An edit can add or remove reads. Infer the required ports again.
-        check::declared(self.market.clone(), peer, d, wire["triggers"].take(), None)
-    }
-
     /// Keep the two branches, replacing only the outer choice's condition.
     pub fn with_condition(&self, condition: Expr<bool>) -> Result<Self> {
         self.revised(|d| {

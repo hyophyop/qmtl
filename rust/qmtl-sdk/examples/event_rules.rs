@@ -55,6 +55,29 @@ fn bar_age(limit: Option<u64>) -> Result<Strategy> {
     )
 }
 
+fn edit_state(strategy: &Strategy, action: &str) -> Result<Strategy> {
+    let x = quote("X")?;
+    let (prev, old) = strategy.update_for("previous")?;
+    let prior = strategy.output_for("buy")?;
+    if action == "restore" {
+        return strategy
+            .replace_update(&prev, old)?
+            .with_output("buy", prior);
+    }
+    let armed = state("armed", false)?;
+    let strict = old.clone() & (x.ask() - x.bid()).ge(ticks(3));
+    if action == "replace_only" {
+        return strategy.replace_update(&prev, strict);
+    }
+    let added = strategy.add_update(&armed, prev.value() & old)?;
+    if action == "add_only" {
+        return Ok(added);
+    }
+    added
+        .replace_update(&prev, strict)?
+        .with_output("buy", choose(armed.value(), prior, full([])))
+}
+
 fn reactions() -> Result<Strategy> {
     let x = quote("X")?;
     let armed = state("armed", false)?;
@@ -133,6 +156,9 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
         "read" => return Ok(strategy.wire()),
+        "restore" | "add_only" | "replace_only" | "state_edit" => {
+            return Ok(edit_state(&strategy, action)?.wire());
+        }
         "one_bar" => return Ok(strategy.window(1)?.wire()),
         "keep_confirmation" => return Ok(strategy.reset_on_expiry(["cold"])?.wire()),
         "edit" => return Ok(edit(strategy)?.wire()),

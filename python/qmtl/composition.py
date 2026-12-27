@@ -111,6 +111,12 @@ class Rule:
     def triggers(self):
         return ["quote"] + (["fill"] if self.on_fill else []) + (["timer"] if self.expiry else [])
 
+    def _index(self, name: str) -> int:
+        for i, (slot, _) in enumerate(self.updates):
+            if slot.name == name:
+                return i
+        refuse("foreign_state", name)
+
     def update(self, slot, value):
         return replace(self, updates=(*self.updates, (slot, value)))
 
@@ -317,7 +323,7 @@ class Program:
         peer_consumed = False
         has_call = False
         required = set()
-        for node in self.expressions():
+        for node in self._walk(include_constant_writes=False):
             if node.tag == "op":
                 has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
@@ -349,20 +355,66 @@ class Program:
         return self.rule.source.market if isinstance(self.rule, Rule) else self.rule.market
 
     def expressions(self):
+        return self._walk(include_constant_writes=True)
+
+    def _walk(self, *, include_constant_writes: bool):
         if not isinstance(self.rule, Rule):
             return self.output.walk()
-        return chain(self.output.walk(), *(e.walk() for _, e in self.rule.updates))
+        # A constant assignment cannot read markets, private state, triggers or calls.
+        writes = (
+            e.walk() for _, e in self.rule.updates if include_constant_writes or e.tag != "bool"
+        )
+        return chain(self.output.walk(), *writes)
 
     def expand(self):
         return self
 
     def window(self, bars):
-        if not any(x.tag in ("rangeTicks@1", "rangeTicks@2") for x in self.expressions()):
+        if not any(
+            x.tag in ("rangeTicks@1", "rangeTicks@2")
+            for x in self._walk(include_constant_writes=False)
+        ):
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
         return replace(
             self, rule=replace(self.rule, updates=updates), output=self.output.window(bars)
         )
+
+    def _editable(self, site: str) -> tuple[Rule, Expr]:
+        if not isinstance(self.rule, Rule) or not isinstance(self.output, Expr):
+            refuse("invalid_port", site)
+        return self.rule, self.output
+
+    def update_for(self, name: str) -> tuple[State, Expr]:
+        """Return the private slot (including its initial value) and next-value expression."""
+        rule, _ = self._editable("updates")
+        return rule.updates[rule._index(identifier(name))]
+
+    def add_update(self, slot: State, value: Expr) -> Program:
+        """Add one write. Reusing an existing name is an error."""
+        rule, _ = self._editable("updates")
+        return replace(self, rule=rule.update(slot, value))
+
+    def replace_update(self, slot: State, value: Expr) -> Program:
+        """Replace the named initial value and write without adding an unknown slot."""
+        rule, _ = self._editable("updates")
+        if not isinstance(slot, State):
+            refuse("invalid_input", "updates")
+        i = rule._index(slot.name)
+        updates = (*rule.updates[:i], (slot, value), *rule.updates[i + 1 :])
+        return replace(self, rule=replace(rule, updates=updates))
+
+    def output_for(self, name: str) -> Expr:
+        """Return the whole managed buy output, including its empty branches."""
+        _, output = self._editable("buy")
+        if identifier(name) != "buy":
+            refuse("unauthorized_effect", name)
+        return output
+
+    def with_output(self, name: str, value: Expr) -> Program:
+        """Replace the whole managed output, rechecking its input dependencies."""
+        self.output_for(name)
+        return replace(self, output=require(value, "full", name))
 
     def with_condition(self, condition: Expr) -> Program:
         """Replace the top-level choice's condition and recheck its inputs."""
