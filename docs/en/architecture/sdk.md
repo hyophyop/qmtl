@@ -267,6 +267,14 @@ Apply the fallback policy for [finalized bars](time.md) to the range over minute
 - Review preparation selects windows under each policy at the preparation cut and reports missing closes in the union of their requirements. If there is no eligible anchor, count backwards from the required close. Recompute the anchor after supplementing history visible at the cut.
 - Recheck age within the same minute. Late arrivals or revisions cannot change earlier decisions. Keep different limits and the required-close policy separate. `window` changes only the count. Interpret `op` and shorthand declarations identically.
 
+### Required strategy features and first use
+
+The [independent feature examples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/feature_sites.json) refer to the canonical declaration. Offline `explain` adds one `[feature, first use]` pair per requirement to `required_features`. Each path starts at the root and separates fields and zero-based array indices with `/`. A first use identifies an expression to edit. It conveys no observation time, execution order or call count.
+
+- A version 2 template shows `strategy@2` at `/ir`. Version 3 lists only the features it needs in this order — `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1`. There is no automatic upgrade.
+- After `/ir`, check the form at `/decision/op`, resets at `/decision/reset_on_expiry`, the handler at `/decision/handler` and sharing at `/decision/share_calls`. Then visit the expressions in `updates` by name followed by `output`, or the handler's `inputs` in order. Visit the root and every branch from left to right. For `is_fill`, `op` and `rangeTicks@2`, point to the whole expression. Exclude state names and registration metadata from expression traversal.
+- For valid declarations check world prerequisites and `campaign@1` for a review first. Then reject the first missing feature in the list with `unsupported_capability`. Preserve the feature name in `context.port` and add the path in `context.consumer`. Registered calculations use stage `operation` and others use `strategy`. After connection negotiation, send no unsupported declaration and save no request reference. Preserve prior requests and receipts during recovery.
+
 ### Editing private state and buy output
 
 The [state editing example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/state_edit.json) applies to an expanded `compose@1` declaration. The same rules apply to expressions built locally and those read from the other SDK.

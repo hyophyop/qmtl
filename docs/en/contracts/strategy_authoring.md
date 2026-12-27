@@ -36,6 +36,8 @@ The first result shows the request ID, run reference, evaluation interval and in
 
 Offer common submission alongside existing `Session.submit`, `run_strategy` and `submit_campaign` paths. Preserve the simulation default for Python `Trial` and the explicit choice in Rust `Trial`. When passing such an object to the new API, preserve its action and report conflicting actions or placements before sending. Both languages must expose detailed inputs, history supplements, recovery scope, deadlines and artifact selection.
 
+Before connecting, inspect [features and first use](../architecture/sdk.md) with `explain(maker)["required_features"]` in Python or `maker.explain()["required_features"]` in Rust. For instance `/decision/updates/0/2/1` denotes the first argument of the first assignment expression. Recheck requirements after editing state. The world verifies builds, permissions and eligibility.
+
 ### Recording world inputs and request references
 
 The [selection, recheck and lost reply examples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_submission.json) cover `paper` with `authoring@1`. The only default in the example is `day1@7`. `gap@7` omits one closed bar from that recording. With no deadline requirement the example project's automatic placement chooses verified local computation. Explicit `worker` requires isolated computation. Unsupported deadlines cannot be relaxed.

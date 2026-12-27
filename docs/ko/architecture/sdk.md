@@ -267,6 +267,14 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 - 심사 준비는 준비 시점의 각 정책으로 창을 선택하고 필요한 종료 시각의 합집합에서 빠진 봉을 보고한다. 허용한 봉이 없으면 최신 요구 시각에서 거슬러 올라간다. 준비 시점에 관측 가능한 이력을 보충하고 나면 기준 봉부터 다시 고른다.
 - 같은 분 안에서도 나이 경계를 다시 검사한다. 지연 도착이나 정정이 앞선 판단을 바꾸지 않는다. 다른 상한이나 의무적인 최신 봉과 계산을 혼용하지 않는다. `window`는 봉 수만 바꾸며 상한을 보존한다. `op`와 단축 문법의 선언을 동일하게 해석한다.
 
+### 전략에 필요한 기능과 최초 위치
+
+[기능별 독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/feature_sites.json)는 정규 선언을 기준으로 한다. 오프라인 `explain`은 `required_features`에 `[기능, 첫 사용 위치]` 쌍을 하나씩 담는다. 위치는 선언의 루트에서 시작하며 `/`로 필드와 0부터 센 배열 위치를 잇는다. 첫 위치는 편집할 식을 찾기 위한 정보다. 관측 시각, 실행 순서나 호출 횟수를 뜻하지 않는다.
+
+- 2판 템플릿은 `strategy@2`와 `/ir`을 표시한다. 3판 선언에는 `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1` 순으로 필요한 항목만 표시한다. 새 기능으로 자동 변환하지 않는다.
+- `/ir` 다음으로 형식의 `/decision/op`, 초기화의 `/decision/reset_on_expiry`, 처리기의 `/decision/handler`, 공유 정책의 `/decision/share_calls`를 확인한다. 이어서 이름순 `updates`의 각 갱신식과 `output`을, 처리기는 `inputs`를 순서대로 검사한다. 식은 루트부터 왼쪽 인자 순으로 모든 가지를 본다. `is_fill`, `op`, `rangeTicks@2`의 위치는 해당 식 전체를 가리킨다. 상태 이름과 등록 명세는 식이 아니다.
+- 유효한 선언에서 월드의 기본 요건과 심사 요청의 `campaign@1`을 먼저 확인한다. 이후 목록에서 처음 부족한 기능을 `unsupported_capability`로 거절한다. `context.port`는 기능 이름을 유지하고 `context.consumer`에 위치를 추가한다. 등록 계산의 단계는 `operation`, 나머지는 `strategy`다. 연결의 기능 확인 뒤 미지원 선언을 보내거나 요청 참조를 쓰지 않는다. 복구할 때 원래 요청과 접수증을 보존한다.
+
 ### 전용 상태와 매수 출력 편집
 
 [상태 편집 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/state_edit.json)의 대상은 `compose@1`로 펼친 선언이다. 같은 언어에서 만든 식과 다른 SDK에서 읽은 식에 같은 규칙을 적용한다.

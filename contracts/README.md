@@ -22,6 +22,7 @@
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
+| [기능별 최초 사용](../docs/ko/architecture/sdk.md) | [확인 순서](fixtures/feature_sites.json) | 정규 위치, 미선택 식과 명세, 편집 전후의 첫 미지원 기능과 거절 단계 |
 | [전용 상태와 출력](../docs/ko/architecture/sdk.md) | [이름으로 상태 편집](fixtures/state_edit.json) | 추가·교체와 출력의 첫 판단 차이, 상태와 모의 명령 |
 | [완료 분봉의 나이](../docs/ko/architecture/time.md) | [bar_age.json](fixtures/bar_age.json) | 상한 전후, 정정과 적용 순서, 중간 공백, 상태와 모의 명령 |
 | [계산의 재사용](../docs/ko/architecture/computation.md) | [사건 안의 호출](fixtures/call_sharing.json) | 등록식·인자·선택·시점별 호출 수, 전용 상태, 중복과 미결 취소 |
@@ -96,6 +97,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 - `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
 
 [템플릿과 등록 식](fixtures/event_rules.json)은 `strategy.json`의 `bar`·`cross`·`standing`·`registered`와 같은 입력을 쓴다. `forms`가 공개 식의 전송 형태다. 각 편집은 하나씩 적용한다. 판단 차이와 중단 위치는 1부터 센다. 목표 주문은 호가를 먼저 적용한 뒤 지정한 봉까지 확인한다. 신호 시험의 호가는 `replay`의 가격이고 이력·재고는 동일하다. 두 극값과 오버플로는 최초 유효 신호를 각각 바꿔 따로 확인한다. `invalid`는 첫 거부 사유와 위치다. `duplicate_attempts`는 같은 요청에서 추가로 확정한 명령 수다.
+
+[기능별 위치](fixtures/feature_sites.json)의 `forms`는 기존 파일의 `input` 아래 키를 순서대로 찾는다. `without_output`은 `mixed`의 출력을 `empty`로 교체한다. `constant_updates`는 같은 원본에서 공유를 해제하고 두 갱신값을 참으로 바꾸어 분봉 입력을 제거한다. `absent`에서 생략한 기능은 모두 지원한다. `first`에는 부족한 첫 기능의 단계·이름·위치를 적고, 부족하지 않으면 `null`로 둔다. `blocked`의 수치는 연결 확인 후 제출 시도가 일으킨 추가 효과다.
 
 [전용 상태 편집](fixtures/state_edit.json)은 아래 완료 분봉의 11행 뒤에 호가 4개를 더한다. `more`는 순번과 시각(ms)이다. `narrow` 순번에서만 매도 호가를 6으로 낮춘다. `armed`는 사건 전 `previous`와 현재 폭 조건이 모두 참일 때만 참을 쓴다. `previous`의 새 갱신식에는 3틱 이상인 호가 차이를 추가한다. 원래 출력을 내려면 사건 전 `armed`가 필요하다. `first_change`와 중단 위치는 1부터 센다. 철회 요청 이후 취소가 확정되거나 주문이 체결된 행은 없다.
 

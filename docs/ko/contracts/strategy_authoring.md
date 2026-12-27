@@ -36,6 +36,8 @@ println!("{}", run.wait()?.summary());
 
 공통 제출은 기존 `Session.submit`, `run_strategy`, `submit_campaign`과 함께 제공한다. Python `Trial`의 모사 기본값과 Rust `Trial`의 명시적 동작 선택을 유지한다. 새 호출에서 그 객체를 넘기면 명시된 동작을 보존하고, 서로 다른 두 동작이나 배치를 함께 지정하면 전송 전에 충돌을 알린다. 각 언어에서 상세 입력·이력 보충·복구 범위·기한·아티팩트를 지정할 수 있어야 한다.
 
+월드에 접속하기 전에 Python의 `explain(maker)["required_features"]`나 Rust의 `maker.explain()["required_features"]`로 [기능과 최초 사용 위치](../architecture/sdk.md)를 확인한다. 예를 들어 `/decision/updates/0/2/1`은 첫 갱신식의 첫 인자다. 상태 갱신을 바꾼 뒤 다시 조회하면 필요한 기능이 달라질 수 있다. 빌드, 접근 권한과 실행 가능 여부는 월드와 확인한다.
+
 ### 기록 월드의 입력과 요청 참조
 
 [이름 선택·계획 재확인·응답 유실 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_submission.json)는 `authoring@1` 기능이 있는 `paper` 월드를 대상으로 한다. 예제의 유일한 기본 입력은 `day1@7`이다. `gap@7`은 같은 자료에서 완료 봉 하나를 뺀 보류 사례다. 예제 프로젝트의 자동 배치는 기한을 요구하지 않을 때 검증된 로컬 계산을 선택한다. 명시적인 `worker`는 격리된 계산을 요구한다. 실행 근거가 없는 기한은 완화하지 않는다.

@@ -187,6 +187,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 [다른 언어의 선언](contracts/strategy_authoring.md)에서 전용 상태의 이전 값과 갱신식, 전체 매수 판단을 가져와 편집한다. [조합 규칙](architecture/sdk.md)에 따라 상태 추가와 교체를 구분하고, 다른 입력·기존 실행·만료 동작을 확인한다.
 
+## M25
+
+**[전략에 필요한 기능과 최초 사용 위치](https://github.com/hyophyop/qmtl/milestone/30)** · [#2202](https://github.com/hyophyop/qmtl/issues/2202)
+
+[작성한 전략](contracts/strategy_authoring.md)의 각 기능을 요구하는 첫 위치를 두 SDK에서 확인한다. [기능 확인](architecture/sdk.md)을 오프라인 설명과 접수 전 검사에서 대조하고 미지원 월드의 첫 거절과 부작용 여부를 검증한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

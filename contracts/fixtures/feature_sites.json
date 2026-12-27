@@ -1,0 +1,73 @@
+{
+  "concepts": ["SDK-AUTHORING","SDK-COMPOSITION","SDK-STRATEGY-IR"],
+  "input": {
+    "forms": {
+      "template":["strategy.json","definitions","B"],
+      "target":["event_rules.json","forms","A"],
+      "pair":["event_rules.json","forms","M"],
+      "expiry":["reactions.json","declaration"]
+    },
+    "examples": {
+      "names": {
+        "ir":3,"markets":["X"],"triggers":["quote","fill"],"ports":[],
+        "decision":{"op":"compose@1","slot":"buy",
+          "updates":[["is_fill",false,["bool",true]],["op",true,["previous","is_fill"]]],
+          "output":["choose",["previous","op"],["empty"],["empty"]]}
+      },
+      "mixed": {
+        "ir":3,"markets":["X"],"triggers":["quote","fill"],
+        "ports":[["X.bid","quote.bid","ticks"],["X.minute","closed.minute","bars"]],
+        "decision":{"op":"compose@1","slot":"buy","share_calls":"identical@1",
+          "updates":[
+            ["armed",false,["le@1",["rangeTicks@2",["read","X.minute"],2,62000],["ticks",8]]],
+            ["op",false,["ge@1",["op",["desk.half_edge",1,"floor_div",2],["read","X.bid"]],["ticks",2]]]
+          ],
+          "output":["choose",["bool",false],
+            ["choose",["is_fill"],["bid","buy",["op",["desk.half_edge",1,"floor_div",2],["read","X.bid"]],["lots",1]],["empty"]],
+            ["empty"]]}
+      },
+      "handler": {
+        "ir":3,"markets":["X"],"triggers":["quote"],
+        "ports":[["X.bid","quote.bid","ticks"],["X.minute","closed.minute","bars"]],
+        "decision":{"op":"handle@1","slot":"buy","state":["is_fill",false],
+          "handler":["desk.confirm_bid",1,"confirm_bid",1],
+          "inputs":[["le@1",["rangeTicks@2",["read","X.minute"],2,62000],["ticks",8]],["read","X.bid"]]}
+      }
+    },
+    "absent": [
+      ["mixed",["strategy-bar-age@1","strategy-reactions@1","operations@1"]],
+      ["mixed",["strategy-call-sharing@1","operations@1"]],
+      ["mixed",["strategy-bar-age@1","strategy-call-sharing@1"]],
+      ["mixed",["strategy-bar-age@1"]],
+      ["mixed",["strategy@3","strategy-reactions@1"]],
+      ["pair",["operations@1","strategy-events@1"]],
+      ["handler",["strategy-bar-age@1"]],
+      ["names",["strategy-reactions@1","operations@1"]],
+      ["template",["strategy@3","strategy-events@1"]]
+    ]
+  },
+  "expected": {
+    "uses": {
+      "template":[["strategy@2","/ir"]],
+      "target":[["strategy@3","/ir"],["strategy-events@1","/decision/op"]],
+      "pair":[["strategy@3","/ir"],["strategy-events@1","/decision/op"]],
+      "expiry":[["strategy@3","/ir"],["strategy-reactions@1","/decision/reset_on_expiry"]],
+      "names":[["strategy@3","/ir"]],
+      "mixed":[["strategy@3","/ir"],["strategy-reactions@1","/decision/output/2/1"],["operations@1","/decision/updates/1/2/1"],["strategy-call-sharing@1","/decision/share_calls"],["strategy-bar-age@1","/decision/updates/0/2/1"]],
+      "handler":[["strategy@3","/ir"],["operations@1","/decision/handler"],["strategy-bar-age@1","/decision/inputs/0/1"]],
+      "without_output":[["strategy@3","/ir"],["operations@1","/decision/updates/1/2/1"],["strategy-call-sharing@1","/decision/share_calls"],["strategy-bar-age@1","/decision/updates/0/2/1"]],
+      "constant_updates":[["strategy@3","/ir"],["strategy-reactions@1","/decision/output/2/1"],["operations@1","/decision/output/2/2/2"]]
+    },
+    "first":[
+      ["strategy","strategy-reactions@1","/decision/output/2/1"],
+      ["operation","operations@1","/decision/updates/1/2/1"],
+      ["strategy","strategy-call-sharing@1","/decision/share_calls"],
+      ["strategy","strategy-bar-age@1","/decision/updates/0/2/1"],
+      ["strategy","strategy@3","/ir"],
+      ["strategy","strategy-events@1","/decision/op"],
+      ["strategy","strategy-bar-age@1","/decision/inputs/0/1"],
+      null,null
+    ],
+    "blocked":{"sent":0,"references":0,"calls":0,"commands":0}
+  }
+}

@@ -187,6 +187,12 @@ Compare the [required close and an explicit age limit](architecture/time.md) in 
 
 Read and edit the previous value, update expression and full buy output in [a declaration from the other language](contracts/strategy_authoring.md). Under the [composition rules](architecture/sdk.md), distinguish adding a state from replacing it. Verify the resulting inputs, earlier runs and expiry behavior.
 
+## M25
+
+**[Required strategy features and their first use](https://github.com/hyophyop/qmtl/milestone/30)** · [#2202](https://github.com/hyophyop/qmtl/issues/2202)
+
+Inspect the first consumer of each feature in an [authored strategy](contracts/strategy_authoring.md) in both SDKs. Compare [feature checks](architecture/sdk.md) during offline inspection and before acceptance. Verify the first refusal and absence of side effects on an unsupported world.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
