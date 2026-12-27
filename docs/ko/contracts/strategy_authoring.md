@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**설계 목표** · 아래 Python과 Rust 코드는 제안하는 사용법이다. 현재 설치판의 [첫 실행](first_run.md)과 [구현 범위](../architecture/implementation_traceability.md)를 구분해 읽는다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다.
+**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. 조합·전용 상태와 등록 연산은 [후속 구현](../architecture/implementation_traceability.md) 대상이다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다.
 
 ## 첫 전략과 첫 결과
 

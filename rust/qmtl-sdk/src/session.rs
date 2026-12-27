@@ -12,14 +12,18 @@ use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
 
+pub mod authoring;
 #[cfg(unix)]
 mod handshake;
+mod references;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
     pub stage: String,
     pub error: String,
     pub next: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<Box<Value>>,
 }
 
 impl Failure {
@@ -28,7 +32,12 @@ impl Failure {
             stage: stage.into(),
             error: error.into(),
             next: remedy.into(),
+            context: None,
         }
+    }
+    fn with(mut self, context: Value) -> Self {
+        self.context = Some(Box::new(context));
+        self
     }
     pub fn invalid() -> Self {
         Self::at(
@@ -437,13 +446,20 @@ pub struct AsyncSession {
     client: Client,
     owner: Option<Owner>,
     paper: bool,
+    authoring: bool,
+    references: std::path::PathBuf,
     campaign: bool,
     forecast: bool,
     market: bool,
 }
 
 impl AsyncSession {
-    async fn open(target: Profile, mode: Mode, owner: Option<Owner>) -> Result<Self> {
+    async fn open(
+        target: Profile,
+        mode: Mode,
+        owner: Option<Owner>,
+        references: std::path::PathBuf,
+    ) -> Result<Self> {
         let url = target.endpoint(mode)?;
         let mut builder = Client::builder()
             .tls_version_min(reqwest::tls::Version::TLS_1_2)
@@ -467,6 +483,8 @@ impl AsyncSession {
         let client = builder.build().map_err(|_| Failure::settings())?;
         let mut session = Self {
             paper: false,
+            authoring: false,
+            references,
             campaign: false,
             forecast: false,
             market: false,
@@ -505,6 +523,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");
@@ -522,10 +541,12 @@ impl AsyncSession {
         control: Option<std::path::PathBuf>,
     ) -> Result<Self> {
         let root = project.as_ref().to_owned();
+        let local = root.clone();
         let (owner, target) = spawn_blocking(move || Owner::open(&root, feed, control.as_deref()))
             .await
             .map_err(|_| Failure::startup())??;
-        Self::open(target, Mode::PseudoDistributed, Some(owner)).await
+        let references = local.canonicalize().map_err(|_| Failure::settings())?;
+        Self::open(target, Mode::PseudoDistributed, Some(owner), references).await
     }
     pub async fn connect(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
@@ -544,7 +565,13 @@ impl AsyncSession {
         let target =
             serde_json::from_value(decode_message(&bytes).map_err(|_| Failure::settings())?)
                 .map_err(|_| Failure::settings())?;
-        Self::open(target, Mode::Distributed, None).await
+        let references = path
+            .canonicalize()
+            .map_err(|_| Failure::settings())?
+            .parent()
+            .ok_or_else(Failure::settings)?
+            .to_owned();
+        Self::open(target, Mode::Distributed, None, references).await
     }
     pub fn mode(&self) -> Mode {
         self.target.mode
@@ -894,9 +921,14 @@ mod tests {
                     ca_pem: None,
                 };
                 assert!(
-                    AsyncSession::open(target, Mode::PseudoDistributed, Some(owner))
-                        .await
-                        .is_err()
+                    AsyncSession::open(
+                        target,
+                        Mode::PseudoDistributed,
+                        Some(owner),
+                        Default::default()
+                    )
+                    .await
+                    .is_err()
                 );
             } else {
                 drop(owner);

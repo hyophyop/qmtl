@@ -1,0 +1,108 @@
+"""Cross-language recovery on installed packages. The control socket stays here."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+
+from .sdk_conformance import (
+    FIXTURES,
+    ROOT,
+    Installed,
+    control,
+    emit,
+    external,
+    read_json,
+)
+
+CONTRACT = json.loads((FIXTURES / "world_submission.json").read_text())
+WANT = CONTRACT["expected"]
+
+
+def observed(label, result):
+    expected = WANT[label]
+    assert {k: result[k] for k in expected} == expected
+    assert result["request_id"] and result["run"] and result["complete"]
+    assert result["input_ready"] == (label == "first") and result["next"]
+
+
+def lose(install, cmd, profile, path, label):
+    with subprocess.Popen(
+        [*cmd, profile, "lose", label],
+        env=install.env,
+        cwd=install.root,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as client:
+        try:
+            key = read_json(client)["key"]
+            assert key == label if label != "auto" else len(key) == 32
+            control(
+                path, "lose_response", request_id=key, fault={"operation": "submit", "missing": 1}
+            )
+            output, _ = client.communicate(b"armed\n", timeout=60)
+            assert client.returncode == 0 and json.loads(output) == {"lost": key}
+        finally:
+            if client.poll() is None:
+                client.kill()
+    return key
+
+
+def world_checks(install: Installed):
+    base = install.root
+    python = install.tools / "python"
+    rust = install.tools / "qmtl-world-check"
+    shutil.copy2(ROOT / "scripts/installed_world.py", base / "installed_world.py")
+    py = [python, "installed_world.py"]
+    rs = [rust]
+    for cmd in [
+        [python, "-c", "from world import first;import json;print(json.dumps(first('world-py')))"],
+        [install.tools / "qmtl-world", "world-rs"],
+    ]:
+        observed("first", install.invoke(cmd, timeout=210))
+
+    def example(command, path, mode):
+        data = install.invoke([*command, path, mode, "initial"], timeout=210)
+        for key in ["first", "gap"]:
+            observed(key, data[key])
+        return data["graph"]
+
+    graphs = {example(py, "async-py", "local"), example(rs, "async-rs", "local")}
+    with external(install, "world-author") as (profile, path):
+        graphs.update((example(py, profile, "connect"), example(rs, profile, "connect")))
+        assert len(graphs) == 1
+        graph = next(iter(graphs))
+        for send, read, label in [
+            (py, rs, "from_python"),
+            (rs, py, "from_rust"),
+            (rs, py, "auto"),
+            (py, rs, "auto"),
+        ]:
+            control(path, "hold_stage", service="gateway", stage="accepted")
+            key = lose(install, send, profile, path, label)
+            assert control(path, "lose_response", fault="finish") == {"matches": 1}
+            control(path, "hold_stage", service="gateway", stage=None)
+            control(path, "crash", service="gateway")
+            control(path, "start", service="gateway")
+            answer = install.invoke([*read, profile, "recover", key])
+            receipt = answer["receipt"]
+            assert (
+                receipt["request_id"] == key
+                and receipt["action"] == "simulate"
+                and receipt["graph"] == graph
+            )
+            assert (
+                receipt["plan"]["placement"] == "worker" and receipt["binding"]["data"] == "day1@7"
+            )
+            stop = answer["withdraw"]
+            assert stop["action"] == "withdraw" and stop["complete"] and stop["request_id"] != key
+        (directory,) = base.glob(".qmtl-requests-*")
+        directory.chmod(0o755)
+        try:
+            assert install.invoke([*rs, profile, "blocked", "blocked"]) == {"blocked": True}
+        finally:
+            directory.chmod(0o700)
+        control(path, "permission", read=False)
+        assert install.invoke([*rs, profile, "denied", "from_python"]) == {"denied": True}
+    emit(stage="world_authoring", graph=graph, recovered=4, resends=0, real_orders=0)

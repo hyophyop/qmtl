@@ -13,7 +13,8 @@ from .market_plan import MAX_CONNECTIONS, MAX_STREAMS, Market
 from .permissions import Access, admitted, require_current
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
-from . import forecast, recording
+from . import authoring, forecast, recording
+from .catalog import Catalog, read_catalog
 from .transport import Failure, decode, encode, fields, identifier
 
 DDL = """
@@ -214,25 +215,62 @@ class Gateway:
             raise Failure("not_found", stage="receipt")
         return row
 
-    def _accept(self, subject: str, request: dict, access: Access) -> Receipt:
-        fields(request, {"op", "request_id", "world", "dag"})
+    def _simulation(self, subject: str, run: str) -> None:
+        target = self._lookup(subject, {"op": "lookup", "run": run})
+        if decode(target.identity)["action"] != "simulate":
+            raise Failure("wrong_scope", stage="activation")
+
+    def _prepare(
+        self, subject: str, request: dict, access: Access, prior: Receipt | None
+    ) -> authoring.Prepared:
+        if request["world"] != "paper":
+            raise Failure("unknown_world", stage="plan")
+        draft = request["dag"]
+        if not isinstance(draft, dict):
+            raise Failure("invalid_input", stage="plan")
+        catalog = Catalog(())
+        if draft.get("kind") == "withdraw":
+            self._simulation(subject, draft.get("target"))
+        elif not isinstance(draft.get("source"), dict):
+            catalog = read_catalog(self.settings.root, subject)
+        try:
+            prepared = authoring.prepare(
+                self.settings, subject, access, self.kernel,
+                catalog, draft, prior,
+            )
+        except Failure as error:
+            if "confirmation" in request and error.code in {
+                "missing_data", "ambiguous_data", "artifact_mismatch"
+            }:
+                raise Failure("recheck_required", stage="explain") from None
+            raise
+        require_current(access, self.admit(subject, "paper", prepared.inspection["action"]))
+        return prepared
+
+    def _accept(self, subject: str, request: dict, access: Access) -> tuple[Receipt, bool]:
+        fields(request, {"op", "request_id", "world", "dag"}, {"confirmation"})
         req = identifier(request["request_id"])
         world = identifier(request["world"])
-        identity, plan, body = self._plan(world, request["dag"])
         row = self._find(subject, Key.REQUEST, req)
+        if "confirmation" in request:
+            prepared = self._prepare(subject, request, access, row)
+            prepared.verify(request["confirmation"])
+            body = prepared.body
+            identity, plan, dag = prepared.identity, prepared.inspection["plan"], prepared.dag
+        else:
+            identity, plan, body = self._plan(world, request["dag"])
+            dag = encode(request["dag"])
         if row:
             if row.identity != identity:
                 raise Failure("request_conflict", stage="receipt")
-            return row
-        require_current(access, self.admit(subject, world, plan["kind"]))
-        if body is not None:
+            return row, "confirmation" in request
+        if "confirmation" not in request:
+            require_current(access, self.admit(subject, world, plan["kind"]))
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
             elif isinstance(body, recording.Withdrawal):
-                target = self._lookup(subject, {"op": "lookup", "run": body.target})
-                if decode(target.identity)["action"] != "simulate":
-                    raise Failure("wrong_scope", stage="activation")
-        else:
+                self._simulation(subject, body.target)
+        if body is None:
             ready = self._ready(subject, access)
             permission = ready["actions"][plan["kind"]]
             if permission not in ("ready", "waiting_history"):
@@ -243,12 +281,12 @@ class Gateway:
             req,
             secrets.token_hex(16),
             identity,
-            encode(request["dag"]),
+            dag,
             self.settings.artifact,
             time.time_ns(),
             custody,
         )
-        return self.receipts.accept(pending)
+        return self.receipts.accept(pending), False
 
     def handle(self, subject: str, request: dict, admin: bool) -> dict:
         if admin:
@@ -263,15 +301,29 @@ class Gateway:
         if op in ("order", "promote"):
             fields(request, {"op", "world"})
             return self.admit(subject, identifier(request["world"]), op)
-        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe"):
+        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references"):
             raise Failure("unsupported_operation")
         access = admitted(self.admit(subject, "research", "lookup"))
-        row = (
-            self._accept(subject, request, access)
-            if op == "submit"
-            else self._lookup(subject, request)
-        )
+        if op == "references":
+            fields(request, {"op", "world"})
+            if request["world"] != "paper":
+                raise Failure("unknown_world", stage="references")
+            require_current(access, self.admit(subject, "paper", "lookup"))
+            return {"scope": authoring.scope(self.settings.project, subject)}
+        if op == "explain":
+            fields(request, {"op", "world", "dag"}, {"request_id"})
+            prior = None
+            if "request_id" in request:
+                prior = self._find(subject, Key.REQUEST, identifier(request["request_id"]))
+            return self._prepare(subject, request, access, prior).inspection
+        if op == "submit":
+            row, inspect_retry = self._accept(subject, request, access)
+        else:
+            row, inspect_retry = self._lookup(subject, request), False
         identity = decode(row.identity)
+        binding = identity.get("binding")
+        if binding and binding["data"] is not None:
+            authoring.check_source(read_catalog(self.settings.root, subject), binding)
         market = identity["action"] == "receive"
         if (op == "unsubscribe" or "page" in request) and not market:
             raise Failure("wrong_scope", stage="market")
@@ -337,7 +389,7 @@ class Gateway:
                 campaign = identity["action"] == "campaign"
                 # Under transferred custody only a pre-existing campaign can
                 # acknowledge reductions. New activations remain fenced.
-                inspect = op in ("lookup", "trace") or (not owner_matches and not campaign)
+                inspect = inspect_retry or op in ("lookup", "trace") or (not owner_matches and not campaign)
                 if self.pause == "accepted" and not inspect:
                     inspect = True
                 progress = self.dag.call(
@@ -395,7 +447,12 @@ class Gateway:
         if op == "trace":
             progress.setdefault("trace", {})["request"] = row.proof
             progress["trace"]["current_artifact"] = self.settings.artifact
-        return {"receipt": receipt, "grant": grant, "progress": progress}
+        result = {"receipt": receipt, "grant": grant, "progress": progress}
+        if binding:
+            if binding["data"] is not None:
+                authoring.check_source(read_catalog(self.settings.root, subject), binding)
+            result["summary"] = authoring.summary(receipt, progress)
+        return result
 
     def tick(self) -> None:
         pass

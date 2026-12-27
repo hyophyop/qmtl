@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module ReplayWire (replayRequest, recording, frame, command, config, eventRow, parseEvent) where
+module ReplayWire (replayRequest, checkInputs, recording, frame, command, config, eventRow, parseEvent) where
 
 import Control.Monad (unless,when)
 import Data.Aeson
@@ -147,6 +147,25 @@ frame r = object $
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
   ++ intentFields (result r) ++ receipt (report r)
   ++ ["markets_state" .= marketsState r | not (null (marketsState r))]
+
+-- Validate the same shapes and initial cut as a replay. Planning must not
+-- step a strategy, create a reservation or supply missing observations.
+checkInputs :: Object -> Parser Value
+checkInputs o = do
+  strict o ["op","strategy","recording"]
+  program <- o .: "strategy" >>= strategy
+  case program of
+    Left denial -> pure (refusal denial)
+    Right p -> do
+      (c,history,events) <- o .: "recording" >>= recording
+      _ <- reason (launch Reference p c history)
+      let bounds = case events of
+            [] -> Nothing
+            first:rest -> Just (received (time first),foldl (\_ e -> received (time e))
+                                                  (received (time first)) rest)
+      pure (object ["logical" .= logical p,
+                    "inputs" .= object ["interval_ms" .= bounds,"rows" .= length events,
+                                        "history" .= length history]])
 
 replayRequest :: Object -> Parser Value
 replayRequest o = do

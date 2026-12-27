@@ -25,6 +25,7 @@ from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo
+from .world import AsyncWorld, World
 from .strategy import Trial
 from . import forecast, market_response
 from .campaign import Campaign, response_matches
@@ -222,13 +223,15 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
 
 
 class Session:
-    def __init__(self, target: Target, owner: subprocess.Popen | None):
+    def __init__(self, target: Target, owner: subprocess.Popen | None, references: Path | None = None):
         self._target = target
         self._closed = False
         peer = validate_peer(target.channel, "gateway", target.mode)
         supported = peer.get("features")
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
+        self._references = references
+        self._has_authoring = "authoring@1" in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported
@@ -243,7 +246,7 @@ class Session:
     ) -> Session:
         target, owner = _open_local(Path(project), feed, control)
         try:
-            return cls(target, owner)
+            return cls(target, owner, Path(project).resolve())
         except BaseException:
             _close_owner(owner)
             raise
@@ -262,7 +265,14 @@ class Session:
             raw = decode(path.read_bytes())
         except OSError:
             raise Failure("invalid_configuration", stage="profile") from None
-        return cls(Target.parse(raw, required=MODES[1]), None)
+        return cls(Target.parse(raw, required=MODES[1]), None, path.parent.resolve())
+
+    def world(self, name: str) -> World:
+        if identifier(name) != "paper":
+            raise Failure("unknown_world", stage="world")
+        if not self._has_paper or not self._has_authoring or self._references is None:
+            raise Failure("unsupported_capability", stage="authoring")
+        return World(self)
 
     @property
     def mode(self) -> str:
@@ -451,6 +461,9 @@ class AsyncSession:
     @classmethod
     async def connect(cls, profile: str | Path) -> AsyncSession:
         return cls(await asyncio.to_thread(Session.connect, profile))
+
+    def world(self, name: str) -> AsyncWorld:
+        return AsyncWorld(self.session.world(name))
 
     async def submit(self, dag: DataDag, *, request_id: str, world: str = "research") -> dict:
         return await asyncio.to_thread(self.session.submit, dag, request_id=request_id, world=world)

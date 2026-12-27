@@ -1,0 +1,375 @@
+"""Public, recording-only world handles. Polling and retry never resume work."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import secrets
+import time
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from qmtl_runtime.transport import Failure, decode, encode, identifier
+
+from . import references
+from .authoring import draft
+
+if TYPE_CHECKING:
+    from .session import Session
+
+
+def _invalid() -> Failure:
+    return Failure("invalid_response", stage="world")
+
+
+def _matches(dag, plan, binding):
+    if binding["requested"] != dag.get("placement"):
+        return False
+    if dag["kind"] == "withdraw":
+        return dag == plan
+    if plan["placement"] != ("local" if dag["placement"] == "auto" else dag["placement"]):
+        return False
+    if any(dag[k] != plan[k] for k in dag.keys() - {"strategy", "source", "placement", "backfill"}):
+        return False
+    if "backfill" in dag and references.fingerprint(dag["backfill"]) != plan["backfill"]:
+        return False
+    if dag["strategy"]["ir"] == 2:
+        left, right = dag["strategy"], plan["strategy"]
+        if {**left, "ports": sorted(left["ports"]), "triggers": sorted(left["triggers"])} != {
+            **right,
+            "ports": sorted(right["ports"]),
+            "triggers": sorted(right["triggers"]),
+        }:
+            return False
+    data = dag["source"]
+    if isinstance(data, dict):
+        return binding["data"] is None and references.fingerprint(data) == plan["input"]
+    if data is None:
+        return binding["default"] is True
+    return data in (binding["data"], binding["data"].partition("@")[0])
+
+
+def _check(inspection: dict, project: str, dag: dict) -> bytes:
+    try:
+        plan = inspection["plan"]
+        binding = inspection["binding"]
+        scope = references.digest(inspection["scope"])
+        references.digest(inspection["confirmation"])
+        references.digest(inspection["graph"])
+        if (
+            inspection["project"] == project
+            and inspection["world"] == "paper"
+            and inspection["action"] == plan["kind"] == dag["kind"]
+            and inspection["identity"] == references.identity(scope, plan, binding)
+            and _matches(dag, plan, binding)
+            and inspection["graph"] == references.fingerprint(plan.get("strategy", plan))
+            and inspection["trade"] is False
+            and type(inspection["read_version"]) is int
+            and inspection["read_version"] > 0
+        ):
+            return encode(inspection)
+    except (Failure, TypeError, AttributeError, KeyError):
+        pass
+    raise _invalid()
+
+
+@dataclass(frozen=True, slots=True)
+class World:
+    _session: Session = field(repr=False)
+
+    def request(self, strategy, *, request_id: str | None = None, **options) -> Request:
+        return self._request(draft(strategy, **options), request_id)
+
+    def _request(self, dag: dict, request_id: str | None):
+        if dag["kind"] == "campaign" and not self._session._has_campaign:
+            raise Failure("unsupported_capability", stage="campaign")
+        automatic = request_id is None
+        key = secrets.token_hex(16) if automatic else identifier(request_id)
+        return Request(self, encode(dag), key, automatic)
+
+    def explain(self, strategy, **options) -> Plan:
+        return self.request(strategy, **options).explain()
+
+    def submit(self, strategy, **options) -> Run:
+        return self.request(strategy, **options).submit()
+
+    def lookup(self, request_id: str) -> Run:
+        return self._read("lookup", request_id)
+
+    def _read(self, operation, request_id, receipt=None):
+        response = self._session._call(dict(op=operation, request_id=identifier(request_id)))
+        return _run(self, response, receipt=receipt)
+
+    def requests(self) -> tuple[str, ...]:
+        response = self._session._call({"op": "references", "world": "paper"})
+        return references.requests(
+            self._session._references,
+            self._session.project,
+            references.digest(response.get("scope")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Request:
+    _world: World
+    _dag: bytes = field(repr=False)
+    request_id: str
+    _automatic: bool
+
+    def explain(self) -> Plan:
+        session = self._world._session
+        dag = decode(self._dag)
+        inspection = session._call(
+            dict(op="explain", world="paper", request_id=self.request_id, dag=dag)
+        )
+        return Plan(self, _check(inspection, session.project, dag))
+
+    def submit(self) -> Run:
+        return self.explain().submit()
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    request: Request
+    _inspection: bytes = field(repr=False)
+
+    @property
+    def details(self) -> dict:
+        return decode(self._inspection)
+
+    def submit(self) -> Run:
+        request = self.request
+        session = request._world._session
+        dag = decode(request._dag)
+        plan = self.details
+        references.keep(
+            session._references,
+            session.project,
+            plan,
+            request.request_id,
+            dag,
+            automatic=request._automatic,
+        )
+        response = session._call(
+            dict(
+                op="submit",
+                world="paper",
+                dag=dag,
+                request_id=request.request_id,
+                confirmation=plan["confirmation"],
+            )
+        )
+        return _run(request._world, response, plan=plan)
+
+
+def _run(world: World, response: dict, *, receipt=None, plan=None) -> Run:
+    try:
+        return _observed(world, response, receipt, plan)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        raise _invalid() from None
+
+
+def _observed(world: World, response: dict, receipt, plan) -> Run:
+    current = response["receipt"]
+    if current["world"] != "paper" or "binding" not in current:
+        raise Failure("wrong_scope", stage="world")
+    status = response["progress"]
+    report = response.get("summary")
+    if (receipt is not None and current != receipt) or not isinstance(report, dict):
+        raise _invalid()
+    if plan and any(current.get(k) != plan[k] for k in ("graph", "plan", "binding")):
+        raise _invalid()
+    if (
+        any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
+        or report.get("data") != current["binding"]["data"]
+        or report.get("placement") != current["plan"].get("placement")
+        or report.get("state") != status["state"]
+        or report.get("stage") != status["stage"]
+        or report.get("complete") is not status["complete"]
+        or report.get("live") is not False
+        or "measured_pnl" not in report
+        or report["measured_pnl"] is not None
+        or type(report.get("commands")) is not int
+        or report["commands"] != len(status["orders"])
+        or report.get("rows") != len(status.get("rows", []))
+        or report.get("hypothetical") != len(status.get("hypothetical", []))
+        or current["graph"]
+        != references.fingerprint(current["plan"].get("strategy", current["plan"]))
+    ):
+        raise _invalid()
+    return Run(
+        world, current["request_id"], current["run"], encode(current), encode(report), status
+    )
+
+
+_PHASES = ("accepted", "committed", "propagated", "reconciled")
+
+
+def _limit(timeout, stage):
+    if (
+        type(timeout) not in (float, int)
+        or timeout < 0
+        or timeout > 2**53
+        or not math.isfinite(timeout)
+        or (stage is not None and stage not in _PHASES)
+    ):
+        raise Failure("invalid_input", stage="wait")
+    return time.monotonic() + timeout
+
+
+def _delay(run, deadline, stage):
+    summary = run.summary()
+    if (
+        summary["complete"]
+        or summary["state"] not in _PHASES
+        or (
+            stage
+            and summary["stage"] in _PHASES
+            and _PHASES.index(summary["stage"]) >= _PHASES.index(stage)
+        )
+    ):
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise Failure(
+            "timeout", stage="wait", context={"request_id": run.request_id, "run": run.run}
+        )
+    return min(0.05, remaining)
+
+
+@dataclass(frozen=True, slots=True)
+class Run:
+    _world: World
+    request_id: str
+    run: str
+    _receipt: bytes = field(repr=False)
+    _summary: bytes = field(repr=False)
+    _progress: dict = field(repr=False, compare=False)
+
+    @property
+    def receipt(self):
+        return decode(self._receipt)
+
+    def summary(self) -> dict:
+        """The immutable observation returned with this handle. Use wait for a fresh one."""
+        return decode(self._summary)
+
+    def _refresh(self, operation="lookup") -> Run:
+        return self._world._read(operation, self.request_id, self.receipt)
+
+    def status(self) -> dict:
+        return self._refresh().summary()
+
+    def result(self) -> dict:
+        return self._refresh()._progress
+
+    def trace(self) -> dict:
+        return self._refresh("trace")._progress
+
+    def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:
+        deadline = _limit(timeout, stage)
+        while True:
+            observed = self._refresh()
+            delay = _delay(observed, deadline, stage)
+            if delay is None:
+                return observed
+            time.sleep(delay)
+
+    def resume(self) -> Run:
+        return self._refresh("resume")
+
+    def withdraw(self, *, request_id: str | None = None) -> Run:
+        if self.receipt["action"] != "simulate":
+            raise Failure("wrong_scope", stage="withdraw")
+        return self._world._request({"kind": "withdraw", "target": self.run}, request_id).submit()
+
+
+@dataclass(frozen=True, slots=True)
+class AsyncWorld:
+    _world: World
+
+    def request(self, strategy, **options) -> AsyncRequest:
+        return AsyncRequest(self._world.request(strategy, **options))
+
+    async def explain(self, strategy, **options) -> AsyncPlan:
+        return await self.request(strategy, **options).explain()
+
+    async def submit(self, strategy, **options) -> AsyncRun:
+        return await self.request(strategy, **options).submit()
+
+    async def requests(self):
+        return await asyncio.to_thread(self._world.requests)
+
+    async def lookup(self, request_id: str) -> AsyncRun:
+        return AsyncRun(await asyncio.to_thread(self._world.lookup, request_id))
+
+
+@dataclass(frozen=True, slots=True)
+class AsyncRequest:
+    _request: Request
+
+    @property
+    def request_id(self):
+        return self._request.request_id
+
+    async def explain(self) -> AsyncPlan:
+        return AsyncPlan(await asyncio.to_thread(self._request.explain))
+
+    async def submit(self) -> AsyncRun:
+        return await (await self.explain()).submit()
+
+
+@dataclass(frozen=True, slots=True)
+class AsyncPlan:
+    _plan: Plan
+
+    @property
+    def details(self):
+        return self._plan.details
+
+    async def submit(self) -> AsyncRun:
+        return AsyncRun(await asyncio.to_thread(self._plan.submit))
+
+
+@dataclass(frozen=True, slots=True)
+class AsyncRun:
+    _run: Run
+
+    @property
+    def request_id(self):
+        return self._run.request_id
+
+    @property
+    def run(self):
+        return self._run.run
+
+    @property
+    def receipt(self):
+        return self._run.receipt
+
+    def summary(self):
+        return self._run.summary()
+
+    async def status(self):
+        return await asyncio.to_thread(self._run.status)
+
+    async def result(self):
+        return await asyncio.to_thread(self._run.result)
+
+    async def trace(self):
+        return await asyncio.to_thread(self._run.trace)
+
+    async def wait(self, *, timeout: float = 10, stage: str | None = None) -> AsyncRun:
+        deadline = _limit(timeout, stage)
+        while True:
+            observed = await asyncio.to_thread(self._run._refresh)
+            delay = _delay(observed, deadline, stage)
+            if delay is None:
+                return AsyncRun(observed)
+            await asyncio.sleep(delay)
+
+    async def resume(self):
+        return AsyncRun(await asyncio.to_thread(self._run.resume))
+
+    async def withdraw(self, *, request_id=None):
+        return AsyncRun(await asyncio.to_thread(self._run.withdraw, request_id=request_id))

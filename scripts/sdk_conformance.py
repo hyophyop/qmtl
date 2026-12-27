@@ -163,10 +163,13 @@ def install(root: Path) -> Installed:
         ("qmtl-campaign", "examples/campaign"),
         ("qmtl-forecast", "examples/forecast"),
         ("qmtl-market", "examples/market_data"),
+        ("qmtl-world", "examples/world"),
+        ("qmtl-world-check", "examples/verify_world"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)
     shutil.copy2(ROOT / "examples/python/first_run.py", root / "first_run.py")
+    shutil.copy2(ROOT / "examples/python/world.py", root / "world.py")
     shutil.copy2(ROOT / "examples/python/strategies.py", root / "strategies.py")
     shutil.copy2(ROOT / "examples/python/campaign.py", root / "campaign.py")
     shutil.copy2(ROOT / "examples/python/review_form.py", root / "review_form.py")
