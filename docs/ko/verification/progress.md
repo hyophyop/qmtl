@@ -51,6 +51,7 @@ bash scripts/run_ci_local.sh
 | M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [한 사건 안에서 같은 등록 계산 공유](call_sharing.md) |
 | M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [허용한 나이 안에서 완료 봉 선택](bar_age.md) |
 | M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [저장한 전략의 전용 상태와 출력 편집](state_edit.md) |
+| M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [전략에 필요한 기능과 최초 사용 위치](feature_sites.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -310,3 +311,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2201](https://github.com/hyophyop/qmtl/issues/2201)의 [상태와 출력 편집](state_edit.md)을 두 SDK에서 대조했다. 15행에서 `armed`만 추가하면 판단은 같았다. `previous`에 3틱 조건만 추가하면 11행부터, 두 변경 뒤 출력에 이전 `armed`까지 요구하면 2행부터 판단이 달라졌다. 모의 신규·취소 요청은 2·7행에서 13·15행으로 이동했다. 취소 확인과 체결은 없었다.
 
 양방향 편집과 네 차례 재개, 기존 요청 충돌 6건과 잘못된 파일 8건의 거절을 확인했다. 로컬 전체 검사(Python 1,589건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 최종 8,192회 재검사에서 p99는 Python 501.8→476.5µs, Rust 122.0→97.7µs였다. 입출력 합계는 같고 Python 최대는 세 번 모두 늘었다.
+
+## M25 · 전략에 필요한 기능과 최초 사용 위치
+
+[#2202](https://github.com/hyophyop/qmtl/issues/2202)의 [전략 기능과 최초 사용 위치](feature_sites.md)를 두 SDK에서 대조했다. `explain`은 제출할 선언 9개의 요구 기능을 소스 위치와 함께 보여 준다. `mixed`에서 상태 갱신 둘을 상수로 바꾸고 공유를 끄자 이력은 2봉에서 0봉으로 줄고 첫 등록 연산이 출력으로 이동했다.
+
+네 설치 경로의 거절 32건은 연결 확인만 남겼다. 미지원 전략이 제출되거나 참조가 생성된 적은 없다. 처음에는 사용 위치가 없는 심사 거절까지 형식이 바뀌어 설치 검사가 실패했다. 양쪽 예제에서 일반 심사 응답은 유지하고 사전 진단에서 사용 위치가 없어도 거절 단계를 알린다. 로컬 전체 검사(Python 1,618건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 마지막 8,192회에서 p99는 Python 452.3→408.6µs, Rust 86.5→57.6µs였다. 입출력은 같았고 중간 회차에서 각 언어의 p99가 한 번씩 늘었다.
