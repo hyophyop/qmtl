@@ -63,12 +63,26 @@ All 16 burst runs recovered within one second during continued arrivals, althoug
 
 Each phase forces its result before reading the clock. Every transition is logged. Before a required command the log is synced with `fileSynchronise`. Across 4,000 rows log writes took 0.087ms at p99 and the sync phase took 0.516ms at p99. Work after a decision also affects the next input's queue wait. The interval includes simulated local replies and local writes. HTTP services, a durable recovery journal, remote receipt, acceptance and fills are outside it.
 
+### Repeat after reinstalling
+
+The [single install-and-run command](https://github.com/hyophyop/qmtl/commit/fe6d3feccad3757154d73a3788707b1c75b2d7a3) ran 32 more trials during local CI. With the same kernel, all per-case decision logs and commands matched the first run. Timing is reported separately.
+
+| Condition | Queue misses | Decision misses | Obligation misses | Missed / required sends | Send p99 (ms) | Max recovery (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| normal | 2 | 2 | 2 | 0 / 800 | 3.942 | — |
+| control | 1 | 1 | 2 | — | — | — |
+| burst | 175 | 180 | 183 | 91 / 560 | 23.635 | 0 |
+| delayed | 641 | 649 | 649 | 328 / 560 | 109.639 | 62.254 |
+
+Even when every required send under normal arrivals finished on time, some decision deadlines were missed. CPU totaled 1.426s with 2,613,381 measurement bytes. Command and log byte counts matched. These runs cannot isolate the effect of host conditions and scheduling on the slowdown.
+
 ## Reproduction
 
 Prepare the [build environment](../contracts/first_run.md). The first command rechecks the [archived runs](https://github.com/hyophyop/qmtl/tree/next/verification/m18-review). The rest install the wheel and Rust package in isolation, exercise review and recovery and run a fresh synthetic load. Timing can vary.
 
 ```bash
 uv run --locked python -m scripts.latency_report verification/m18-review
+uv run --locked python -m scripts.latency_report verification/m18-review/concurrent
 out=$(mktemp -d)
 bash scripts/check_install.sh --market-review "$out/review"
 uv run --locked python -m scripts.latency_report "$out/review" --summary "$out/summary.json"

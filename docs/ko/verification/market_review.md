@@ -63,12 +63,26 @@ X·Y를 번갈아 받는다. `normal`은 50ms마다 200건, `control`은 1초마
 
 단계별 계산을 끝내고 시계를 읽는다. 모든 전이를 기록하고 필수 명령 전에는 로그를 `fileSynchronise`로 동기화한다. 전체 4,000행의 로그 쓰기 p99는 0.087ms, 동기화 구간 p99는 0.516ms다. 판단 뒤의 비용은 다음 입력의 대기에도 영향을 준다. 로컬 모사 응답과 쓰기까지 포함한다. HTTP 서비스, 장애 복구용 영속 저널, 상대 서버 수신·승인·체결 비용은 포함하지 않는다.
 
+### 재설치 후 재확인
+
+[한 번에 설치하고 실행하는 명령](https://github.com/hyophyop/qmtl/commit/fe6d3feccad3757154d73a3788707b1c75b2d7a3)으로 32회를 더 실행했다. 이때 로컬 CI도 돌아가고 있었다. 같은 커널에서 각 조건의 판단·명령 기록이 첫 실행과 전부 일치했다. 시간은 별도로 집계했다.
+
+| 조건 | 대기 초과 | 판단 초과 | 의무 초과 | 명령 초과 / 필수 | 명령 p99 (ms) | 최대 회복 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| normal | 2 | 2 | 2 | 0 / 800 | 3.942 | — |
+| control | 1 | 1 | 2 | — | — | — |
+| burst | 175 | 180 | 183 | 91 / 560 | 23.635 | 0 |
+| delayed | 641 | 649 | 649 | 328 / 560 | 109.639 | 62.254 |
+
+정상 부하의 필수 전송이 모두 제때 끝나도 전체 판단 기한은 넘길 수 있다. CPU 합계는 1.426초, 계측 출력은 2,613,381바이트다. 명령과 판단 로그 바이트는 같았다. 두 실행에서 바뀐 환경과 대기 시점을 분리할 수 없어 악화 원인을 단정하지 않는다.
+
 ## 재현
 
 [빌드 환경](../contracts/first_run.md)을 준비한다. 첫 명령은 [보존한 기록](https://github.com/hyophyop/qmtl/tree/next/verification/m18-review)의 요약을 다시 계산한다. 나머지 명령은 별도 경로에 휠과 Rust 패키지를 설치하고 월드·복구 시험과 합성 부하를 새로 실행한다. 완료 시간은 달라질 수 있다.
 
 ```bash
 uv run --locked python -m scripts.latency_report verification/m18-review
+uv run --locked python -m scripts.latency_report verification/m18-review/concurrent
 out=$(mktemp -d)
 bash scripts/check_install.sh --market-review "$out/review"
 uv run --locked python -m scripts.latency_report "$out/review" --summary "$out/summary.json"

@@ -49,18 +49,22 @@ def test_first_valid_prefix_keeps_the_same_evidence_and_reduces_repeated_work(ke
                     assert cost["total_ns"] > 0
 
 
-def test_independent_obligations_across_installed_sdks_and_sinks():
-    meta = load("manifest")
+@pytest.mark.parametrize("root", [ROOT, ROOT / "concurrent"])
+def test_independent_obligations_across_installed_sdks_and_sinks(root):
+    meta = json.loads((root / "manifest.json").read_bytes())
+    first = load("manifest")
+    assert meta["kernel"] == first["kernel"]
     assert meta["groups"] == ["review"] and meta["reverse"] is False
     assert meta["rts"] == ["-T", "-N2"] and meta["units"] == "ns"
     assert all(meta["sdk"][sdk]["serialized_bytes"] > 0 for sdk in DATA["load"]["order"])
-    results = report(ROOT)["cases"]
+    results = report(root)["cases"]
     assert len(results) == 32
-    assert {(ROOT / (name + ".json.gz")) for name in results} == set(ROOT.glob("*.json.gz"))
+    assert {root / (name + ".json.gz") for name in results} == set(root.glob("*.json.gz"))
     totals = Counter()
     same_inputs = set()
     for key, metrics in results.items():
         info = meta["cases"][key]
+        assert info["proof"] == first["cases"][key]["proof"]
         name = info["name"].removeprefix("review-")
         quotes, blocked, new, amend, x, y = WANT["load"][name]
         assert info["positions"]["positions"] == [["X", x], ["Y", y]]
