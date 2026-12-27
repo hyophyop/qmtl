@@ -28,10 +28,40 @@ def test_every_observed_prefix_including_an_empty_journal(name, action):
 
 def test_missing_list_on_empty_prefix_and_multiple_references_to_an_existing_order():
     assert commands_match("simulate", {"orders": []})
+    assert not commands_match("simulate", {})
+    for x in (True, 1.0):
+        for side in ("row", "list"):
+            row = ["O1", "new", "X", 1, 1]
+            listed = row.copy()
+            (row if side == "row" else listed)[3] = x
+            assert not commands_match("simulate", {"rows": [dict(command=row)], "orders": [listed]})
     rows = [dict(command=cmd) for cmd in [["M9", "amend", "P7", 5], ["C10", "cancel", "P7"]]]
     assert commands_match("simulate", dict(rows=rows, orders=[row["command"] for row in rows]))
     for key in ("rows", "hypothetical", "orders"):
         assert not commands_match("simulate", {key: None})
+
+
+@pytest.mark.parametrize("tick", [-(2**63), 2**63 - 1])
+def test_wire_limits_hold_on_either_side_of_the_journal(tick):
+    item = ["X" * 80, "new", "_Y-0", tick, 2**64 - 1]
+
+    def accepts(command):
+        return commands_match(
+            "simulate", dict(orders=[command], rows=[dict(command=command.copy())])
+        )
+
+    assert accepts(item)
+    for field, wrong in (
+        (0, "X" * 81),
+        (2, "M."),
+        (3, -(2**63) - 1),
+        (3, 2**63),
+        (4, 0),
+        (4, 2**64),
+    ):
+        edited = item.copy()
+        edited[field] = wrong
+        assert not accepts(edited)
 
 
 def test_session_checks_the_response_before_returning_a_result_to_any_reader(world):

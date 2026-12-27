@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from qmtl_runtime.comparison_fields import command
+from qmtl_runtime.comparison_fields import same_command
 from .rechecked_commands import retained
 
 STAGES = ("accepted", "committed", "propagated", "reconciled")
@@ -51,24 +51,22 @@ def commands_match(action: str, progress: dict) -> bool:
     """Match one ordered command per emitting row, independent of the summary counts."""
     rows = progress.get("rows", [])
     proposed = progress.get("hypothetical", [])
-    recorded = progress.get("orders", [])
-    if not all(isinstance(xs, list) for xs in (rows, proposed, recorded)):
+    recorded = progress.get("orders")
+    if type(rows) is not list or type(proposed) is not list or type(recorded) is not list:
         return False
     journal, other = (proposed, recorded) if action == "evaluate" else (recorded, proposed)
     if other:
         return False
     seen = set()
     for row in rows:
-        if not isinstance(row, dict) or "command" not in row:
+        try:
+            item = row["command"]
+        except (TypeError, KeyError):
             return False
-        item = row["command"]
         if item is None:
             continue
         index = len(seen)
-        # Compare types on both sides. Python considers True equal to one.
-        if index >= len(journal) or not command(item) or not command(journal[index]):
-            return False
-        if item != journal[index] or item[0] in seen:
+        if index >= len(journal) or not same_command(item, journal[index]) or item[0] in seen:
             return False
         seen.add(item[0])
     return len(seen) == len(journal)
