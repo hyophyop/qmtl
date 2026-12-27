@@ -50,7 +50,6 @@ class Network:
         failures = 0
         while True:
             path = Route(connection, generation)
-            reason = "connection_failed"
             opened = False
             try:
                 remaining = await asyncio.to_thread(_reserve, self.path, self.now)
@@ -62,15 +61,19 @@ class Network:
                 async with self.open_stream(group.scope.names) as frames:
                     group.opened(path)
                     opened = True
-                    async for raw in frames:
-                        received = self.now()
-                        group.frame(path, raw, received_us=received)
-                        failures = 0
-                        if group.ordinal % 32 == 0:
-                            await asyncio.sleep(0)
                     reason = "disconnected"
-            except asyncio.CancelledError:
-                raise
+                    try:
+                        async for raw in frames:
+                            group.frame(path, raw, received_us=self.now())
+                            failures = 0
+                            if group.ordinal % 32 == 0:
+                                await asyncio.sleep(0)
+                    except Failure as exc:
+                        reason = exc.code
+                    finally:
+                        # The close handshake can block. Fence this generation
+                        # at the moment reading ends, before awaiting cleanup.
+                        group.lost(path, reason)
             except Failure as exc:
                 reason = exc.code
             except TimeoutError:
@@ -79,13 +82,7 @@ class Network:
                 reason = "attempt_log_unavailable"
             except (OSError, EOFError):
                 reason = "disconnected" if opened else "connection_failed"
-            except Exception:
-                # Third-party parser, close handshake or protocol rejection.
-                # Never persist URL text or an exception from the remote host.
-                reason = "stream_error"
-            finally:
-                if opened or group.shortfall.get(connection) != "rate_limited":
-                    group.lost(path, reason)
+            group.shortfall[connection] = reason
             generation += 1
             backoff = min(30, 2 ** min(failures, 5))
             failures += 1
@@ -123,6 +120,10 @@ class Network:
         self.runs[job.run] = scopes
 
     async def inspect(self, run: str) -> View:
+        for scope in self.runs[run]:
+            for task in self.links[scope]:
+                if task.done() and not task.cancelled():
+                    raise Failure("recovery_required", stage="market") from task.exception()
         groups = [self.groups[s] for s in self.runs[run]]
         at = self.now()
         return View(

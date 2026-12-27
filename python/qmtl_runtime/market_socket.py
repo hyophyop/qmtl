@@ -62,31 +62,37 @@ def transport():
     if private.is_file() and str(private) not in sys.path:
         sys.path.insert(0, str(private))
     from websockets.asyncio.client import connect
+    from websockets.exceptions import WebSocketException
 
     class Public(connect):
         def process_redirect(self, exc):
             return exc
 
-    return Public
+    return Public, WebSocketException
 
 
 @asynccontextmanager
 async def stream(names: tuple[str, ...]):
     # One SUBSCRIBE encoded in the URL. The protocol answers server PINGs with
     # the original payload. No control-message loop or client PING traffic.
-    async with transport()(
-        endpoint(names),
-        compression=None,
-        proxy=None,
-        ping_interval=None,
-        open_timeout=8,
-        close_timeout=1,
-        max_queue=64,
-        max_size=16384,
-    ) as socket:
+    connect, protocol_error = transport()
+    try:
+        async with connect(
+            endpoint(names),
+            compression=None,
+            proxy=None,
+            ping_interval=None,
+            open_timeout=8,
+            close_timeout=1,
+            max_queue=64,
+            max_size=16384,
+        ) as socket:
 
-        async def frames():
-            while True:
-                yield await socket.recv(decode=False)
+            async def frames():
+                while True:
+                    yield await socket.recv(decode=False)
 
-        yield frames()
+            yield frames()
+    except protocol_error:
+        # Do not expose rejection text or connection parameters from the peer.
+        raise Failure("stream_error", stage="market") from None

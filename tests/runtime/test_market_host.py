@@ -150,7 +150,7 @@ def test_shared_transport_independent_authorities_and_terminal_unsubscribe(tmp_p
         assert channels.opened == 4
 
 
-def test_restart_cannot_reactivate_old_quote_or_closed_request(tmp_path):
+def test_restart_cannot_reactivate_old_quote_or_closed_request(tmp_path, monkeypatch):
     path = tmp_path / "state.sqlite"
     stream = Public()
     with writer(path) as db, closing(setup(path, db, stream)) as service:
@@ -186,6 +186,11 @@ def test_restart_cannot_reactivate_old_quote_or_closed_request(tmp_path):
         for op in ("submit", "resume", "unsubscribe", "trace"):
             assert call(service, "A", op)["complete"]
         assert stream.closed == stream.opened == 8
+
+        def no_unbounded_read(*_):
+            pytest.fail("A bounded history read must not replay the entire run")
+
+        monkeypatch.setattr(service, "_recover", no_unbounded_read)
         rest = call(service, "A", "trace", page={**query, "cursor": cursor, "limit": 64})["trace"][
             "page"
         ]
@@ -218,3 +223,62 @@ def test_shards_and_permission_outage_do_not_grant_access(tmp_path):
         stream.fail = False
         stream.versions["A"] = 3
         assert call(service, "A", "trace", **params)["active"] == 0
+
+
+def test_fence_before_waiting_for_socket_close(tmp_path):
+    path = tmp_path / "state.sqlite"
+    public = Public()
+    closing_started = asyncio.Event()
+    allow_close = asyncio.Event()
+
+    @asynccontextmanager
+    async def blocked(names):
+        async with public.stream(names) as frames:
+            try:
+                yield frames
+            finally:
+                closing_started.set()
+                await allow_close.wait()
+
+    async def disconnect():
+        await public.feeds[0][1].put(None)
+        await asyncio.wait_for(closing_started.wait(), timeout=3)
+
+    async def release():
+        allow_close.set()
+
+    with writer(path) as db, closing(setup(path, db, public)) as service:
+        service.network.open_stream = blocked
+        call(service, "A", "submit", connections=1)
+        call(service, "A", "resume", connections=1)
+        service.host.call(public.ready(1))
+        service.host.call(public.send(service, 44))
+        try:
+            service.host.call(disconnect())
+            snapshot = call(service, "A", "lookup", connections=1)
+            assert public.closed == 0
+            assert snapshot["active"] == 0
+            assert not snapshot["symbols"][name]["observable"]
+            assert snapshot["symbols"][name]["hold"]["reason"] == "disconnected"
+        finally:
+            service.host.call(release())
+
+
+def test_largest_admitted_market_plan_keeps_trace_and_page_within_transport(tmp_path):
+    path = tmp_path / "state.sqlite"
+    stream = Public()
+    names = [f"ASSET{i:027d}" for i in range(2048)]
+    config = dict(names=names, connections=1)
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        planned = call(service, "A", "submit", **config)
+        assert planned["requested"] == 32
+        summary = call(service, "A", "trace", **config)
+        assert all(set(v) == {"entries", "digest"} for v in summary["trace"]["symbols"].values())
+        page = call(
+            service, "A", "trace", page=dict(symbol=names[-1], limit=256, cursor=None), **config
+        )
+        assert len(encode(summary)) and len(encode(page))
+        assert page["trace"]["page"]["through"] == 0
+        with pytest.raises(Failure, match="capacity_exceeded"):
+            call(service, "B", "submit", names=names + ["ONE"], connections=1)
+        assert stream.opened == 0

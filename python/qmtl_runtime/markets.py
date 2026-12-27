@@ -25,11 +25,19 @@ from .permissions import Access, admitted, require_current
 from .transport import Failure, fields
 
 
-def _offline(job: Job, cuts: dict, reason: str, now: int) -> View:
+def _offline(job: Job, cuts: dict | None, reason: str, now: int) -> View:
+    # A page serves its fixed historical range. It carries only connection
+    # availability offline. Lookup and trace additionally reconcile every cut.
+    symbols = {
+        name: cuts[name].history.status(at_us=now, active=False)
+        if cuts is not None
+        else dict(state="inactive", observable=False)
+        for name in job.plan.source.symbols
+    }
     return View(
         [dict(symbols=list(group), active=0, shortfall=reason) for group in job.plan.source.groups],
-        {name: cut.history.status(at_us=now, active=False) for name, cut in cuts.items()},
-        cuts,
+        symbols,
+        cuts or {},
     )
 
 
@@ -46,13 +54,13 @@ def _progress(
     active = sum(g["active"] for g in view.groups)
     if phase == Phase.COMPLETE:
         state = "complete"
-    elif not attached:
-        state = "resume_required" if phase == Phase.STARTED else "planned"
     elif any(
         s["state"] in ("recovery_required", Reason.CONFLICT.value, Reason.SESSION.value)
         for s in view.symbols.values()
     ):
         state = "recovery_required"
+    elif not attached:
+        state = "resume_required" if phase == Phase.STARTED else "planned"
     elif not active:
         state = "connecting"
     elif any(s["observable"] for s in view.symbols.values()):
@@ -148,6 +156,10 @@ class Markets:
             self.host = Host(self.network)
         self.host.call(self.network.check(job, access.version))
         cuts = self._recover(job)
+        if all(
+            c.history.interruption and c.history.interruption.hold.sealed for c in cuts.values()
+        ):
+            raise Failure("recovery_required", stage="market")
         if phase == Phase.STARTED:
             for name, cut in cuts.items():
                 cut = commit_pending(self.db, job, name, cut, self.network.now)
@@ -165,7 +177,9 @@ class Markets:
         fields(
             request,
             {"op", "subject", "run", "world", "operation", "artifact", "plan", "initial"},
-            {"page"} if request.get("operation") == "trace" else set(),
+            {"page"}
+            if isinstance(request, dict) and request.get("operation") == "trace"
+            else set(),
         )
         op = request["operation"]
         if (
@@ -205,7 +219,8 @@ class Markets:
                     self._recover(job)
             else:
                 reason = "resume_required" if phase == Phase.STARTED else phase.value
-                view = _offline(job, self._recover(job), reason, self.network.now())
+                cuts = None if query else self._recover(job)
+                view = _offline(job, cuts, reason, self.network.now())
             page = None
             if query:
                 with self.db:
@@ -214,7 +229,7 @@ class Markets:
             require_current(access, self.admit(job.subject, "research", action))
         except Failure as exc:
             if exc.code != "invalid_checkpoint":
-                self._detach(job.run, Reason.POLICY)
+                self._detach(job.run, None if exc.code == "recovery_required" else Reason.POLICY)
             raise
         return _progress(
             job,
