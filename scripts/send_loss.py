@@ -59,7 +59,7 @@ def crash(path, kernel, point):
 
     with (
         Journal(path, kernel, config(), create=True) as owner,
-        Recorder(Pool(1, links + (CANCEL,)), interrupt) as client,
+        Recorder(Pool.open(1, links + (CANCEL,)), interrupt) as client,
     ):
         record(owner, prepared(REQUEST))
         slot = client.prepare(proposal(), DATA["expires_us"]).slot
@@ -84,7 +84,7 @@ def trial(root: Path, kernel: Path, point: str):
     link = Link(DATA["on_restart"]["available_path"], Lane.NEW, 2)
     with (
         Journal(path, kernel, config()) as owner,
-        Recorder(Pool(2, (link, CANCEL)), lambda: 123) as client,
+        Recorder(Pool.open(2, (link, CANCEL)), lambda: 123) as client,
     ):
         prefix = owner.read()
         (issued,) = prefix.issued

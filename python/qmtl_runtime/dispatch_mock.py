@@ -90,10 +90,14 @@ class Recorder:
         self.pool, choice = self.pool.prepare(intent, self.clock_us(), expires_us)
         return choice
 
-    def reconnect(self, name: str, generation: int):
-        next_pool = self.pool.reconnect(name, generation)
+    def disconnect(self, name: str):
+        self.pool = self.pool.disconnect(name)
         if name in self.pairs:
             self.pairs.pop(name).close()
+
+    def reconnect(self, name: str, generation: int):
+        next_pool = self.pool.reconnect(name, generation)
+        self.disconnect(name)
         self.pairs[name] = Pair()
         self.pool = next_pool
 

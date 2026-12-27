@@ -41,7 +41,7 @@ def intent(event=None, key="open"):
 
 
 def paths():
-    return Pool(
+    return Pool.open(
         1,
         tuple(Link(name, Lane.NEW, 1, ready == "ready") for name, ready in DATA["preparation"])
         + (Link("D4", Lane.CANCEL, 1),),
@@ -248,7 +248,7 @@ def test_request_boundary(mutation):
 
 
 def test_ready_links_reserve_cancellation_and_stale_release_is_inert():
-    shared = Pool(5, (Link("A", Lane.SHARED, 1), Link("B", Lane.SHARED, 1)))
+    shared = Pool.open(5, (Link("A", Lane.SHARED, 1), Link("B", Lane.SHARED, 1)))
     state, first = shared.prepare(intent(), 120, 125)
     assert state.prepare(intent(), 120, 125) == (state, None)
     state, c = state.prepare(intent(cancel(REQUEST, 120, 2), "reduce"), 120, 125)
