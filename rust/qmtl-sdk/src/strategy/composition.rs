@@ -279,8 +279,9 @@ impl Rule {
         self.emit(choose(guard, yes, no))
     }
     pub fn emit(self, value: Expr<Desired>) -> Result<Strategy> {
-        let mut rule =
-            json!({"op":"compose@1","slot":"buy","updates":self.updates,"output":value.0});
+        let mut rule = json!({"op":"compose@1", "slot":"buy"});
+        rule["output"] = value.0;
+        rule["updates"] = Value::Array(self.updates);
         let triggers = set_events(&self.market, &mut rule, self.events)?;
         if self.peer.is_some() {
             rule["alignment"] = json!("same_time")

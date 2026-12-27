@@ -149,9 +149,11 @@ class Expr:
         if not isinstance(tag, str):
             refuse("invalid_input", "expression")
         kind = unit(tag, args)
-        children = [x for x in args if isinstance(x, Expr)]
-        depth = 1 + max((x.depth for x in children), default=-1)
-        nodes = 1 + sum(x.nodes for x in children)
+        depth, nodes = 0, 1
+        for child in args:
+            if isinstance(child, Expr):
+                depth = max(depth, child.depth + 1)
+                nodes += child.nodes
         if depth > 32 or nodes > 8192:
             refuse("buffer_limit", "expression")
         object.__setattr__(self, "tag", tag)
@@ -183,13 +185,19 @@ class Expr:
         return Expr("le@1", self, other)
 
     def walk(self):
-        yield self
-        for x in self.args:
-            if isinstance(x, Expr):
-                yield from x.walk()
+        pending = [self]
+        while pending:
+            node = pending.pop()
+            yield node
+            for child in reversed(node.args):
+                if isinstance(child, Expr):
+                    pending.append(child)
 
     def wire(self):
-        return [self.tag, *(a.wire() if isinstance(a, (Expr, Spec)) else a for a in self.args)]
+        data = [self.tag]
+        for arg in self.args:
+            data.append(arg.wire() if isinstance(arg, (Expr, Spec)) else arg)
+        return data
 
     def window(self, bars):
         if self.tag == "rangeTicks@1":
