@@ -38,6 +38,7 @@ bash scripts/run_ci_local.sh
 | M9 | [#2165](https://github.com/hyophyop/qmtl/pull/2165) | [2959774c](https://github.com/hyophyop/qmtl/commit/2959774c9fe82e9a9ae11a44b4e7c18328ba82a4) | [전송 지연과 복구](dispatch.md) |
 | M10 | [#2166](https://github.com/hyophyop/qmtl/pull/2166) | [95b02ca3](https://github.com/hyophyop/qmtl/commit/95b02ca39e9a8484b9ddf871d65e46c0b9f35432) | [공개 시세 수신과 판단 복구](receiver.md) |
 | M11 | [#2175](https://github.com/hyophyop/qmtl/pull/2175) | [ae9a0e7d](https://github.com/hyophyop/qmtl/commit/ae9a0e7d8d0848e109752d554121a3b60eff5ad0) | [경로 세대와 전송 지연](network_measurements.md) |
+| M12 | [#2176](https://github.com/hyophyop/qmtl/pull/2176) | [878ae111](https://github.com/hyophyop/qmtl/commit/878ae11113b1719d98e2fff08251fb12acd6fa96) | [모의 송신과 미확정 예약](send_paths.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -230,3 +231,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M11 · 경로 세대와 전송 지연
 
 [#2167](https://github.com/hyophyop/qmtl/issues/2167)–[#2169](https://github.com/hyophyop/qmtl/issues/2169)에서 접속 예산·세대를 함께 확정하고 소비자별 채택본과 원래 만료, 단일 명령의 경로와 예약을 복구했다. [검산 절차와 기록](network_measurements.md)은 M10 보관본 3회, 상세 계측 30회, 10구성 × 5부하 × 3회와 프로세스 중단 30건을 분리한다. 각 대조에서 필수 관측 2,805건과 명령 117건이 한 번씩 남았지만 명령 117건 모두 5ms를 초과했다. 기본 경로와 내구 설정을 유지한다. 실제 전송은 하지 않았다.
+
+## M12 · 모의 송신과 미확정 예약
+
+3단·10단 모의 상대에서 [송신 기록](send_paths.md) 1,764회와 강제 종료 세 지점을 검산했다. 34,398건 중 33,894건이 응답까지 완료됐고 252건은 도착 후 본문 정지, 252건은 미도착으로 예약이 남았다. 첫 신규 5ms와 전량 8ms를 충족한 설정은 없다. 예열·동적 선택은 꺼 둔다. 로컬 전체 검사에서 Python 1,001개와 두 SDK의 설치·복구, Haskell 계약·증명 검사를 통과했다. 실계좌·외부망의 효과는 검증하지 않았다.
