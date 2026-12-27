@@ -229,6 +229,7 @@ class CampaignAuthority:
         stops = self._stops(file, view)
         history = view.records(file)
         ledger = book.reconcile(view, self.kernel, file.account)
+        missing = self.settings.review.missing(file.evidence["plan"]["strategy"])
         commands = []
         for row in history:
             i, op, *_ = row["record"]
@@ -236,7 +237,7 @@ class CampaignAuthority:
                 commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
         return dict(
             decision=authority,
-            missing=missing.consumer() if (missing := self.settings.review.missing(file.evidence["plan"]["strategy"])) else None,
+            missing=missing.consumer() if missing else None,
             reuse=self._reuse(file, view),
             checks=original and file.checked == self._epoch(worker),
             recorded=len(history),

@@ -187,6 +187,8 @@ def main():
                 ],
                 "first_difference": None,
             }
+            if review:
+                packed["proof"] = raw.proof
             sealed = compressed(root / f"{key}.json.gz", packed)
             metadata["cases"][key] = dict(
                 sha256=sealed,

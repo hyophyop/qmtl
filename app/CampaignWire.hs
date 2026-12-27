@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module CampaignWire (errors, evaluateCut, gate, share, comparisons) where
+module CampaignWire (errors, Stage(..), evaluateCut, gate, share, comparisons) where
 
 import Control.Monad (when)
 import Data.Aeson
@@ -20,24 +20,30 @@ errors = ["unsupported_capability","missing_history","evaluation_failed","differ
           "withdrawn","authority_changed","artifact_mismatch","invalid_identity","invalid_lineage",
           "private_state","recompute_forbidden","invalid_clock","replay_only"]
 
-evaluateCut :: Bool -> Object -> Parser Value
-evaluateCut warm o = do
+data Stage = Prepare | FirstJudgment | Assess
+
+evaluateCut :: Stage -> Object -> Parser Value
+evaluateCut stage o = do
   strict o ["op","strategy","recording","backfill"]
   program <- o .: "strategy" >>= strategy >>= either (const (fail "invalid_type")) pure
   body <- o .: "recording"
   (config,original,events) <- recording body
   backfill <- o .: "backfill"
   (_,extra,_) <- recording (KM.insert "events" (toJSON ([]::[Value])) (KM.insert "history" backfill body))
-  history <- reason (A.prepare program config original extra events)
-  let evidence=["logical" .= logical program,"history" .= A.bars history,"cut" .= cut config,
-                "supplemented" .= A.supplemented history,"missing" .= A.gaps history]
-  if warm then pure (object evidence) else do
-    result <- reason (A.assess program config original extra events)
-    let (outcome,divergence,simulation)=case result of
-          A.Ineligible why at report -> (why,at,report)
-          A.Candidate report -> ("candidate",Nothing,Just report)
-    pure (object (["outcome" .= outcome,"first_difference" .= divergence,
-                   "simulation" .= fmap (simulated program) simulation]++evidence))
+  let evidence history=["logical" .= logical program,"history" .= A.bars history,"cut" .= cut config,
+                        "supplemented" .= A.supplemented history,"missing" .= A.gaps history]
+  case stage of
+    Prepare -> object . evidence <$> reason (A.prepare program config original extra events)
+    FirstJudgment -> do
+      rows <- reason (A.firstJudgment program config original extra events)
+      pure (object ["rows" .= map frame rows])
+    Assess -> do
+      (history,result) <- reason (A.assessWithHistory program config original extra events)
+      let (outcome,divergence,simulation)=case result of
+            A.Ineligible why at report -> (why,at,report)
+            A.Candidate report -> ("candidate",Nothing,Just report)
+      pure (object (["outcome" .= outcome,"first_difference" .= divergence,
+                     "simulation" .= fmap (simulated program) simulation]++evidence history))
   where
     posting (i,action) = case action of
       A.PriceAt px -> toJSON (i,String "mark",px)

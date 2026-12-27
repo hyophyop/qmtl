@@ -134,6 +134,20 @@ def certificate(
     }
 
 
+def initial_cut(data: dict) -> dict | None:
+    """Try the shortest input containing one quote per declared market."""
+    tape = data["recording"]
+    missing = set(data["strategy"]["markets"])
+    for end, event in enumerate(tape["events"], 1):
+        if event["type"] == "quote":
+            missing.discard(event["market"])
+            if not missing:
+                if end == len(tape["events"]):
+                    break
+                return {**data, "recording": {**tape, "events": tape["events"][:end]}}
+    return None
+
+
 def evaluate(
     settings: Settings,
     local: Kernel,
@@ -172,39 +186,28 @@ def evaluate(
             )
             if not prepared["missing"]:
                 timing["data_ready_ns"] = time.time_ns()
-                # Exercise a real prefix. A first result is timed only when it
-                # contains a valid quote judgment and matches the full report.
-                prefix = body.trial.recording
-                prefix = {**prefix, "history": prefix["history"] + body.backfill}
+                # Time the observed transition before the full independent comparison.
                 timing["executable_ns"] = time.time_ns()
-                first = None
-                for n, event in enumerate(prefix["events"], 1):
-                    if event["type"] != "quote":
-                        continue
-                    attempt = kernel(
-                        "strategyReplay",
-                        strategy=body.trial.strategy,
-                        evaluation="incremental",
-                        recording={**prefix, "events": prefix["events"][:n]},
-                    )
-                    last = attempt["rows"][-1] if attempt["rows"] else None
-                    if (
-                        last
-                        and last["judged"]
-                        and last["intent"] != "unavailable"
-                        and "blocked" not in last
-                    ):
-                        first = attempt["rows"]
-                        timing["first_judgment_ns"] = time.time_ns()
-                        break
+                prefix = initial_cut(data)
+                first = kernel("campaignFirst", **(prefix or data))["rows"]
+                if not first and prefix is not None:
+                    first = kernel("campaignFirst", **data)["rows"]
+                if first:
+                    timing["first_judgment_ns"] = time.time_ns()
                 report = kernel("campaignAssess", **data)
                 sim = report.get("simulation")
-                if first and sim and sim["rows"][: len(first)] != first:
+                if sim and (
+                    bool(first) != bool(sim["quotes"]) or sim["rows"][: len(first)] != first
+                ):
                     raise Failure("different_result", stage="prefix")
                 if sim:
                     sim["rows"] = checked_recording(body.plan(), run, sim["rows"])
             else:
-                report = {"outcome": "missing_history", "first_difference": None, "simulation": None}
+                report = {
+                    "outcome": "missing_history",
+                    "first_difference": None,
+                    "simulation": None,
+                }
     except Failure as exc:
         if exc.code in ("kernel_unavailable", "connection_failed", "outcome_unknown"):
             raise

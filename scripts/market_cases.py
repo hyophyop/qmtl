@@ -3,6 +3,9 @@
 import json
 from pathlib import Path
 
+from .latency_check import compare
+from .latency_io import Raw, digest, wire
+
 FIXTURES = Path(__file__).resolve().parents[1] / "contracts" / "fixtures"
 CASE = json.loads((FIXTURES / "market_review.json").read_bytes())
 DATA, WANT = CASE["input"], CASE["expected"]
@@ -116,3 +119,58 @@ def trials():
                         local_socket=sink == "socket",
                     ),
                 )
+
+
+def expected_trials(meta):
+    cases = {"review-" + key: (tape, sdk, options) for key, tape, sdk, options in trials()}
+    if meta["review"] != DATA["load"] or cases.keys() != meta["cases"].keys():
+        raise ValueError("incomplete or changed review matrix")
+    return cases
+
+
+def verify_trial(key, trial, info, packed):
+    """Reconstruct generated inputs and full logged transitions from the sealed trial."""
+    tape, sdk, options = trial
+    socket = options["local_socket"]
+    options = {k: v for k, v in options.items() if k != "local_socket"}
+    spec = tape.spec({"M": sample()["strategy"]}, **options)
+    raw = Raw(
+        packed["header"],
+        tuple(packed["samples"]),
+        packed["footer"],
+        tuple(packed["proof"]),
+        tuple(packed["commands"]),
+        packed["cost"],
+    )
+    expected = [[i, "A", q["blocked"]] for i, q in enumerate(tape.quote_checks) if q["blocked"]]
+    if (
+        info["name"] != tape.name
+        or info["sdk"] != sdk
+        or info["options"] != options
+        or info["socket"] != socket
+        or raw.costs["socket"] != socket
+        or info["arrival_ns"] != tape.schedule[-1]
+        or packed["definition"] != tape.definition
+        or packed["quotes"] != list(range(len(tape.schedule)))
+        or packed["blocked"] != expected
+        or packed["expected"] != [[i, c] for i, c in tape.required.items()]
+        or raw.costs["input_digest"] != digest(wire(spec))
+        or raw.header["capabilities"] != DATA["load"]["workers"]
+        or info["positions"] != raw.footer["runtime"]
+        or info["positions"]["positions"] != tape.quote_checks[-1]["positions"]
+    ):
+        raise ValueError(f"{key} review inputs, placement or obligations changed")
+    failure = compare(tape, spec, raw)
+    if failure is not None:
+        raise ValueError(f"{key} first difference at {failure.input} {failure.rule}")
+    for label, records in [
+        ("proof", raw.proof),
+        ("command", raw.commands),
+        ("metrics", (raw.header, *raw.samples, raw.footer)),
+    ]:
+        encoded = b"".join(wire(row) + b"\n" for row in records)
+        if digest(encoded) != raw.costs[label + "_digest"]:
+            raise ValueError(f"{key} {label} digest mismatch")
+        size = raw.costs[("log" if label == "proof" else label) + "_bytes"]
+        if len(encoded) != size:
+            raise ValueError(f"{key} {label} byte count mismatch")

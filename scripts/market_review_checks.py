@@ -79,6 +79,8 @@ def market_review_checks(install: Installed):
             assert actual["complete"] and not actual["trade"]
             assert actual["orders"] == WANT["orders"] and actual["posted"] == WANT["postings"]
             assert actual["account"]["summary"] == WANT["account"]
+            assert final["summary"]["recording"]["confirmed_slot_net"] is None
+            assert final["summary"]["recording"]["exclusion_estimate"] is None
             assert actual["account"]["ledger"]["cash_available"] == WANT["cash_available"]
             assert actual["applied_positions"] == WANT["last"]
             assert final["receipt"] == draft["receipt"]

@@ -25,6 +25,7 @@ def test_cross_cut_keeps_first_alignment_and_only_primary_marks(kernel):
     rows = simulation["rows"]
     assert simulation["preparation"] == WANT["preparation"]
     assert simulation["first"] == WANT["first"][1]
+    assert kernel("campaignFirst", **data)["rows"] == rows[: WANT["first"][2]]
     assert simulation["quotes"] == WANT["quotes"]
     assert simulation["inventory"] == WANT["inventory"]
     assert simulation["peak"] == WANT["peak"]
@@ -121,3 +122,33 @@ def test_amend_preserves_reserved_size_and_order_identity(kernel):
     assert book(filled)["outstanding"] == {}
     with pytest.raises(Failure, match="invalid_order"):
         book([*filled, ["amend", "M3", "R1", price]])
+
+
+@pytest.mark.parametrize("initial", [1, 8, 32, 62, 64])
+def test_timed_cut_ends_at_first_valid_judgment_and_keeps_each_preparation_row(kernel, initial):
+    data = sample()
+    events = [message(["X", 41 + i, i, 4, 9]) for i in range(initial)]
+    events.extend(message(["Y", 501 + i - initial, i, 100, 103]) for i in range(initial, 64))
+    data["recording"]["events"] = events
+    prefix = kernel("campaignFirst", **data)["rows"]
+    full = kernel("campaignAssess", **data)["simulation"]
+    assert full["preparation"] == list(range(1, initial + 1))
+    assert prefix == ([] if initial == 64 else full["rows"][: initial + 1])
+    assert full["quotes"] == 64 - initial
+    if prefix:
+        assert prefix[-1]["event"]["seq"] == 501
+        assert prefix[-1]["command"] == WANT["orders"][0]
+
+
+def test_timed_cut_excludes_stale_pairs_and_ends_before_a_later_fault(kernel):
+    data = sample()
+    data["recording"]["events"] = [
+        message(["X", 41, 0, 4, 9]),
+        message(["Y", 501, 100, 100, 103]),
+        message(["X", 42, 101, 5, 10]),
+        message(["Y", 503, 102, 100, 103]),
+    ]
+    prefix = kernel("campaignFirst", **data)["rows"]
+    assert [r["intent"] for r in prefix] == ["unavailable", "unavailable", "bid"]
+    with pytest.raises(Failure, match="gap"):
+        kernel("campaignAssess", **data)

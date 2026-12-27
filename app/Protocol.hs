@@ -256,8 +256,9 @@ request o = do
     "book" -> BookWire.replay o
     "campaignBook" -> BookWire.chargedBook o
     "rebalance" -> RebalanceWire.preview o
-    "campaignPrepare" -> CampaignWire.evaluateCut True o
-    "campaignAssess" -> CampaignWire.evaluateCut False o
+    "campaignPrepare" -> CampaignWire.evaluateCut CampaignWire.Prepare o
+    "campaignFirst" -> CampaignWire.evaluateCut CampaignWire.FirstJudgment o
+    "campaignAssess" -> CampaignWire.evaluateCut CampaignWire.Assess o
     "campaignGate" -> CampaignWire.gate o
     "campaignShare" -> CampaignWire.share o
     "campaignCompare" -> CampaignWire.comparisons o

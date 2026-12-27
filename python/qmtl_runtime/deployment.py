@@ -134,7 +134,11 @@ class Deployment:
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
-        self.review = ReviewCapabilities() if review_capabilities is None else ReviewCapabilities.read(review_capabilities)
+        self.review = (
+            ReviewCapabilities()
+            if review_capabilities is None
+            else ReviewCapabilities.read(review_capabilities)
+        )
         self._initialized = False
         self.cancelled = cancelled
         self.children: dict[str, subprocess.Popen] = {}

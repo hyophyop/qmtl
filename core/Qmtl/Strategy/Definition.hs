@@ -57,10 +57,9 @@ primaryMarket p = case decision p of
 
 marketNames :: Program -> [Text]
 marketNames p = case decision p of
-  Target x _ _ -> [x]
-  Quotes x _ _ _ _ _ _ _ -> [x]
   Cross x y _ _ _ _ -> [x,y]
   Composed c -> C.markets c
+  _ -> [primaryMarket p]
 
 triggers :: Program -> [Trigger]
 triggers p = case decision p of

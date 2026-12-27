@@ -66,10 +66,16 @@ class Prepared:
         inputs = self.inspection["inputs"]
         if campaign.backfill:
             prepared = kernel(
-                "campaignPrepare", strategy=trial.strategy, recording=trial.recording,
+                "campaignPrepare",
+                strategy=trial.strategy,
+                recording=trial.recording,
                 backfill=campaign.backfill,
             )
-            inputs = {**inputs, "backfill": len(campaign.backfill), "outstanding": prepared["missing"]}
+            inputs = {
+                **inputs,
+                "backfill": len(campaign.backfill),
+                "outstanding": prepared["missing"],
+            }
         return replace(self, inspection={**self.inspection, "review": review, "inputs": inputs})
 
     def verify(self, confirmation):
@@ -133,7 +139,9 @@ def prepare(
     if plan.get("operations") and kind != "campaign":
         for choice in choices:
             choice.update(
-                kernel_exchanges=1, new_processes=int(choice["placement"] == "worker"), elapsed_ns=None
+                kernel_exchanges=1,
+                new_processes=int(choice["placement"] == "worker"),
+                elapsed_ns=None,
             )
     inspection = dict(
         project=settings.project,
@@ -160,13 +168,22 @@ def _recording(progress: dict) -> dict:
     """Run postings are distinct from the simulated path and the whole account."""
     simulation = progress["simulation"]
     posted = progress["posted"]
+    account = progress["account"]
+    ledger = account["ledger"]
+    slot = next(
+        (m["slot"] for m in account["members"] if m["run"] == progress["binding"]["run"]),
+        None,
+    )
+    confirmed = slot is not None and progress["complete"] and ledger["reconciled"]
     return dict(
         simulated_commands=len(simulation["orders"]) if simulation else None,
         simulated_fills=simulation["new_fills"] if simulation else None,
         recorded_fills=sum(entry[1] == "fill" for entry in posted),
         cancel_requests=sum(entry[1] == "cancel" for entry in posted),
         cancel_confirmations=sum(entry[1] == "released" for entry in posted),
-        account_reserved_lots=progress["account"]["summary"][2],
+        account_reserved_lots=account["summary"][2],
+        confirmed_slot_net=ledger["by_owner"][slot][-1] if confirmed else None,
+        exclusion_estimate=None,
         venue_responses=None,
     )
 
@@ -178,22 +195,18 @@ def summary(receipt: dict, progress: dict) -> dict:
     first = next((r for r in rows if r.get("judged") or r.get("blocked")), None)
     source = first["event"] if first else {}
     times = [r["event"]["at"][1] for r in rows if not r.get("automatic")]
-    valid = next(
-        ([r["event"]["market"], r["event"]["seq"], i] for i, r in enumerate(rows, 1)
-         if r["event"]["type"] == "quote" and r.get("judged")
-         and not r.get("blocked") and r.get("intent") != "unavailable"),
-        None,
-    )
-    preparation = [
-        i for i, r in enumerate(rows, 1)
-        if r.get("blocked") == "alignment" and len(r["positions"]) == 1
-    ]
-    hold_row = next(
-        (i for i, r in enumerate(rows, 1)
-         if (r.get("intent") == "unavailable" or r.get("blocked"))
-         and not (valid and i in preparation)),
-        None,
-    )
+    valid, hold_row = None, None
+    preparation = []
+    for i, row in enumerate(rows, 1):
+        event = row["event"]
+        if row.get("blocked") == "alignment" and len(row["positions"]) == 1:
+            preparation.append(i)
+        elif row.get("intent") == "unavailable" or row.get("blocked"):
+            hold_row = hold_row or i
+        elif valid is None and row.get("judged") and event["type"] == "quote":
+            valid = [event["market"], event["seq"], i]
+    if not valid and preparation and (hold_row is None or preparation[0] < hold_row):
+        hold_row = preparation[0]
     hold = rows[hold_row - 1] if hold_row else None
     missing = progress.get("history", {}).get("missing", [])
     unavailable = hold is not None or bool(missing)
@@ -229,7 +242,11 @@ def summary(receipt: dict, progress: dict) -> dict:
         hold_row=hold_row,
         missing_end_ms=hold.get("missing") if hold else (missing[0] if missing else None),
         commands=len(progress.get("orders", [])),
-        **({"recording": _recording(progress)} if action == "campaign" and "posted" in progress else {}),
+        **(
+            {"recording": _recording(progress)}
+            if action == "campaign" and "posted" in progress
+            else {}
+        ),
         hypothetical=len(progress.get("hypothetical", [])),
         measured_pnl=None,
         live=False,

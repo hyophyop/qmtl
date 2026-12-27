@@ -125,10 +125,17 @@ def report(root: Path):
     meta = json.loads((root / "manifest.json").read_bytes())
     if meta["load"] != LOAD:
         raise ValueError("wrong load contract")
+    review = meta.get("groups") == ["review"]
+    if review:
+        from .market_cases import expected_trials, verify_trial
+
+        review_cases = expected_trials(meta)
     groups = defaultdict(set)
     results = {}
     for key, info in meta["cases"].items():
         raw = unpack(root, key, info)
+        if review:
+            verify_trial(key, review_cases[key], info, raw)
         data = raw["samples"]
         roles = {
             c["consumer"]: classes(info["name"], raw, n) for n, c in enumerate(data[0]["consumers"])

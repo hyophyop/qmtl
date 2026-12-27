@@ -19,15 +19,14 @@ def perform(profile, action, tape, key):
                 run = run.resume()
         else:
             data = Recording.read(Path(tape).read_bytes())
-            request = world.request
             if action == "simulate":
-                plan = request(
+                plan = world.request(
                     strategy, data=data, action=simulate, placement=worker, request_id=key
                 )
             elif action == "evaluate":
-                plan = request(strategy, data=data, request_id=key)
+                plan = world.request(strategy, data=data, request_id=key)
             elif action in ("explain", "campaign"):
-                plan = request(
+                plan = world.request(
                     strategy, data=data, action=campaign("joint", "pair"), request_id=key
                 )
                 if action == "explain":

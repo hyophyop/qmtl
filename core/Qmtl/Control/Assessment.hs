@@ -4,7 +4,7 @@
 -- including automatic expirations and ignored duplicates.
 module Qmtl.Control.Assessment
   ( History(..), prepare, Assessment(..), Posting(..), Simulation(..)
-  , assess, validObservation, firstDifference
+  , assess, assessWithHistory, firstJudgment, validObservation, firstDifference
   ) where
 
 import Control.Monad (unless,when)
@@ -27,7 +27,11 @@ data History = History
 -- The supplement is additional evidence at the same cut. A later revision
 -- can supersede a visible one, never bypass the availability check.
 prepare :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text History
-prepare program config original extra inputs = do
+prepare program config original extra inputs =
+  fst <$> prepareReplay program config original extra inputs
+
+prepareReplay :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text (History,Replay)
+prepareReplay program config original extra inputs = do
   when (length inputs>64 || length original+length extra>512) (Left "buffer_limit")
   minutes <- case decision program of
     Quotes {} -> pure 60
@@ -37,13 +41,14 @@ prepare program config original extra inputs = do
   let now=cut config
       end=now-now `mod` 60000
       expected=[end-60000*i | i<-reverse [0..minutes-1]]
-  before <- makeWindow now original
-  combined <- makeWindow now (original++extra)
-  let missing=[t | t<-expected,selectCandle combined t==Nothing]
-      versions=revisions combined
-      changes=filter (`notElem` revisions before) versions
-  _ <- launch Incremental program config (original++extra)
-  pure (History versions missing changes)
+  replay <- launch Incremental program config (original++extra)
+  let versions=barVersions (view replay)
+      ends=S.fromList (map fst versions)
+      missing=filter (`S.notMember` ends) expected
+  changes <- if null extra then pure [] else do
+    before <- S.fromList . revisions <$> makeWindow now original
+    pure (filter (`S.notMember` before) versions)
+  pure (History versions missing changes,replay)
 
 data Posting = Create !Text !Integer !Natural
              | Repriced !Text !Text !Integer
@@ -104,15 +109,36 @@ preparing row = case (result row,report row) of
   (Judged (Unavailable "alignment" _) _ _,Declined "alignment") -> length (watermark row)==1
   _ -> False
 
-assess :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text Assessment
-assess program config original extra inputs = do
-  available <- prepare program config original extra inputs
-  if null (gaps available) then evaluateRows else pure (Ineligible "missing_history" Nothing Nothing)
+-- Return every transition through the first usable quote, including automatic
+-- events. Never infer readiness from market names or a final snapshot.
+firstJudgment :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text [Frame]
+firstJudgment program config original extra inputs = do
+  (available,initial) <- prepareReplay program config original extra inputs
+  unless (null (gaps available)) (Left "missing_history")
+  advanceUntil [] initial inputs
   where
-    evaluateRows = do
-      let replay mode = launch mode program config (original++extra) >>= (\r -> run r inputs)
-      (reference,expected) <- replay Reference
-      (actual,rows) <- replay Incremental
+    advanceUntil _ _ [] = pure []
+    advanceUntil prefix r (e:rest) = do
+      (next,rows) <- apply r e
+      let acc = reverse rows ++ prefix
+      if any validObservation rows then pure (reverse acc) else advanceUntil acc next rest
+
+assess :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text Assessment
+assess program config original extra inputs =
+  snd <$> assessWithHistory program config original extra inputs
+
+assessWithHistory :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text (History,Assessment)
+assessWithHistory program config original extra inputs = do
+  (available,initial) <- prepareReplay program config original extra inputs
+  result' <- if null (gaps available)
+    then evaluateRows initial
+    else pure (Ineligible "missing_history" Nothing Nothing)
+  pure (available,result')
+  where
+    evaluateRows initial = do
+      startAtCut <- launch Reference program config (original++extra)
+      (reference,expected) <- run startAtCut inputs
+      (actual,rows) <- run initial inputs
       case firstDifference expected rows of
         Just n -> pure (Ineligible "different_result" (Just n) Nothing)
         Nothing -> do

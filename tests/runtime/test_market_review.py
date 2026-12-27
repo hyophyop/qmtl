@@ -101,6 +101,8 @@ def test_same_definition_three_actions_and_atomic_recording(desk):
         cancel_requests=0,
         cancel_confirmations=0,
         account_reserved_lots=0,
+        confirmed_slot_net=WANT["attribution"]["draft"],
+        exclusion_estimate=WANT["attribution"]["exclusion_estimate"],
         venue_responses=None,
     )
     assert candidate["applied_positions"] == WANT["last"]
@@ -137,6 +139,8 @@ def test_same_definition_three_actions_and_atomic_recording(desk):
     current = run.status()
     assert current["recording"]["recorded_fills"] == 1
     assert current["recording"]["account_reserved_lots"] == 1
+    assert current["recording"]["confirmed_slot_net"] is WANT["attribution"]["pending"]
+    assert not actual["ledger"]["reconciled"]
     assert not current["hold"] and "Supply" not in current["next"]
 
 
@@ -295,3 +299,23 @@ def test_missing_peer_and_expired_peer_do_not_count_as_ready(desk):
         assert summary["hold"] == "alignment" and not summary["input_ready"]
         assert summary["first_valid"] == (WANT["first"] if extra else None)
         assert summary["state"] == "evaluation_failed"
+
+
+def test_only_a_reconciled_slot_reports_recording_attribution(desk):
+    owner, world, _ = desk
+    tape = TAPE.wire()
+    tape["events"] = tape["events"][: WANT["closed_at"]]
+    run = world.submit(M, data=Recording(tape), action=ACTION)
+    approve(owner, run)
+    operate(owner, run, "activate", "activate")
+    assert run.status()["recording"]["confirmed_slot_net"] is None
+    complete = run.resume()
+    account = complete.result()["account"]
+    assert account["ledger"]["reconciled"] and account["summary"] == WANT["closed_account"]
+    summary = complete.summary()
+    assert summary["recording"]["confirmed_slot_net"] == WANT["attribution"]["reconciled"]
+    assert summary["recording"]["exclusion_estimate"] is None
+    assert summary["measured_pnl"] is None and not summary["live"]
+    sibling = world.submit(M, data=TAPE, action=campaign("joint", "second"))
+    assert sibling.status()["recording"]["confirmed_slot_net"] is None
+    assert sibling.result()["account"]["summary"] == WANT["closed_account"]
