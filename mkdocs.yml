@@ -54,6 +54,7 @@ nav:
       - verification/market_review.md
       - verification/event_rules.md
       - verification/event_outputs.md
+      - verification/market_roles.md
       - verification/reactions.md
       - verification/named_inputs.md
       - verification/call_sharing.md
