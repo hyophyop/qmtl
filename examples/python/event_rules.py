@@ -207,10 +207,11 @@ if __name__ == "__main__":
     import json
     import sys
 
+    profile, action, *arguments = sys.argv[1:]
     try:
-        answer = perform(*sys.argv[1:])
+        answer = perform(profile, action, *arguments)
     except Failure as failure:
         answer = dict(error=failure.code, port=failure.context.get("port"))
-        if failure.code == "unsupported_capability" and "consumer" in failure.context:
-            answer.update(stage=failure.stage, consumer=failure.context["consumer"])
+        if action in ("check", "check_async", "check_review", "check_review_async"):
+            answer.update(stage=failure.stage, consumer=failure.context.get("consumer"))
     print(json.dumps(answer, sort_keys=True, separators=(",", ":")))

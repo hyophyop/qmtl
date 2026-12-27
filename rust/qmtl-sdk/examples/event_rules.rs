@@ -243,12 +243,15 @@ fn main() -> Result<()> {
         Err(error) => {
             let context = error.context.as_deref();
             let port = context.and_then(|v| v.get("port"));
-            match context.and_then(|v| v.get("consumer")) {
-                Some(consumer) if error.error == "unsupported_capability" => {
-                    json!({"error":error.error,"stage":error.stage,"port":port,"consumer":consumer})
-                }
-                _ => json!({"error":error.error,"port":port}),
+            let mut report = json!({"error":error.error,"port":port});
+            if matches!(
+                action.as_str(),
+                "check" | "check_async" | "check_review" | "check_review_async"
+            ) {
+                report["stage"] = json!(error.stage);
+                report["consumer"] = json!(context.and_then(|v| v.get("consumer")));
             }
+            report
         }
     };
     println!("{answer}");
