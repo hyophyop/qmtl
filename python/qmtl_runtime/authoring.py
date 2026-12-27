@@ -193,36 +193,101 @@ def _recording(progress: dict) -> dict:
     )
 
 
+def _first_decision(row, index):
+    event = row["event"]
+    return dict(
+        row=index,
+        automatic=row["automatic"],
+        event={k: event[k] for k in ("type", "at", "market", "seq") if k in event},
+        **{k: row[k] for k in ("intent", "market", "target", "bid", "lots", "partial") if k in row},
+    )
+
+
+def _observations(rows, missing):
+    """Summarize an observed prefix, keeping strategy and planner outcomes independent."""
+    preparation = []
+    first = first_valid = decision = command = None
+    attempts = valid = duplicates = 0
+    start = end = None
+    unavailable = (
+        dict(row=None, reason="closed.minute", missing_end_ms=missing[0]) if missing else None
+    )
+    for index, row in enumerate(rows, 1):
+        event = row["event"]
+        if not row["automatic"]:
+            end = event["at"][1]
+            if start is None:
+                start = end
+        intent = row["intent"]
+        if not row["judged"]:
+            duplicates += intent == "duplicate"
+            continue
+        attempts += 1
+        if first is None:
+            first = row
+        if intent == "unavailable":
+            if row["reason"] == "alignment" and len(row["positions"]) == 1:
+                preparation.append(index)
+            elif unavailable is None:
+                unavailable = dict(row=index, reason=row["reason"], missing_end_ms=row["missing"])
+            continue
+
+        valid += 1
+        if decision is None:
+            decision = _first_decision(row, index)
+        if blocked := row.get("blocked"):
+            if command is None:
+                command = dict(row=index, reason=blocked)
+        elif first_valid is None and event["type"] == "quote":
+            first_valid = [event["market"], event["seq"], index]
+
+    if preparation and not valid and unavailable is None:
+        unavailable = dict(row=preparation[0], reason="alignment", missing_end_ms=None)
+    hold = unavailable
+    if command and (hold is None or command["row"] < (hold["row"] or 0)):
+        hold = command
+    return dict(
+        interval_ms=[start, end] if start is not None else None,
+        rows=len(rows),
+        decisions=attempts,
+        valid_decisions=valid,
+        duplicates=duplicates,
+        seq=first["event"].get("seq") if first else None,
+        intent=first["intent"] if first else None,
+        width_ticks=first.get("width") if first else None,
+        preparation=preparation,
+        first_valid=first_valid,
+        first_decision=decision,
+        first_input_hold=unavailable,
+        first_command_hold=command,
+        input_ready=unavailable is None if attempts or unavailable else None,
+        hold_row=hold["row"] if hold else None,
+        hold=hold["reason"] if hold else None,
+        missing_end_ms=hold.get("missing_end_ms") if hold else None,
+    )
+
+
+def _guidance(action, status, observations):
+    if status:
+        return status
+    if action == "withdraw":
+        return "Reconcile the remaining obligations of the original simulation."
+    missing = observations["first_input_hold"]
+    if observations["first_command_hold"]:
+        message = (
+            "Review the held command and reconcile quote, order and outstanding obligation records."
+        )
+        return message + " Check the missing strategy input too." if missing else message
+    if missing:
+        return "Inspect the missing strategy input and its timing before another evaluation."
+    return "Inspect the trace before choosing another action."
+
+
 def summary(receipt: dict, progress: dict) -> dict:
     action = receipt["action"]
-    plan = receipt["plan"]
-    rows = progress.get("rows", [])
-    first = next((r for r in rows if r.get("judged") or r.get("blocked")), None)
-    source = first["event"] if first else {}
-    times = [r["event"]["at"][1] for r in rows if not r.get("automatic")]
-    valid, hold_row = None, None
-    preparation = []
-    for i, row in enumerate(rows, 1):
-        event = row["event"]
-        if row.get("blocked") == "alignment" and len(row["positions"]) == 1:
-            preparation.append(i)
-        elif row.get("intent") == "unavailable" or row.get("blocked"):
-            hold_row = hold_row or i
-        elif valid is None and row.get("judged") and event["type"] == "quote":
-            valid = [event["market"], event["seq"], i]
-    if not valid and preparation and hold_row is None:
-        hold_row = preparation[0]
-    hold = rows[hold_row - 1] if hold_row else None
-    missing = progress.get("history", {}).get("missing", [])
-    unavailable = hold is not None or bool(missing)
-    following = progress.get("next")
-    if not following:
-        if unavailable:
-            following = "Supply the missing input and submit a new evaluation."
-        elif action == "withdraw":
-            following = "Reconcile the remaining obligations of the original simulation."
-        else:
-            following = "Inspect the trace before choosing another action."
+    observations = _observations(
+        progress.get("rows", []), progress.get("history", {}).get("missing")
+    )
     return dict(
         request_id=receipt["request_id"],
         run=receipt["run"],
@@ -230,22 +295,8 @@ def summary(receipt: dict, progress: dict) -> dict:
         action=action,
         data=receipt["binding"]["data"],
         requested=receipt["binding"]["requested"],
-        placement=plan.get("placement"),
-        interval_ms=[times[0], times[-1]] if times else None,
-        rows=len(rows),
-        decisions=sum(bool(r.get("judged")) for r in rows),
-        duplicates=sum(r.get("intent") == "duplicate" for r in rows),
-        seq=source.get("seq"),
-        intent=first.get("intent") if first else None,
-        width_ticks=first.get("width") if first else None,
-        input_ready=(not unavailable if first or missing else None),
-        hold=hold.get("reason", hold.get("blocked"))
-        if hold
-        else ("closed.minute" if missing else None),
-        preparation=preparation,
-        first_valid=valid,
-        hold_row=hold_row,
-        missing_end_ms=hold.get("missing") if hold else (missing[0] if missing else None),
+        placement=receipt["plan"].get("placement"),
+        **observations,
         commands=len(progress.get("orders", [])),
         **(
             {"recording": _recording(progress)}
@@ -258,5 +309,5 @@ def summary(receipt: dict, progress: dict) -> dict:
         state=progress["state"],
         stage=progress["stage"],
         complete=progress["complete"],
-        next=following,
+        next=_guidance(action, progress.get("next"), observations),
     )
