@@ -32,9 +32,9 @@ spec_version: v2.0
 
 `normative-only`는 설계 검토 원칙, `planned`는 구현 예정, `partial`은 일부 코드가 연결된 상태, `implemented`는 구현과 시험이 연결된 상태다. 상태는 계약의 승인 여부와 독립적이다. 자동 검사는 식별자, 출처, 상태와 경로의 일치만 확인한다.
 
-[제품 검토](../verification/product.md)로 두 연구용 계약을 끝까지 확인했다. `CONTRACT-FIRST-RUN`은 두 DAG의 설치·제출·복구, `CONTRACT-FORECAST-REPLAY`는 고정 호가의 학습·판단·평가와 원천 복구까지다. 39개 `partial` 항목에는 [공개 호가 수신](../verification/receiver.md)을 포함해 실제로 시험한 하위 동작을 연결했다.
+[제품 검토](../verification/product.md)로 두 연구용 계약을 끝까지 확인했다. `CONTRACT-FIRST-RUN`은 두 DAG의 설치·제출·복구, `CONTRACT-FORECAST-REPLAY`는 고정 호가의 학습·판단·평가와 원천 복구까지다. `partial` 항목에는 [공개 호가 수신](../verification/receiver.md)을 포함해 실제로 시험한 하위 동작을 연결했다.
 
-8개 `normative-only` 항목은 설계 검토 원칙이다. `partial`을 읽을 때는 아래에서 실제로 시험한 대상과 적용 범위를 넓히기 전에 확인할 조건을 구분한다. 개별 규칙의 코드와 시험은 아래 목록에 있다.
+`normative-only` 항목은 설계 검토 원칙이다. `partial`을 읽을 때는 아래에서 실제로 시험한 대상과 적용 범위를 넓히기 전에 확인할 조건을 구분한다. 개별 규칙의 코드와 시험은 아래 목록에 있다.
 
 | 분야 | 확인한 범위 | 추가 근거가 필요한 경우 |
 | --- | --- | --- |

@@ -32,9 +32,9 @@ These **independent expectations** guide verification of [approved design revisi
 
 `normative-only` denotes review principles, `planned` future implementation, `partial` some linked code and `implemented` linked implementation and tests. Status is independent of contract approval. Automated checks cover only identifiers, sources, statuses and paths.
 
-The [product review](../verification/product.md) exercises two bounded research contracts end to end. `CONTRACT-FIRST-RUN` covers installation, two DAG submissions and recovery. `CONTRACT-FORECAST-REPLAY` covers training, decisions, grading and source recovery on frozen quotes. The 39 partial entries link the specific behavior exercised, including [public quote reception](../verification/receiver.md).
+The [product review](../verification/product.md) exercises two bounded research contracts end to end. `CONTRACT-FIRST-RUN` covers installation, two DAG submissions and recovery. `CONTRACT-FORECAST-REPLAY` covers training, decisions, grading and source recovery on frozen quotes. The `partial` entries link the specific behavior exercised, including [public quote reception](../verification/receiver.md).
 
-The eight `normative-only` entries are design review principles. For `partial` entries, the table separates exercised behavior from conditions that need further evidence. The list below links each rule to code and tests.
+The `normative-only` entries are design review principles. For `partial` entries, the table separates exercised behavior from conditions that need further evidence. The list below links each rule to code and tests.
 
 | Area | What was exercised | Where more evidence is needed |
 | --- | --- | --- |

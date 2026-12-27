@@ -6,6 +6,8 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 Start on `next` or its development branch. The repository default points elsewhere. This read-only query compares both roadmaps with GitHub. Check open issues, unchecked items on closed issues, unresolved PR reviews and differences between milestones and the documents. `--json` includes the latest comment for completed issues and full merge commit IDs. Each stage links to the evidence collected at that revision.
 
+`uv run --locked python -m scripts.roadmap_status --design-only` validates both local coverage tables and their referenced paths, then lists rule IDs by status. It runs without GitHub. Check milestone completion and design coverage separately.
+
 ```sh
 git status --short --branch
 git fetch origin next codex/next-core
