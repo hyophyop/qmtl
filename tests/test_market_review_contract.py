@@ -71,6 +71,13 @@ def test_alignment_and_deduplication():
     assert preparation == W["preparation"] and intents == W["intents"]
     assert ready[0] == W["first"] and len(ready) == W["quotes"] >= POLICY["minimum_observations"]
     assert D["stale"][2] - stamps[right][0] == rule["ttl_ms"]
+    a, b, c, d = D["expired_pair"]
+    assert a[0] == c[0] == left and b[0] == d[0] == right
+    assert b[2] - a[2] == rule["ttl_ms"]
+    assert max(c[2] - b[2], d[2] - c[2]) < rule["ttl_ms"]
+    assert W["expired_pair"] == dict(
+        preparation=[1], hold_row=2, first_valid=[c[0], c[1], 3], input_ready=False
+    )
     assert {W[key] for key in ("short", "missing_peer", "stale")} == {"evaluation_failed"}
 
 

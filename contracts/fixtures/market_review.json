@@ -18,6 +18,7 @@
     "standing":["Y","P7",0,4,2],
     "extra_fill":["Y","P7",10,"F8",1],
     "stale":["X",44,109,4,9],
+    "expired_pair":[["X",41,0,4,9],["Y",501,100,100,103],["X",42,101,4,9],["Y",502,102,100,103]],
     "amend_cash":[1000,2,400,10,490,491],
     "load":{
       "reference":"strategy_load.json","seq":[41,501],"bids":[[4,5],[100]],"spread":[5,3],
@@ -47,6 +48,7 @@
     "changed_time":"conflict","missing_peer":"evaluation_failed","stale":"evaluation_failed","short":"evaluation_failed",
     "standing":"replay_only","capacity_pair":"insufficient_capacity","required":"unqualified",
     "amend_available":[180,0,"insufficient_cash"],
+    "expired_pair":{"preparation":[1],"hold_row":2,"first_valid":["X",42,3],"input_ready":false},
     "summary":{"preparation":[1],"first_valid":["Y",501,2],"hold_row":null,"input_ready":true},
     "load_columns":["quotes","unavailable","new","amend","last_X","last_Y"],
     "load":{
