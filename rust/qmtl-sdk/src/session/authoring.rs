@@ -422,7 +422,8 @@ fn validate(run: Run, prior: Option<&Value>, plan: Option<&Value>) -> Result<Run
             "Select a world submission.",
         ));
     }
-    if prior.is_some_and(|p| p != receipt)
+    if receipt["action"] != receipt["plan"]["kind"]
+        || prior.is_some_and(|p| p != receipt)
         || plan.is_some_and(|p| {
             ["plan", "graph", "binding"]
                 .iter()
@@ -502,11 +503,15 @@ impl AsyncSession {
             .await?;
         Registry::read(&reply)
     }
-    async fn list_references(&self) -> Result<Vec<Id>> {
+    async fn reference_scope(&self) -> Result<String> {
         let reply = self
             .message(&json!({"op":"references","world":"paper"}))
             .await?;
-        let scope = references::digest(&reply["scope"])?.to_owned();
+        Ok(references::digest(&reply["scope"])?.to_owned())
+    }
+
+    async fn list_references(&self) -> Result<Vec<Id>> {
+        let scope = self.reference_scope().await?;
         let root = self.references.clone();
         let project = self.project().to_owned();
         spawn_blocking(move || references::requests(&root, &project, &scope))
@@ -573,7 +578,22 @@ impl AsyncSession {
             "trace" => self.trace(key).await?,
             _ => return Err(Failure::invalid()),
         };
-        validate(run, prior, None)
+        let run = validate(run, prior, None)?;
+        if prior.is_some() {
+            return Ok(run);
+        }
+        let scope = match run.data.get("reference_scope") {
+            Some(value) => references::digest(value)?.to_owned(),
+            None => self.reference_scope().await?,
+        };
+        let root = self.references.clone();
+        let project = self.project().to_owned();
+        spawn_blocking(move || {
+            references::verify(&root, &project, &scope, &run.request, &run.data["receipt"])?;
+            Ok(run)
+        })
+        .await
+        .map_err(|_| Failure::broken())?
     }
 
     async fn wait_for_run(

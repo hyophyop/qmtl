@@ -119,6 +119,25 @@ def _load(path: Path, project: str, scope: str):
     return row
 
 
+def _match(saved: str, actual: str) -> None:
+    if saved != actual:
+        raise Failure("request_conflict", stage="reference")
+
+
+def verify(root: Path, project: str, scope: str, receipt: dict) -> None:
+    """A different device may know the key without holding a local copy."""
+    try:
+        folder = _folder(root, scope, False)
+        if folder is None:
+            return
+        saved = _load(folder / _filename(receipt["request_id"]), project, scope)
+    except FileNotFoundError:
+        return
+    except (Failure, OSError, ValueError):
+        raise Failure("recovery_required", stage="reference") from None
+    _match(saved["identity"], identity(scope, receipt["plan"], receipt["binding"]))
+
+
 def requests(root: Path, project: str, scope: str) -> tuple[str, ...]:
     try:
         folder = _folder(root, scope, False)
@@ -168,8 +187,7 @@ def keep(
                 os.link(temp, target)
             except FileExistsError:
                 previous = _load(target, project, scope)
-                if previous["identity"] != row["identity"]:
-                    raise Failure("request_conflict", stage="reference")
+                _match(previous["identity"], row["identity"])
         finally:
             temp.unlink(missing_ok=True)
         _sync(folder)
