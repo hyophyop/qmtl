@@ -1165,3 +1165,21 @@ def test_public_snapshot_limits_and_expiry():
         assert ((ask - bid) * 10000 >= bid * sample["minimum_bps"]) == (result == "wide")
     assert sample["read_at_us"][1::2] == expected["expires_us"]
     assert expected["read_at"][1::2] == ["expired", "expired"]
+
+
+def test_market_history_stops_at_the_first_read_and_counts_observed_omissions() -> None:
+    sample, expected = case("market_receiver")
+    given, result = sample["history"], expected["history"]
+    skipped = given["skipped"]
+    assert result["hold"] == {
+        "reason": "queue_overflow", "from": min(skipped), "through": max(skipped),
+        "skipped": len(skipped),
+    }
+    assert given["before"] < min(skipped) <= max(skipped) < result["representative"]
+    assert result["representative"] == given["fresh"]
+    assert result["applied"] == [given["before"], given["fresh"]]
+    assert result["next_read"] == result["applied"] + [given["after_page_one"]]
+    assert result["kinds"] == ["pick", "apply", "hold", "pick", "apply"]
+    assert result["through"] == len(result["kinds"])
+    assert all(1 <= len(page) <= given["limit"] for page in result["pages"])
+    assert sum(result["pages"], []) == list(range(1, result["through"] + 1))
