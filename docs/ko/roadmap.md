@@ -229,6 +229,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 세션을 닫은 뒤 [한 실행 참조](contracts/strategy_authoring.md)로 원래 접수증과 최신 상태를 확인한다. 양 SDK가 참조를 주고받고 현재 권한으로 읽기만 수행한다.
 
+## M32
+
+**[설치한 클라이언트의 전략 작성과 복구 검증](https://github.com/hyophyop/qmtl/milestone/37)** · [#2213](https://github.com/hyophyop/qmtl/issues/2213)
+
+실행 서비스가 없는 설치 환경에서 [전략 작성 사용자 시험](contracts/strategy_authoring.md)의 첫 실행, 언어 간 교환, 거절 위치, 재개와 결과 대조를 확인한다. 이미 정한 [독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)과 대조하고 별도 근거가 필요한 심사와 처리 기한을 구분한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

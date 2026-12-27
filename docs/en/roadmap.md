@@ -229,6 +229,12 @@ An [existing handle](contracts/strategy_authoring.md) reads and resumes only its
 
 After closing a session, use a [run reference](contracts/strategy_authoring.md) to verify the original receipt and read the current state. Both SDKs exchange the reference and perform one read with current permission.
 
+## M32
+
+**[Verify authoring and recovery on installed clients](https://github.com/hyophyop/qmtl/milestone/37)** · [#2213](https://github.com/hyophyop/qmtl/issues/2213)
+
+Check the [authoring scenarios](contracts/strategy_authoring.md) for the first run, cross-language exchange, refusal sites, resume and result comparison on clients installed without the runtime. Compare to [existing expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json) and distinguish separate evidence for review and timing.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
