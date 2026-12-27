@@ -48,6 +48,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [Editing bars, pairs and signals](event_rules.md) |
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [Quote and fill decisions and state recovery at expiry](reactions.md) |
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [Strategy composition with named inputs and parameters](named_inputs.md) |
+| M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [Sharing identical registered calculations within an event](call_sharing.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -289,3 +290,9 @@ In the [reproduction](reactions.md), cumulative time for 8,192 edits fell from 4
 For [#2195](https://github.com/hyophyop/qmtl/issues/2195), [both installations](named_inputs.md) produced the same 540-byte declaration and receipt for eight operations across binding orders and languages. Reversing the subtraction roles or changing the window changed the first decision. Eight attempts to reuse the original key with an edited declaration failed. After recovery both languages agreed on six rows of private state, bid intents at 42 and 45 and the simulated new and cancel requests.
 
 Full local checks (1,504 Python tests, Haskell, Rust, docs and installations) and both branch and PR checks passed. For 8,192 local construction and export calls, each language retained 8,880,128 bytes. Cumulative times fell from 1,158 to 790ms for Python and 125 to 98ms for Rust. Both rounds improved p99, though the maximum grew for Python in the first and Rust in the second. Duplicate keys already collapsed into a dictionary cannot be detected.
+
+## M22 · Sharing identical registered calculations within an event
+
+The [registered call comparison](call_sharing.md) for [#2197](https://github.com/hyophyop/qmtl/issues/2197) shared equal operations and argument expressions within each event. Calls fell from ten to five with the same states and decisions across six rows, simulated new order in row 3 and cancel request in row 4. The installed SDKs recovered four stops before and after the first confirmed result and rejected 14 invalid declarations.
+
+Local checks (1,522 Python tests, Haskell, Rust, documentation and both installations) and branch and PR checks passed. The first revision increased legacy p99 from 41.095 to 43.077ms. Removing request reconstruction from journal verification gave 43.128→37.477ms. Across 256 pairs of 96 synthetic quotes each, enabling sharing gave a p99 of 40.944→28.371ms. Requests grew by 56 bytes per run. Replies shrank by 7,240 bytes and stored frame bodies by 15,638 bytes with the local in-memory journal.

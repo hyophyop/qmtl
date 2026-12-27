@@ -48,6 +48,7 @@ bash scripts/run_ci_local.sh
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [완료 봉·두 시장·외부 신호 편집](event_rules.md) |
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [호가·체결 판단과 만료 시 상태 복구](reactions.md) |
 | M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [이름 있는 입력과 매개변수로 전략 조합](named_inputs.md) |
+| M22 | [#2200](https://github.com/hyophyop/qmtl/pull/2200) | [4708e3d6](https://github.com/hyophyop/qmtl/commit/4708e3d67dea3514c6a345fc5dbc805d83b3b939) | [한 사건 안에서 같은 등록 계산 공유](call_sharing.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -289,3 +290,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2195](https://github.com/hyophyop/qmtl/issues/2195)의 [두 설치판 비교](named_inputs.md)에서 입력을 나열한 순서와 작성 언어를 바꿔도 여덟 연산의 선언 540바이트와 접수증이 같았다. 뺄셈의 좌우 역할이나 창 길이를 바꾸면 첫 판단이 달라졌다. 변경한 선언에 원래 요청 키를 쓴 8건은 거절됐다. 중단 뒤 재개한 두 언어에서 6행의 상태와 42·45번 매수 의도, 모의 신규·취소 요청이 일치했다.
 
 로컬 전체 검사(Python 1,504건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 로컬 8,192회 작성·내보내기에서 언어별 8,880,128바이트를 유지하고 누적 시간이 Python 1,158→790ms, Rust 125→98ms로 줄었다. 두 회차의 p99가 개선됐지만 첫 회차의 Python과 두 번째의 Rust에서 최대 시간은 늘었다. 이미 하나의 값으로 합쳐진 사전 키의 중복은 검출할 수 없다.
+
+## M22 · 한 사건 안에서 같은 등록 계산 공유
+
+[#2197](https://github.com/hyophyop/qmtl/issues/2197)의 [등록 계산 비교](call_sharing.md)에서 한 사건 안의 같은 연산과 인자 식만 공유했다. 6행의 상태·판단과 3행의 모의 신규, 4행의 취소 요청을 유지하면서 호출은 10건에서 5건으로 줄었다. 두 설치판에서 첫 결과를 받기 전과 확정한 뒤에 중단해 4건을 복구했다. 14건의 잘못된 선언을 거절했다.
+
+로컬 전체 검사(Python 1,522건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 첫 변경에서 기존 경로의 p99가 41.095→43.077ms로 늘었다. 원장 검증에서 요청 재구성을 없앤 후에는 43.128→37.477ms였다. 합성 호가 96개씩 256쌍에서 공유를 켜면 p99가 40.944→28.371ms가 됐다. 회당 요청은 56바이트 늘고 응답은 7,240바이트, 저장한 행 본문은 15,638바이트 줄었다. 로컬 메모리 원장의 결과다.
