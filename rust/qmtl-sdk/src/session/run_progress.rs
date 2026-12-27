@@ -1,4 +1,6 @@
 //! Check an entire paper observation before exposing any run handle.
+mod rechecked;
+
 use super::{Failure, Result, State, authoring::Stage, identifier};
 use serde_json::Value;
 
@@ -192,7 +194,9 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
     orders == 0
         || action == "simulate"
         || (action == "campaign"
-            && (stage == "reconciled" || progress["decision"]["goal"] == "stop"))
+            && (stage == "reconciled"
+                || progress["decision"]["goal"] == "stop"
+                || rechecked::retained(progress)))
 }
 
 #[cfg(test)]

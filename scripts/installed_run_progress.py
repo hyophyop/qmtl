@@ -112,6 +112,20 @@ def check_progress(folder, rust, channel, world, fixture):
         campaign=world.submit(maker, action=campaign("demo", "review"), request_id="probe-review"),
     )
     batches, script, expected = scenario(channel, handles, spec)
+    check_batches(
+        folder,
+        rust,
+        batches,
+        script,
+        expected,
+        stage="run_progress",
+        observations=len(spec["expected"]["observe"]),
+        contradictions=len(spec["expected"]["invalid_response"]),
+        invalid_evidence=len(spec["expected"]["invalid_evidence"]),
+    )
+
+
+def check_batches(folder, rust, batches, script, expected, **metrics):
     profile = folder / "progress.json"
     for language in ("python", "rust"):
         for asynchronous in (False, True):
@@ -135,14 +149,11 @@ def check_progress(folder, rust, channel, world, fixture):
             print(
                 json.dumps(
                     dict(
-                        stage="run_progress",
+                        **metrics,
                         language=language,
                         asynchronous=asynchronous,
-                        observations=len(spec["expected"]["observe"]),
-                        contradictions=len(spec["expected"]["invalid_response"]),
-                        invalid_evidence=len(spec["expected"]["invalid_evidence"]),
-                        additional_refusals=2 * len(handles),
-                        restored=len(handles),
+                        additional_refusals=2 * len(batches),
+                        restored=len(batches),
                         lookups=len(calls) - 1,
                         request_bytes=sum(x for x, _, _ in calls),
                         response_bytes=sum(y for _, y, _ in calls),

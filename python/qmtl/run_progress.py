@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .rechecked_commands import retained
+
 STAGES = ("accepted", "committed", "propagated", "reconciled")
 _IN_FLIGHT = STAGES[:-1]
 _REVIEW = ("candidate", "approved", "held")
@@ -107,5 +109,5 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
         return True
     # Stop decisions can retain commands recorded before the stop was committed.
     return action == "campaign" and (
-        stage == "reconciled" or progress["decision"]["goal"] == "stop"
+        stage == "reconciled" or progress["decision"]["goal"] == "stop" or retained(progress)
     )

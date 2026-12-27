@@ -13,6 +13,7 @@ import tempfile
 from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
+from installed_rechecked_commands import check_rechecked
 from installed_run_progress import check_progress
 from installed_run_reference import Readers
 from installed_wait_deadline import check_waits
@@ -153,6 +154,7 @@ def restart(owner, path, rust, expected):
         folder = path.parent / "waits"
         folder.mkdir(mode=0o700)
         check_waits(folder, rust, owner.client(), originals[:2], paused)
+        check_rechecked(folder, rust, owner.client(), session.world("paper"))
         check_progress(
             folder,
             rust,
