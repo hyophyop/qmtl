@@ -1,0 +1,113 @@
+"""Independent ledger and first-consumer arithmetic. No runtime imports."""
+
+import json
+from pathlib import Path
+
+FIXTURES = Path(__file__).resolve().parents[1] / "contracts" / "fixtures"
+
+
+def data(name):
+    return json.loads((FIXTURES / f"{name}.json").read_bytes())["input"]
+
+
+D = data("market_review")
+W = json.loads((FIXTURES / "market_review.json").read_bytes())["expected"]
+POLICY = data("campaign")
+M = data("strategy")["definitions"]["M"]
+
+
+def test_policy_and_consumers():
+    roles = data("strategy_authoring")["review"]
+    assert D["strategy"] == roles["strategy"]
+    assert D["policy"] == POLICY["policy"]
+    ports = W["ports"]
+    assert roles["requires"] == [cap for cap, _ in ports]
+    assert len(set(path for _, path in ports)) == len(ports)
+    complete = set(roles["worlds"]["complete"])
+    assert complete == set(roles["requires"])
+    assert complete - set(roles["worlds"]["single"]) == {"partial_quotes"}
+    assert sum(D["capacity_pair"]) > POLICY["account_limit"] >= max(D["capacity_pair"])
+    assert len(D["events"]) <= POLICY["max_observations"]
+    assert W["required"] == "unqualified" and W["live_orders"] == 0
+
+
+def test_alignment_and_deduplication():
+    positions, stamps, seen = {}, {}, {}
+    left, right = M["markets"]
+    rule = M["decision"]
+    received, ready, preparation, intents = {}, [], [], []
+    for i, (market, seq, t, bid, ask) in enumerate(D["events"], 1):
+        key = (market, seq) if type(seq) is int else (market, seq, bid)
+        if type(seq) is int:
+            received.setdefault(market, []).append(seq)
+            source = dict(D["original_times"]).get(i, t)
+            if key in seen:
+                assert seen[key] == (source, bid, ask) and source < t
+                intents.append("duplicate")
+                continue
+            seen[key] = (source, bid, ask)
+            positions[market] = seq
+            stamps[market] = t, ask - bid
+        else:
+            intents.append("duplicate" if key in seen else "no_trigger")
+            seen[key] = ask
+            continue
+        if len(stamps) == 1:
+            preparation.append(i)
+            intents.append("unavailable")
+            continue
+        assert all(t - when < rule["ttl_ms"] for when, _ in stamps.values())
+        ready.append([market, seq, i])
+        difference = stamps[left][1] - stamps[right][1]
+        intents.append("bid" if difference >= rule["minimum"] else "unchanged")
+    assert W["received"] == [[m, a[0], a[-1], len(a)] for m, a in received.items()]
+    assert W["last"] == [[m, positions[m]] for m in M["markets"]]
+    assert preparation == W["preparation"] and intents == W["intents"]
+    assert ready[0] == W["first"] and len(ready) == W["quotes"] >= POLICY["minimum_observations"]
+    assert D["stale"][2] - stamps[right][0] == rule["ttl_ms"]
+    assert {W[key] for key in ("short", "missing_peer", "stale")} == {"evaluation_failed"}
+
+
+def test_account_priced_only_in_the_written_market():
+    scale, fee = POLICY["unit"], POLICY["fee"]
+    cash, lots = POLICY["cash"], D["opening"]
+    original = cash + lots * D["events"][0][3] * scale
+    orders, fills, fees, commands, peak = {}, set(), 0, [], lots
+    for frame, kind, *args in W["postings"]:
+        market, seq, _, x, y = D["events"][frame - 1]
+        if kind == "mark":
+            assert market == M["markets"][0] and args == [x]
+            price, source = x * scale, seq
+        elif kind == "new":
+            order, bid, size = args
+            assert W["intents"][frame - 1] == "bid" and order not in orders
+            assert bid * scale == price
+            orders[order] = (price, size)
+            commands.append([order, kind, M["markets"][0], bid, size])
+        elif kind == "amend":
+            amendment, order, bid = args
+            assert bid * scale == price
+            orders[order] = (price, orders[order][1])
+            commands.append([amendment, kind, order, bid])
+        else:
+            assert kind == "fill" and args == [x, seq, y] and (seq, x) not in fills
+            basis, size = orders.pop(seq)
+            assert size == y and market == M["markets"][0]
+            cash -= (basis + fee) * size
+            fees += fee * size
+            lots += size
+            fills.add((seq, x))
+        reserved = sum(n for _, n in orders.values())
+        peak = max(peak, lots + reserved)
+        nav = cash + price * lots
+        summary = [len(commands), len(fills), reserved, cash, lots, fees, nav - original, nav]
+        if len(commands) == 1 and kind == "new":
+            assert summary == W["first_record"]
+    assert W["account"] == summary and W["orders"] == commands
+    assert W["peak"] == peak == D["capacity_pair"][1]
+    assert W["final_seq"] == source and W["final_market"] == M["markets"][0]
+    assert W["cash_available"] == cash - sum((p + fee) * n for p, n in orders.values())
+    initial, count, old, unit, exact, over = D["amend_cash"]
+    for p, remaining in zip((old, exact, over), W["amend_available"], strict=True):
+        free = initial - count * (p + unit)
+        assert remaining == (free if free >= 0 else "insufficient_cash")

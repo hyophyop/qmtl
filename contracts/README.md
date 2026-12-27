@@ -125,6 +125,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_network_co
 
 ## 운영과 원장
 
+[시장별 심사](fixtures/market_review.json)에서 준비 행과 최초 판단의 위치는 1부터 센다. 명령과 정정은 X 주문 소유자, 시세와 체결은 원래 시장으로 대조한다. 계정 열과 가격·비용 단위는 [생애주기](fixtures/campaign.json)를 따른다. 최초 수신과 적용, 원천 시각과 중복 도착 시각을 나눠 검산한다.
+
 [생애주기](fixtures/campaign.json)는 B1의 원래 60봉 중 한 건을 보충 목록으로 옮긴다. `actions`의 `apply`는 해당 세대의 실행기 적용, `reconcile`은 대사다. 두 시점의 새 노출 가능 여부를 구분한다. A·B·C는 이 사례의 작성 슬롯이다. 전략 표본의 연산 이름과 독립적이다. 각 실행이 한 번 기록한 명령은 실행 ID와 합쳐서 식별한다. 계정 열의 금액은 센트다. 지연 사례는 B의 마지막 호가 적용이 51ms 늦고 B에 중단이 먼저 적용된다. 비교하는 C의 입력은 50ms까지다.
 
 [배분](fixtures/rebalancing.json)의 전략 우선순위와 한도 적용은 별도 검산이다. `short_cash`는 현금 3,000, `poor_A`는 A 성과 0, `independent`는 상관 7,499bp, `opposite`는 B 목표 −4다. [원장](fixtures/world_book.json)의 주문 순서는 지정한 요청 순서, 화폐는 센트다. `statement`의 차이는 외부에서 내부를 뺀 현금·재고·비용·받을 돈·지급할 돈이다. [제외 재생](fixtures/contribution.json)은 별도 가격 이력이다. 유동성·수수료·자본·재배분 가정을 바꾸면 별도로 재계산한다.

@@ -1,0 +1,43 @@
+{
+  "concepts":["SDK-AUTHORING","CTRL-CAMPAIGN-TICK","CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input":{
+    "strategy":"strategy.json#M",
+    "required":"strategy_authoring.json#review",
+    "policy":"institutional@1",
+    "account":"joint","slot":"pair","opening":1,"capacity":4,"first_order":8,
+    "quote_columns":["market","seq","time","bid","ask"],
+    "fill_columns":["market","order","time","id","lots"],
+    "events":[
+      ["X",41,0,4,9], ["Y",501,1,100,103], ["Y",502,2,100,104],
+      ["X",42,3,5,11], ["Y",502,4,100,104],
+      ["X","O8",5,"F8",1], ["X","O8",6,"F8",1],
+      ["Y",503,7,100,103], ["X",43,8,6,9], ["Y",504,9,200,203]
+    ],
+    "original_times":[[5,2]],"budget_us":5000,
+    "capacity_pair":[10,3],
+    "standing":["Y","P7",0,4,2],
+    "extra_fill":["Y","P7",10,"F8",1],
+    "stale":["X",44,109,4,9],
+    "amend_cash":[1000,2,400,10,490,491]
+  },
+  "expected":{
+    "ports":[["alignment","inputs.alignment"],["partial_quotes","output.partial"],
+             ["attribution","orders.owner"],["shared_limit","account.limit"],
+             ["review_policy","review.policy"]],
+    "outcome":"candidate","first_difference":null,"preparation":[1],
+    "intents":["unavailable","bid","unchanged","bid","duplicate","no_trigger","duplicate","bid","unchanged","unchanged"],
+    "quotes":6,"first":["Y",501,2],"last":[["X",43],["Y",504]],
+    "received":[["X",41,43,3],["Y",501,504,5]],
+    "orders":[["O8","new","X",4,1],["M9","amend","O8",5],["O10","new","X",5,1]],
+    "postings":[[1,"mark",4],[2,"new","O8",4,1],[4,"mark",5],[4,"amend","M9","O8",5],
+                [6,"fill","F8","O8",1],[8,"new","O10",5,1],[9,"mark",6]],
+    "peak":3,"new_fills":1,"inventory":2,"reserved":1,
+    "account":[3,1,1,99490,2,10,290,100690],
+    "first_record":[1,0,1,100000,1,0,0,100400],
+    "final_market":"X","final_seq":43,"cash_available":98980,
+    "changed_time":"conflict","missing_peer":"evaluation_failed","stale":"evaluation_failed","short":"evaluation_failed",
+    "standing":"replay_only","capacity_pair":"insufficient_capacity","required":"unqualified",
+    "amend_available":[180,0,"insufficient_cash"],
+    "live_orders":0
+  }
+}
