@@ -5,10 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from qmtl_runtime.data_ref import DataRef
+from qmtl_runtime.requirements import history_for
 from qmtl_runtime.transport import Failure, identifier
 
 from .campaign import Backfill, Campaign, Execution, Load, review_fields
-from .strategy import Cross, Placement, Quotes, Recording, Target, Trial, TrialKind
+from .strategy import Placement, Recording, Strategy, Trial, TrialKind
 
 evaluate = TrialKind.EVALUATE
 simulate = TrialKind.SIMULATE
@@ -60,7 +61,7 @@ def source(data):
 
 
 def declaration(strategy):
-    if not isinstance(strategy, (Target, Quotes, Cross)):
+    if not isinstance(strategy, Strategy):
         raise Failure("invalid_input", stage="strategy")
     return strategy.wire()
 
@@ -70,7 +71,7 @@ def explain(strategy):
     graph = declaration(strategy)
     return dict(
         strategy=graph,
-        history=60 if graph["decision"]["op"] == "quotes@1" else 0,
+        history=history_for(graph),
         triggers=graph["triggers"],
         world=None,
         build=None,

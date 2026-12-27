@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::num::NonZeroU64;
 
 pub(crate) mod campaign;
+pub mod composition;
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -90,10 +91,13 @@ impl Registration {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Decision {
+    Composed(composition::Program),
     Target {
+        lots: NonZeroU64,
         threshold: i64,
     },
     Quotes {
+        lots: NonZeroU64,
         minimum: i64,
         maximum: u64,
         ceiling: NonZeroU64,
@@ -101,6 +105,7 @@ enum Decision {
         operation: Option<Registration>,
     },
     Cross {
+        lots: NonZeroU64,
         right: Id,
         minimum: i64,
         ttl: NonZeroU64,
@@ -110,7 +115,6 @@ enum Decision {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Strategy {
     market: Id,
-    lots: NonZeroU64,
     decision: Decision,
 }
 
@@ -118,8 +122,10 @@ impl Strategy {
     pub fn target(market: &str, threshold: i64, size: u64) -> Result<Self> {
         Ok(Self {
             market: Id::parse(market)?,
-            lots: lots(size)?,
-            decision: Decision::Target { threshold },
+            decision: Decision::Target {
+                lots: lots(size)?,
+                threshold,
+            },
         })
     }
     pub fn quotes(
@@ -146,8 +152,8 @@ impl Strategy {
         }
         Ok(Self {
             market: Id::parse(market)?,
-            lots: lots(size)?,
             decision: Decision::Quotes {
+                lots: lots(size)?,
                 minimum,
                 maximum,
                 ceiling: lots(ceiling)?,
@@ -179,8 +185,8 @@ impl Strategy {
         }
         Ok(Self {
             market: Id::parse(left)?,
-            lots: lots(size)?,
             decision: Decision::Cross {
+                lots: lots(size)?,
                 right: Id::parse(right)?,
                 minimum,
                 ttl: lots(ttl_ms)?,
@@ -192,12 +198,14 @@ impl Strategy {
         let mut ports = vec![["lhs", "quote.ask", "ticks"], ["rhs", "quote.bid", "ticks"]];
         let mut triggers = vec!["quote"];
         let decision = match &self.decision {
-            Decision::Target { threshold } => {
+            Decision::Composed(program) => return program.wire.clone(),
+            Decision::Target { lots, threshold } => {
                 triggers = vec!["bar"];
                 ports = vec![["close", "bar.close", "ticks"]];
-                json!({"op":"target@1","threshold":threshold,"lots":self.lots})
+                json!({"op":"target@1","threshold":threshold,"lots":lots})
             }
             Decision::Quotes {
+                lots,
                 minimum,
                 maximum,
                 ceiling,
@@ -209,7 +217,7 @@ impl Strategy {
                     ["owned", "self.inventory", "lots"],
                 ]);
                 let mut rule = json!({"op":"quotes@1","spread":"subtractTicks@1","width":"rangeTicks@1",
-                               "minimum":minimum,"maximum":maximum,"ceiling":ceiling,"lots":self.lots});
+                               "minimum":minimum,"maximum":maximum,"ceiling":ceiling,"lots":lots});
                 if let Some(t) = ttl {
                     triggers.extend(["fill", "timer"]);
                     rule["ttl_ms"] = json!(t);
@@ -221,12 +229,13 @@ impl Strategy {
                 rule
             }
             Decision::Cross {
+                lots,
                 right,
                 minimum,
                 ttl,
             } => {
                 markets.push(right.as_str());
-                json!({"op":"cross@1","spread":"subtractTicks@1","minimum":minimum,"lots":self.lots,"ttl_ms":ttl})
+                json!({"op":"cross@1","spread":"subtractTicks@1","minimum":minimum,"lots":lots,"ttl_ms":ttl})
             }
         };
         json!({"ir":2,"markets":markets,"ports":ports,"triggers":triggers,"decision":decision})

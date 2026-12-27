@@ -9,6 +9,7 @@ from __future__ import annotations
 import sqlite3
 import time
 
+from .checkpoint import checkpoint, prefix, restore
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -23,7 +24,7 @@ from .recording import (
     prior_owner,
     remaining_prefix,
 )
-from .transport import Failure, REMEDIES, decode, encode, fields, identifier
+from .transport import REMEDIES, Failure, decode, encode, fields, identifier
 
 DDL = """
 create table if not exists paper_jobs(
@@ -95,7 +96,7 @@ class Paper:
         if not grant["same_owner"]:
             return prior_owner(self._status(job, plan, grant, run, build))
         # Once complete, a retry is a read even under a different build.
-        if inspect or (job and job["finalized"]):
+        if inspect or (job and (job["finalized"] is not None or job["finished_ns"] is not None)):
             return self._status(job, plan, grant, run, build)
         if build != self.settings.artifact:
             return hold(self._status(job, plan, grant, run, build), "artifact_mismatch")
@@ -136,12 +137,14 @@ class Paper:
             # acknowledgement. The withdrawal owns no command slot of its own.
             rows = self._frames(target, True)
             last = rows[-1] if rows else {}
-            if original and original["finalized"]:
-                prior = decode(original["finalized"])
-                if prior["prefix"] != fingerprint(rows):
+            if original and original["finalized"] is not None:
+                try:
+                    restore(original["finalized"], original["digest"], rows)
+                except Failure:
                     return hold(self._status(job, plan, grant, run, build), "recovery_required")
             self._finish(
                 run,
+                digest,
                 {
                     "target": target,
                     "reserved": last.get("reserved", 0),
@@ -153,14 +156,14 @@ class Paper:
             )
         elif isinstance(body, Trial):
             try:
-                self._execute(run, body, key, grant)
+                self._execute(run, body, key, grant, digest)
             except Failure as error:
                 if error.code in ("read_revoked", "forbidden", "unauthorized"):
                     raise
                 return hold(self._status(job, plan, grant, run, build), error.code)
         return self._status(self._job(run, digest), plan, grant, run, build)
 
-    def _execute(self, run: str, body: Trial, key: dict, grant: dict):
+    def _execute(self, run: str, body: Trial, key: dict, grant: dict, digest: str):
         def compute(kernel):
             return kernel(
                 "strategyReplay",
@@ -179,7 +182,8 @@ class Paper:
         recording = body.kind == "simulate"
         old = self._frames(run, recording)
         rows = result["rows"]
-        suffix, paused = remaining_prefix(old, rows, self.pause == "first_record" and recording)
+        cut = self.pause if recording or self.pause == "first_transition" else None
+        suffix, paused = remaining_prefix(old, rows, cut)
         # All command effects here are local recording entries. The service
         # serializes this run with all withdrawal deliveries to this executor.
         current = self.world.call({"op": "inspect_paper", **key})
@@ -193,19 +197,19 @@ class Paper:
                         "insert into paper_commands values(?,?,?,?,?,?)", command_entry(run, n, row)
                     )
             self.db.execute(
-                "update paper_jobs set prefix=? where run=?", (fingerprint(old + suffix), run)
+                "update paper_jobs set prefix=? where run=?", (prefix(digest, old + suffix), run)
             )
         if not paused:
             verified = self._frames(run, recording)
             if rows != verified or result["state"]["applied"] != len(body.recording["events"]):
                 raise Failure("recovery_required", stage="reconciliation")
-            self._finish(run, result["state"], verified)
+            self._finish(run, digest, result["state"], verified)
 
-    def _finish(self, run: str, final: dict, rows: list[dict]):
+    def _finish(self, run: str, digest: str, final: dict, rows: list[dict]):
         with self.db:
             self.db.execute(
                 "update paper_jobs set finalized=?,finished_ns=? where run=? and finalized is null",
-                (encode({"state": final, "prefix": fingerprint(rows)}), time.time_ns(), run),
+                (encode(checkpoint(digest, final, rows)), time.time_ns(), run),
             )
 
     def _job(self, run: str, digest: str):
@@ -215,24 +219,33 @@ class Paper:
         return job
 
     def _frames(self, run: str, recording: bool) -> list[dict]:
-        expected = []
         frames = []
         for n, row in self.db.execute(
             "select n,frame from paper_frames where run=? order by n", (run,)
         ):
-            if n != len(frames) + 1:
+            if n != len(frames) + 1 or not isinstance(row, bytes):
                 raise Failure("recovery_required", stage="recorded_prefix")
             decoded = decode(row)
+            if not isinstance(decoded, dict) or "command" not in decoded:
+                raise Failure("recovery_required", stage="recorded_prefix")
             frames.append(decoded)
-            if recording and decoded["command"]:
-                expected.append(command_entry(run, n, decoded))
+
         actual = [
             tuple(row)
-            for row in self.db.execute("select * from paper_commands where run=? order by n", (run,))
+            for row in self.db.execute(
+                "select * from paper_commands where run=? order by n", (run,)
+            )
         ]
-        proof = self.db.execute("select prefix from paper_jobs where run=?", (run,)).fetchone()
-        if (proof and proof[0] != fingerprint(frames)) or (not proof and frames):
+        proof = self.db.execute(
+            "select prefix,digest from paper_jobs where run=?", (run,)
+        ).fetchone()
+        if (proof and proof[0] != prefix(proof[1], frames)) or (not proof and frames):
             raise Failure("recovery_required", stage="recorded_prefix")
+        expected = [
+            command_entry(run, n, row)
+            for n, row in enumerate(frames, 1)
+            if recording and row["command"]
+        ]
         if expected != actual:
             raise Failure("recovery_required", stage="commands")
         return frames
@@ -241,7 +254,11 @@ class Paper:
         decision = grant["decision"]
         if not decision:
             return hold(accepted(), "recovery_required") if job else accepted()
-        if job and (decision["digest"] != job["digest"] or decision["version"] != job["decision"]):
+        if job and (
+            decision["digest"] != job["digest"]
+            or decision["version"] != job["decision"]
+            or (job["finalized"] is None) != (job["finished_ns"] is None)
+        ):
             return hold(accepted(), "recovery_required")
         kind = plan["kind"]
         trace = {
@@ -250,13 +267,17 @@ class Paper:
             "applied_ns": job["applied_ns"] if job else None,
             "reconciled_ns": job["finished_ns"] if job else None,
         }
-        final = decode(job["finalized"]) if job and job["finalized"] else None
+        final = job["finalized"] if job else None
         phase = commitments(decision, job["decision"] if job else None, final is not None)
         try:
             rows = self._frames(run, kind == "simulate")
+            private = plan.get("strategy", {}).get("ir") == 3
+            state = (
+                restore(final, job["digest"], rows, expect_private=private)
+                if final is not None
+                else None
+            )
         except Failure:
-            return hold({**accepted(), "stage": "propagated", "trace": trace}, "recovery_required")
-        if final and final["prefix"] != fingerprint(rows):
             return hold({**accepted(), "stage": "propagated", "trace": trace}, "recovery_required")
         commands = [row["command"] for row in rows if row["command"] is not None]
         active = bool(grant["allowed"] and job and build == self.settings.artifact)
@@ -277,7 +298,7 @@ class Paper:
             "rows": rows,
             "orders": commands if kind == "simulate" else [],
             "hypothetical": commands if kind == "evaluate" else [],
-            "snapshot": final["state"] if final else None,
+            "snapshot": state,
             "current_version": grant["current"],
         }
         if not final:

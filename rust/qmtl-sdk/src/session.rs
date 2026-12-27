@@ -35,7 +35,7 @@ impl Failure {
             context: None,
         }
     }
-    fn with(mut self, context: Value) -> Self {
+    pub(crate) fn with(mut self, context: Value) -> Self {
         self.context = Some(Box::new(context));
         self
     }
@@ -447,6 +447,7 @@ pub struct AsyncSession {
     owner: Option<Owner>,
     paper: bool,
     authoring: bool,
+    composition: bool,
     references: std::path::PathBuf,
     campaign: bool,
     forecast: bool,
@@ -484,6 +485,7 @@ impl AsyncSession {
         let mut session = Self {
             paper: false,
             authoring: false,
+            composition: false,
             references,
             campaign: false,
             forecast: false,
@@ -523,6 +525,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
+        session.composition = features.iter().any(|v| v == "strategy@3");
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
@@ -640,7 +643,19 @@ impl AsyncSession {
         )
         .await
     }
+    fn check_strategy(&self, dag: &Value) -> Result<()> {
+        if dag["strategy"]["ir"] == 3 && !self.composition {
+            return Err(Failure::at(
+                "strategy",
+                "unsupported_capability",
+                "Use a Gateway with strategy@3.",
+            )
+            .with(json!({"port":"strategy@3"})));
+        }
+        Ok(())
+    }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
+        self.check_strategy(dag)?;
         let study = forecast::is_study(&dag["kind"]);
         let market = dag["kind"] == "receive";
         if market && !self.market {

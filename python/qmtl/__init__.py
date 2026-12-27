@@ -15,6 +15,20 @@ from .authoring import (
     worker,
 )
 from .campaign import Backfill, Campaign, Execution, Load, Recovery
+from .composition import Program, fill, on, timer
+from .expressions import (
+    Expr,
+    bid,
+    boolean,
+    choose,
+    full,
+    inventory,
+    lots,
+    minutes,
+    quote,
+    state,
+    ticks,
+)
 from .graph import DataDag, Field, ObserveThree, PublishDemo, Tags
 from .session import AsyncSession, Session
 from .strategy import (
@@ -28,11 +42,28 @@ from .strategy import (
     Target,
     Trial,
     TrialKind,
+    read_strategy,
 )
 from .world import AsyncRun, AsyncWorld, Plan, Request, Run, World
 
 __all__ = [
     "forecast",
+    "Program",
+    "read_strategy",
+    "fill",
+    "timer",
+    "on",
+    "Expr",
+    "bid",
+    "boolean",
+    "choose",
+    "full",
+    "inventory",
+    "lots",
+    "minutes",
+    "quote",
+    "state",
+    "ticks",
     "DataRef",
     "Review",
     "auto",

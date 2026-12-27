@@ -4,7 +4,7 @@ module Qmtl.Strategy.Input
   ( Stamp, stamp, occurred, received, applied
   , Candle, candle, closeAt, revision, confirmed, high, low, closePrice
   , Datum, datum, time, message, Message(..), ticks, millis
-  , Window, makeWindow, selectCandle, addCandle, widthAt, revisions, Change(..)
+  , Window, makeWindow, selectCandle, addCandle, widthAt, widthFor, revisions, Change(..)
   ) where
 
 import Control.Monad (unless)
@@ -77,15 +77,18 @@ selectCandle (Window bars) end = M.lookup end bars
 revisions :: Window -> [(Integer,Natural)]
 revisions (Window bars) = M.toAscList (fmap revision bars)
 
--- Closed minute windows have 60 expected ends, including the latest scheduled
+-- Closed minute windows include the latest scheduled
 -- close, even if the corresponding observation has not arrived. Return the
 -- newest missing end. D3 controls what is visible at the cut.
 widthAt :: Integer -> Window -> Either Integer Integer
-widthAt cut bars = do
+widthAt = widthFor 60
+
+widthFor :: Natural -> Integer -> Window -> Either Integer Integer
+widthFor count cut bars = do
   let lastClose = cut - cut `mod` 60000
   first <- exact lastClose
   (hi,lo) <- foldlM extend (high first,low first)
-    [lastClose - 60000*i | i <- [1..59]]
+    [lastClose - 60000*i | i <- [1..toInteger count-1]]
   pure (hi-lo)
   where
     exact end = case selectCandle bars end of
@@ -109,6 +112,7 @@ data Message
   | CancelledAt !Text !Natural
   | Alarm !Natural
   | SignalValue !Natural !Integer !Integer
+  | Advance
   | Restore
   deriving (Eq, Show)
 
@@ -153,5 +157,6 @@ datum s m = do
     SignalValue ver value expires -> do
       unless (ver>0 && expires>occurred s) (Left "invalid_time")
       () <$ bounded value
+    Advance -> unless (occurred s == received s && received s == applied s) (Left "invalid_time")
     Restore -> pure ()
   pure (Datum s m)

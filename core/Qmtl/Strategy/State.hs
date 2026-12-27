@@ -5,15 +5,17 @@ module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
   , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
   , Frozen, freeze, frozen, decide
-  , signalPosition, barVersions
+  , signalPosition, barVersions, privateView
   ) where
 
 import Control.Monad (unless,when)
 import qualified Data.Map.Strict as M
+import qualified Data.Map.Lazy as Pending
 import Data.Text (Text)
 import Numeric.Natural (Natural)
 import Qmtl.Plan (difference)
 import qualified Qmtl.Stream as Q
+import qualified Qmtl.Strategy.Composition as C
 import Qmtl.Strategy.Definition
 import Qmtl.Strategy.Input
 import qualified Qmtl.Strategy.Features as F
@@ -36,8 +38,9 @@ data DecisionState = State
   , books :: !(M.Map Text Book)
   , seen :: !(M.Map (Text,Natural) Q.Quote)
   , lastSequence :: !(M.Map Text (Q.Source,Natural))
-  , history :: !Window, cached :: !(Maybe (Integer,Either Integer Integer))
+  , history :: !Window, cached :: !(Maybe (Integer,M.Map Natural (Either Integer Integer)))
   , computations :: !F.Counts
+  , private :: !(Maybe C.Private)
   , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
   } deriving (Eq,Show)
 
@@ -46,7 +49,13 @@ start kind p cut bars = do
   _ <- bounded cut
   initial <- makeWindow cut bars
   unless (null bars || length (marketNames p)==1) (Left "unsupported_alignment")
-  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty Nothing Nothing)
+  let slots = case decision p of
+        Composed c -> Just (C.initial c)
+        _ -> Nothing
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots Nothing Nothing)
+
+privateView :: DecisionState -> Maybe (Natural,M.Map Text Bool)
+privateView = fmap C.snapshot . private
 
 clock :: DecisionState -> Integer
 clock = current
@@ -84,10 +93,29 @@ due event s = do
 produced :: DecisionState -> F.Counts
 produced = computations
 
-hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
-hot at s
+recent :: Integer -> DecisionState -> Maybe (M.Map Natural (Either Integer Integer))
+recent at s
   | mode s==Incremental, Just (key,x)<-cached s, at `div` 60000==key = Just x
   | otherwise = Nothing
+
+hot :: Integer -> DecisionState -> Maybe (Either Integer Integer)
+hot at s = recent at s >>= M.lookup 60
+
+-- Keep this cache inside one consumer. A changed minute or an accepted
+-- correction discards it. A branch not taken does not force a closed range.
+ranges :: C.Checked -> DecisionState -> (DecisionState,Natural -> Either Integer Integer)
+ranges c s
+  | mode s==Reference = (s,compute)
+  | otherwise =
+    let table = case recent (current s) s of
+          Just ready -> ready
+          Nothing -> cut `seq` bars `seq` Pending.fromSet compute (C.windows c)
+        next = s {cached=Just (cut `div` 60000,table)}
+    in (next,\n -> Pending.findWithDefault (compute n) n table)
+  where
+    cut = current s
+    bars = history s
+    compute count = widthFor count cut bars
 
 -- Optional pre-production for an authorized peer. A missing or late trigger
 -- remains the consumer's own decision. Its order and inventory never move.
@@ -106,10 +134,20 @@ range values s = case hot (current s) s of
   Nothing -> do
     (x,work) <- F.widthFor values (current s) (history s)
     let bucket = current s `div` 60000
-    pure (s {cached=Just (bucket,x),computations=computations s<>work},x)
+    pure (s {cached=Just (bucket,M.singleton 60 x),computations=computations s<>work},x)
 
 judge :: F.Values -> Natural -> DecisionState -> Either Text (DecisionState,Step)
 judge values owned s = case decision (program s) of
+  Composed c -> do
+    earlier <- maybe (Left "recovery_required") Right (private s)
+    let quotes = fmap (\(Book _ q) -> (Q.bid q,Q.ask q)) (books s)
+        (next,bars) = ranges c s
+    (later,outcome,edge,width) <- C.step c earlier quotes owned bars
+    let result = case outcome of
+          C.Unready why at -> Unavailable why at
+          C.Proposed C.Clear -> Empty (C.primary c)
+          C.Proposed (C.Want px n) -> Bid Full (C.primary c) px n
+    pure (next {private=Just later},Judged result edge width)
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
     case latest x s of
@@ -167,6 +205,11 @@ decide :: F.Values -> Natural -> Frozen -> Either Text (DecisionState,Step)
 decide values owned (Needs s) = judge values owned s
 decide _ _ (Known s result) = pure (s,result)
 
+expiration :: Decision -> Maybe (Text,Natural)
+expiration (Quotes x _ _ _ _ _ (Expiring ttl) _) = Just (x,ttl)
+expiration (Composed p) = (,) (C.primary p) <$> C.ttl p
+expiration _ = Nothing
+
 freeze :: Datum -> DecisionState -> Either Text Frozen
 freeze event original = do
   when (at < current original) (Left "invalid_time")
@@ -191,7 +234,7 @@ freeze event original = do
                        ,lastSequence=M.insert market (src,seqNo) (lastSequence s)}
           case decision p of
             Target {} -> pure (Known next (Skipped "no_trigger"))
-            Quotes _ _ _ _ _ _ (Expiring ttl) _ -> do
+            rule | Just (_,ttl) <- expiration rule -> do
               end <- bounded (received t+toInteger ttl)
               if at>=end
                 -- This observation cannot install a new quote. A prior
@@ -207,8 +250,15 @@ freeze event original = do
       inScope market
       if OnFill `elem` triggers p then pure (Needs s) else skip "no_trigger"
     CancelledAt _ _ -> skip "no_trigger"
+    -- Advancing an idle recording at a cut is not a delivery of an old
+    -- timer key. Only a timer due at that cut can fire here.
+    Advance -> case timer s of
+      Just (n,end) | end==at -> do
+        notice <- datum t (Alarm n)
+        freeze notice original
+      _ -> skip "no_trigger"
     Alarm ident -> case (timer s,decision p) of
-      (Just (n,end),Quotes x _ _ _ _ _ _ _) | ident==n && at>=end ->
+      (Just (n,end),rule) | ident==n && at>=end, Just (x,_) <- expiration rule ->
         pure (Known s {timer=Nothing,books=M.delete x (books s)} (Judged (Withdraw x) Nothing Nothing))
       (Just (n,_),_) | ident==n -> Left "early_timer"
       _ -> skip "superseded"

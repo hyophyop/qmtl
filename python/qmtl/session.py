@@ -231,6 +231,7 @@ class Session:
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
         self._references = references
+        self._has_composition = "strategy@3" in supported
         self._has_authoring = "authoring@1" in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported
@@ -285,6 +286,11 @@ class Session:
     def _call(self, body: dict) -> dict:
         if self._closed:
             raise Failure("session_closed", stage="session")
+        if not self._has_composition:
+            dag=body.get("dag")
+            strategy=dag.get("strategy") if isinstance(dag, dict) else None
+            if isinstance(strategy,dict) and strategy.get("ir")==3:
+                raise Failure("unsupported_capability",stage="strategy",context={"port":"strategy@3"})
         try:
             response = self._target.channel.call(body)
             if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):

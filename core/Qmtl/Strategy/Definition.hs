@@ -10,7 +10,6 @@ module Qmtl.Strategy.Definition
 
 import Control.Monad (unless, when)
 import Data.Bifunctor (first)
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import qualified Data.Map.Strict as M
 import Data.List (sort)
 import Data.Foldable (foldlM)
@@ -18,24 +17,23 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Numeric.Natural (Natural)
 import Qmtl.Plan (Ports, ports)
+import Qmtl.Strategy.Types
+import qualified Qmtl.Strategy.Composition as C
 
-type Port = (Text, Text, Text)
 data Primitive = Add | Subtract | Minimum | Maximum deriving (Eq, Show)
 data Expression = Spread | Signal | Constant !Integer
                 | Binary !Primitive !Expression !Expression deriving (Eq, Show)
 data Registration = Registration !Text !Natural !Expression deriving (Eq, Show)
 data Rule = Goal !Integer !Natural
           | Make !Integer !Natural !Natural !Natural !(Maybe Natural) !(Maybe Registration)
-          | Compare !Integer !Natural !Natural deriving (Eq, Show)
+          | Compare !Integer !Natural !Natural
+          | Compose !C.Body deriving (Eq, Show)
 data Draft = Draft ![Text] ![Text] ![Port] !Rule deriving (Eq, Show)
-data Refusal = Refusal !Text !Text deriving (Eq, Show)
-
-data Lifetime = UntilNextQuote | Expiring !Natural deriving (Eq, Show)
-data Trigger = OnBar | OnQuote | OnFill | OnTimer deriving (Eq, Ord, Show)
 data Decision
   = Target !Text !Integer !Natural
   | Quotes !Text !Ports !Integer !Natural !Natural !Natural !Lifetime !(Maybe Registration)
   | Cross !Text !Text !Ports !Integer !Natural !Natural
+  | Composed !C.Checked
   deriving (Eq, Show)
 
 -- A decision can be inspected, but the interpreter requires a checked Program.
@@ -55,22 +53,14 @@ marketNames p = case decision p of
   Target x _ _ -> [x]
   Quotes x _ _ _ _ _ _ _ -> [x]
   Cross x y _ _ _ _ -> [x,y]
+  Composed c -> C.markets c
 
 triggers :: Program -> [Trigger]
 triggers p = case decision p of
+  Composed c -> C.triggers c
   Target {} -> [OnBar]
   Quotes _ _ _ _ _ _ (Expiring _) _ -> [OnQuote,OnFill,OnTimer]
   _ -> [OnQuote]
-
-validName :: Text -> Bool
-validName name = not (T.null name) && T.length name <= 80 && T.all allowed name
-  where
-    allowed c = isAsciiLower c || isAsciiUpper c || isDigit c || c == '_' || c == '-'
-
-bounded :: Integer -> Either Text Integer
-bounded n
-  | n < -9223372036854775808 || n > 9223372036854775807 = Left "overflow"
-  | otherwise = Right n
 
 -- Validate every intermediate. Reassociation across an overflow is observable.
 evaluate :: Integer -> Integer -> Expression -> Either Text Integer
@@ -89,6 +79,14 @@ evaluate raw signal = go
         Maximum -> max x y
 
 compile :: Draft -> Either Refusal Program
+compile (Draft names events refs (Compose body)) = do
+  program <- C.check names events refs body
+  case C.legacy program of
+    Just (minimumEdge,width,cap,size,ttl) -> compile $ Draft names events
+      [("lhs","quote.ask","ticks"),("rhs","quote.bid","ticks"),
+       ("bars","closed.minute","bars"),("owned","self.inventory","lots")]
+      (Make minimumEdge width cap size ttl Nothing)
+    Nothing -> pure (Program (Composed program) (sort refs) (Compose (C.normalized program)))
 compile (Draft markets requested items rule) = do
   unless (all validName markets) (deny "unsupported_market" "markets")
   table <- foldlM addPort M.empty items

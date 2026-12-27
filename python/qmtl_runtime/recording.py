@@ -10,7 +10,7 @@ from .kernel import Kernel
 from .transport import Failure, encode, fields, identifier, natural
 
 PAPER_ACTIONS = ("evaluate", "simulate", "withdraw")
-STOPS = ("accepted", "committed", "propagated", "first_record", "reconciled")
+STOPS = ("accepted", "committed", "propagated", "first_record", "first_transition", "reconciled")
 
 
 def fingerprint(value) -> str:
@@ -218,10 +218,14 @@ def commitments(activation: dict | None, applied: int | None, verified: bool) ->
     return "reconciled" if verified else "propagated"
 
 
-def remaining_prefix(prior: list[dict], computed: list[dict], pause: bool) -> tuple[list[dict], bool]:
-    if computed[: len(prior)] != prior:
+def remaining_prefix(
+    prior: list[dict], computed: list[dict], pause: str | None
+) -> tuple[list[dict], bool]:
+    if prior and encode(computed[: len(prior)]) != encode(prior):
         raise Failure("recovery_required", stage="recorded_prefix")
-    if pause:
+    if pause == "first_transition":
+        return computed[len(prior) : 1], True
+    if pause == "first_record":
         end = next((n for n, row in enumerate(computed, 1) if row["command"]), len(computed))
         return computed[len(prior) : end], True
     return computed[len(prior) :], False
@@ -268,7 +272,12 @@ def placement_plan(program: dict, plan: dict, build: str, run: str, version: int
                 "triggers": program["triggers"],
                 "update": "recompute" if plan["kind"] == "evaluate" else "incremental",
                 "operation": operation,
-                "slots": ["quotes", "signal", "timer", "positions", "bar_versions"],
+                "slots": ["quotes", "signal", "timer", "positions", "bar_versions"]
+                + (
+                    ["private." + k for k, _, _ in program["decision"]["updates"]]
+                    if operation == "compose@1"
+                    else []
+                ),
             },
             {
                 "step": "command",

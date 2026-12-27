@@ -1,0 +1,362 @@
+//! Immutable strategy terms. Units are static for builders and rechecked on import.
+use super::{Decision, Failure, Id, Result, Strategy, decode_message};
+use serde_json::{Value, json};
+use std::{
+    marker::PhantomData,
+    num::NonZeroU64,
+    ops::{Add, BitAnd, Sub},
+};
+
+mod check;
+
+fn refusal(code: &str, port: &str) -> Failure {
+    Failure::at(
+        "strategy",
+        code,
+        "Check the named port, unit and ownership of the declaration.",
+    )
+    .with(json!({"port":port}))
+}
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub struct Ticks(pub i64);
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub struct Lots(pub i64);
+
+/// Operators only combine inputs of the same unit.
+///
+/// ```
+/// use qmtl::{lots, ticks};
+/// let _ = (ticks(5) - ticks(2)).ge(ticks(1));
+/// let _ = (lots(1) + lots(2)).le(lots(3));
+/// ```
+///
+/// ```compile_fail,E0308
+/// use qmtl::{lots, ticks};
+/// let _ = lots(1) + ticks(2);
+/// ```
+///
+/// ```compile_fail,E0308
+/// use qmtl::{ticks, lots, bid};
+/// let _ = bid("buy", lots(1), ticks(4));
+/// ```
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Expr<T>(Value, PhantomData<T>);
+
+impl<T> Expr<T> {
+    fn new(raw: Value) -> Self {
+        Self(raw, PhantomData)
+    }
+    fn binary<U>(self, tag: &str, rhs: Self) -> Expr<U> {
+        Expr::new(Value::Array(vec![tag.into(), self.0, rhs.0]))
+    }
+}
+
+macro_rules! arithmetic {
+    ($unit:ty) => {
+        impl Expr<$unit> {
+            pub fn ge(self, rhs: Self) -> Expr<bool> {
+                self.binary("ge@1", rhs)
+            }
+            pub fn le(self, rhs: Self) -> Expr<bool> {
+                self.binary("le@1", rhs)
+            }
+        }
+        impl Add for Expr<$unit> {
+            type Output = Self;
+            fn add(self, rhs: Self) -> Self {
+                self.binary("add@1", rhs)
+            }
+        }
+    };
+}
+arithmetic!(Ticks);
+arithmetic!(Lots);
+
+impl Sub for Expr<Ticks> {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {
+        self.binary("subtractTicks@1", rhs)
+    }
+}
+impl BitAnd for Expr<bool> {
+    type Output = Self;
+    fn bitand(self, rhs: Self) -> Self {
+        self.binary("and@1", rhs)
+    }
+}
+
+pub fn ticks(n: i64) -> Expr<Ticks> {
+    Expr::new(json!(["ticks", n]))
+}
+pub fn lots(n: i64) -> Expr<Lots> {
+    Expr::new(json!(["lots", n]))
+}
+pub fn boolean(b: bool) -> Expr<bool> {
+    Expr::new(json!(["bool", b]))
+}
+pub fn choose<T>(condition: Expr<bool>, yes: Expr<T>, no: Expr<T>) -> Expr<T> {
+    Expr::new(Value::Array(vec![
+        "choose".into(),
+        condition.0,
+        yes.0,
+        no.0,
+    ]))
+}
+
+#[derive(Clone, Debug)]
+pub struct Quote(Id);
+pub fn quote(market: &str) -> Result<Quote> {
+    Ok(Quote(Id::parse(market)?))
+}
+fn input(id: &Id, name: &str) -> Value {
+    json!(["read", format!("{}.{name}", id.as_str())])
+}
+impl Quote {
+    pub fn ask(&self) -> Expr<Ticks> {
+        Expr::new(input(&self.0, "ask"))
+    }
+    pub fn bid(&self) -> Expr<Ticks> {
+        Expr::new(input(&self.0, "bid"))
+    }
+}
+pub fn inventory(market: &str) -> Result<Expr<Lots>> {
+    Ok(Expr::new(input(&Id::parse(market)?, "inventory")))
+}
+#[derive(Clone, Debug)]
+pub struct Minutes(Id);
+#[derive(Clone, Debug)]
+pub struct Closed(Id, usize);
+pub fn minutes(market: &str) -> Result<Minutes> {
+    Ok(Minutes(Id::parse(market)?))
+}
+fn count(n: usize) -> Result<usize> {
+    (1..=512)
+        .contains(&n)
+        .then_some(n)
+        .ok_or_else(|| refusal("invalid_size", "count"))
+}
+impl Minutes {
+    pub fn closed(&self, bars: usize) -> Result<Closed> {
+        Ok(Closed(self.0.clone(), count(bars)?))
+    }
+}
+impl Closed {
+    pub fn range_ticks(&self) -> Expr<Ticks> {
+        Expr::new(json!(["rangeTicks@1", input(&self.0, "minute"), self.1]))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Previous(Id, bool);
+pub fn state(name: &str, initial: bool) -> Result<Previous> {
+    Ok(Previous(Id::parse(name)?, initial))
+}
+impl Previous {
+    pub fn value(&self) -> Expr<bool> {
+        Expr::new(json!(["previous", self.0.as_str()]))
+    }
+}
+#[derive(Clone, Debug)]
+pub struct Bid(Value);
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Desired;
+pub fn bid(slot: &str, price: Expr<Ticks>, size: Expr<Lots>) -> Result<Bid> {
+    if slot != "buy" {
+        return Err(refusal("unauthorized_effect", slot));
+    }
+    if size.0[0] == "lots" && size.0[1].as_i64().is_some_and(|n| n <= 0) {
+        return Err(refusal("invalid_size", "buy.lots"));
+    }
+    Ok(Bid(Value::Array(vec![
+        "bid".into(),
+        slot.into(),
+        price.0,
+        size.0,
+    ])))
+}
+pub trait FullOrders {
+    fn output(self) -> Expr<Desired>;
+}
+impl FullOrders for [Bid; 0] {
+    fn output(self) -> Expr<Desired> {
+        Expr::new(json!(["empty"]))
+    }
+}
+impl FullOrders for [Bid; 1] {
+    fn output(self) -> Expr<Desired> {
+        let [bid] = self;
+        Expr::new(bid.0)
+    }
+}
+pub fn full<const N: usize>(orders: [Bid; N]) -> Expr<Desired>
+where
+    [Bid; N]: FullOrders,
+{
+    orders.output()
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    Fill(Id),
+    Timer(NonZeroU64),
+}
+pub fn fill(market: &str) -> Result<Event> {
+    Ok(Event::Fill(Id::parse(market)?))
+}
+pub fn timer(ttl_ms: u64) -> Result<Event> {
+    Ok(Event::Timer(
+        super::lots(ttl_ms).map_err(|_| refusal("invalid_size", "ttl_ms"))?,
+    ))
+}
+
+#[derive(Clone, Debug)]
+pub struct Rule {
+    market: Id,
+    updates: Vec<Value>,
+    events: Vec<Event>,
+}
+pub fn on(source: &Quote) -> Rule {
+    Rule {
+        market: source.0.clone(),
+        updates: vec![],
+        events: vec![],
+    }
+}
+impl Rule {
+    pub fn update(mut self, slot: &Previous, value: &Expr<bool>) -> Self {
+        self.updates.push(json!([slot.0.as_str(), slot.1, value.0]));
+        self
+    }
+    pub fn events(mut self, events: impl IntoIterator<Item = Event>) -> Self {
+        self.events.extend(events);
+        self
+    }
+    pub fn choose(
+        self,
+        guard: Expr<bool>,
+        yes: Expr<Desired>,
+        no: Expr<Desired>,
+    ) -> Result<Strategy> {
+        self.emit(choose(guard, yes, no))
+    }
+    pub fn emit(self, value: Expr<Desired>) -> Result<Strategy> {
+        let mut rule =
+            json!({"op":"compose@1","slot":"buy","updates":self.updates,"output":value.0});
+        let triggers = set_events(&self.market, &mut rule, self.events)?;
+        check::declared(self.market, rule, triggers, None)
+    }
+}
+fn set_events(
+    market: &Id,
+    rule: &mut Value,
+    events: impl IntoIterator<Item = Event>,
+) -> Result<Value> {
+    let mut fill = false;
+    let mut ttl = None;
+    for event in events {
+        match event {
+            Event::Fill(id) if id != *market => return Err(refusal("foreign_state", "inventory")),
+            Event::Fill(_) if !fill => fill = true,
+            Event::Timer(t) if ttl.is_none() && t.get() <= i64::MAX as u64 => ttl = Some(t),
+            _ => return Err(refusal("unsupported_trigger", "triggers")),
+        }
+    }
+    let mut tags = vec!["quote"];
+    if fill {
+        tags.push("fill");
+    }
+    if let Some(t) = ttl {
+        tags.push("timer");
+        rule["ttl_ms"] = json!(t);
+        rule["expiry"] = json!(["invalidate", "withdraw"]);
+    } else if let Some(d) = rule.as_object_mut() {
+        d.remove("ttl_ms");
+        d.remove("expiry");
+    }
+    Ok(json!(tags))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Program {
+    pub(super) wire: Value,
+    history: usize,
+}
+
+fn replace_ranges(term: &mut Value, n: usize) {
+    if term[0] == "rangeTicks@1" {
+        term[2] = json!(n)
+    } else if let Some(args) = term.as_array_mut() {
+        for arg in args.iter_mut().skip(1) {
+            if arg.is_array() {
+                replace_ranges(arg, n)
+            }
+        }
+    }
+}
+impl Strategy {
+    pub fn read(payload: &[u8]) -> Result<Self> {
+        check::read(decode_message(payload)?)
+    }
+    pub fn export(&self) -> Result<Vec<u8>> {
+        serde_json::to_vec(&self.wire()).map_err(|_| Failure::invalid())
+    }
+    pub(crate) fn history(&self) -> usize {
+        match &self.decision {
+            Decision::Composed(p) => p.history,
+            Decision::Quotes { .. } => 60,
+            _ => 0,
+        }
+    }
+    pub fn expand(&self) -> Result<Self> {
+        let Decision::Quotes {
+            minimum,
+            maximum,
+            ceiling,
+            lots: size,
+            ttl,
+            operation,
+        } = &self.decision
+        else {
+            return match self.decision {
+                Decision::Composed(_) => Ok(self.clone()),
+                _ => Err(refusal("unsupported_operation", "decision")),
+            };
+        };
+        if operation.is_some() {
+            return Err(refusal("unsupported_operation", "filter"));
+        }
+        let market = self.market.as_str();
+        let q = quote(market)?;
+        let width = minutes(market)?.closed(60)?.range_ticks();
+        let n = size.get() as i64;
+        let ok = (q.ask() - q.bid()).ge(ticks(*minimum))
+            & width.le(ticks(*maximum as i64))
+            & (inventory(market)? + lots(n)).le(lots(ceiling.get() as i64));
+        let rule = match ttl {
+            Some(t) => on(&q).events([fill(market)?, timer(t.get())?]),
+            None => on(&q),
+        };
+        rule.choose(ok, full([bid("buy", q.bid(), lots(n))?]), full([]))
+    }
+    pub fn window(&self, bars: usize) -> Result<Self> {
+        if self.history() == 0 {
+            return Err(refusal("missing_port", "range.bars"));
+        }
+        let n = count(bars)?;
+        let mut wire = self.expand()?.wire();
+        for row in wire["decision"]["updates"]
+            .as_array_mut()
+            .ok_or_else(Failure::invalid)?
+        {
+            replace_ranges(&mut row[2], n);
+        }
+        replace_ranges(&mut wire["decision"]["output"], n);
+        check::read(wire)
+    }
+    pub fn with_events(&self, events: impl IntoIterator<Item = Event>) -> Result<Self> {
+        let mut wire = self.expand()?.wire();
+        wire["triggers"] = set_events(&self.market, &mut wire["decision"], events)?;
+        check::read(wire)
+    }
+}
