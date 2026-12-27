@@ -167,7 +167,7 @@ def test_edits_cannot_discard_dependencies():
 
 def test_negotiation_checks_actual_terms_in_all_branches(world):
     _, w = world
-    w._session._has_reactions = False
+    w._session._missing |= {"strategy-reactions@1"}
     x = quote("X")
     # These names are identifiers and not operations or event tests.
     rule = (
@@ -184,7 +184,7 @@ def test_negotiation_checks_actual_terms_in_all_branches(world):
             w.submit(change, data=Recording(tape(INPUT["events"][:2])))
         assert exc.value.context == {"port": WANT["features"][1]}
     assert not w.requests()
-    w._session._has_operations = False
+    w._session._missing |= {"operations@1"}
     assert w.submit(rule.emit(full()), data=Recording(tape(INPUT["events"][:2]))).summary()[
         "complete"
     ]

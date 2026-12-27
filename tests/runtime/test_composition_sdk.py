@@ -123,7 +123,7 @@ def test_version_and_invalid_ports():
 
 def test_ir_negotiation_precedes_request_and_persistence(world):
     _, w = world
-    w._session._has_composition = False
+    w._session._missing |= {"strategy@3"}
     with pytest.raises(Failure, match="unsupported_capability") as err:
         w.submit(direct())
     assert err.value.context == {"port": "strategy@3"}

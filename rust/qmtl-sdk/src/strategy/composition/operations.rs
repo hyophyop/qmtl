@@ -229,24 +229,6 @@ impl Registry {
     }
 }
 
-/// Inspect every expression, including unselected branches, without
-/// interpreting slot names and operation metadata as expression tags.
-pub(crate) fn contains_term(d: &Value, tag: &str) -> bool {
-    fn visit(expr: &Value, tag: &str) -> bool {
-        let Some((head, children)) = expr.as_array().and_then(|a| a.split_first()) else {
-            return false;
-        };
-        if head == "op" {
-            return tag == "op" || visit(&expr[2], tag);
-        }
-        head == tag || children.iter().any(|x| visit(x, tag))
-    }
-    visit(&d["output"], tag)
-        || d["updates"]
-            .as_array()
-            .is_some_and(|updates| updates.iter().any(|row| visit(&row[2], tag)))
-}
-
 pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     fn visit(node: &Value, ops: &mut Vec<Operation>) -> Result<()> {
         if let Some(items) = node.as_array() {

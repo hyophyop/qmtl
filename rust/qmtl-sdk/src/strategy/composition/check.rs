@@ -28,7 +28,7 @@ fn port(name: &str) -> Result<(&str, &str, Unit)> {
     let (m, k) = name
         .split_once('.')
         .ok_or_else(|| refusal("invalid_port", name))?;
-    Id::parse(m)?;
+    Id::validate(m)?;
     match k {
         "ask" => Ok(("quote.ask", "ticks", Unit::Ticks)),
         "bid" => Ok(("quote.bid", "ticks", Unit::Ticks)),
@@ -309,7 +309,7 @@ pub(super) fn declared(
         else {
             return Err(invalid());
         };
-        Id::parse(key)?;
+        Id::validate(key)?;
         scope.keys.insert(key.clone());
         let [ok, price] = d["inputs"].as_array().ok_or_else(invalid)?.as_slice() else {
             return Err(invalid());
@@ -332,7 +332,7 @@ pub(super) fn declared(
             else {
                 return Err(invalid());
             };
-            Id::parse(k)?;
+            Id::validate(k)?;
             if !scope.keys.insert(k.clone()) {
                 return Err(refusal("conflicting_write", k));
             }

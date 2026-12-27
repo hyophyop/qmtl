@@ -214,7 +214,7 @@ def test_corrupt_package_and_unsupported_features_leave_no_request(world):
         client._call(dict(op="register_operation", world="paper", package=package))
     with pytest.raises(Failure, match="no_artifact"):
         w.registry().unary("lab.third", 1)
-    client._has_operations = False
+    client._missing |= {"operations@1"}
     for invoke in (
         lambda: w.register(third),
         w.registry,

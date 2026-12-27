@@ -263,7 +263,7 @@ def target_order_before_correction():
 
 def test_event_negotiation_precedes_receipt(world):
     _, w = world
-    w._session._has_events = False
+    w._session._missing |= {"strategy-events@1"}
     for rule, name in ((goal(), "A"), (pair(), "M")):
         with pytest.raises(Failure, match="unsupported_capability") as err:
             w.submit(rule, data=Recording(tape(name)))
