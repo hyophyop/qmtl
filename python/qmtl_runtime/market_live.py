@@ -24,6 +24,15 @@ class View:
     cuts: dict[str, Checkpoint]
 
 
+def _unconfirmed(lanes: dict[str, Lane]) -> Failure | None:
+    for name, lane in lanes.items():
+        if lane.error:
+            return Failure(
+                "recovery_required", stage="market", context={"symbol": name, **lane.error.context}
+            )
+    return None
+
+
 def _reserve(path: str, now: Clock) -> int:
     with writer(path) as db:
         return market_socket.reserve(db, now())
@@ -119,12 +128,15 @@ class Network:
             self.groups[scope].join(job.run, lanes)
         self.runs[job.run] = scopes
 
-    async def inspect(self, run: str) -> View:
+    async def inspect(self, run: str, *, resuming: bool = False) -> View:
         for scope in self.runs[run]:
             for task in self.links[scope]:
                 if task.done() and not task.cancelled():
                     raise Failure("recovery_required", stage="market") from task.exception()
         groups = [self.groups[s] for s in self.runs[run]]
+        lanes = groups[0].readers[run]
+        if resuming and (fault := _unconfirmed(lanes)):
+            raise fault
         at = self.now()
         return View(
             [group.status() for group in groups],
@@ -133,10 +145,10 @@ class Network:
                 for group in groups
                 for name in group.scope.names
             },
-            {name: lane.cut for name, lane in groups[0].readers[run].items()},
+            {name: lane.cut for name, lane in lanes.items()},
         )
 
-    async def remove(self, run: str, reason: Reason | None):
+    async def remove(self, run: str, reason: Reason | None) -> Failure | None:
         waiting = []
         lanes = None
         for scope in self.runs.pop(run):
@@ -154,6 +166,7 @@ class Network:
             await asyncio.gather(*(lane.flush() for lane in lanes.values()))
         if waiting:
             await asyncio.gather(*waiting, return_exceptions=True)
+        return _unconfirmed(lanes) if lanes else None
 
     async def shutdown(self):
         for run in list(self.runs):

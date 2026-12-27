@@ -2,12 +2,13 @@
 
 import asyncio
 import json
+import sqlite3
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 import pytest
 from qmtl import Binance, Failure
-from qmtl_runtime import market_live
+from qmtl_runtime import market_live, market_receiver
 from qmtl_runtime.market_live import Network
 from qmtl_runtime.market_socket import clock
 from qmtl_runtime.market_store import writer
@@ -282,3 +283,96 @@ def test_largest_admitted_market_plan_keeps_trace_and_page_within_transport(tmp_
         with pytest.raises(Failure, match="capacity_exceeded"):
             call(service, "B", "submit", names=names + ["ONE"], connections=1)
         assert stream.opened == 0
+
+
+def test_stop_after_selection_cut_finishes_once_without_reopening(tmp_path, monkeypatch):
+    path = tmp_path / "selection.sqlite"
+    stream = Public()
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        call(service, "A", "submit")
+        call(service, "A", "resume")
+        service.host.call(stream.ready(4))
+        service.host.call(stream.send(service, 41))
+
+        def fail_after_pick(*_):
+            raise sqlite3.OperationalError("lost writer between pick and apply")
+
+        with monkeypatch.context() as m:
+            m.setattr(market_receiver, "commit_pending", fail_after_pick)
+            service.host.call(stream.send(service, 42))
+        assert call(service, "A", "lookup")["state"] == "recovery_required"
+
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        assert call(service, "A", "lookup")["symbols"][name]["pending"] == 1
+        stream.versions["A"] = 2
+        with pytest.raises(Failure, match="read_revoked"):
+            call(service, "A", "unsubscribe")
+        stream.versions["A"] = 3
+        service.artifact = "replacement"
+        with pytest.raises(Failure, match="configuration_mismatch"):
+            call(service, "A", "unsubscribe")
+        service.artifact = "artifact"
+        assert call(service, "A", "lookup")["state"] == "resume_required"
+        for op in ("unsubscribe", "unsubscribe", "resume", "trace"):
+            result = call(service, "A", op)
+            status = result["symbols"][name]
+            assert result["complete"] and not status["observable"]
+            assert (status["pending"], status["position"], status["decision_count"]) == (0, 42, 2)
+        query = dict(symbol=name, limit=64, cursor=None)
+        rows = call(service, "A", "trace", page=query)["trace"]["page"]["rows"]
+        assert [r["kind"] for r in rows] == ["pick", "apply", "pick", "apply"]
+        assert rows[-1]["value"]["expires_us"] == rows[2]["value"]["received_us"] + 10_000_000
+        assert stream.opened == stream.closed == 4 and service.host is None
+
+
+def test_damaged_run_cannot_be_marked_complete_after_stop(tmp_path):
+    path = tmp_path / "damage.sqlite"
+    stream = Public()
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        call(service, "A", "submit")
+        call(service, "A", "resume")
+        service.host.call(stream.ready(4))
+        service.host.call(stream.send(service, 41))
+        with db:
+            db.execute("delete from market_log where ordinal=1")
+        with pytest.raises(Failure, match="recovery_required"):
+            call(service, "A", "unsubscribe")
+        assert stream.opened == stream.closed == 4
+        assert db.execute("select phase from market_jobs").fetchone()[0] == "started"
+
+
+@pytest.mark.parametrize("attempt", ["unsubscribe", "resume"])
+def test_first_write_error_is_visible_when_changing_a_live_subscription(
+    tmp_path, monkeypatch, attempt
+):
+    path = tmp_path / "unwritten.sqlite"
+    stream = Public()
+    original = market_receiver.record
+
+    def fail_first(transaction, job, *args):
+        if job.run == "A":
+            raise sqlite3.OperationalError("no durable observation")
+        return original(transaction, job, *args)
+
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        for run in ("A", "B"):
+            call(service, run, "submit")
+            call(service, run, "resume")
+        service.host.call(stream.ready(4))
+        with monkeypatch.context() as m:
+            m.setattr(market_receiver, "record", fail_first)
+            service.host.call(stream.send(service, 41))
+        assert call(service, "A", "lookup")["state"] == "recovery_required"
+        with pytest.raises(Failure, match="recovery_required") as error:
+            call(service, "A", attempt)
+        assert error.value.context == {"symbol": name, "from": 1, "through": None}
+        assert call(service, "A", "lookup")["state"] == "resume_required"
+        assert call(service, "B", "lookup")["symbols"][name]["position"] == 41
+        assert list(service.attached) == ["B"]
+        # Only a later explicit request may attach to the surviving group.
+        assert not call(service, "A", "resume")["symbols"][name]["observable"]
+        service.host.call(stream.send(service, 42))
+        for run, count in (("A", 1), ("B", 2)):
+            status = call(service, run, "lookup")["symbols"][name]
+            assert (status["position"], status["decision_count"]) == (42, count)
+        assert stream.opened == 4

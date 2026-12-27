@@ -164,6 +164,9 @@ class History:
     pending: tuple[Pick, ...] = ()
     interruption: Interruption | None = None
     skipped: int = 0
+    # A later disconnect can replace the visible reason for the hold, but
+    # never makes an already skipped ID eligible for snapshot recovery.
+    omitted_through: int | None = None
 
     @property
     def position(self) -> int | None:
@@ -173,9 +176,7 @@ class History:
     def frontier(self) -> int | None:
         if self.pending:
             return self.pending[-1].quote.update
-        if self.interruption and self.interruption.skipped:
-            return self.interruption.hold.until
-        return self.position
+        return self.omitted_through if self.omitted_through is not None else self.position
 
     @property
     def count(self) -> int:
@@ -190,7 +191,12 @@ class History:
                 raise recovery(self.frontier)
             if event.skipped and self.frontier is not None and event.hold.start <= self.frontier:
                 raise recovery(self.frontier)
-            return replace(self, interruption=event, skipped=self.skipped + event.skipped)
+            return replace(
+                self,
+                interruption=event,
+                skipped=self.skipped + event.skipped,
+                omitted_through=event.hold.until if event.skipped else self.omitted_through,
+            )
         if isinstance(event, Pick):
             if event.quote.name != name or len(self.pending) >= BATCH:
                 raise recovery(self.frontier)

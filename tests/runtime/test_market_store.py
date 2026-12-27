@@ -166,3 +166,43 @@ def test_positional_storage_preserves_named_early_recordings(tmp_path):
         assert _event(kind, named) == _event(kind, compact) == value
         with pytest.raises(ValueError):
             _event(kind, encode(json.loads(compact)[:-1]))
+
+
+@pytest.mark.parametrize("reason", [Reason.LOST, Reason.RESTART, Reason.POLICY])
+def test_second_hold_cannot_forget_an_unrecovered_omission(tmp_path, reason):
+    evidence = json.loads(Path("contracts/fixtures/market_receiver.json").read_bytes())
+    given = evidence["input"]["history"]
+    expected = evidence["expected"]["history"]
+    before, after = given["before"], expected["representative"]
+
+    def quote(u):
+        base = message(1)
+        return replace(base, quote=replace(base.quote, update=u))
+
+    path = tmp_path / "held.sqlite"
+    with prepared(path) as (db, first):
+        start = record(db, job, name, first, (quote(before),))
+        cut = commit_pending(db, job, name, start, lambda: 120)
+        skipped = expected["hold"]
+        last = skipped["through"]
+        holds = (
+            Interruption(
+                Hold(Reason.OVERFLOW, skipped["from"], last), 121, skipped=skipped["skipped"]
+            ),
+            Interruption(Hold(reason, last + 1), 122),
+        )
+        record(db, job, name, cut, holds)
+    with writer(path) as db:
+        saved = replay(db, job, name)
+        assert saved.history.frontier == last
+        assert saved.history.position == before
+        assert saved.history.status(at_us=123, active=True)["state"] == reason.value
+        for old in given["skipped"]:
+            with pytest.raises(Failure, match="recovery_required"):
+                record(db, job, name, saved, (quote(old),))
+        selected = record(db, job, name, saved, (quote(after),))
+        end = commit_pending(db, job, name, selected, lambda: 125)
+        assert end == replay(db, job, name)
+        assert end.history.position == end.history.frontier == after
+        assert end.history.skipped == skipped["skipped"]
+        assert end.history.interruption is None

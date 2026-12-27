@@ -45,6 +45,12 @@ let page = &history.value()["progress"]["trace"]["page"];
 - DAG 소유자가 SQLite WAL과 FULL 동기화로 선택과 적용의 확정 경계를 나눈다. 추가 입력을 기다리지 않고 대기 중인 선택을 한 번에 최대 64개씩 처리한다. 선택만 확정된 경우 남은 입력을 원래의 수신 시각과 만료로 적용한다. 적용도 확정된 경우 다시 판단하지 않는다. 손상·누락·등록 유실은 `recovery_required`로 보류한다. 저장 장치와 독립 근거를 함께 잃은 경우는 시험 밖이다.
 - `market_history`의 `rows`는 `pick`·`apply`·`hold` 행이다. `next`를 다음 호출의 `cursor`로 넘겨 같은 끝 순번과 지문까지 읽는다. 페이지로 읽은 행은 실행 중 원본 경쟁을 반복하지 않는다. `lookup`은 현재 위치, `trace`는 최근 근거를 확인하는 별도 조회다. 긴 이력에서 전체 재생은 길이에 비례한다. 6만 행이 확정된 임시 프로젝트의 64행 조회 세 번은 서비스 내부에서 766.8·761.0·769.6ms에서 1.10·0.71·0.99ms로 줄었다. 같은 내용 지문에서 측정한 단일 호스트 사례다. 전체 검증을 수반한 `trace`는 약 803ms였다.
 
+### 저장 장애 뒤 확인할 순서
+
+1. `lookup`에서 종목의 `state`·`hold`·`pending`을 확인한다. 수신기가 쓰기 실패를 보고한 상태에서 `resume`·`unsubscribe`를 부르면 해당 소비자의 연결만 분리하고 `recovery_required`와 종목·미확인 시작 위치를 반환한다. 끝이 비어 있으면 미확인 건수를 추측하지 않는다. `market_history`에서 실제로 남은 행을 확인한다.
+2. 장애를 해소한 뒤 `resume` 또는 `unsubscribe`를 다시 요청한다. 이미 확정한 선택은 같은 실행 아티팩트와 현재 읽기 권한을 확인해 남은 적용만 마친다. 저장에 실패한 원본은 재구성할 수 없다. 재개 시 같은 원천의 새 스냅샷을 기다린다. 아직 적용되지 않은 선택이나 손상된 근거를 남긴 채 종료 성공으로 기록하지 않는다.
+3. [저장과 종료 시험](https://github.com/hyophyop/qmtl/blob/next/tests/runtime/test_market_host.py)에서 41번을 적용하고 42번 선택 뒤 중단했다. 재시작 후 바로 종료해도 적용 순서는 41·42다. [이력 시험](https://github.com/hyophyop/qmtl/blob/next/tests/runtime/test_market_store.py)에서는 52번까지 생략한 뒤 연결 단절·재시작·권한 변경이 와도 47·49·52번은 재적용할 수 없다. 마지막 보류 사유와 생략 끝 위치는 독립적이다.
+
 ## 공개 경로 8개 동시 수신
 
 [사전 조건](https://github.com/hyophyop/qmtl/blob/0f5012b40fef323ca530956c2b3e6ece93275b84/verification/m10-receiver/protocol.json)대로 2026-12-27 04:59:40~05:02:40 UTC에 동일 호스트에서 5초 준비 후 180초간 수집했다. Darwin 25.5.0 arm64, 논리 CPU 10개, Python 3.11.18, SQLite 3.55.0을 썼다. 코어 고정은 하지 않았다. [원본](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/public.json.gz)에는 113,616프레임, 애플리케이션 16,619,496바이트가 있다. 14,202건 모두 8경로에 도착했다. BTCUSDT 8,128건, ETHUSDT 4,379건, SOLUSDT 1,695건이다. 한쪽만 도착하거나 충돌한 사건, 단절은 없었다. 이 세션 밖의 가용성은 알 수 없다.

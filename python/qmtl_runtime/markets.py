@@ -127,10 +127,12 @@ class Markets:
             self.attached.clear()
             self.host = None
 
-    def _detach(self, run: str, reason: Reason | None):
-        if run in self.attached:
-            self.host.call(self.network.remove(run, reason))
-            del self.attached[run]
+    def _detach(self, run: str, reason: Reason | None) -> Failure | None:
+        if run not in self.attached:
+            return None
+        fault = self.host.call(self.network.remove(run, reason))
+        del self.attached[run]
+        return fault
 
     def tick(self):
         """Revoke the specific consumer, including a revoke followed by regrant."""
@@ -149,20 +151,34 @@ class Markets:
             self.db.execute("begin")
             return {name: replay(self.db, job, name) for name in job.plan.source.symbols}
 
+    def _settle(self, job: Job, phase: Phase, access: Access):
+        """Both restart and terminal stop must account for every committed selection."""
+        cuts = self._recover(job)
+        if not any(c.history.pending for c in cuts.values()):
+            return cuts
+        if phase != Phase.STARTED:
+            raise Failure("recovery_required", stage="market")
+        if job.artifact != self.artifact:
+            raise Failure("configuration_mismatch", stage="market")
+        require_current(access, self.admit(job.subject, "research", "receive"))
+        return {
+            name: commit_pending(self.db, job, name, cut, self.network.now)
+            for name, cut in cuts.items()
+        }
+
     def _start(self, job: Job, phase: Phase, access: Access):
         if job.artifact != self.artifact:
             raise Failure("configuration_mismatch", stage="market")
         if self.host is None:
             self.host = Host(self.network)
         self.host.call(self.network.check(job, access.version))
-        cuts = self._recover(job)
+        cuts = self._settle(job, phase, access)
         if all(
             c.history.interruption and c.history.interruption.hold.sealed for c in cuts.values()
         ):
             raise Failure("recovery_required", stage="market")
         if phase == Phase.STARTED:
             for name, cut in cuts.items():
-                cut = commit_pending(self.db, job, name, cut, self.network.now)
                 if not cut.history.interruption and cut.history.latest:
                     start = min(cut.history.position + 1, 2**63 - 1)
                     hold = Interruption(Hold(Reason.RESTART, start), self.network.now())
@@ -205,21 +221,27 @@ class Markets:
         if job.run in self.attached and self.attached[job.run] != (job.subject, access):
             self._detach(job.run, Reason.POLICY)
         try:
+            stopped = None
             if op == "unsubscribe":
-                self._detach(job.run, None)
+                if fault := self._detach(job.run, None):
+                    raise fault
+                stopped = self._settle(job, phase, access)
+                require_current(access, self.admit(job.subject, "research", "receive"))
                 change(self.db, job, phase, Phase.COMPLETE)
                 phase = Phase.COMPLETE
             elif op == "resume" and phase != Phase.COMPLETE and job.run not in self.attached:
                 self._start(job, phase, access)
                 phase = Phase.STARTED
             if job.run in self.attached:
-                view = self.host.call(self.network.inspect(job.run))
+                view = self.host.call(self.network.inspect(job.run, resuming=op == "resume"))
                 if op == "trace" and query is None:
                     # Validate the durable prefix in a consistent read transaction.
                     self._recover(job)
             else:
                 reason = "resume_required" if phase == Phase.STARTED else phase.value
-                cuts = None if query else self._recover(job)
+                cuts = stopped
+                if not query and cuts is None:
+                    cuts = self._recover(job)
                 view = _offline(job, cuts, reason, self.network.now())
             page = None
             if query:
