@@ -155,17 +155,6 @@ impl From<Unary<Ticks, Ticks>> for Operation {
         v.0
     }
 }
-pub fn op(
-    f: &Unary<Ticks, Ticks>,
-    inputs: [(&str, Expr<Ticks>); 1],
-    _params: [(); 0],
-) -> Result<Expr<Ticks>> {
-    let [("delta", arg)] = inputs else {
-        return Err(refusal("invalid_port", "edge"));
-    };
-    Ok(f.apply(arg))
-}
-
 fn confirm(prev: bool, ok: bool, price: Ticks, n: i64) -> (bool, Full) {
     (ok, Full((prev && ok).then_some((price, n))))
 }

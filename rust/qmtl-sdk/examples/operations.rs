@@ -1,7 +1,7 @@
 //! Exchange a typed calculation and handler with Python or replay the built-in recipes.
 use qmtl::{
-    Full, Handler, Id, Placement, Recording, Registry, Result, Session, Strategy, Ticks, Unary,
-    bid, full, inventory, lots, minutes, on, operation, quote, state, ticks,
+    Full, Handler, Id, Placement, Recording, Registry, Result, Session, Strategy, SubtractTicksV1,
+    Ticks, Unary, bid, full, inventory, lots, minutes, on, op, operation, quote, state, ticks,
 };
 use serde_json::json;
 use std::{env, fs, path::Path};
@@ -48,7 +48,12 @@ fn handler(f: Handler) -> Result<Strategy> {
 fn pair(f: Unary<Ticks, Ticks>) -> Result<Strategy> {
     let x = quote("X")?;
     let y = quote("Y")?;
-    let edge = f.apply((x.ask() - x.bid()) - (y.ask() - y.bid()));
+    let delta = op(
+        SubtractTicksV1,
+        [("rhs", y.ask() - y.bid()), ("lhs", x.ask() - x.bid())],
+        [],
+    )?;
+    let edge = op(&f, [("delta", delta)], [])?;
     on(&x).aligned(&y)?.choose(
         edge.ge(ticks(0)),
         full([bid("buy", x.bid(), lots(1))?]),

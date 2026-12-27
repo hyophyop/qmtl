@@ -1,4 +1,7 @@
 //! Build the same rules without a session, exchange with Python, then inspect a run.
+#[path = "composition/named.rs"]
+mod binding;
+use binding::named;
 use qmtl::{
     Failure, Id, Placement, Session, Strategy, bid, full, inventory, lots, minutes, on, quote,
     state, ticks,
@@ -21,7 +24,9 @@ fn rules() -> Result<[Strategy; 3], Failure> {
     let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     assert_eq!(maker.window(30)?, maker30);
     assert_eq!(maker.expand()?, maker30.window(60)?);
-    Ok([maker, maker30, confirmed])
+    let bound = named(30, false)?;
+    assert_eq!(bound, maker30);
+    Ok([maker, bound, confirmed])
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [profile, action, directory, key]: [String; 4] = env::args()
@@ -48,6 +53,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let world = session.world("paper")?;
     let key = Id::parse(&key)?;
     let run = match action.as_str() {
+        "named" => {
+            let retry = |p: &Strategy| world.request(p, "day1")?.request_id(key.clone()).submit();
+            let run = retry(&short)?;
+            assert_eq!(run.receipt(), retry(&named(30, false)?)?.receipt());
+            for changed in [named(60, false)?, named(30, true)?] {
+                let conflict = retry(&changed)
+                    .err()
+                    .expect("changed graph reused the request");
+                assert_eq!(conflict.error, "request_conflict");
+            }
+            assert_eq!(world.lookup(&key)?.receipt(), run.receipt());
+            let gap = world.submit(&short, "gap")?.result()?;
+            let intents = |v: &serde_json::Value| {
+                v["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|row| row["intent"].clone())
+                    .collect::<Vec<_>>()
+            };
+            println!(
+                "{}",
+                json!({
+                    "receipt":run.receipt(), "signals":intents(&run.result()?), "gap":intents(&gap),
+                    "hypothetical":gap["hypothetical"]
+                })
+            );
+            return Ok(());
+        }
         "pause" => world
             .request(&confirmed, "day1")?
             .simulate()

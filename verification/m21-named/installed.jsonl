@@ -1,0 +1,2 @@
+{"bytes": [302, 540, 813], "conflicts": 8, "exchanges": 2, "graph": "de8684c12996cd9f5d9d2c18e41b3b3ab24875559387defd4129ff2d0497754a", "named_retries": 2, "recorded": 2, "stage": "composition", "trade": false, "versions": [1, 1, 2, 3, 4, 5], "votes": [42, 45]}
+{"accepted": 1, "bytes": [522, 558, 517, 553], "exchanges": 2, "graphs": 4, "pending": 1, "stage": "operations", "trade": false}

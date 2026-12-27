@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from qmtl_runtime.operation_rules import Shape, Spec, fail, positive, signed
 
-from .expressions import Expr
+from .expressions import Expr, Minutes, refuse
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +102,48 @@ class Registry:
         return self._find(name, version, Shape.CONFIRM)
 
 
+def _bindings(values, names, at):
+    if isinstance(values, dict):
+        captured = values
+        for name in captured:
+            if not isinstance(name, str):
+                refuse("invalid_port", at)
+            if name not in names:
+                refuse("invalid_port", name)
+    elif isinstance(values, (list, tuple)):
+        captured = {}
+        for entry in values:
+            match entry:
+                case (str(name), value):
+                    if name not in names:
+                        refuse("invalid_port", name)
+                    if name in captured:
+                        refuse("duplicate_port", name)
+                    captured[name] = value
+                case _:
+                    refuse("invalid_port", at)
+    else:
+        refuse("invalid_port", at)
+    for name in names:
+        if name not in captured:
+            refuse("missing_port", name)
+    return captured
+
+
 def op(ref, inputs, params):
+    """Resolve named operands without changing operand order or wire format."""
+    if isinstance(ref, str):
+        if ref == "rangeTicks@1":
+            bars = _bindings(inputs, ("bars",), "inputs")["bars"]
+            n = _bindings(params, ("count",), "params")["count"]
+            if not isinstance(bars, Minutes):
+                refuse("type_mismatch", "range.bars")
+            return bars.closed(n).range_ticks()
+        if ref in ("subtractTicks@1", "add@1", "ge@1", "le@1", "and@1"):
+            operands = _bindings(inputs, ("lhs", "rhs"), "inputs")
+            _bindings(params, (), "params")
+            return Expr(ref, operands["lhs"], operands["rhs"])
+        refuse("unsupported_operation", ref)
     if (
         not isinstance(ref, Operation)
         or params != {}

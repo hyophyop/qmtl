@@ -1,4 +1,4 @@
-"""Exercise public read/edit/export paths without a service."""
+"""Exercise public read, edit, construction and export paths without a service."""
 
 import argparse
 import json
@@ -11,9 +11,26 @@ from qmtl_runtime.transport import encode
 
 from .event_cases import FORMS, INPUT, original
 
+SUITES = {
+    "events": ("A", "M", "registered"),
+    "reactions": ("ordinary", "full"),
+    "named": ("bars30", "bars60"),
+}
+
 
 def materialize(directory, suite):
     from examples.python.event_rules import edit
+
+    if suite == "named":
+        path = Path(__file__).resolve().parents[1] / "contracts/fixtures/composition.json"
+        expected = json.loads(path.read_bytes())["input"]["strategy"]
+        width = expected["decision"]["output"][1][1][2][1]
+        assert width == ["rangeTicks@1", ["read", "X.minute"], 30]
+        for count in (30, 60):
+            width[2] = count
+            (directory / f"bars{count}").write_bytes(str(count).encode("ascii"))
+            (directory / f"bars{count}.edited").write_bytes(encode(expected))
+        return
 
     if suite == "reactions":
         from .reaction_cases import declaration
@@ -86,13 +103,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("rounds", type=int, nargs="?")
-    parser.add_argument("--suite", choices=("events", "reactions"), default="events")
+    parser.add_argument("--suite", choices=SUITES, default="events")
     parser.add_argument("--report", action="store_true")
     args = parser.parse_args()
     if args.rounds == 0:
         materialize(args.folder, args.suite)
         return
-    names = ("ordinary", "full") if args.suite == "reactions" else ("A", "M", "registered")
+    names = SUITES[args.suite]
     cases = [
         (name, (args.folder / name).read_bytes(), (args.folder / (name + ".edited")).read_bytes())
         for name in names
@@ -101,11 +118,13 @@ def main():
         return report(args.folder, sum(len(src) + len(out) for _, src, out in cases))
     if args.rounds is None or args.rounds < 0:
         parser.error("pass the number of rounds or --report")
+    if args.suite == "named":
+        from examples.python.composition import named
     for i in range(args.rounds):
         start = time.perf_counter_ns()
         size = 0
         for name, source, expected in cases:
-            output = revise(source, name)
+            output = named(int(source)).export() if args.suite == "named" else revise(source, name)
             if output != expected:
                 raise ValueError(name)
             size += len(source) + len(output)

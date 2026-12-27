@@ -17,6 +17,7 @@ from qmtl import (
     lots,
     minutes,
     on,
+    op,
     operation,
     quote,
     read_strategy,
@@ -60,8 +61,9 @@ def handler(f=confirm_bid):
 def pair(f=half_edge):
     x = quote("X")
     y = quote("Y")
-    delta = (x.ask - x.bid) - (y.ask - y.bid)
-    return on(x).aligned(y).choose(f(delta) >= ticks(0), full(bid("buy", x.bid, lots(1))), full())
+    delta = op("subtractTicks@1", {"rhs": y.ask - y.bid, "lhs": x.ask - x.bid}, {})
+    edge = op(f, {"delta": delta}, {})
+    return on(x).aligned(y).choose(edge >= ticks(0), full(bid("buy", x.bid, lots(1))), full())
 
 
 NAMES = ("half", "one", "third", "two")
