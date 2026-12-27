@@ -118,7 +118,7 @@ def capture(directory: Path, packages: Path | None = None):
         campaign = json.loads((scratch / "campaign/observed.json").read_bytes())
         launch = json.loads((scratch / "exercise.json").read_bytes())
         raw = dict(
-            format=1,
+            format=2,
             **launch,
             matrix=events[: cut + 1],
             first=events[cut + 1 : cut + 3],

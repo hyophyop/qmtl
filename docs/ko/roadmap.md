@@ -97,7 +97,7 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 ## M10
 
-**[멀티 웹소켓 시장 데이터 수신과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)
+**[멀티 웹소켓 시장 데이터 수신과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162) · [#2174](https://github.com/hyophyop/qmtl/issues/2174)
 
 [멀티 웹소켓 수신](contracts/market_data.md)을 Python과 Rust에서 같은 설정으로 선언한다. Binance Spot 공개 최우선 호가부터 최초 유효본과 채널별 순서를 검증한다. 연결 교체와 재시작 뒤 같은 판단을 재생하고 종목 분산·구독 공유 전후에 소비자별 관측을 대조한다.
 

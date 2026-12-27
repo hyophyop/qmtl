@@ -80,6 +80,9 @@ class Installed:
     env: dict[str, str]
     tools: Path
 
+    def run(self, args):
+        subprocess.run(args, env=self.env, cwd=self.root, check=True, timeout=300)
+
     def invoke(self, args, *, timeout=120):
         p = subprocess.run(
             args, env=self.env, cwd=self.root, stdout=subprocess.PIPE, check=True, timeout=timeout
@@ -87,7 +90,7 @@ class Installed:
         return json.loads(p.stdout)
 
 
-def install(root: Path) -> Installed:
+def install_python(root: Path, wheel: Path) -> Installed:
     assert root.resolve() != ROOT
     env = {
         k: v
@@ -103,27 +106,41 @@ def install(root: Path) -> Installed:
             "CARGO_TARGET_DIR",
         )
     }
-    start = now()
     venv = root / "env"
 
-    def run(cmd):
-        subprocess.run(cmd, check=True, cwd=root, env=env, timeout=300)
-
-    run(["uv", "venv", "--python", sys.executable, str(venv)])
-    tools = venv / "bin"
-    (wheel,) = list((root / "artifacts").glob("*.whl"))
-    run(["uv", "pip", "install", "--no-index", "--python", str(tools / "python"), str(wheel)])
-    python_ms = elapsed(start)
+    installed = Installed(root, env, venv / "bin")
+    installed.run(["uv", "venv", "--python", sys.executable, str(venv)])
+    tools = installed.tools
+    installed.run(
+        ["uv", "pip", "install", "--no-index", "--python", str(tools / "python"), str(wheel)]
+    )
     env["PATH"] = str(tools) + os.pathsep + env["PATH"]
     env["PYTHONNOUSERSITE"] = "1"
+    info = installed.invoke(
+        [
+            tools / "python",
+            "-c",
+            "import qmtl,qmtl_runtime,json;print(json.dumps([qmtl.__file__,qmtl_runtime.__file__]))",
+        ]
+    )
+    assert all(Path(name).is_relative_to(venv) for name in info), info
+    return installed
+
+
+def install(root: Path) -> Installed:
+    start = now()
+    (wheel,) = (root / "artifacts").glob("*.whl")
+    installed = install_python(root, wheel)
+    tools = installed.tools
+    python_ms = elapsed(start)
     # Rebuild the SDK from the actual .crate without fetching anything.
     # Use a new compiler target directory, with the local Cargo registry populated.
     start = now()
     archive = RUST / "target/package/qmtl-sdk-0.1.0.crate"
-    run(["tar", "-xzf", str(archive)])
+    installed.run(["tar", "-xzf", str(archive)])
     crate = root / "qmtl-sdk-0.1.0"
     build_cache = root / "target"
-    run(
+    installed.run(
         [
             "cargo",
             "build",
@@ -155,15 +172,6 @@ def install(root: Path) -> Installed:
     shutil.copy2(ROOT / "examples/python/review_form.py", root / "review_form.py")
     shutil.copy2(ROOT / "examples/python/forecast.py", root / "forecast.py")
     shutil.copy2(ROOT / "examples/python/market_data.py", root / "market_data.py")
-    installed = Installed(root, env, tools)
-    info = installed.invoke(
-        [
-            tools / "python",
-            "-c",
-            "import qmtl,qmtl_runtime,json;print(json.dumps([qmtl.__file__,qmtl_runtime.__file__]))",
-        ]
-    )
-    assert all(Path(name).is_relative_to(venv) for name in info), info
     emit(
         stage="install",
         python_ms=python_ms,
@@ -458,14 +466,10 @@ def continuous_cases(client, mode):
     return final["boundary"]
 
 
-def market_example(install: Installed, sdk: str, mode: str, target: Path):
+def market_plans():
+    """Expected public plans from the independently maintained contract inputs."""
     from hashlib import sha256
 
-    command = (
-        [install.tools / "python", "market_data.py"]
-        if sdk == "qmtl" else [install.tools / "qmtl-market"]
-    )
-    report = install.invoke([*command, mode, target])
     cases = json.loads((FIXTURES / "market_data.json").read_bytes())["input"]["plans"]
     expected = []
     for symbols, params in (
@@ -477,19 +481,63 @@ def market_example(install: Installed, sdk: str, mode: str, target: Path):
             observation=dict(policy="latest_snapshot", ttl_us=1_000_000),
             decision=dict(op="spreadBps@1", minimum_bps=1),
         )
-        graph = sha256(json.dumps(logical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        graph = sha256(
+            json.dumps(logical, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
         for topology in params:
             reception = {"connections": 1, "shards": None, **topology}
             groups = [[name] for name in symbols] if reception["shards"] else [symbols]
             plan = dict(
-                ir=1, kind="receive", version=1, logical=logical, reception=reception,
-                groups=groups, requested=len(groups) * reception["connections"],
+                ir=1,
+                kind="receive",
+                version=1,
+                logical=logical,
+                reception=reception,
+                groups=groups,
+                requested=len(groups) * reception["connections"],
             )
             expected.append(dict(plan=plan, graph=graph, active=0))
-    assert report == dict(plans=expected, stopped="complete", trace=1)
-    emit(stage="typed_market", sdk=sdk, path=mode,
-         requested=[p["plan"]["requested"] for p in expected],
-         graphs=[p["graph"] for p in expected], active=0, stopped=True)
+    return expected
+
+
+def market_results(plans):
+    return dict(
+        requested=[p["plan"]["requested"] for p in plans],
+        graphs=[p["graph"] for p in plans],
+        active=0,
+        stopped=True,
+    )
+
+
+def market_example(install: Installed, sdk: str, mode: str, target: Path):
+    command = (
+        [install.tools / "python", "market_data.py"]
+        if sdk in ("qmtl", "qmtl-client")
+        else [install.tools / "qmtl-market"]
+    )
+    report = install.invoke([*command, mode, target])
+    assert report == dict(plans=market_plans(), stopped="complete", trace=1)
+    emit(stage="typed_market", sdk=sdk, path=mode, **market_results(report["plans"]))
+
+
+def portable_market(root: Path, profile: Path):
+    from .build_research_wheel import build
+
+    client = install_python(root, build(root / "artifacts", client_only=True))
+    assert not (client.tools / "qmtl-runtime").exists()
+    absent = client.invoke(
+        [
+            client.tools / "python",
+            "-I",
+            "-c",
+            "import importlib.util as u,json;"
+            "print(json.dumps(all(u.find_spec('qmtl_runtime.' + name) is None "
+            "for name in ('owner', 'market_store', 'market_live'))))",
+        ]
+    )
+    assert absent is True
+    shutil.copy2(ROOT / "examples/python/market_data.py", client.root / "market_data.py")
+    market_example(client, "qmtl-client", "connect", profile)
 
 
 def installed_examples(install: Installed):
@@ -561,6 +609,8 @@ def profile_isolation(install: Installed):
     # Both clients use a profile. Their exit never owns the remote processes.
     with external(install, "operator") as (profile, path):
         before = control(path, "status")
+        portable_market(install.root / "client-only", profile)
+        assert control(path, "status") == before
         with launch(install, "qmtl", "remote", profile=profile, control_path=path) as client:
             first, second = single(client, "distributed", purpose="cross_language")
             model = client.call("submit", request_id="fit", dag=training())["progress"]["reference"]

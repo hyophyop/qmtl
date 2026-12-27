@@ -97,7 +97,7 @@ Locate the first deadline miss for [required actions](verification/latency.md) i
 
 ## M10
 
-**[Market data over multiple WebSockets and latency evaluation](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)
+**[Market data over multiple WebSockets and latency evaluation](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162) · [#2174](https://github.com/hyophyop/qmtl/issues/2174)
 
 Declare [multiple WebSocket connections](contracts/market_data.md) with equivalent settings in Python and Rust. Start with the public Binance Spot best bid and offer. Check first valid copies and channel order. Replay decisions after connection replacement and restart. Compare each consumer’s observations before and after sharding and sharing.
 
