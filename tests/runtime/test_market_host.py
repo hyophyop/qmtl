@@ -174,11 +174,24 @@ def test_restart_cannot_reactivate_old_quote_or_closed_request(tmp_path):
         assert current["symbols"][name]["observable"]
         assert current["symbols"][name]["decision_count"] == 2
         assert current["trace"]["symbols"][name]["latest"]["connection"] == 3
+        query = dict(symbol=name, limit=1, cursor=None)
+        page = call(service, "A", "trace", page=query)["trace"]["page"]
+        assert page["rows"][0]["kind"] == "pick"
+        cursor = page["next"]
+        with pytest.raises(Failure, match="invalid_checkpoint"):
+            call(service, "A", "trace", page={**query, "cursor": {**cursor, "previous": "0" * 64}})
+        assert call(service, "A", "lookup")["active"] == 4
         assert call(service, "A", "unsubscribe")["complete"]
     with writer(path) as db, closing(setup(path, db, stream)) as service:
         for op in ("submit", "resume", "unsubscribe", "trace"):
             assert call(service, "A", op)["complete"]
         assert stream.closed == stream.opened == 8
+        rest = call(service, "A", "trace", page={**query, "cursor": cursor, "limit": 64})["trace"][
+            "page"
+        ]
+        assert rest["next"] is None and rest["digest"] == page["digest"]
+        assert [r["kind"] for r in rest["rows"]] == ["apply", "hold", "pick", "apply"]
+        assert rest["rows"][1]["value"]["reason"] == "restart"
         with pytest.raises(Failure, match="recovery_required"):
             call(service, "missing", "resume")
 

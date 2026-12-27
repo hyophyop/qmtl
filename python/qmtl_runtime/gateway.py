@@ -208,7 +208,7 @@ class Gateway:
 
     def _lookup(self, subject: str, request: dict) -> Receipt:
         by = Key.REQUEST if "request_id" in request else Key.RUN
-        fields(request, {"op", by.value})
+        fields(request, {"op", by.value}, {"page"} if request["op"] == "trace" else set())
         row = self._find(subject, by, identifier(request[by.value]))
         if row is None:
             raise Failure("not_found", stage="receipt")
@@ -273,7 +273,7 @@ class Gateway:
         )
         identity = decode(row.identity)
         market = identity["action"] == "receive"
-        if op == "unsubscribe" and not market:
+        if (op == "unsubscribe" or "page" in request) and not market:
             raise Failure("wrong_scope", stage="market")
         grant = self.admit(
             subject, identity["world"], "lookup" if op in ("lookup", "trace") else identity["action"]
@@ -296,13 +296,19 @@ class Gateway:
                 initial = not self.db.execute(
                     "select 1 from market_registrations where run=?", (row.run,)
                 ).fetchone()
-                progress = self.dag.call(dict(
-                    op="market", operation=op, **query, plan=identity["plan"],
-                    artifact=row.artifact, initial=initial,
-                ))
+                message = dict(
+                    op="market", **query, plan=identity["plan"], artifact=row.artifact,
+                )
                 if initial:
+                    # A lost registration reply must be reconciled before any
+                    # resume or unsubscribe can change the durable phase.
+                    progress = self.dag.call(dict(message, operation="submit", initial=True))
                     with self.db:
                         self.db.execute("insert into market_registrations values(?)", (row.run,))
+                if not initial or op != "submit":
+                    if "page" in request:
+                        message["page"] = request["page"]
+                    progress = self.dag.call(dict(message, operation=op, initial=False))
             elif study:
                 operation = (
                     op

@@ -68,12 +68,7 @@ impl BookTicker {
         if self.connections == 0
             || count == 0
             || count > symbols.len()
-            || symbols.iter().any(|s| {
-                !(1..=32).contains(&s.len())
-                    || !s
-                        .bytes()
-                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-            })
+            || symbols.iter().any(|s| !symbol_valid(s))
         {
             return Err(Failure::invalid());
         }
@@ -215,6 +210,117 @@ pub(crate) fn valid(receipt: &Value, progress: &Value) -> bool {
         && total == progress["active"].as_u64()
         && progress["complete"].as_bool() == Some(progress["state"] == "complete")
         && (progress["complete"] != true || total == Some(0))
+}
+
+fn symbol_valid(s: &str) -> bool {
+    (1..=32).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
+
+fn seal(v: &Value) -> bool {
+    v.as_str().is_some_and(|s| {
+        s.len() == 64
+            && s.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    })
+}
+
+pub(crate) fn history_query(symbol: &str, limit: u16, cursor: Option<&Value>) -> Result<Value> {
+    if !symbol_valid(symbol) || !(1..=256).contains(&limit) {
+        return Err(Failure::invalid());
+    }
+    if let Some(c) = cursor {
+        let valid = c["after"]
+            .as_u64()
+            .zip(c["through"].as_u64())
+            .is_some_and(|(a, t)| 0 < a && a < t && t <= i64::MAX as u64);
+        if !valid
+            || !seal(&c["previous"])
+            || !seal(&c["digest"])
+            || c["symbol"] != symbol
+            || c.as_object().is_none_or(|o| o.len() != 6)
+            || c["run"]
+                .as_str()
+                .is_none_or(|s| crate::Id::parse(s).is_err())
+        {
+            return Err(Failure::at(
+                "market",
+                "invalid_checkpoint",
+                "Continue with the cursor for this symbol and run.",
+            ));
+        }
+    }
+    Ok(json!({"symbol":symbol,"limit":limit,"cursor":cursor}))
+}
+
+fn page_matches(page: &Value, query: &Value, run: &Value) -> bool {
+    let cursor = &query["cursor"];
+    let after = cursor["after"].as_u64().unwrap_or(0);
+    let (Some(through), Some(limit), Some(rows)) = (
+        page["through"].as_u64(),
+        query["limit"].as_u64(),
+        page["rows"].as_array(),
+    ) else {
+        return false;
+    };
+    if through > i64::MAX as u64
+        || through < after
+        || page["symbol"] != query["symbol"]
+        || page["after"] != after
+        || !seal(&page["digest"])
+        || !cursor.is_null()
+            && (cursor["run"] != *run
+                || cursor["through"] != through
+                || cursor["digest"] != page["digest"])
+    {
+        return false;
+    }
+    let end = through.min(after + limit);
+    if rows.len() as u64 != end - after
+        || !rows.iter().enumerate().all(|(index, row)| {
+            row["ordinal"] == after + index as u64 + 1
+                && seal(&row["digest"])
+                && row["value"].is_object()
+                && match row["kind"].as_str() {
+                    Some("pick") => row["value"]["quote"]["s"] == query["symbol"],
+                    Some("apply" | "hold") => true,
+                    _ => false,
+                }
+        })
+    {
+        return false;
+    }
+    if end == through {
+        return page.get("next") == Some(&Value::Null)
+            && rows.last().is_none_or(|v| v["digest"] == page["digest"]);
+    }
+    rows.last().is_some_and(|row| {
+        page["next"]
+            == json!({
+                "symbol":query["symbol"],"run":run,"after":end,"previous":row["digest"],
+                "through":through,"digest":page["digest"]
+            })
+    })
+}
+
+pub(crate) fn valid_trace(progress: &Value, query: Option<&Value>) -> bool {
+    let info = &progress["trace"];
+    let Some(status) = progress["symbols"].as_object() else {
+        return false;
+    };
+    if info["plan_version"] != 1 || info["send"] != "research_only" {
+        return false;
+    }
+    match query {
+        Some(q) => {
+            q["symbol"].as_str().is_some_and(|s| status.contains_key(s))
+                && page_matches(&info["page"], q, &progress["run"])
+        }
+        None => info["symbols"]
+            .as_object()
+            .is_some_and(|v| v.len() == status.len() && status.keys().all(|s| v.contains_key(s))),
+    }
 }
 
 #[cfg(test)]

@@ -22,6 +22,7 @@ class Interruption:
     hold: Hold
     at_us: int
     evidence: Pick | None = None
+    skipped: int = 0
 
     def __post_init__(self):
         if not isinstance(self.hold, Hold) or self.hold.reason not in {
@@ -34,6 +35,17 @@ class Interruption:
         }:
             raise recovery()
         natural(self.at_us)
+        natural(self.skipped)
+        if self.hold.reason == Reason.OVERFLOW:
+            end = self.hold.until
+            if (
+                end is None
+                or not 0 < self.skipped <= end - self.hold.start + 1
+                or (self.skipped == 1) != (end == self.hold.start)
+            ):
+                raise recovery()
+        elif self.skipped:
+            raise recovery()
         if self.hold.sealed != (self.evidence is not None):
             raise recovery()
         if self.evidence and (
@@ -41,20 +53,35 @@ class Interruption:
         ):
             raise recovery()
 
+    @classmethod
+    def omission(cls, pick: Pick, previous: Interruption | None = None) -> Interruption:
+        u = pick.quote.update
+        if previous is None:
+            return cls(Hold(Reason.OVERFLOW, u, u), pick.checked_us, skipped=1)
+        if not previous.skipped or previous.hold.until >= u:
+            raise recovery()
+        return cls(
+            Hold(Reason.OVERFLOW, previous.hold.start, u),
+            previous.at_us,
+            skipped=previous.skipped + 1,
+        )
+
     def wire(self) -> dict:
         return dict(
             **self.hold.wire(),
+            **({"skipped": self.skipped} if self.skipped else {}),
             at_us=self.at_us,
             evidence=self.evidence.wire() if self.evidence else None,
         )
 
     @classmethod
     def parse(cls, obj: dict) -> Interruption:
-        fields(obj, {"reason", "from", "through", "at_us", "evidence"})
+        fields(obj, {"reason", "from", "through", "at_us", "evidence"}, {"skipped"})
         return cls(
             Hold(Reason(obj["reason"]), obj["from"], obj["through"]),
             obj["at_us"],
             Pick.parse(obj["evidence"]) if obj["evidence"] is not None else None,
+            obj.get("skipped", 0),
         )
 
 
@@ -136,6 +163,7 @@ class History:
     latest: Observation | None = None
     pending: tuple[Pick, ...] = ()
     interruption: Interruption | None = None
+    skipped: int = 0
 
     @property
     def position(self) -> int | None:
@@ -143,7 +171,11 @@ class History:
 
     @property
     def frontier(self) -> int | None:
-        return self.pending[-1].quote.update if self.pending else self.position
+        if self.pending:
+            return self.pending[-1].quote.update
+        if self.interruption and self.interruption.skipped:
+            return self.interruption.hold.until
+        return self.position
 
     @property
     def count(self) -> int:
@@ -156,7 +188,9 @@ class History:
         if isinstance(event, Interruption):
             if self.pending or (event.evidence and event.evidence.quote.name != name):
                 raise recovery(self.frontier)
-            return replace(self, interruption=event)
+            if event.skipped and self.frontier is not None and event.hold.start <= self.frontier:
+                raise recovery(self.frontier)
+            return replace(self, interruption=event, skipped=self.skipped + event.skipped)
         if isinstance(event, Pick):
             if event.quote.name != name or len(self.pending) >= BATCH:
                 raise recovery(self.frontier)
@@ -186,7 +220,7 @@ class History:
             )
         ):
             raise recovery(pick.quote.update)
-        return History(Observation(pick, event), tuple(tail))
+        return History(Observation(pick, event), tuple(tail), skipped=self.skipped)
 
     def status(self, *, at_us: int, active: bool) -> dict:
         last = self.latest
@@ -207,5 +241,6 @@ class History:
             observable=state in ("wide", "narrow"),
             expires_us=last.decision.expires_us if last else None,
             pending=len(self.pending),
+            skipped=self.skipped,
             hold=self.interruption.hold.wire() if self.interruption else None,
         )

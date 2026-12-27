@@ -34,6 +34,8 @@ def plans(session: Session) -> dict:
         raise AssertionError("changed topology was accepted under the original ID")
     # A stopped receipt remains closed across resume and process restarts.
     session.unsubscribe("market-example-0")
+    page = session.market_history("market-example-0", symbol="BTCUSDT")["progress"]["trace"]["page"]
+    assert not page["rows"] and page["next"] is None and page["through"] == 0
     return dict(
         plans=results,
         stopped=session.resume("market-example-0")["progress"]["state"],

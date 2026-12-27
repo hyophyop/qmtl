@@ -66,5 +66,9 @@ def test_async_registration_and_stop_by_run(tmp_path):
             closed = await session.unsubscribe(run=response["receipt"]["run"])
             assert closed["progress"]["complete"] and closed["progress"]["active"] == 0
             assert (await session.resume("public"))["progress"]["complete"]
+            page = await session.market_history(run=closed["receipt"]["run"], symbol="BTCUSDT")
+            assert page["progress"]["trace"]["page"]["rows"] == []
+            with pytest.raises(Failure, match="wrong_scope"):
+                await session.market_history("public", symbol="ETHUSDT")
 
     asyncio.run(exercise())

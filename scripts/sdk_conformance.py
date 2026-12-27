@@ -459,7 +459,7 @@ def continuous_cases(client, mode):
 
 
 def market_example(install: Installed, sdk: str, mode: str, target: Path):
-    from qmtl import Binance
+    from hashlib import sha256
 
     command = (
         [install.tools / "python", "market_data.py"]
@@ -469,12 +469,23 @@ def market_example(install: Installed, sdk: str, mode: str, target: Path):
     cases = json.loads((FIXTURES / "market_data.json").read_bytes())["input"]["plans"]
     expected = []
     for symbols, params in (
-        (cases["symbols"][0], cases["single"]),
+        (cases["symbols"][:1], cases["single"]),
         (cases["symbols"], [*cases["single"][:2], cases["grouped"]]),
     ):
+        logical = dict(
+            source=dict(venue="binance-spot", channel="bookTicker", symbols=symbols),
+            observation=dict(policy="latest_snapshot", ttl_us=1_000_000),
+            decision=dict(op="spreadBps@1", minimum_bps=1),
+        )
+        graph = sha256(json.dumps(logical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         for topology in params:
-            market = Binance.book_ticker(symbols, **topology).latest(1_000_000, 1)
-            expected.append(dict(plan=market.plan(), graph=market.graph, active=0))
+            reception = {"connections": 1, "shards": None, **topology}
+            groups = [[name] for name in symbols] if reception["shards"] else [symbols]
+            plan = dict(
+                ir=1, kind="receive", version=1, logical=logical, reception=reception,
+                groups=groups, requested=len(groups) * reception["connections"],
+            )
+            expected.append(dict(plan=plan, graph=graph, active=0))
     assert report == dict(plans=expected, stopped="complete", trace=1)
     emit(stage="typed_market", sdk=sdk, path=mode,
          requested=[p["plan"]["requested"] for p in expected],

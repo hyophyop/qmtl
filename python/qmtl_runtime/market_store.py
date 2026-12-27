@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
-from threading import Lock
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from hashlib import sha256
+from threading import Lock
 
 from .market_history import (
     Clock,
@@ -18,7 +18,7 @@ from .market_history import (
     observe,
     recovery,
 )
-from .market_plan import Market
+from .market_plan import Cursor, HistoryQuery, Market
 from .market_stream import Pick, Quote
 from .transport import Failure, decode, encode, identifier, natural
 
@@ -179,52 +179,103 @@ def _tail(db: sqlite3.Connection, job: Job, name: str):
     ).fetchone()
     if row is None:
         raise recovery()
-    return natural(row[0]), row[1]
+    try:
+        entries = natural(row[0])
+    except Failure as exc:
+        raise recovery() from exc
+    if not isinstance(row[1], str) or len(row[1]) != 64:
+        raise recovery(entries, entries)
+    return entries, row[1]
 
 
 def verify(db: sqlite3.Connection, job: Job, name: str, expected: Checkpoint) -> None:
-    if _tail(db, job, name) != (expected.entries, expected.digest):
+    if _confirmed_tail(db, job, name) != (expected.entries, expected.digest):
         raise recovery(expected.entries)
-    tip = db.execute(
+
+
+def _confirmed_tail(db: sqlite3.Connection, job: Job, name: str) -> tuple[int, str]:
+    """Check the independent anchor as well as the last extant row."""
+    total, digest = _tail(db, job, name)
+    row = db.execute(
         "select ordinal,digest from market_log where run=? and symbol=? order by ordinal desc limit 1",
         (job.run, name),
     ).fetchone()
-    if (
-        tip is None
-        and expected.entries
-        or tip is not None
-        and tuple(tip) != (expected.entries, expected.digest)
-    ):
-        raise recovery(expected.entries)
+    tip = tuple(row) if row else (0, job.seal("symbol-" + name))
+    if tip != (total, digest):
+        first = total if tip[0] == total else min(total, tip[0]) + 1
+        raise recovery(first, max(total, tip[0]))
+    return total, digest
 
 
-def replay(db: sqlite3.Connection, job: Job, name: str) -> Checkpoint:
-    """Check the ordered chain AND its anchor. A missing suffix isn't a shorter run."""
-    index = 0
-    total = None
+def _rows(db: sqlite3.Connection, job: Job, name: str, after: int, end: int, previous: str):
+    index = after
     try:
-        total, seal = _tail(db, job, name)
-        digest = job.seal("symbol-" + name)
-        state = History()
-        rows = db.execute(
+        records = db.execute(
             "select ordinal,source_id,kind,body,digest from market_log "
-            "where run=? and symbol=? order by ordinal",
-            (job.run, name),
+            "where run=? and symbol=? and ordinal>? and ordinal<=? order by ordinal",
+            (job.run, name, after, end),
         )
-        for ordinal, source_id, kind, body, stored in rows:
-            if ordinal != index + 1 or _extend(digest, kind, body) != stored:
+        for ordinal, source_id, kind, body, stored in records:
+            if ordinal != index + 1 or _extend(previous, kind, body) != stored:
                 raise recovery()
             event = _event(kind, body)
             if (event.quote.update if isinstance(event, Pick) else None) != source_id:
                 raise recovery()
-            state = state.append(job.plan, name, event)
-            digest = stored
-            index = ordinal
-        if total != index or seal != digest:
+            yield ordinal, kind, event, stored
+            index, previous = ordinal, stored
+        if index != end:
             raise recovery()
-        return Checkpoint(index, digest, state)
     except (Failure, KeyError, ValueError, TypeError, AttributeError, sqlite3.Error) as exc:
-        raise recovery(index + 1, total) from exc
+        raise recovery(index + 1, end) from exc
+
+
+def replay(db: sqlite3.Connection, job: Job, name: str) -> Checkpoint:
+    """Validate every transition for recovery, not only the final selection."""
+    total, seal = _confirmed_tail(db, job, name)
+    state = History()
+    seed = job.seal("symbol-" + name)
+    for ordinal, _, event, _ in _rows(db, job, name, 0, total, seed):
+        try:
+            state = state.append(job.plan, name, event)
+        except Failure as exc:
+            raise recovery(ordinal, total) from exc
+    return Checkpoint(total, seal, state)
+
+
+def _check_point(db: sqlite3.Connection, run: str, name: str, ordinal: int, digest: str) -> None:
+    row = db.execute(
+        "select digest from market_log where run=? and symbol=? and ordinal=?", (run, name, ordinal)
+    ).fetchone()
+    if not row:
+        raise recovery(ordinal, ordinal)
+    if row[0] != digest:
+        raise Failure("invalid_checkpoint", stage="market")
+
+
+def history_page(db: sqlite3.Connection, job: Job, query: HistoryQuery) -> dict:
+    """Read a bounded range in the caller's snapshot. A cursor grants no access."""
+    query.check(job.run, job.plan.source)
+    name = query.name
+    through, digest = _confirmed_tail(db, job, name)
+    previous = job.seal("symbol-" + name)
+    cursor = query.cursor
+    if cursor:
+        if cursor.through > through:
+            raise recovery(through + 1, cursor.through)
+        through, digest, previous = cursor.through, cursor.digest, cursor.previous
+        _check_point(db, job.run, name, cursor.after, previous)
+        _check_point(db, job.run, name, through, digest)
+    end = min(through, query.after + query.limit)
+    rows = [
+        dict(ordinal=i, kind=k, value=event.wire(), digest=seal)
+        for i, k, event, seal in _rows(db, job, name, query.after, end, previous)
+    ]
+    following = None
+    if end < through:
+        following = Cursor(job.run, name, end, rows[-1]["digest"], through, digest).wire()
+    return dict(
+        symbol=name, after=query.after, through=through, digest=digest, rows=rows, next=following
+    )
 
 
 def selected(db: sqlite3.Connection, job: Job, name: str, update: int) -> Quote | None:
@@ -236,7 +287,7 @@ def selected(db: sqlite3.Connection, job: Job, name: str, update: int) -> Quote 
         return None
     try:
         pick = _event("pick", row[0])
-    except (KeyError, ValueError, TypeError) as exc:
+    except (Failure, KeyError, ValueError, TypeError, AttributeError) as exc:
         raise recovery(update, update) from exc
     if not isinstance(pick, Pick) or (pick.quote.name, pick.quote.update) != (name, update):
         raise recovery(update, update)

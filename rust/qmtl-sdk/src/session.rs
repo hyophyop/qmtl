@@ -667,20 +667,40 @@ impl AsyncSession {
         )
     }
     pub async fn trace(&self, by: Reference<'_>) -> Result<Run> {
-        let reply = self.message(&by.wire("trace")).await?;
+        self.read_trace(by, None).await
+    }
+
+    /// Use the next cursor from progress.trace.page to continue the same snapshot.
+    pub async fn market_history(
+        &self,
+        by: Reference<'_>,
+        symbol: &str,
+        limit: u16,
+        cursor: Option<&Value>,
+    ) -> Result<Run> {
+        if !self.market {
+            return Err(Failure::at(
+                "market",
+                "unsupported_capability",
+                "Use a Gateway with market-receive@1.",
+            ));
+        }
+        self.read_trace(by, Some(market::history_query(symbol, limit, cursor)?))
+            .await
+    }
+
+    async fn read_trace(&self, by: Reference<'_>, page: Option<Value>) -> Result<Run> {
+        let mut request = by.wire("trace");
+        if let Some(p) = page {
+            request["page"] = p;
+        }
+        let reply = self.message(&request).await?;
         if reply["receipt"]["action"] == "receive" {
-            let info = &reply["progress"]["trace"];
-            if info["plan_version"] != 1
-                || info["send"] != "research_only"
-                || info["symbols"]
-                    .as_object()
-                    .map(|v| v.keys().collect::<Vec<_>>())
-                    != reply["progress"]["symbols"]
-                        .as_object()
-                        .map(|v| v.keys().collect::<Vec<_>>())
-            {
+            if !market::valid_trace(&reply["progress"], request.get("page")) {
                 return Err(Failure::broken());
             }
+        } else if request.get("page").is_some() {
+            return Err(Failure::broken());
         }
         if forecast::is_study(&reply["receipt"]["action"])
             && reply["progress"]["complete"] == true
@@ -791,6 +811,17 @@ impl Session {
     pub fn lookup(&self, by: Reference<'_>) -> Result<Run> {
         self.runtime.block_on(self.client.lookup(by))
     }
+    pub fn market_history(
+        &self,
+        by: Reference<'_>,
+        symbol: &str,
+        limit: u16,
+        cursor: Option<&Value>,
+    ) -> Result<Run> {
+        self.runtime
+            .block_on(self.client.market_history(by, symbol, limit, cursor))
+    }
+
     pub fn trace(&self, by: Reference<'_>) -> Result<Run> {
         self.runtime.block_on(self.client.trace(by))
     }

@@ -151,6 +151,117 @@ class Market:
         return market
 
 
+MAX_PAGE = 256
+
+
+def _digest(value: str) -> str:
+    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+        raise Failure("invalid_checkpoint", stage="market")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class Cursor:
+    run: str
+    name: str
+    after: int
+    previous: str
+    through: int
+    digest: str
+
+    def __post_init__(self):
+        identifier(self.run)
+        symbol(self.name)
+        if not positive(self.after) < positive(self.through):
+            raise Failure("invalid_checkpoint", stage="market")
+        _digest(self.previous)
+        _digest(self.digest)
+
+    @classmethod
+    def parse(cls, raw: dict) -> Cursor:
+        fields(raw, {"run", "symbol", "after", "previous", "through", "digest"})
+        return cls(
+            raw["run"], raw["symbol"], raw["after"], raw["previous"], raw["through"], raw["digest"]
+        )
+
+    def wire(self) -> dict:
+        return dict(
+            run=self.run,
+            symbol=self.name,
+            after=self.after,
+            previous=self.previous,
+            through=self.through,
+            digest=self.digest,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryQuery:
+    name: str
+    limit: int
+    cursor: Cursor | None
+
+    def __post_init__(self):
+        symbol(self.name)
+        if positive(self.limit) > MAX_PAGE:
+            raise Failure("invalid_input", stage="market")
+        if self.cursor is not None and (
+            not isinstance(self.cursor, Cursor) or self.cursor.name != self.name
+        ):
+            raise Failure("invalid_checkpoint", stage="market")
+
+    @classmethod
+    def parse(cls, raw: dict) -> HistoryQuery:
+        fields(raw, {"symbol", "limit", "cursor"})
+        cursor = raw["cursor"]
+        return cls(raw["symbol"], raw["limit"], None if cursor is None else Cursor.parse(cursor))
+
+    def wire(self) -> dict:
+        return dict(
+            symbol=self.name, limit=self.limit, cursor=self.cursor.wire() if self.cursor else None
+        )
+
+    @property
+    def after(self) -> int:
+        return self.cursor.after if self.cursor else 0
+
+    def check(self, run: str, source: BookTicker) -> None:
+        if self.name not in source.symbols:
+            raise Failure("wrong_scope", stage="market")
+        if self.cursor and self.cursor.run != run:
+            raise Failure("invalid_checkpoint", stage="market")
+
+    def matches(self, run: str, page: dict) -> bool:
+        through = natural(page["through"])
+        digest = _digest(page["digest"])
+        if (
+            page["symbol"] != self.name
+            or natural(page["after"]) != self.after
+            or self.cursor
+            and (self.cursor.through != through or self.cursor.digest != digest)
+        ):
+            return False
+        end = min(through, self.after + self.limit)
+        rows = page["rows"]
+        if not isinstance(rows, list) or len(rows) != end - self.after:
+            return False
+        for ordinal, row in enumerate(rows, self.after + 1):
+            if (
+                positive(row["ordinal"]) != ordinal
+                or row["kind"] not in ("pick", "apply", "hold")
+                or not isinstance(row["value"], dict)
+            ):
+                return False
+            _digest(row["digest"])
+            if row["kind"] == "pick" and row["value"]["quote"]["s"] != self.name:
+                return False
+        if end == through:
+            return page["next"] is None and (not rows or rows[-1]["digest"] == digest)
+        return Cursor.parse(page["next"]) == Cursor(
+            run, self.name, end, rows[-1]["digest"], through, digest
+        )
+
+
 def matches(receipt: dict, progress: dict, request: dict) -> bool:
     """Bind even partial connection status to the request that was accepted."""
     market = Market.from_plan(receipt["plan"])
@@ -161,14 +272,24 @@ def matches(receipt: dict, progress: dict, request: dict) -> bool:
     groups = progress["groups"]
     if not isinstance(groups, list) or len(groups) != market.source.group_count:
         return False
-    if set(progress["symbols"]) != set(market.source.symbols):
-        return False
-    if request["op"] == "trace" and (
-        progress["trace"]["plan_version"] != 1
-        or set(progress["trace"]["symbols"]) != set(market.source.symbols)
-        or progress["trace"]["send"] != "research_only"
+    if not isinstance(progress["symbols"], dict) or set(progress["symbols"]) != set(
+        market.source.symbols
     ):
         return False
+    if request["op"] == "trace":
+        trace = progress["trace"]
+        if positive(trace["plan_version"]) != 1 or trace["send"] != "research_only":
+            return False
+        if "page" in request:
+            query = HistoryQuery.parse(request["page"])
+            query.check(receipt["run"], market.source)
+            if not query.matches(receipt["run"], trace["page"]):
+                return False
+        elif (
+            not isinstance(trace["symbols"], dict)
+            or trace["symbols"].keys() != progress["symbols"].keys()
+        ):
+            return False
     active = 0
     for status, group in zip(groups, market.source.groups, strict=True):
         if status["symbols"] != list(group):

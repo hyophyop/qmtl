@@ -34,6 +34,10 @@ fn plans(session: &Session) -> Result<Value, Failure> {
     assert_eq!(conflict.error, "request_conflict");
     session.unsubscribe(Reference::Request(&first))?;
     let closed = session.resume(Reference::Request(&first))?;
+    let history = session.market_history(Reference::Run(&closed.run), "BTCUSDT", 64, None)?;
+    let page = &history.value()["progress"]["trace"]["page"];
+    assert_eq!(page["rows"], json!([]));
+    assert!(page["next"].is_null() && page["through"] == 0);
     let trail = session.trace(Reference::Request(&Id::parse("market-example-5")?))?;
     Ok(
         json!({"plans":results,"stopped":closed.value()["progress"]["state"],

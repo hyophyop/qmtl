@@ -162,7 +162,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         action = receipt["action"]
         study = action in ("fit", "forecast", "grade")
         market = action == "receive"
-        if request["op"] == "unsubscribe" and not market:
+        if (request["op"] == "unsubscribe" or "page" in request) and not market:
             raise Failure("invalid_response", stage="gateway")
         if market:
             identifier(receipt["artifact"])
@@ -350,6 +350,16 @@ class Session:
     def trace(self, request_id: str | None = None, *, run: str | None = None) -> dict:
         return self._call({"op": "trace", **_key(request_id, run)})
 
+    def market_history(
+        self, request_id: str | None = None, *, symbol: str, run: str | None = None,
+        limit: int = 64, cursor: dict | None = None,
+    ) -> dict:
+        """Read one symbol up to the first page's durable cut. Continue with page["next"]."""
+        if not self._has_market:
+            raise Failure("unsupported_capability", stage="market")
+        page = market_plan.HistoryQuery.parse(dict(symbol=symbol, limit=limit, cursor=cursor))
+        return self._call({"op": "trace", **_key(request_id, run), "page": page.wire()})
+
     def resume(self, request_id: str | None = None, *, run: str | None = None) -> dict:
         return self._call({"op": "resume", **_key(request_id, run)})
 
@@ -468,6 +478,10 @@ class AsyncSession:
 
     async def trace(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.trace, request_id, run=run)
+
+    async def market_history(self, request_id=None, *, symbol, run=None, limit=64, cursor=None) -> dict:
+        return await asyncio.to_thread(self.session.market_history, request_id, symbol=symbol,
+                                       run=run, limit=limit, cursor=cursor)
 
     async def resume(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.resume, request_id, run=run)

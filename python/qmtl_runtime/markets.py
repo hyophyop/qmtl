@@ -8,7 +8,7 @@ from . import market_socket
 from .admission import Admit
 from .market_history import Interruption
 from .market_live import Host, Network, View
-from .market_plan import Market
+from .market_plan import MAX_STREAMS, HistoryQuery, Market
 from .market_store import (
     DDL,
     Job,
@@ -16,6 +16,7 @@ from .market_store import (
     change,
     check_job,
     commit_pending,
+    history_page,
     record,
     replay,
 )
@@ -33,7 +34,14 @@ def _offline(job: Job, cuts: dict, reason: str, now: int) -> View:
 
 
 def _progress(
-    job: Job, phase: Phase, view: View, *, trace: bool, version: int, attached: bool
+    job: Job,
+    phase: Phase,
+    view: View,
+    *,
+    trace: bool,
+    version: int,
+    attached: bool,
+    page: dict | None,
 ) -> dict:
     active = sum(g["active"] for g in view.groups)
     if phase == Phase.COMPLETE:
@@ -71,19 +79,23 @@ def _progress(
             access_version=version,
             observation=job.plan.logical["observation"],
             send="research_only",
-            symbols={
-                name: dict(
-                    entries=cut.entries,
-                    digest=cut.digest,
-                    latest=cut.history.latest.wire() if cut.history.latest else None,
-                    interruption=cut.history.interruption.wire()
-                    if cut.history.interruption
-                    else None,
-                    pending=[p.quote.update for p in cut.history.pending],
-                )
-                for name, cut in view.cuts.items()
-            },
         )
+        if page is not None:
+            result["trace"]["page"] = page
+        else:
+            detail = len(view.cuts) <= MAX_STREAMS
+            symbols = {}
+            for name, cut in view.cuts.items():
+                entry = dict(entries=cut.entries, digest=cut.digest)
+                if detail:
+                    history = cut.history
+                    entry.update(
+                        latest=history.latest.wire() if history.latest else None,
+                        interruption=history.interruption.wire() if history.interruption else None,
+                        pending=[p.quote.update for p in history.pending],
+                    )
+                symbols[name] = entry
+            result["trace"]["symbols"] = symbols
     return result
 
 
@@ -151,12 +163,15 @@ class Markets:
 
     def handle(self, request: dict) -> dict:
         fields(
-            request, {"op", "subject", "run", "world", "operation", "artifact", "plan", "initial"}
+            request,
+            {"op", "subject", "run", "world", "operation", "artifact", "plan", "initial"},
+            {"page"} if request.get("operation") == "trace" else set(),
         )
         op = request["operation"]
         if (
             op not in ("lookup", "trace", "submit", "resume", "unsubscribe")
             or type(request["initial"]) is not bool
+            or (request["initial"] and op != "submit")
         ):
             raise Failure("invalid_input", stage="market")
         if request["world"] != "research":
@@ -169,6 +184,9 @@ class Markets:
         )
         action = "lookup" if op in ("lookup", "trace") else "receive"
         access = admitted(self.admit(job.subject, "research", action))
+        query = HistoryQuery.parse(request["page"]) if "page" in request else None
+        if query:
+            query.check(job.run, job.plan.source)
         phase = check_job(self.db, job, initial=request["initial"])
         if job.run in self.attached and self.attached[job.run] != (job.subject, access):
             self._detach(job.run, Reason.POLICY)
@@ -182,21 +200,28 @@ class Markets:
                 phase = Phase.STARTED
             if job.run in self.attached:
                 view = self.host.call(self.network.inspect(job.run))
-                if op == "trace":
+                if op == "trace" and query is None:
                     # Validate the durable prefix in a consistent read transaction.
                     self._recover(job)
             else:
                 reason = "resume_required" if phase == Phase.STARTED else phase.value
                 view = _offline(job, self._recover(job), reason, self.network.now())
+            page = None
+            if query:
+                with self.db:
+                    self.db.execute("begin")
+                    page = history_page(self.db, job, query)
             require_current(access, self.admit(job.subject, "research", action))
-        except Failure:
-            self._detach(job.run, Reason.POLICY)
+        except Failure as exc:
+            if exc.code != "invalid_checkpoint":
+                self._detach(job.run, Reason.POLICY)
             raise
         return _progress(
             job,
             phase,
             view,
             trace=op == "trace",
+            page=page,
             version=access.version,
             attached=job.run in self.attached,
         )

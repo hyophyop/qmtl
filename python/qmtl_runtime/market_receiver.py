@@ -59,12 +59,10 @@ class Lane:
         self.task: asyncio.Task | None = None
         self.flushing = 0
         self.peak = 0
-        self.skipped = 0
+        self.skipped = cut.history.skipped
         self.error: Failure | None = None
         self.fence = cut.history.interruption
         self.frontier = cut.history.frontier
-        if self.fence and self.fence.hold.reason == Reason.OVERFLOW:
-            self.frontier = max(self.frontier or 0, self.fence.hold.start)
         self.recent = {p.quote.update: p.quote for p in cut.history.pending}
         if cut.history.latest:
             q = cut.history.latest.pick.quote
@@ -114,7 +112,13 @@ class Lane:
         self.frontier = u
         if self.flushing + len(self.queue) >= self.limit:
             self.skipped += 1
-            self.stop_at(Interruption(Hold(Reason.OVERFLOW, u), pick.checked_us))
+            # Coalesce only the unsaved tail. A marker already in a worker
+            # owns its exact range, so further losses start a new record.
+            tail = self.queue[-1] if self.queue else None
+            prior = self.queue.pop() if isinstance(tail, Interruption) and tail.skipped else None
+            self.fence = Interruption.omission(pick, prior)
+            self.queue.append(self.fence)
+            self._schedule()
             return
         self.recent[u] = pick.quote
         if len(self.recent) > self.limit + BACKLOG:
@@ -170,9 +174,8 @@ class Lane:
             )
         if self.error:
             report.update(state=self.error.code, hold=self.error.context, observable=False)
-        return dict(
-            **report, queued=len(self.queue) + self.flushing, peak=self.peak, skipped=self.skipped
-        )
+        report.update(queued=len(self.queue) + self.flushing, peak=self.peak, skipped=self.skipped)
+        return report
 
 
 class Group:
