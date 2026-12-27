@@ -35,11 +35,13 @@ nav:
   - Execution plans:
       - architecture/sdk.md
       - architecture/placement.md
+      - architecture/network.md
   - Decisions and evidence:
       - design/README.md
       - architecture/implementation_traceability.md
       - verification/product.md
       - verification/consistency.md
+      - verification/network_cost.md
       - verification/dispatch.md
       - verification/receiver.md
       - verification/progress.md

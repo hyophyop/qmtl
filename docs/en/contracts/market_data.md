@@ -73,6 +73,8 @@ Share a receiver only when [reuse conditions](../architecture/computation.md), s
 | Total disconnect, required gap, buffer overflow or changed source session | Hold from the affected position. Block new exposure and retain permitted risk reduction and reconciliation. Recover using verified history or a sufficient snapshot and subsequent sequence for the contract. |
 | Stop after selection or restart after application | Reconcile selection records, each consumer's committed position, content fingerprints, outstanding ranges and original expiry. Resume only unapplied inputs under the [history handoff](../architecture/time.md) rules. Return `recovery_required` and the affected range on insufficient evidence. |
 
+See [logical subscriptions and physical connections](../architecture/network.md) for fixed and exploratory plans, overlap budgets and send boundaries.
+
 ## Replay and latency evaluation
 
 For strategy replay, retain event identity and content, source time when available, selected connection and generation, receipt, selection and application times and positions, clock reference, plan and policy versions, gaps and recovery. Preserve each consumer's cut, timers, decision completion and dispatch checks. Replay recorded selections without racing the copies again. The [independent example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_data.json) uses a synthetic source with contiguous sequence numbers. Only two of eight copies reach application.
