@@ -15,7 +15,7 @@ from qmtl_runtime.dispatch import Journal, command_record
 from qmtl_runtime.dispatch_gate import Intent, Lane, Prepared
 from qmtl_runtime.dispatch_mock import Recorder, Transmission, ticket
 from qmtl_runtime.dispatch_pool import End, Link, Pool, Selection
-from qmtl_runtime.dispatch_warm import Warmup, Window
+from qmtl_runtime.dispatch_warm import Read, Warmup, Window, health
 from qmtl_runtime.path_policy import Capacity
 
 from .dispatch_cases import cancel, config, fact, grant, quote, request, reserve, send
@@ -108,6 +108,12 @@ class Body:
     stalled: bool
 
 
+def failed_read(client: Recorder, link: Link, now: int) -> Read:
+    """Interrupt the selected peer only when a probe is actually issued."""
+    client.pairs[link.name].peer.close()
+    return health(client, link, now)
+
+
 class Peer:
     """Drive independent bodies without parking a ready command behind another link."""
 
@@ -133,14 +139,13 @@ class Peer:
         if mode != "off":
             n = int(mode[-1])
             selection = Selection(mode[:-1])
-            if self.case.fault == "failed_read" and selection is Selection.APPLY:
-                self.client.pairs["0"].peer.close()
+            probe = failed_read if self.case.fault == "failed_read" else health
             before = stamp()
             cpu = thread_time_ns()
             allowance = Window(
                 n, Capacity("health", 10, 0, 2), signal, LIMITS["warm_cpu_ns"], LIMITS["lead_us"]
             )
-            reads = Warmup(allowance).run(self.client, selection, lambda: False)
+            reads = Warmup(allowance).run(self.client, selection, lambda: False, probe=probe)
             for read in reads:
                 if read.ok:
                     self.warmed.add(self.client.pairs[read.connection])

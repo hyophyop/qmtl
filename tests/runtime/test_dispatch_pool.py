@@ -150,3 +150,23 @@ def test_invalid_layout_or_permissions(change):
             window(3)
         if change == "bad_capacity":
             replace(window(2), reads=Capacity("cancel", 12, 0, 2))
+
+
+@pytest.mark.parametrize("probe_us,expected_reads", [(0, 1), (3000, 0)])
+def test_peer_interrupts_only_an_admitted_health_read(probe_us, expected_reads, monkeypatch):
+    from scripts.send_trial import Case, Peer
+
+    # The first clock call opens the pre-signal window. The next call checks the probe.
+    monkeypatch.setattr("qmtl_runtime.dispatch_warm.thread_time_ns", lambda: 0)
+    times = iter((0, probe_us))
+    with Recorder(pool(), lambda: next(times)) as client:
+        original = client.pairs["0"]
+        peer = Peer(client, Case(0, "failed_read", 3, True, "apply2", "apply"), 0)
+        peer.window()
+        reads = peer.warm[0]["reads"]
+        assert len(reads) == len(peer.recovered) == expected_reads
+        if reads:
+            assert reads[0]["response_bytes"] == 0 and reads[0]["connection"] == "0"
+        active = client.pairs["0"]
+        assert (active is original) == (not reads)
+        assert active.peer.fileno() >= 0
