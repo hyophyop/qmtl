@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from qmtl import read_strategy
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.transport import Failure
 from scripts.strategy_cases import modified
@@ -15,6 +16,16 @@ CASE = json.loads(Path("contracts/fixtures/strategy.json").read_bytes())
 DATA = CASE["input"]
 EXPECTED = CASE["expected"]
 DEFINITIONS = DATA["definitions"]
+
+
+def test_relabelled_template_is_not_a_composition(kernel_path):
+    with Kernel(kernel_path) as kernel:
+        for original in DEFINITIONS.values():
+            renamed = {**original, "ir": 3}
+            with pytest.raises(Failure, match="unsupported_schema"):
+                read_strategy(json.dumps(renamed).encode())
+            with pytest.raises(Failure, match="unsupported_schema"):
+                kernel("strategyPlan", strategy=renamed)
 
 
 def test_checked_strategy_declarations(kernel_path):

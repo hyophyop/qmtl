@@ -13,6 +13,26 @@ fn fixture() -> Value {
 }
 
 #[test]
+fn relabelling_an_ir2_template_keeps_the_schema_error() {
+    let raw = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../contracts/fixtures/strategy.json"
+    ))
+    .unwrap();
+    let mut case: Value = serde_json::from_slice(&raw).unwrap();
+    for template in case["input"]["definitions"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        template["ir"] = json!(3);
+        let error = Strategy::read(template.to_string().as_bytes()).unwrap_err();
+        assert_eq!(error.error, "unsupported_schema");
+        assert_eq!(error.context.unwrap()["port"], "ir");
+    }
+}
+
+#[test]
 fn declarative_and_reconstructed() -> Result<(), Failure> {
     let q = quote("X")?;
     let width = minutes("X")?.closed(30)?.range_ticks();

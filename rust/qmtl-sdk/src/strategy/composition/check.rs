@@ -328,6 +328,9 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             "alignment",
         ],
         Some("handle@1") => &["op", "slot", "handler", "state", "inputs"],
+        Some("target@1" | "quotes@1" | "cross@1") => {
+            return Err(refusal("unsupported_schema", "ir"));
+        }
         _ => return Err(refusal("unsupported_operation", "decision")),
     };
     if d.as_object()

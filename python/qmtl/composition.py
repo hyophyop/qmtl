@@ -268,6 +268,8 @@ class Program:
             fields(d, {"op", "slot", "state", "handler", "inputs"})
         elif d.get("op") == "compose@1":
             fields(d, {"op", "slot", "output", "updates"}, {"ttl_ms", "expiry", "alignment"})
+        elif d.get("op") in ("target@1", "quotes@1", "cross@1"):
+            refuse("unsupported_schema", "ir")
         else:
             refuse("unsupported_operation", "decision")
         if d["slot"] != "buy":

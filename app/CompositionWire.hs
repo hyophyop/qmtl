@@ -27,7 +27,8 @@ body o = do
       let update (k,v,t) = (,,) k v <$> term 0 t
       Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0)
         <*> pure expiry <*> traverse parseJSON (KM.lookup "alignment" o)
-    _ -> fail "unsupported_operation"
+    _ | op `elem` ["target@1","quotes@1","cross@1"] -> fail "unsupported_schema"
+      | otherwise -> fail "unsupported_operation"
 
 term :: Int -> Value -> Parser Term
 term depth value = do
