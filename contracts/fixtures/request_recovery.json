@@ -1,0 +1,52 @@
+{
+  "concepts": ["SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "reference": "strategy_authoring.json#input.recovery",
+    "request": "q7",
+    "aliases": {"day1":"day1@7", "gap":"gap@7"},
+    "local": {"data":"day1"},
+    "other": {
+      "same": {"data":"day1@7","action":"evaluate","placement":"auto"},
+      "data": {"data":"gap@7"},
+      "placement": {"placement":"worker"},
+      "action": {"action":"simulate"},
+      "plan": {"window":30}
+    },
+    "cases": {
+      "before": ["absent", "saved"],
+      "before_damaged": ["absent", "damaged"],
+      "same": ["same", "saved"],
+      "alias": ["same", "saved_earlier_grant"],
+      "data": ["data", "saved"],
+      "placement": ["placement", "saved"],
+      "action": ["action", "saved"],
+      "plan": ["plan", "saved"],
+      "empty": ["data", "absent"],
+      "other_id": ["same", "other_damaged"],
+      "other_scope": ["data", "other_scope_damaged"],
+      "damaged": ["same", "damaged"],
+      "unreadable": ["same", "unsafe_permissions"],
+      "revoked": ["revoked", "saved"],
+      "revoked_damaged": ["revoked", "damaged"]
+    }
+  },
+  "expected": {
+    "cases": {
+      "before":"not_found", "before_damaged":"not_found",
+      "same":"day1@7", "alias":"day1@7",
+      "data":"request_conflict", "placement":"request_conflict",
+      "action":"request_conflict", "plan":"request_conflict",
+      "empty":"gap@7", "other_id":"day1@7", "other_scope":"gap@7",
+      "damaged":"recovery_required", "unreadable":"recovery_required",
+      "revoked":"read_revoked", "revoked_damaged":"read_revoked"
+    },
+    "calls": {
+      "current":["lookup"], "previous":["lookup","references"],
+      "invalid":["lookup"], "denied":["lookup"]
+    },
+    "invalid_scope":"invalid_response",
+    "reference_changes":0,
+    "submissions":0, "resumes":0, "withdrawals":0, "live_grants":0
+  }
+}
+

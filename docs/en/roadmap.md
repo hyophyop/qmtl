@@ -211,6 +211,12 @@ Compare calls, private state and decisions for required and optional [handler in
 
 Check the first valid decision, missing input and command hold separately in the [run summary](contracts/strategy_authoring.md) and its trace. Preserve [world progress](contracts/core_loop.md) and distinguish pending cancellation from a need for more data.
 
+## M29
+
+**[Recover receipts against the original request](https://github.com/hyophyop/qmtl/milestone/34)** · [#2209](https://github.com/hyophyop/qmtl/issues/2209)
+
+Both SDKs check a receipt against the [original submission](contracts/strategy_authoring.md) during recovery. Honor current [world permissions](contracts/core_loop.md) first and distinguish absent receipts, damaged references and different runs under the same ID.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

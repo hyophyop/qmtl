@@ -211,6 +211,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 같은 [실행의 요약](contracts/strategy_authoring.md)과 원기록에서 첫 유효 판단, 첫 입력 누락과 명령 보류를 따로 확인한다. [월드의 진행 상태](contracts/core_loop.md)를 보존하고 취소 확인 대기와 자료 보충을 구분한다.
 
+## M29
+
+**[원래 요청과 일치하는 접수증 복구](https://github.com/hyophyop/qmtl/milestone/34)** · [#2209](https://github.com/hyophyop/qmtl/issues/2209)
+
+두 SDK에서 [원래 제출 해석](contracts/strategy_authoring.md)과 접수증을 대조해 미확정 요청을 복구한다. [월드](contracts/core_loop.md)의 현재 권한을 우선하고 미접수, 저장 기록 손상, 같은 ID의 다른 실행을 구분한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

@@ -47,6 +47,16 @@ The [selection, recheck and lost reply examples](https://github.com/hyophyop/qmt
 3. Both SDKs must durably record a private reference per project, subject and world before a write. Use `world.requests()` to find local request IDs including uncertain ones and `lookup` with current authority. Keep the request and resolution evidence, excluding endpoints and credentials. If recording an automatic ID fails, return `request_id_required`. If an explicit ID cannot be recorded either, stop with `reference_unavailable`. Report a lost reply as `outcome_unknown` with the original ID. Duplicate submission does not automatically resume accepted work.
 4. Waiting on a finite run performs reads only. Return at completion, a hold or the selected stage. If it is not reached by the deadline, report `timeout` with the request and run. An evaluation interval can finish with an unavailable decision. Distinguish the first hold and missing input, simulated commands and actual effects. Withdrawing a simulation is a separate request and conveys no cancellation confirmation.
 
+### Recovering an uncertain request
+
+Account for the [same request ID in two stores](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/request_recovery.json). The first device can stop before acceptance after saving `day1@7`. If the same subject submits `gap@7` under that ID on another device, `world.lookup` on the first device stops with `request_conflict`. It cannot return a handle to resume or withdraw the other run.
+
+1. Synchronous and asynchronous `world.lookup` check current read authority and the server's acceptance result first. Keep the original refusal when reading has been revoked or a request was never accepted. A local file cannot grant permission or prove acceptance.
+2. Each readable receipt has an opaque reference scope for the authenticated project, subject and world. Use `reference_scope` when included in the lookup response. With an earlier server that omits it, read the scope through `references` in the same session. A malformed scope gives `invalid_response`.
+3. Inspect just the private reference for that scope and request ID. If absent, read the authorized receipt as on another device. If an existing file's format, ownership, permissions or integrity cannot be verified, stop with `recovery_required`. Damage to a different reference does not block this lookup.
+4. Match a present reference by the resolved action, execution plan and input binding. A name and a pinned reference resolving to the same revision have the same meaning, as do an omitted default and its explicit value. Do not restore an old read grant. On a mismatch, return `request_conflict` and preserve both file and receipt. Use a fresh ID to submit a new plan.
+5. Lookup does not write references or automatically submit, resume or withdraw. An existing handle reads against its original receipt. Resumption and withdrawal remain explicit actions after verification.
+
 ### Reading decisions and command holds separately
 
 `summary()` describes the observed prefix of a [recording](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/first_result.json). Row numbers start at one and include automatic events. Reading the same request again does not advance it.
