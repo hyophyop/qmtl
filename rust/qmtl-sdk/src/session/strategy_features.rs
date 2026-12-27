@@ -8,6 +8,7 @@ pub(super) struct StrategyFeatures {
     events: bool,
     reactions: bool,
     operations: bool,
+    sharing: bool,
 }
 
 impl StrategyFeatures {
@@ -18,6 +19,7 @@ impl StrategyFeatures {
             events: has("strategy-events@1"),
             reactions: has("strategy-reactions@1"),
             operations: has("operations@1"),
+            sharing: has("strategy-call-sharing@1"),
         }
     }
 
@@ -59,6 +61,9 @@ impl StrategyFeatures {
         }
         if !self.operations && (decision["op"] == "handle@1" || contains_term(decision, "op")) {
             self.require_operations()?;
+        }
+        if !self.sharing && decision.get("share_calls").is_some() {
+            return Err(missing("strategy-call-sharing@1"));
         }
         Ok(())
     }
@@ -123,5 +128,18 @@ mod tests {
             features.check(&registered).unwrap_err().context.unwrap()["port"],
             "operations@1"
         );
+        let old = StrategyFeatures::advertised(&[json!("strategy@3"), json!("operations@1")]);
+        assert!(old.check(&registered).is_ok());
+        registered["decision"]["share_calls"] = json!("identical@1");
+        assert_eq!(
+            old.check(&registered).unwrap_err().context.unwrap()["port"],
+            "strategy-call-sharing@1"
+        );
+        let upgraded = StrategyFeatures::advertised(&[
+            json!("strategy@3"),
+            json!("operations@1"),
+            json!("strategy-call-sharing@1"),
+        ]);
+        assert!(upgraded.check(&registered).is_ok());
     }
 }

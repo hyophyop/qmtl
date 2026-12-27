@@ -36,6 +36,18 @@ fn two(prev: bool, ok: bool, px: Ticks) -> Result<(bool, Full)> {
     Ok((ok, order))
 }
 
+fn repeated() -> Result<Strategy> {
+    let x = quote("X")?;
+    let prev = state("previous", false)?;
+    let edge = op(&half_edge, [("delta", (x.ask() - x.bid()) + ticks(1))], [])?;
+    let ok = edge.ge(ticks(3));
+    on(&x).update(&prev, &ok).choose(
+        prev.value() & ok,
+        full([bid("buy", x.bid(), lots(1))?]),
+        full([]),
+    )
+}
+
 fn handler(f: Handler) -> Result<Strategy> {
     let q = quote("X")?;
     let width = minutes("X")?.closed(30)?.range_ticks();
@@ -84,6 +96,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .try_into()
         .map_err(|_| "expected profile, action, directory and key")?;
     let root = Path::new(&directory);
+    if action == "sharing" {
+        println!("{}", repeated()?.share_calls()?.wire());
+        return Ok(());
+    }
+    if action == "separate" {
+        let program = Strategy::read(&fs::read(root.join("shared"))?)?;
+        println!("{}", program.separate_calls()?.wire());
+        return Ok(());
+    }
     let names = ["half", "one", "third", "two"];
     if action == "vectors" {
         let xs: Vec<i64> = serde_json::from_slice(&fs::read(root.join("arguments"))?)?;

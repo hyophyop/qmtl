@@ -26,7 +26,7 @@ from qmtl_runtime.paper import Paper
 from qmtl_runtime.recording import parse
 from qmtl_runtime.transport import encode
 
-from examples.python.operations import handler
+from examples.python.operations import handler, repeated
 
 
 def baseline(folder):
@@ -39,8 +39,8 @@ def baseline(folder):
     return import_module("previous_owner.paper").Paper
 
 
-def request(kernel, count):
-    strategy = handler().wire()
+def request(kernel, count, program=None):
+    strategy = (handler() if program is None else program).wire()
     tape = example(gap=False)
     q = tape["events"][0]
     tape["events"] = [
@@ -109,23 +109,49 @@ def execute(owner, kernel, query):
         )
 
 
-def measure(owners, kernel, count, pairs):
-    q = request(kernel, count)
-    ref, metrics = execute(owners[0], kernel, q)
-    assert len(ref[0]["rows"]) == count and ref[0]["snapshot"]["private"]["version"] == count
+def compare(left, right, pairs, *, sharing=False):
+    refs = [execute(*arm) for arm in (left, right)]
+    if sharing:
+        (a, (_, commands_a)), (b, (_, commands_b)) = (value for value, _ in refs)
+        assert a["snapshot"] == b["snapshot"] and a["orders"] == b["orders"]
+        assert commands_a == commands_b
+        for before, after in zip(a["rows"], b["rows"], strict=True):
+            x, y = before.copy(), after.copy()
+            old, new = x.pop("calls"), y.pop("calls")
+            assert x == y and len(old) == 2 and len(new) == 1
+            assert all(
+                {k: c[k] for k in ("operation", "arguments", "result", "received")}
+                == {k: new[0][k] for k in ("operation", "arguments", "result", "received")}
+                for c in old
+            )
+    else:
+        assert refs[0] == refs[1]
+    count = len(left[2]["dag"]["recording"]["events"])
+    for (answer, _), _ in refs:
+        assert len(answer["rows"]) == count and answer["snapshot"]["private"]["version"] == count
     for _ in range(3):
-        for owner in owners:
-            assert execute(owner, kernel, q) == (ref, metrics)
+        for arm, expected in zip((left, right), refs, strict=True):
+            assert execute(*arm) == expected
     timings = [[], []]
     with tempfile.TemporaryFile(mode="w+") as log:
         for n in range(pairs):
             for i in (n % 2, 1 - n % 2):
                 start = now()
-                value, sample = execute(owners[i], kernel, q)
-                if value != ref or sample != metrics:
+                trial = execute(*(left, right)[i])
+                if trial != refs[i]:
                     raise ValueError((i, n))
-                print(i, n, *sample, now() - start, file=log, flush=True)
+                print(i, n, *trial[1], now() - start, file=log, flush=True)
                 timings[i].append(now() - start)
+
+    def costs(ref):
+        (answer, (frames, _)), metrics = ref
+        return dict(
+            zip(
+                ("kernel_out", "kernel_in", "result", "world_calls", "writes"), metrics, strict=True
+            ),
+            calls=sum(len(row.get("calls", [])) for row in answer["rows"]),
+            stored_frames=sum(len(frame) for _, _, frame in frames),
+        )
 
     def stats(seq):
         a = sorted(seq)
@@ -138,29 +164,52 @@ def measure(owners, kernel, count, pairs):
     return dict(
         events=count,
         pairs=pairs,
-        per_run=dict(
-            zip(
-                ("kernel_out", "kernel_in", "result", "world_calls", "writes"), metrics, strict=True
-            )
-        ),
+        per_run=costs(refs[0]),
+        candidate_per_run=costs(refs[1]),
         baseline=stats(timings[0]),
         candidate=stats(timings[1]),
         paired_median_ns=statistics.median(b - a for a, b in zip(*timings, strict=True)),
-        same=True,
+        same=refs[0] == refs[1],
+        same_decisions=True,
     )
+
+
+def measure(owners, kernel, count, pairs):
+    q = request(kernel, count)
+    return compare((owners[0], kernel, q), (owners[1], kernel, q), pairs)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kernel", type=Path)
-    parser.add_argument("--before", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    parser.add_argument("--before", type=Path, help="Trusted predecessor qmtl_runtime directory")
+    mode.add_argument(
+        "--sharing", action="store_true", help="Same kernel, separate vs shared calls"
+    )
+    mode.add_argument("--previous-kernel", type=Path, help="Separate calls on both kernels")
     parser.add_argument("--pairs", type=int, default=128)
     parser.add_argument("--events", type=int, default=96)
     args = parser.parse_args()
     if args.pairs < 1 or not 1 <= args.events <= 1024:
         parser.error("positive pairs, 1..1024 events")
+    if args.sharing and args.before:
+        parser.error("compare sharing with one owner")
+    previous = baseline(args.before)
     with Kernel(args.kernel) as k:
-        result = measure((baseline(args.before), Paper), k, args.events, args.pairs)
+        if args.sharing or args.previous_kernel:
+            original = repeated()
+            current = (Paper, k, request(k, args.events, original))
+            if args.sharing:
+                other = (Paper, k, request(k, args.events, original.share_calls()))
+                result = compare(current, other, args.pairs, sharing=True)
+            else:
+                with Kernel(args.previous_kernel) as old:
+                    prior = (previous, old, request(old, args.events, original))
+                    assert prior[2] == current[2]
+                    result = compare(prior, current, args.pairs)
+        else:
+            result = measure((previous, Paper), k, args.events, args.pairs)
     print(json.dumps(dict(result, host=platform.platform(), python=platform.python_version())))
 
 
