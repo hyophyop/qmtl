@@ -33,9 +33,14 @@ def clock():
     return lambda: (offset + time.monotonic_ns()) // 1000
 
 
-def reserve(db: sqlite3.Connection, now_us: int) -> int:
-    """Charge the project's rolling budget within the caller's write transaction."""
+def _charge(db: sqlite3.Connection, now_us: int) -> int:
+    """Begin before any DML, including when implicit transactions are disabled."""
     natural(now_us)
+    if getattr(db, "autocommit", None) is True:
+        # In this mode the connection context never commits or rolls back.
+        raise Failure("recovery_required", stage="market")
+    if not db.in_transaction:
+        db.execute("begin immediate")
     db.execute("delete from market_attempts where at_us<=?", (now_us - WINDOW_US,))
     used, oldest = db.execute("select count(*),min(at_us) from market_attempts").fetchone()
     if used >= ATTEMPTS:
@@ -46,10 +51,16 @@ def reserve(db: sqlite3.Connection, now_us: int) -> int:
     return 0
 
 
+def reserve(db: sqlite3.Connection, now_us: int) -> int:
+    """A standalone charge is durable on return."""
+    with db:
+        return _charge(db, now_us)
+
+
 def allocate(db: sqlite3.Connection, now_us: int, connection: int) -> Route | Cooldown:
     """One durable, project-wide generation per charged attempt, even across clock rollback."""
     with db:
-        if delay := reserve(db, now_us):
+        if delay := _charge(db, now_us):
             return Cooldown(delay)
         return allocate_route(db, connection, now_us)
 

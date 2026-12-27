@@ -590,3 +590,25 @@ def test_restart_uses_chosen_generation_and_private_cursors(tmp_path, monkeypatc
         assert actual["A"] == before["A"]
         assert actual["B"].latest.pick == before["B"].pending[0]
         assert not actual["B"].pending
+
+
+def test_legacy_attempt_is_durable_on_return(tmp_path):
+    path = tmp_path / "market.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute(market_socket.BUDGET)
+        assert market_socket.reserve(db, 1) == 0
+        with writer(path) as reader:
+            assert reader.execute("select at_us from market_attempts").fetchall() == [(1,)]
+
+
+def test_failed_generation_never_spends_an_autocommit_attempt(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "market.db", isolation_level=None)) as db:
+        db.executescript(DDL)
+        db.execute(market_socket.BUDGET)
+        db.execute(
+            "create trigger no_path before insert on market_path_sequence begin select raise(ignore); end"
+        )
+        with pytest.raises(Failure, match="recovery_required"):
+            market_socket.allocate(db, 10, 1)
+        assert db.execute("select * from market_attempts").fetchall() == []
+        assert not db.in_transaction
