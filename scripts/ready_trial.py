@@ -43,11 +43,14 @@ def capture(previous, spec=SPEC):
 
 
 def report(rows):
-    if rows["sdk"]["artifact"] != rows["dispatch"]["versions"]["current"]["artifact"]:
+    recording, sdk = rows["dispatch"], rows["sdk"]
+    if sdk["artifact"] != recording["versions"]["current"]["artifact"]:
         raise ValueError("different SDK owner")
-    return dict(
-        dispatch=summarize(rows["dispatch"], SPEC, EXPECTED), sdk=sdk_check.check(rows["sdk"])
-    )
+    if not recording["samples"] or not sdk["samples"]:
+        raise ValueError("missing experiment")
+    if sdk["samples"][0]["start"] <= recording["samples"][-1]["verified"]:
+        raise ValueError("overlapping comparisons")
+    return dict(dispatch=summarize(recording, SPEC, EXPECTED), sdk=sdk_check.check(sdk))
 
 
 def verify(folder):

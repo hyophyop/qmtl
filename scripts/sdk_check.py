@@ -1,25 +1,37 @@
 """Offline verification of the paired SDK population. No order deadline applies."""
 
 from collections import defaultdict
+from math import isfinite
 
-from scripts.forecast_cases import check_chain
+from qmtl_runtime.transport import encode
+
+from scripts.forecast_cases import check_chain, digest
 from scripts.latency_metrics import distribution
 from scripts.sdk_overlap import LOOPS, ORDER, PERIOD, QUOTES
-from scripts.study_cost import expected_answers
+from scripts.study_cost import expected_reports
 from scripts.study_probe import requests
 
 
 def check(record, order=ORDER):
     check_chain(record["chain"], record["artifact"])
-    expected = [expected_answers(record["chain"])] * LOOPS
+    reports = expected_reports(record["chain"])
+    expected = [digest(reports)] * LOOPS
     results = defaultdict(lambda: defaultdict(list))
     last = 0
-    sizes = {}
+    sizes = {
+        f"{op}/{kind}": [
+            len(encode(dict(op=op, request_id="example-" + kind))),
+            len(encode(dict(ok=True, value=answer))),
+        ]
+        for (op, kind), answer in zip(requests(), reports, strict=True)
+    }
     for sample, label in zip(
         record["samples"], (k for order_ in order for k in order_), strict=True
     ):
         start = sample["start"]
         writes = sample["writes"]
+        if len(sample["load"]) != 3 or any(not isfinite(v) or v < 0 for v in sample["load"]):
+            raise ValueError("invalid host load")
         if sample["mode"] != label or sample["answers"] != expected or start <= last:
             raise ValueError("wrong SDK sample or answer")
         if sample["flags"] != ["wal", 1 if label == "process_wal" else 2, 1]:
@@ -48,7 +60,7 @@ def check(record, order=ORDER):
             last = end
             key = f"{op}/{kind}"
             pair = [log[0][4], log[2][4]]
-            if min(pair) <= 0 or sizes.setdefault(key, pair) != pair:
+            if sizes[key] != pair:
                 raise ValueError("different SDK request volume")
             delta = end - begin
             out["all"].append(delta)

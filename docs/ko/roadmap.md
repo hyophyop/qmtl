@@ -93,6 +93,8 @@ M5의 지원 근거를 [평가·모의 실행·승인·중단](contracts/core_lo
 
 [필수 전송 판단](verification/latency.md)의 최초 기한 초과를 대기·판단·권한 확인·내구 기록·송신 구간에서 찾는다. 같은 부하에서 한 조건씩 바꿔 반복 측정한다. 권한·예약과 전송 전 확정, 장애 후 대사를 보존하는 변경을 적용하고 로그를 포함한 지연과 전송량, 적체·회복을 비교한다. SDK 조회는 별도 표본으로 검증한다.
 
+[조사 결과](verification/dispatch.md)는 실제 기한을 넘긴 조건과 적용할 수 있는 개선을 구분한다.
+
 ## M10
 
 **[멀티 웹소켓 시장 데이터 수신과 저지연 검증](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)

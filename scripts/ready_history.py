@@ -70,6 +70,7 @@ def historic(archive):
     return dict(
         revision=data["revision"],
         sha256=digest(archive.read_bytes()),
+        populations={sink: result["populations"] for sink, result in totals.items()},
         buckets=counts,
         first=stages,
         late=causes,

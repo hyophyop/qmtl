@@ -213,3 +213,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M8 · 계정 평가와 복구
 
 [이전 및 비교 실험](consistency.md)은 독립 기대값과 두 번의 비용 측정을 보관한다. 위 조회 결과에서 M8의 병합 커밋과 미해결 항목을 확인한 뒤 [M9](../roadmap.md#m9)의 전송 지연 조사로 이어간다.
+
+## M9 · 전송 지연 조사와 개선
+
+[원래 기록과 반복 대조](dispatch.md)는 필수 판단이 처음 늦어진 구간, 확정할 수 있는 입력의 범위와 복구 시험을 연결한다. [M10](../roadmap.md#m10)에서 시세 수신 이득과 처리 비용을 나눠 확인한다.

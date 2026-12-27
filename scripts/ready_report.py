@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from itertools import product
+from math import isfinite
 from typing import NamedTuple
 
 from scripts.action_report import preflight
@@ -26,6 +28,15 @@ ARMS = {
     "single": Arm("current", False, True),
     "ready": Arm("current", True, True),
     "ready_plain": Arm("current", True, False),
+}
+
+
+COMPARISONS = {
+    "previous": ("previous_plain",),
+    "single": ("previous",),
+    "ready": ("previous", "single", "ready_plain"),
+    "process_wal": ("previous",),
+    "ready_plain": ("previous_plain",),
 }
 
 
@@ -137,6 +148,31 @@ class Sample:
         )
 
 
+def paired(previous, current):
+    """Slots align each path, release policy, sink, cycle and direction."""
+
+    def compare(left, right):
+        changes = [b - a for a, b in zip(left, right, strict=True)]
+        return dict(
+            delta_ns=distribution(changes),
+            faster=sum(v < 0 for v in changes),
+            same=changes.count(0),
+            slower=sum(v > 0 for v in changes),
+            worst_pair=changes.index(max(changes)),
+        )
+
+    def required(sample):
+        return [row.elapsed_ns for row in sample.actions["required"]]
+
+    return dict(
+        required=compare(required(previous), required(current)),
+        **{
+            k: compare(previous.totals[k], current.totals[k])
+            for k in ("last_lag", "ready_to_done", "through_replay")
+        },
+    )
+
+
 def summarize(raw, spec, expected):
     versions = raw["versions"]
     prior, now = versions["m8"], versions["current"]
@@ -144,6 +180,10 @@ def summarize(raw, spec, expected):
         prior["revision"] == spec["current"] and now["revision"] != prior["revision"],
         "wrong versions",
     )
+    for version in (prior, now):
+        ensure(re.fullmatch("[0-9a-f]{40}", version["revision"]), "invalid revision")
+        for identifier in ("kernel", "artifact"):
+            ensure(re.fullmatch("[0-9a-f]{64}", version[identifier]), "missing " + identifier)
     for key in ("cases", "platform", "sqlite", "python", "ghc", "cabal", "compiler_abi"):
         ensure(prior[key] == now[key], "different " + key)
     ensure(
@@ -157,6 +197,7 @@ def summarize(raw, spec, expected):
         ensure(
             row["slot"] == list(slot) and finish <= row["start"], "wrong pairing or reused clock"
         )
+        ensure(isfinite(row["load1"]) and row["load1"] >= 0, "invalid host load")
         arm = ARMS[slot.arm]
         trial, _, wire = index[slot.name]
         case = prior["cases"][slot.name]
@@ -167,7 +208,9 @@ def summarize(raw, spec, expected):
         finish = row["verified"]
     results = {}
     for (load, label, sink), group in samples.items():
-        results.setdefault(load, {}).setdefault(label, {})[sink] = group.summary(
-            spec, expected, ARMS[label], load
-        )
+        report = group.summary(spec, expected, ARMS[label], load)
+        report["paired"] = {
+            ref: paired(samples[load, ref, sink], group) for ref in COMPARISONS.get(label, ())
+        }
+        results.setdefault(load, {}).setdefault(label, {})[sink] = report
     return results
