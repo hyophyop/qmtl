@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from collections import Counter, deque
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 
 from .market_history import BATCH, Clock, Interruption
 from .market_plan import positive
 from .market_socket import parse_frame
-from .market_store import Checkpoint, Job, commit_pending, record, selected, writer
+from .market_store import Checkpoint, Job, commit_pending, record, selected
 from .market_stream import SESSION, Hold, Pick, Reason, Route, choose
 from .transport import Failure
 
@@ -39,12 +41,18 @@ class Lane:
     """Single consumer subscription. All mutation runs on the receiving event loop."""
 
     def __init__(
-        self, job: Job, name: str, cut: Checkpoint, path: str, now: Clock, limit: int = BACKLOG
+        self,
+        job: Job,
+        name: str,
+        cut: Checkpoint,
+        open_writer: Callable[[], AbstractContextManager[sqlite3.Connection]],
+        now: Clock,
+        limit: int = BACKLOG,
     ):
         self.job = job
         self.name = name
         self.cut = cut
-        self.path = path
+        self.open_writer = open_writer
         self.now = now
         self.limit = positive(limit)
         self.queue: deque[Pick | Interruption] = deque()
@@ -120,7 +128,7 @@ class Lane:
         self.stop_at(Interruption(Hold(reason, start), self.now()))
 
     def _commit(self, cut: Checkpoint, batch: tuple) -> Checkpoint:
-        with writer(self.path) as db:
+        with self.open_writer() as db:
             saved = record(db, self.job, self.name, cut, batch)
             return commit_pending(db, self.job, self.name, saved, self.now)
 

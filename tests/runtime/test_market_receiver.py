@@ -45,7 +45,7 @@ def create(db, path, now, *, run="a", names=(symbol,), ttl=50, bps=1, limit=16, 
     job = Job(run, run, "test", Binance.book_ticker(names, connections=replicas).latest(ttl, bps))
     db.executescript(DDL)
     check_job(db, job, initial=True)
-    return {n: Lane(job, n, replay(db, job, n), path, now, limit) for n in names}
+    return {n: Lane(job, n, replay(db, job, n), lambda: writer(path), now, limit) for n in names}
 
 
 def group_for(lanes, db, now, version=1):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from queue import Empty, Full, LifoQueue
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
@@ -244,13 +245,53 @@ def commit_pending(
     return record(db, job, name, before, decisions)
 
 
-@contextmanager
-def writer(path: str):
-    # Each lane may wait for SQLite's writer, never for another symbol's consumer.
-    db = sqlite3.connect(path, timeout=2)
+def _open(path: str) -> sqlite3.Connection:
+    db = sqlite3.connect(path, timeout=2, check_same_thread=False)
     try:
         db.execute("pragma synchronous=full")
         db.execute("pragma foreign_keys=on")
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+@contextmanager
+def writer(path: str):
+    db = _open(path)
+    try:
         yield db
     finally:
         db.close()
+
+
+class Writers:
+    """Bound idle handles, not lanes. The holder alone owns its SQLite connection."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self.idle: LifoQueue[sqlite3.Connection] = LifoQueue(maxsize=8)
+
+    @contextmanager
+    def borrow(self):
+        try:
+            db = self.idle.get_nowait()
+        except Empty:
+            db = _open(self.path)
+        try:
+            yield db
+        except BaseException:
+            db.close()
+            raise
+        else:
+            try:
+                self.idle.put_nowait(db)
+            except Full:
+                db.close()
+
+    def close(self):
+        while True:
+            try:
+                self.idle.get_nowait().close()
+            except Empty:
+                return

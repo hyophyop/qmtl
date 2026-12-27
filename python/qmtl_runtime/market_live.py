@@ -12,7 +12,7 @@ from . import market_socket
 from .market_history import Clock
 from .market_plan import MAX_CONNECTIONS
 from .market_receiver import Group, Lane, Scope
-from .market_store import Checkpoint, Job, writer
+from .market_store import Checkpoint, Job, Writers, writer
 from .market_stream import Reason, Route
 from .transport import Failure
 
@@ -36,6 +36,7 @@ def required(existing: dict[Scope, Group], requested: tuple[Scope, ...]) -> int:
 class Network:
     def __init__(self, path: str, now: Clock, open_stream=market_socket.stream):
         self.path = path
+        self.writers = Writers(path)
         self.now = now
         self.open_stream = open_stream
         self.groups: dict[Scope, Group] = {}
@@ -105,7 +106,9 @@ class Network:
         if self.reader is None:
             self.reader = sqlite3.connect(self.path, timeout=2)
             self.reader.execute("pragma query_only=on")
-        lanes = {name: Lane(job, name, cut, self.path, self.now) for name, cut in cuts.items()}
+        lanes = {
+            name: Lane(job, name, cut, self.writers.borrow, self.now) for name, cut in cuts.items()
+        }
         for scope in scopes:
             if scope not in self.groups:
                 group = Group(scope, self.reader, self.now)
@@ -152,6 +155,7 @@ class Network:
     async def shutdown(self):
         for run in list(self.runs):
             await self.remove(run, Reason.RESTART)
+        self.writers.close()
         if self.reader:
             self.reader.close()
             self.reader = None
