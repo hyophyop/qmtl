@@ -119,7 +119,7 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 **[거래소와 실행 환경별 경로 검증](https://github.com/hyophyop/qmtl/milestone/18)** · [#2172](https://github.com/hyophyop/qmtl/issues/2172) · [#2173](https://github.com/hyophyop/qmtl/issues/2173)
 
-[채널별 관측](contracts/market_data.md)을 대조하고 실제 구독 수·주소·호스트를 바꿔 [비용과 한계](verification/network_cost.md)를 확인한다. 검증한 조합과 미확인 범위를 기록한다.
+[채널별 관측](contracts/market_data.md)을 대조하고 구독 수·주소·호스트별 [비용과 한계](verification/network_cost.md)를 판정할 수 있게 한다. 이번 범위는 구현과 독립 입력을 사용한 기능 검증까지다. 거래소 동시 수집, 도쿄 6경로를 포함한 실제 연결 수·호스트·OS 변경 실측은 생략한다. 고정 기록의 부분집합과 합성 결과로 실환경 성능을 판정하지 않는다.
 
 ## M10 이후의 공통 수신 검증
 
