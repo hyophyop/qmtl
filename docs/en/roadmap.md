@@ -121,6 +121,36 @@ Test [pre-send recovery](architecture/execution.md) against a mock venue. Compar
 
 Implement comparisons of [channel observations](contracts/market_data.md) and [cost and limit](verification/network_cost.md) checks by subscription count, address and host. This milestone covers implementation and functional tests against independent inputs. It excludes simultaneous venue capture and field measurements with changed connection counts, hosts or OS settings, including six paths in Tokyo. Fixed recording subsets and synthetic outcomes cannot establish performance in deployment.
 
+## M14
+
+**[Consistent dispatch and reconciliation after resync and late notices](https://github.com/hyophyop/qmtl/milestone/19)** · [#2178](https://github.com/hyophyop/qmtl/issues/2178) · [#2179](https://github.com/hyophyop/qmtl/issues/2179)
+
+At the [recording dispatch boundary](architecture/execution.md), check quote sessions and original expiry across disconnects and restarts. Reverse acceptance and fill notifications and interrupt a partially applied fill. Reconcile leaves, usage, amendments, cancellations and any repeat dispatch.
+
+## M15
+
+**[World submission and request recovery in both SDKs](https://github.com/hyophyop/qmtl/milestone/20)** · [#2180](https://github.com/hyophyop/qmtl/issues/2180) · [#2181](https://github.com/hyophyop/qmtl/issues/2181)
+
+Start [world submission](contracts/strategy_authoring.md) with existing strategies. Check data revision, default action, placement and the first decision or hold in both languages and modes. Recover the run in the other language after a lost reply using the reference fixed before transmission. Distinguish reads, resume and withdrawal.
+
+## M16
+
+**[Composable strategies and private state replay](https://github.com/hyophyop/qmtl/milestone/21)** · [#2182](https://github.com/hyophyop/qmtl/issues/2182) · [#2183](https://github.com/hyophyop/qmtl/issues/2183)
+
+Validate template and handwritten [common declarations](architecture/sdk.md) at the same boundary. Find the first differences across 60 and 30 bars, chosen branches, previous and next state, quotes, fills and expiry. Commit each decision and state update once across SDKs and restarts.
+
+## M17
+
+**[Registered operations and event handlers](https://github.com/hyophyop/qmtl/milestone/22)** · [#2184](https://github.com/hyophyop/qmtl/issues/2184)
+
+Distinguish [registered operations](contracts/strategy_authoring.md) and their allowed builds in both SDKs. Check negative floor division, handler state and output, and missing inputs. Apply only the first reply matching the pending call, deadline, state and managed scope, including after interruption.
+
+## M18
+
+**[Capability-based world review and integrated SDK verification](https://github.com/hyophyop/qmtl/milestone/23)** · [#2185](https://github.com/hyophyop/qmtl/issues/2185)
+
+Connect a multi-market strategy to [world review](contracts/core_loop.md) and identify the first use of a missing capability. Compare evaluation, recording simulation, review, recovery and [workload checks](verification/replay.md) end to end in both installed SDKs. No live authority is granted.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
