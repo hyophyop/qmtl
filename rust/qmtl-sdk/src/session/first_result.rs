@@ -39,94 +39,160 @@ pub(super) fn consistent(report: &Value, progress: &Value) -> bool {
     EXTENSION.iter().all(|k| report.get(*k).is_none()) || check(report, progress) == Some(true)
 }
 
+#[derive(Default)]
+struct Prefix {
+    attempts: usize,
+    valid: usize,
+    duplicates: usize,
+    preparation: Vec<usize>,
+    first: Option<usize>,
+    quote: Option<usize>,
+    unavailable: Option<usize>,
+    blocked: Option<usize>,
+}
+
+impl Prefix {
+    fn read(rows: &[Value]) -> Option<Self> {
+        let mut seen = Self::default();
+        for (i, row) in rows.iter().enumerate() {
+            let intent = row["intent"].as_str()?;
+            row["automatic"].as_bool()?;
+            if let Some(reason) = row.get("blocked") {
+                reason.as_str().filter(|s| !s.is_empty())?;
+            }
+            if !row["judged"].as_bool()? {
+                seen.duplicates += usize::from(intent == "duplicate");
+                continue;
+            }
+            seen.attempts += 1;
+            if intent == "unavailable" {
+                if row["reason"] == "alignment" && row["positions"].as_array()?.len() == 1 {
+                    seen.preparation.push(i + 1);
+                } else {
+                    seen.unavailable.get_or_insert(i);
+                }
+                continue;
+            }
+            seen.valid += 1;
+            seen.first.get_or_insert(i);
+            if row.get("blocked").is_some() {
+                seen.blocked.get_or_insert(i);
+            } else if row["event"]["type"] == "quote" {
+                seen.quote.get_or_insert(i);
+            }
+        }
+        if seen.first.is_none() && seen.unavailable.is_none() {
+            seen.unavailable = seen.preparation.first().map(|row| row - 1);
+        }
+        Some(seen)
+    }
+}
+
+fn input_hold(rows: &[Value], index: Option<usize>, progress: &Value) -> Option<Value> {
+    if let Some(history) = progress["history"].get("missing")
+        && let Some(end) = history.as_array()?.first()
+    {
+        return Some(json!({"row":null,"reason":"closed.minute","missing_end_ms":end.as_i64()?}));
+    }
+    let Some(i) = index else {
+        return Some(Value::Null);
+    };
+    let row = &rows[i];
+    let fields = select(row, &["judged", "intent", "reason", "missing"]);
+    if !comparison::position(row) || !comparison::decision(&fields) {
+        return None;
+    }
+    Some(json!({"row":i+1,"reason":row["reason"],"missing_end_ms":row["missing"]}))
+}
+
 fn check(report: &Value, progress: &Value) -> Option<bool> {
     let rows = match progress.get("rows") {
         Some(v) => v.as_array()?.as_slice(),
         None => &[],
     };
-    let mut input = Value::Null;
-    if let Some(history) = progress["history"].get("missing")
-        && let Some(end) = history.as_array()?.first()
-    {
-        input = json!({"row":null,"reason":"closed.minute","missing_end_ms":end.as_i64()?});
-    }
-    let mut command = Value::Null;
-    let mut decision = Value::Null;
-    let mut preparation = vec![];
-    let mut attempts = 0;
-    let mut valid = 0;
-    let mut duplicates = 0;
-    let mut quote = Value::Null;
-    for (i, row) in rows.iter().enumerate() {
-        let at = i + 1;
-        let intent = row["intent"].as_str()?;
-        row["automatic"].as_bool()?;
-        if !row["judged"].as_bool()? {
-            duplicates += usize::from(intent == "duplicate");
-            continue;
-        }
-        attempts += 1;
-        if intent == "unavailable" {
-            let why = row["reason"].as_str()?;
-            if why == "alignment" && row["positions"].as_array()?.len() == 1 {
-                preparation.push(at);
-            } else if input.is_null() {
-                if !comparison::position(row)
-                    || !comparison::decision(&select(
-                        row,
-                        &["judged", "intent", "reason", "missing"],
-                    ))
-                {
-                    return None;
-                }
-                input = json!({"row":at,"reason":why,"missing_end_ms":row["missing"]});
-            }
-            continue;
-        }
-        valid += 1;
-        if decision.is_null() {
-            decision = first(row, at)?;
-        }
-        if let Some(reason) = row.get("blocked") {
-            if command.is_null() {
-                command = json!({"row":at,"reason":reason.as_str().filter(|s|!s.is_empty())?});
-            }
-        } else if quote.is_null() && row["event"]["type"] == "quote" {
-            quote = json!([row["event"]["market"], row["event"]["seq"], at]);
-        }
-    }
-    if valid == 0
-        && input.is_null()
-        && let Some(row) = preparation.first()
-    {
-        input = json!({"row":row,"reason":"alignment","missing_end_ms":null});
-    }
-    let ready = if !input.is_null() {
-        Value::Bool(false)
-    } else if attempts > 0 {
-        Value::Bool(true)
-    } else {
-        Value::Null
+    let seen = Prefix::read(rows)?;
+    let decision = match seen.first {
+        Some(i) => first(&rows[i], i + 1)?,
+        None => Value::Null,
     };
-    let hold = if input.is_null()
-        || (!command.is_null() && command["row"].as_u64()? < input["row"].as_u64().unwrap_or(0))
-    {
-        &command
-    } else {
-        &input
+    let quote = seen
+        .quote
+        .map(|i| {
+            let event = &rows[i]["event"];
+            json!([event["market"], event["seq"], i + 1])
+        })
+        .unwrap_or_default();
+    let input = input_hold(rows, seen.unavailable, progress)?;
+    let command = match seen.blocked {
+        Some(i) => {
+            if seen.first != Some(i) {
+                first(&rows[i], i + 1)?;
+            }
+            json!({"row":i+1,"reason":rows[i]["blocked"]})
+        }
+        None => Value::Null,
+    };
+    let ready = (!input.is_null() || seen.attempts > 0).then(|| input.is_null());
+    let hold = match (input["row"].as_u64(), command["row"].as_u64()) {
+        (Some(a), Some(b)) if b < a => &command,
+        _ if input.is_null() => &command,
+        _ => &input,
     };
     Some(
         report.get("first_decision")? == &decision
             && report.get("first_input_hold")? == &input
             && report.get("first_command_hold")? == &command
-            && report.get("input_ready")? == &ready
-            && report["valid_decisions"] == valid
-            && report["decisions"] == attempts
-            && report["duplicates"] == duplicates
-            && report["preparation"] == json!(preparation)
+            && report.get("input_ready")? == &json!(ready)
+            && report["valid_decisions"] == seen.valid
+            && report["decisions"] == seen.attempts
+            && report["duplicates"] == seen.duplicates
+            && report["preparation"] == json!(seen.preparation)
             && report.get("first_valid")? == &quote
             && report.get("hold_row")? == &hold["row"]
             && report.get("hold")? == &hold["reason"]
             && report.get("missing_end_ms")? == &hold["missing_end_ms"],
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_valid_target_and_an_unavailable_input_have_distinct_positions() {
+        let bar =
+            json!({"type":"bar","at":[0,0,0],"market":"X","revision":1,"final":true,"hlc":[9,9,9]});
+        let result = json!({"rows":[
+            {"event":bar,"automatic":false,"intent":"target","market":"X","target":8,"judged":true,"blocked":"quote"},
+            {"event":bar,"automatic":false,"intent":"unavailable","reason":"signal","missing":null,"judged":true,"blocked":"signal"}
+        ]});
+        let expected = json!({
+            "decisions":2,"valid_decisions":1,"duplicates":0,"preparation":[],"first_valid":null,
+            "first_decision":{"row":1,"event":{"type":"bar","at":[0,0,0],"market":"X"},
+                "automatic":false,"intent":"target","market":"X","target":8},
+            "first_input_hold":{"row":2,"reason":"signal","missing_end_ms":null},
+            "first_command_hold":{"row":1,"reason":"quote"},"input_ready":false,
+            "hold_row":1,"hold":"quote","missing_end_ms":null
+        });
+        assert!(consistent(&expected, &result));
+        for (path, value) in [
+            ("/first_input_hold/row", json!(1)),
+            ("/first_command_hold/reason", json!("signal")),
+            ("/first_decision/automatic", json!(true)),
+            ("/first_decision/row", json!(true)),
+            ("/first_decision/target", json!(9)),
+            ("/valid_decisions", json!(2)),
+            ("/input_ready", json!(true)),
+            ("/hold", json!("signal")),
+        ] {
+            let mut bad = expected.clone();
+            *bad.pointer_mut(path).unwrap() = value;
+            assert!(!consistent(&bad, &result), "{path}");
+        }
+        let mut prior = expected;
+        for (i, k) in EXTENSION.iter().enumerate() {
+            prior.as_object_mut().unwrap().remove(*k);
+            assert_eq!(consistent(&prior, &result), i == EXTENSION.len() - 1);
+        }
+    }
 }

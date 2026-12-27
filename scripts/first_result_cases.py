@@ -39,18 +39,14 @@ def recordings():
             yield name, optional.declaration(kind), tape
 
 
-def verify(name, report, progress):
+def check_summary(name, report):
     first = report["first_decision"]
     missing = report["first_input_hold"]
     blocked = report["first_command_hold"]
     projected = dict(report)
     projected["decision"] = projected["input"] = projected["command"] = None
-    rows = progress.get("rows", [])
     if first is not None:
-        row = rows[first["row"] - 1]
         event = first["event"]
-        assert event["at"] == row["event"]["at"] and first["automatic"] is row["automatic"]
-        assert first["intent"] == row["intent"] and row["judged"]
         projected["decision"] = [
             first["row"],
             event["type"],
@@ -60,24 +56,35 @@ def verify(name, report, progress):
         ]
     if missing is not None:
         projected["input"] = [missing["row"], missing["reason"], missing["missing_end_ms"]]
-        if missing["row"] is not None:
-            row = rows[missing["row"] - 1]
-            assert row["intent"] == "unavailable" and row["reason"] == missing["reason"]
+    if blocked is not None:
+        projected["command"] = [blocked["row"], blocked["reason"]]
+    actual = [projected[k] for k in WANT["columns"]]
+    assert actual == WANT["cases"][name], (name, actual)
+    assert report["live"] is False and report["measured_pnl"] is None
+    return first, missing, blocked
+
+
+def verify(name, report, progress):
+    first, missing, blocked = check_summary(name, report)
+    rows = progress.get("rows", [])
+    if first is not None:
+        row = rows[first["row"] - 1]
+        assert first["event"]["at"] == row["event"]["at"] and first["automatic"] is row["automatic"]
+        assert first["intent"] == row["intent"] and row["judged"]
+    if missing is not None and missing["row"] is not None:
+        row = rows[missing["row"] - 1]
+        assert row["intent"] == "unavailable" and row["reason"] == missing["reason"]
     if blocked is not None:
         row = rows[blocked["row"] - 1]
         assert row["intent"] != "unavailable" and row["blocked"] == blocked["reason"]
-        projected["command"] = [blocked["row"], blocked["reason"]]
         if not progress.get("next"):
             assert "reconcile" in report["next"] and "submit" not in report["next"]
             assert ("missing" in report["next"]) is (missing is not None)
     if progress.get("next"):
         assert report["next"] == progress["next"]
-    actual = [projected[k] for k in WANT["columns"]]
-    assert actual == WANT["cases"][name], (name, actual)
     if name == "closed":
         assert first == WANT["closed"] and report["first_valid"] is None
     if name == "late":
         (auto,) = [(i, r) for i, r in enumerate(rows, 1) if r["automatic"]]
         i, r = auto
         assert [i, r["event"]["type"], r["event"]["at"][2], r["intent"]] == WANT["automatic"]
-    assert report["live"] is False and report["measured_pnl"] is None
