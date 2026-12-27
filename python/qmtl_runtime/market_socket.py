@@ -6,15 +6,25 @@ import sqlite3
 import sys
 import time
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
-from .market_plan import MAX_STREAMS, symbol
-from .market_stream import Quote
-from .transport import Failure, decode, fields
+from .market_plan import MAX_STREAMS, positive, symbol
+from .market_store import allocate_route
+from .market_stream import Quote, Route
+from .transport import Failure, decode, fields, natural
 
 WINDOW_US = 300_000_000
 ATTEMPTS = 240
 BUDGET = """create table if not exists market_attempts (at_us integer not null)"""
+
+
+@dataclass(frozen=True, slots=True)
+class Cooldown:
+    delay_us: int
+
+    def __post_init__(self):
+        positive(self.delay_us)
 
 
 def clock():
@@ -24,14 +34,24 @@ def clock():
 
 
 def reserve(db: sqlite3.Connection, now_us: int) -> int:
-    """Project-local backoff survives owner restarts. Other applications share the IP."""
-    with db:
-        db.execute("delete from market_attempts where at_us<=?", (now_us - WINDOW_US,))
-        used, oldest = db.execute("select count(*),min(at_us) from market_attempts").fetchone()
-        if used >= ATTEMPTS:
-            return oldest + WINDOW_US - now_us
-        db.execute("insert into market_attempts values(?)", (now_us,))
+    """Charge the project's rolling budget within the caller's write transaction."""
+    natural(now_us)
+    db.execute("delete from market_attempts where at_us<=?", (now_us - WINDOW_US,))
+    used, oldest = db.execute("select count(*),min(at_us) from market_attempts").fetchone()
+    if used >= ATTEMPTS:
+        return oldest + WINDOW_US - now_us
+    charge = db.execute("insert into market_attempts values(?)", (now_us,))
+    if charge.rowcount != 1:
+        raise Failure("recovery_required", stage="market")
     return 0
+
+
+def allocate(db: sqlite3.Connection, now_us: int, connection: int) -> Route | Cooldown:
+    """One durable, project-wide generation per charged attempt, even across clock rollback."""
+    with db:
+        if delay := reserve(db, now_us):
+            return Cooldown(delay)
+        return allocate_route(db, connection, now_us)
 
 
 def endpoint(names: tuple[str, ...]) -> str:

@@ -14,14 +14,19 @@ from .market_history import (
     Clock,
     Event,
     History,
+    Interruption,
     observe,
     recovery,
 )
 from .market_plan import Cursor, HistoryQuery, Market
-from .market_stream import Pick, Quote
+from .market_stream import Pick, Quote, Route
 from .transport import Failure, decode, encode, identifier, natural
 
 DDL = """
+create table if not exists market_path_sequence (
+ id integer primary key check(id=1),
+ generation integer not null check(typeof(generation)='integer' and generation>0)
+);
 create table if not exists market_jobs (
  run text primary key, phase text not null, seal text not null
 );
@@ -165,6 +170,46 @@ def _event(kind: str, body: bytes) -> Event:
     if _row(event)[2] != body and encode(event.wire()) != body:
         raise recovery()
     return event
+
+
+def _legacy_generation(db: sqlite3.Connection) -> int:
+    # Read pre-sequence history once on upgrade, accepting both stored encodings.
+    last = 0
+    try:
+        for kind, body in db.execute("select kind,body from market_log where kind != 'apply'"):
+            event = _event(kind, body)
+            if isinstance(event, Interruption):
+                copy = event.evidence
+            elif isinstance(event, Pick):
+                copy = event
+            else:
+                raise recovery()
+            if copy is not None:
+                last = max(last, copy.path.generation)
+    except (KeyError, TypeError, ValueError, AttributeError, Failure) as exc:
+        raise recovery() from exc
+    return last
+
+
+def next_route(connection: int, now_us: int, last: int) -> Route:
+    if natural(last) == 2**63 - 1:
+        raise recovery()
+    return Route(connection, max(natural(now_us), last + 1))
+
+
+def allocate_route(db: sqlite3.Connection, connection: int, now_us: int) -> Route:
+    """Use the same writer transaction as the attempt charge, also on restart."""
+    prior = db.execute("select generation from market_path_sequence where id=1").fetchone()
+    path = next_route(connection, now_us, prior[0] if prior else _legacy_generation(db))
+    db.execute(
+        "insert into market_path_sequence values(1,?) "
+        "on conflict(id) do update set generation=excluded.generation",
+        (path.generation,),
+    )
+    current = db.execute("select generation from market_path_sequence where id=1").fetchone()
+    if current != (path.generation,):
+        raise recovery()
+    return path
 
 
 def _extend(digest: str, kind: str, body: bytes) -> str:

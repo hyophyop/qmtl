@@ -33,9 +33,9 @@ def _unconfirmed(lanes: dict[str, Lane]) -> Failure | None:
     return None
 
 
-def _reserve(path: str, now: Clock) -> int:
+def _reserve(path: str, now: Clock, connection: int) -> Route | market_socket.Cooldown:
     with writer(path) as db:
-        return market_socket.reserve(db, now())
+        return market_socket.allocate(db, now(), connection)
 
 
 def required(existing: dict[Scope, Group], requested: tuple[Scope, ...]) -> int:
@@ -51,20 +51,18 @@ class Network:
         self.groups: dict[Scope, Group] = {}
         self.links: dict[Scope, list[asyncio.Task]] = {}
         self.runs: dict[str, tuple[Scope, ...]] = {}
+        self.closing: set[asyncio.Task] = set()
         self.reader: sqlite3.Connection | None = None
 
     async def _link(self, group: Group, connection: int):
-        # Generations are distinct across restarts as well as reconnects.
-        generation = self.now()
         failures = 0
         while True:
-            path = Route(connection, generation)
             opened = False
             try:
-                remaining = await asyncio.to_thread(_reserve, self.path, self.now)
-                if remaining:
+                path = await asyncio.to_thread(_reserve, self.path, self.now, connection)
+                if isinstance(path, market_socket.Cooldown):
                     group.shortfall[connection] = "rate_limited"
-                    await asyncio.sleep(remaining / 1_000_000)
+                    await asyncio.sleep(path.delay_us / 1_000_000)
                     continue
                 group.shortfall[connection] = "connecting"
                 async with self.open_stream(group.scope.names) as frames:
@@ -92,23 +90,24 @@ class Network:
             except (OSError, EOFError):
                 reason = "disconnected" if opened else "connection_failed"
             group.shortfall[connection] = reason
-            generation += 1
             backoff = min(30, 2 ** min(failures, 5))
             failures += 1
             await asyncio.sleep(backoff * random.uniform(0.8, 1.2))
 
-    async def check(self, job: Job, version: int):
+    async def check(self, job: Job, version: int) -> tuple[Scope, ...]:
         scopes = Scope.for_job(job, version)
-        cost = required(self.groups, scopes)
+        cost = required(self.groups, scopes) + sum(not t.done() for t in self.closing)
         if cost > MAX_CONNECTIONS:
             raise Failure(
                 "capacity_exceeded",
                 stage="market",
                 context={"required": cost, "limit": MAX_CONNECTIONS},
             )
+        return scopes
 
     async def start(self, job: Job, version: int, cuts: dict[str, Checkpoint]):
-        scopes = Scope.for_job(job, version)
+        # An earlier advisory check cannot reserve capacity across recovery work.
+        scopes = await self.check(job, version)
         if self.reader is None:
             self.writer = Writer(self.path)
             self.reader = sqlite3.connect(self.path, timeout=2)
@@ -157,6 +156,8 @@ class Network:
             if not group.readers:
                 del self.groups[scope]
                 for task in self.links.pop(scope):
+                    self.closing.add(task)
+                    task.add_done_callback(self.closing.discard)
                     task.cancel()
                     waiting.append(task)
         if lanes:
