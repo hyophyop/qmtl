@@ -1,6 +1,7 @@
 //! Read and edit private writes and a full buy expression on a checked program.
-use super::{Desired, Expr, Failure, Id, Previous, Result, Strategy, refusal, state};
+use super::{Decision, Desired, Expr, Failure, Id, Previous, Result, Strategy, check, refusal};
 use serde_json::Value;
+use std::borrow::Cow;
 
 impl Previous {
     pub fn name(&self) -> &str {
@@ -11,7 +12,7 @@ impl Previous {
         self.1
     }
 
-    fn assignment(&self, expression: Expr<bool>) -> Value {
+    pub(super) fn assignment(&self, expression: Expr<bool>) -> Value {
         Value::Array(vec![
             self.name().into(),
             self.initial().into(),
@@ -28,7 +29,6 @@ fn composed(d: &Value, site: &str) -> Result<()> {
 }
 
 fn buy(d: &Value, name: &str) -> Result<()> {
-    composed(d, "buy")?;
     Id::validate(name)?;
     if d["slot"] != name {
         return Err(refusal("unauthorized_effect", name));
@@ -36,24 +36,24 @@ fn buy(d: &Value, name: &str) -> Result<()> {
     Ok(())
 }
 
-fn find(updates: &[Value], name: &str) -> Result<usize> {
-    updates
-        .binary_search_by(|u| u[0].as_str().cmp(&Some(name)))
-        .map_err(|_| refusal("foreign_state", name))
-}
-
 impl Strategy {
+    fn full_buy(&self, site: &str) -> Result<Cow<'_, Value>> {
+        let d = match &self.decision {
+            Decision::Composed(p) => Cow::Borrowed(&p.wire["decision"]),
+            _ => Cow::Owned(self.expanded_wire()?["decision"].take()),
+        };
+        composed(&d, site)?;
+        Ok(d)
+    }
+
     /// Obtain both the previous value's declaration and its update expression.
     pub fn update_for(&self, name: &str) -> Result<(Previous, Expr<bool>)> {
-        let mut wire = self.expanded_wire()?;
-        let d = &mut wire["decision"];
-        composed(d, "updates")?;
-        Id::validate(name)?;
-        let updates = d["updates"].as_array_mut().ok_or_else(Failure::broken)?;
-        let index = find(updates, name)?;
-        let entry = &mut updates[index];
+        let d = self.full_buy("updates")?;
+        let key = Id::parse(name)?;
+        let updates = d["updates"].as_array().ok_or_else(Failure::broken)?;
+        let entry = &updates[check::position(updates, name)?];
         let initial = entry[1].as_bool().ok_or_else(Failure::broken)?;
-        Ok((state(name, initial)?, Expr::new(entry[2].take())))
+        Ok((Previous(key, initial), Expr::new(entry[2].clone())))
     }
 
     /// Add one new private write. An existing name is a conflict.
@@ -78,7 +78,7 @@ impl Strategy {
         self.revised(|d| {
             composed(d, "updates")?;
             let updates = d["updates"].as_array_mut().ok_or_else(Failure::broken)?;
-            let index = find(updates, slot.name())?;
+            let index = check::position(updates, slot.name())?;
             updates[index] = slot.assignment(next);
             Ok(())
         })
@@ -86,10 +86,9 @@ impl Strategy {
 
     /// Return the full output, including empty branches.
     pub fn output_for(&self, name: &str) -> Result<Expr<Desired>> {
-        let mut wire = self.expanded_wire()?;
-        let d = &mut wire["decision"];
-        buy(d, name)?;
-        Ok(Expr::new(d["output"].take()))
+        let d = self.full_buy("buy")?;
+        buy(&d, name)?;
+        Ok(Expr::new(d["output"].clone()))
     }
 
     /// Replace the entire managed output.
@@ -102,6 +101,7 @@ impl Strategy {
     /// ```
     pub fn with_output(&self, name: &str, value: Expr<Desired>) -> Result<Self> {
         self.revised(|d| {
+            composed(d, "buy")?;
             buy(d, name)?;
             d["output"] = value.0;
             Ok(())

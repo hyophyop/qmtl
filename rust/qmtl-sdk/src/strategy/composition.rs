@@ -288,7 +288,7 @@ impl Rule {
         check::declared(self.market, None, d, json!(["quote"]), None)
     }
     pub fn update(mut self, slot: &Previous, value: &Expr<bool>) -> Self {
-        self.updates.push(json!([slot.0.as_str(), slot.1, value.0]));
+        self.updates.push(slot.assignment(value.clone()));
         self
     }
     pub fn events(mut self, events: impl IntoIterator<Item = Event>) -> Self {

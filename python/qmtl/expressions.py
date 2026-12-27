@@ -201,6 +201,8 @@ class Expr:
         while pending:
             node = pending.pop()
             yield node
+            if node.depth == 0:
+                continue
             for child in reversed(node.args):
                 if isinstance(child, Expr):
                     pending.append(child)
@@ -232,6 +234,8 @@ def parse_expr(value, at, depth=0):
     if tag == "read" and len(args) == 1 and isinstance(args[0], str):
         if args[0].startswith("label."):
             refuse("noncausal_input", at)
+    if len(args) == 1 and not isinstance(args[0], list):
+        return Expr(tag, args[0])
     op = {
         "ge@1": "compare",
         "le@1": "compare",

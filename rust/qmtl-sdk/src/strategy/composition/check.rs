@@ -218,7 +218,13 @@ impl Scope<'_> {
     }
 }
 
-// Both import and an edit of a checked program have sorted, unique updates here.
+// Import validates and sorts unique writes before checking resets. Edits keep that order.
+pub(super) fn position(updates: &[Value], name: &str) -> Result<usize> {
+    updates
+        .binary_search_by(|row| row[0].as_str().cmp(&Some(name)))
+        .map_err(|_| refusal("foreign_state", name))
+}
+
 pub(super) fn check_resets(d: &mut Value) -> Result<()> {
     let Some(raw) = d.get("reset_on_expiry") else {
         return Ok(());
@@ -235,12 +241,7 @@ pub(super) fn check_resets(d: &mut Value) -> Result<()> {
     let mut selected = BTreeSet::new();
     for value in names {
         let name = value.as_str().ok_or_else(invalid)?;
-        if updates
-            .binary_search_by(|row| row[0].as_str().cmp(&Some(name)))
-            .is_err()
-        {
-            return Err(refusal("foreign_state", name));
-        }
+        position(updates, name)?;
         if !selected.insert(name) {
             return Err(refusal("conflicting_write", name));
         }

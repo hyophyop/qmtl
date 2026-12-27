@@ -111,6 +111,12 @@ class Rule:
     def triggers(self):
         return ["quote"] + (["fill"] if self.on_fill else []) + (["timer"] if self.expiry else [])
 
+    def _index(self, name: str) -> int:
+        for i, (slot, _) in enumerate(self.updates):
+            if slot.name == name:
+                return i
+        refuse("foreign_state", name)
+
     def update(self, slot, value):
         return replace(self, updates=(*self.updates, (slot, value)))
 
@@ -317,7 +323,9 @@ class Program:
         peer_consumed = False
         has_call = False
         required = set()
-        for node in self.expressions():
+        # Boolean constants cannot refer to a market, another state, a trigger or a call.
+        writes = (v.walk() for _, v in self.rule.updates if v.tag != "bool")
+        for node in chain(self.output.walk(), *writes):
             if node.tag == "op":
                 has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
@@ -372,11 +380,7 @@ class Program:
     def update_for(self, name: str) -> tuple[State, Expr]:
         """Return the private slot (including its initial value) and next-value expression."""
         rule, _ = self._editable("updates")
-        identifier(name)
-        for slot, expr in rule.updates:
-            if slot.name == name:
-                return slot, expr
-        refuse("foreign_state", name)
+        return rule.updates[rule._index(identifier(name))]
 
     def add_update(self, slot: State, value: Expr) -> Program:
         """Add one write. Reusing an existing name is an error."""
@@ -388,10 +392,8 @@ class Program:
         rule, _ = self._editable("updates")
         if not isinstance(slot, State):
             refuse("invalid_input", "updates")
-        self.update_for(slot.name)
-        updates = tuple(
-            (slot, value) if key.name == slot.name else (key, expr) for key, expr in rule.updates
-        )
+        i = rule._index(slot.name)
+        updates = (*rule.updates[:i], (slot, value), *rule.updates[i + 1 :])
         return replace(self, rule=replace(rule, updates=updates))
 
     def output_for(self, name: str) -> Expr:
