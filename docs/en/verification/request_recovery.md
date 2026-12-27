@@ -48,7 +48,7 @@ Use the [development setup](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUT
 verified=45ead6798ad587896f211c5570b56907dd4a5cfb
 checked=e2b2cafa42eda876f6386dbc84a6557850f72e70
 tools=f51d707bbd947a61c25184b58be283e3b39f0c85
-git show "$tools:scripts/compare_request_recovery.sh"
+git show "${tools}:scripts/compare_request_recovery.sh"
 bash scripts/compare_request_recovery.sh "$verified^" "$checked" --groups 510
 bash scripts/compare_request_recovery.sh "$verified^" "$checked" --groups 510 --reverse
 bash scripts/check_install.sh
