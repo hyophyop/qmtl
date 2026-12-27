@@ -21,12 +21,18 @@ from examples.python.composition import rules
 
 
 def samples(label, mode, pairs, kernels):
-    strategy = rules()[2].wire()
-    tape = example(gap=False)
-    q = tape["events"][0]
-    tape["events"] = [
-        {**q, "seq": n + 41, "ask": 8 if n % 5 == 2 else 9, "at": [n] * 3} for n in range(96)
-    ]
+    if label == "reactions":
+        from .reaction_cases import declaration, verify
+        from .reaction_cases import tape as recording
+
+        strategy, tape = declaration(), recording()
+    else:
+        strategy = rules()[2].wire()
+        tape = example(gap=False)
+        q = tape["events"][0]
+        tape["events"] = [
+            {**q, "seq": n + 41, "ask": 8 if n % 5 == 2 else 9, "at": [n] * 3} for n in range(96)
+        ]
 
     def run(i):
         return kernels[i].exchange(
@@ -35,7 +41,10 @@ def samples(label, mode, pairs, kernels):
 
     ref = run(0)
     rows = ref.value["rows"]
-    assert len(rows) == 96 and rows[-1]["private"]["version"] == 96
+    if label == "reactions":
+        verify(rows)
+    else:
+        assert len(rows) == 96 and rows[-1]["private"]["version"] == 96
     for _ in range(7):
         for i in (0, 1):
             assert run(i).value == ref.value
@@ -90,6 +99,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("kernel", type=Path)
     p.add_argument("--before", type=Path)
+    p.add_argument("--reactions", action="store_true")
     p.add_argument("--pairs", type=int, default=512)
     args = p.parse_args()
     if not __debug__ or args.pairs < 1:
@@ -106,7 +116,9 @@ def main():
                 dict(
                     platform=platform.platform(),
                     python=platform.python_version(),
-                    **samples("composition", mode, args.pairs, kernels),
+                    **samples(
+                        "reactions" if args.reactions else "composition", mode, args.pairs, kernels
+                    ),
                 )
             )
         )

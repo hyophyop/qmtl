@@ -212,11 +212,12 @@ impl Scope<'_> {
     }
 }
 
-fn check_resets(d: &mut Value, keys: &BTreeSet<String>) -> Result<()> {
+// Both import and an edit of a checked program have sorted, unique updates here.
+pub(super) fn check_resets(d: &mut Value) -> Result<()> {
     let Some(raw) = d.get("reset_on_expiry") else {
         return Ok(());
     };
-    if d.get("ttl_ms").is_none() {
+    if d["op"] != "compose@1" || d.get("ttl_ms").is_none() {
         return Err(refusal("unsupported_trigger", "expiry"));
     }
     let invalid = || refusal("invalid_port", "reset_on_expiry");
@@ -224,10 +225,14 @@ fn check_resets(d: &mut Value, keys: &BTreeSet<String>) -> Result<()> {
         .as_array()
         .filter(|items| !items.is_empty())
         .ok_or_else(invalid)?;
+    let updates = d["updates"].as_array().ok_or_else(super::Failure::broken)?;
     let mut selected = BTreeSet::new();
     for value in names {
         let name = value.as_str().ok_or_else(invalid)?;
-        if !keys.contains(name) {
+        if updates
+            .binary_search_by(|row| row[0].as_str().cmp(&Some(name)))
+            .is_err()
+        {
             return Err(refusal("foreign_state", name));
         }
         if !selected.insert(name) {
@@ -339,7 +344,7 @@ pub(super) fn declared(
             scope.infer(&row[2], key, 0)?.require(Unit::Bool, key)?;
         }
         updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
-        check_resets(&mut d, &scope.keys)?;
+        check_resets(&mut d)?;
         scope
             .infer(&d["output"], "buy", 0)?
             .require(Unit::Full, "buy")?;

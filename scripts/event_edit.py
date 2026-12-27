@@ -1,4 +1,4 @@
-"""Exercise three public read/edit/export paths without a service."""
+"""Exercise public read/edit/export paths without a service."""
 
 import argparse
 import json
@@ -9,24 +9,36 @@ from pathlib import Path
 from qmtl import Expression, lots, read_strategy, ticks
 from qmtl_runtime.transport import encode
 
-from examples.python.event_rules import edit
-
 from .event_cases import FORMS, INPUT, original
 
 
-def materialize(directory):
-    for name, raw in {**FORMS, "registered": original("registered")}.items():
+def materialize(directory, suite):
+    from examples.python.event_rules import edit
+
+    if suite == "reactions":
+        from .reaction_cases import declaration
+
+        many = declaration()
+        for i in range(29):
+            many["decision"]["updates"].append([f"s{i:02d}", False, ["is_fill"]])
+        programs = dict(ordinary=declaration(), full=many)
+    else:
+        programs = {**FORMS, "registered": original("registered")}
+    for name, raw in programs.items():
         source = encode(raw)
         (directory / name).write_bytes(source)
-        changed = edit(read_strategy(source)).export()
-        (directory / (name + ".edited")).write_bytes(changed)
+        rule = read_strategy(source)
+        changed = rule.reset_on_expiry("cold") if suite == "reactions" else edit(rule)
+        (directory / (name + ".edited")).write_bytes(changed.export())
 
 
-def revise(source, index):
+def revise(source, name):
     rule = read_strategy(source)
-    if index == 0:
+    if name in ("ordinary", "full"):
+        changed = rule.reset_on_expiry("cold")
+    elif name == "A":
         changed = rule.with_target_fallback(lots(1))
-    elif index == 1:
+    elif name == "M":
         changed = rule.offset_bids(ticks(1))
     else:
         changed = replace(
@@ -35,7 +47,7 @@ def revise(source, index):
     return changed.export()
 
 
-def report(directory):
+def report(directory, expected_size):
     for language in ("py", "rs"):
         for build in ("original", "candidate"):
             times = []
@@ -47,7 +59,7 @@ def report(directory):
                 for j in range(2112):
                     i, size, before = map(int, log[2 * j].split())
                     elapsed = int(log[2 * j + 1])
-                    if i != j or size != 2306 or not 0 < before <= elapsed:
+                    if i != j or size != expected_size or not 0 < before <= elapsed:
                         raise ValueError("bad sample")
                     if i >= 64:
                         times.append(elapsed)
@@ -74,26 +86,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("rounds", type=int, nargs="?")
+    parser.add_argument("--suite", choices=("events", "reactions"), default="events")
     parser.add_argument("--report", action="store_true")
     args = parser.parse_args()
+    if args.rounds == 0:
+        materialize(args.folder, args.suite)
+        return
+    names = ("ordinary", "full") if args.suite == "reactions" else ("A", "M", "registered")
+    cases = [
+        (name, (args.folder / name).read_bytes(), (args.folder / (name + ".edited")).read_bytes())
+        for name in names
+    ]
     if args.report:
-        return report(args.folder)
+        return report(args.folder, sum(len(src) + len(out) for _, src, out in cases))
     if args.rounds is None or args.rounds < 0:
         parser.error("pass the number of rounds or --report")
-    if args.rounds == 0:
-        materialize(args.folder)
-        return
-    cases = [
-        ((args.folder / name).read_bytes(), (args.folder / (name + ".edited")).read_bytes())
-        for name in ("A", "M", "registered")
-    ]
     for i in range(args.rounds):
         start = time.perf_counter_ns()
         size = 0
-        for index, (source, expected) in enumerate(cases):
-            output = revise(source, index)
+        for name, source, expected in cases:
+            output = revise(source, name)
             if output != expected:
-                raise ValueError(index)
+                raise ValueError(name)
             size += len(source) + len(output)
         print(i, size, time.perf_counter_ns() - start, flush=True)
         print(time.perf_counter_ns() - start)

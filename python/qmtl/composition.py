@@ -317,13 +317,15 @@ class Program:
             if node.tag == "previous" and node.args[0] not in slots:
                 refuse("foreign_state", node.args[0])
             if node.tag == "read":
-                required.add(port(node.args[0]))
-            if node.tag == "read" and node.args[0].endswith(".close"):
-                refuse("invalid_port", node.args[0])
-            if node.tag == "read" and not node.args[0].startswith(self.market + "."):
-                if node.args[0].endswith(".inventory"):
+                name = node.args[0]
+                required.add(port(name))
+                if name.endswith(".close"):
+                    refuse("invalid_port", name)
+                if name.startswith(self.market + "."):
+                    continue
+                if name.endswith(".inventory"):
                     refuse("foreign_state", "inventory")
-                if not peer or node.args[0] not in (peer.market + ".ask", peer.market + ".bid"):
+                if not peer or name not in (peer.market + ".ask", peer.market + ".bid"):
                     refuse("unsupported_alignment", "markets")
                 peer_consumed = True
             if peer and node.tag == "rangeTicks@1":
@@ -385,7 +387,9 @@ class Program:
         if not isinstance(self.rule, Rule):
             refuse("unsupported_trigger", "triggers")
         changed = on(self.rule.source, *events)
-        return replace(self, rule=replace(self.rule, on_fill=changed.on_fill, expiry=changed.expiry))
+        return replace(
+            self, rule=replace(self.rule, on_fill=changed.on_fill, expiry=changed.expiry)
+        )
 
     def reset_on_expiry(self, *names: str) -> Program:
         """Restore just these private slots when the current quote expires."""
@@ -467,7 +471,11 @@ class Program:
         if d.get("op") == "handle@1":
             fields(d, {"op", "slot", "state", "handler", "inputs"})
         elif d.get("op") == "compose@1":
-            fields(d, {"op", "slot", "output", "updates"}, {"ttl_ms", "expiry", "alignment", "reset_on_expiry"})
+            fields(
+                d,
+                {"op", "slot", "output", "updates"},
+                {"ttl_ms", "expiry", "alignment", "reset_on_expiry"},
+            )
         elif d.get("op") in ("target@1", "quotes@1", "cross@1"):
             refuse("unsupported_schema", "ir")
         else:
@@ -508,15 +516,19 @@ class Program:
     def _compose(cls, d, rule):
         if not isinstance(d["updates"], list) or len(d["updates"]) > 32:
             refuse("buffer_limit", "updates")
+        updates = []
         for row in d["updates"]:
             if not isinstance(row, list) or len(row) != 3:
                 refuse("invalid_input", "updates")
             k, initial, value = row
-            rule = rule.update(State(k, initial), parse_expr(value, k))
+            updates.append((State(k, initial), parse_expr(value, k)))
+        resets = None
         if "reset_on_expiry" in d:
             if not isinstance(d["reset_on_expiry"], list):
                 refuse("invalid_port", "reset_on_expiry")
-            rule = replace(rule, resets=tuple(d["reset_on_expiry"]))
+            resets = tuple(d["reset_on_expiry"])
+        if updates or resets is not None:
+            rule = replace(rule, updates=tuple(updates), resets=resets)
         return cls(rule, parse_expr(d["output"], "buy"))
 
     def _ports(self, inputs):
