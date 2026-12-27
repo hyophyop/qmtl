@@ -280,3 +280,39 @@ def test_abrupt_loss_at_physical_write_boundary(tmp_path, kernel_path, point):
         "unique_filled_units",
     ):
         assert result[name] == WANT[name]
+
+
+def test_disconnect_before_issue_can_fall_back_without_consumption(tmp_path, kernel_path):
+    with (
+        Journal(tmp_path / "db", kernel_path, config(), create=True) as journal,
+        Recorder(paths(), lambda: 122) as client,
+    ):
+        record(journal, prepared(REQUEST))
+        slot = client.prepare(intent(), 125).slot
+        client.pairs[slot.attempt.connection].sender.close()
+        assert client.send(journal, slot) == Skipped("slot_changed")
+        assert not journal.read().issued
+        fresh = client.prepare(intent(), 125).slot
+        assert fresh.attempt.connection == "C3"
+        result = client.send(journal, fresh)
+        assert result.complete and journal.read().issued == (result.issued,)
+        client.close()
+        assert not client.pool.outstanding and not client.pairs
+        assert not client.finish(fresh, End.COMPLETE)
+
+
+def test_identity_or_clock_change_while_waiting_for_the_writer(tmp_path, kernel_path):
+    with Journal(tmp_path / "db", kernel_path, config(), create=True) as journal:
+        record(journal, prepared(REQUEST))
+        now = 120
+        with Recorder(paths(), lambda: now) as client:
+            slot = client.prepare(intent(), 125).slot
+
+            def after_wait(sql):
+                nonlocal now
+                if sql.lower() == "begin immediate":
+                    now = 126
+
+            journal._db.set_trace_callback(after_wait)
+            assert client.send(journal, slot) == Skipped("preparation_expired")
+            assert not client.pool.outstanding and not journal.read().issued

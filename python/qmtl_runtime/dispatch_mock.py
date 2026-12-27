@@ -119,7 +119,12 @@ class Recorder:
 
     def _observe(self, slot: Prepared) -> Current:
         now = self.clock_us()
-        if slot.attempt.connection not in self.pairs:
+        name = slot.attempt.connection
+        pair = self.pairs.get(name)
+        if pair is None:
+            return Current(None, now)
+        if pair.sender.fileno() < 0:
+            self.disconnect(name)
             return Current(None, now)
         return Current(self.pool.current(slot), now)
 
@@ -179,9 +184,8 @@ class Recorder:
             raise
 
     def close(self):
-        for pair in self.pairs.values():
-            pair.close()
-        self.pairs.clear()
+        for name in tuple(self.pairs):
+            self.disconnect(name)
 
     def __enter__(self):
         return self
