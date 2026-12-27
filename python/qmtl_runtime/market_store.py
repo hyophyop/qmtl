@@ -207,7 +207,7 @@ def allocate_route(db: sqlite3.Connection, connection: int, now_us: int) -> Rout
         (path.generation,),
     )
     current = db.execute("select generation from market_path_sequence where id=1").fetchone()
-    if current != (path.generation,):
+    if current is None or current[0] != path.generation:
         raise recovery()
     return path
 
