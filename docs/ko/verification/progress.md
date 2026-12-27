@@ -53,6 +53,7 @@ bash scripts/run_ci_local.sh
 | M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [저장한 전략의 전용 상태와 출력 편집](state_edit.md) |
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [전략에 필요한 기능과 최초 사용 위치](feature_sites.md) |
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [같은 기록에서 두 실행의 최초 차이 확인](trace_comparison.md) |
+| M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [누락 사유를 받는 선택형 입력](optional_input.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -326,3 +327,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 로컬 전체 검사(Python 1,640건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 96행 전체 조회 두 번과 비교 한 번의 SDK 왕복은 각각 136,588B와 1,262B였다. 최종 512쌍의 96행 p99는 27.608→13.625ms였고 중간 판본 간 15행 비교 p99는 한 회차 악화됐다.
 
 첫 검사의 클라이언트 전용 휠에는 비교 검증 모듈이 빠져 있었다. 두 모듈을 포함하고 서버 기록 코드 없이 휠 하나로 최초 전략을 불러오는 시험을 추가했다.
+
+## M27 · 누락 사유를 받는 선택형 입력
+
+[#2206](https://github.com/hyophyop/qmtl/issues/2206)의 [선택형 입력](optional_input.md)에서 이전 봉의 나이가 한도보다 1ms 많은 3행에 적합 여부의 누락이 기록됐다. 필수 입력을 기다리면 7행, 누락을 받아 확인을 초기화하면 3행에 같은 O8을 취소 요청했다. 취소 확인이나 체결은 없다. 설치한 두 SDK로 네 번 중단·복구해 매번 7개 호출을 한 번씩 기록했다.
+
+로컬 전체 검사(Python 1,666건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 적용된 호출을 대조할 때 요청을 다시 직렬화하지 않았다. 1,536쌍씩 두 회차에서 선택형 입력의 p99는 4.617→4.228ms와 4.375→4.054ms였다. 필수 입력 최대 지연은 두 회차 모두 늘었다. 외부 실측은 생략했다.

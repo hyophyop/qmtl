@@ -53,6 +53,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [Editing private state and outputs in a saved strategy](state_edit.md) |
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [Required strategy features and their first use](feature_sites.md) |
 | M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [First differences between two runs of one recording](trace_comparison.md) |
+| M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [Optional inputs with a reason for missing data](optional_input.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -326,3 +327,9 @@ The four installed paths rejected 32 attempts after the handshake. They submitte
 The local suite (1,640 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Across 96 rows two full SDK reads transferred 136,588B and one comparison transferred 1,262B. Final p99 over 512 pairs on 96 rows went from 27.608 to 13.625ms. In one round the 15-row comparison p99 increased between builds.
 
 The first client-only wheel lacked the comparison validators. Both modules now ship in it. An isolated import test explains the first strategy from just the wheel without loading server recording code.
+
+## M27 · Optional inputs with a reason for missing data
+
+In [#2206](https://github.com/hyophyop/qmtl/issues/2206) the [optional input](optional_input.md) recorded why eligibility was missing on row 3, when the previous bar exceeded the age limit by 1ms. When the handler must wait for eligibility, the strategy requested cancellation of O8 on row 7. When the handler could reset confirmation on absence, the request came on row 3. There was no cancel acknowledgement or fill. Four restarts across the two installed SDKs each recorded seven calls exactly once.
+
+The local suite (1,666 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Checks of applied calls no longer serialize the original request again. Over two rounds of 1,536 pairs the optional p99 went from 4.617 to 4.228ms and 4.375 to 4.054ms. The required maximum increased in both. External measurements were omitted.
