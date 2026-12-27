@@ -116,6 +116,41 @@ The decorator creates an operation declaration. The SDK helps package dependenci
 
 Complex strategies can register an entire event handler. It takes previous private state and permitted observations and returns next state, decisions and timer proposals as values. The SDK handles serialization and invocation. Keep an opaque function as one operation at its declared boundary. Never automatically split or share unverified internals across consumers.
 
+### Returning state and decisions from an ordinary function
+
+The confirmation rule above can also run as an ordinary function on each event. Choose either language. Registration and build checks work as above. `handle` passes the prior private state and **evaluated values** of the specified expressions. Ordinary `if` works inside the function.
+
+```python
+from qmtl import Full
+
+@operation("desk.confirm_bid", version=1)
+def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
+    desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
+    return eligible, desired
+
+native = on(q).handle(confirm_bid, state=prev, inputs=(ok, q.bid), slots=("buy",))
+```
+
+```rust
+use qmtl::{operation, Full, Result, Ticks};
+
+#[operation("desk.confirm_bid", version = 1)]
+fn confirm_bid(previous: bool, eligible: bool, price: Ticks) -> Result<(bool, Full)> {
+    let desired = if previous && eligible {
+        Full::bid("buy", price, 1)?
+    } else {
+        Full::empty()
+    };
+    Ok((eligible, desired))
+}
+
+let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
+```
+
+`Full` is a value describing desired remaining sizes in managed slots. The function returns next state and decision together. The `buy` scope specified in `handle` applies even to the empty set. Consuming both outputs for an event requires one logical call. Skip calls for missing required inputs and duplicate events. To react to an absence, declare an optional input carrying the reason so the function observes that absence as a value. Propagate failure as a `Fault` of that transition.
+
+`confirmed` and `native` have distinct graph IDs. The independent example compares decisions and state on the same inputs and initial values. Agreement on the example cannot justify sharing caches or checkpoints. Registering both implementations under the same semantic version requires verifying each against its contract.
+
 ## Follow a run through recovery
 
 In the example's `day1@7` the 60-bar range is 13 ticks and the 30-bar range is 12. The first difference in `trace()` is quote 41. The template emits an empty full set. The 30-bar strategy wants one lot remaining at bid 4. Adding confirmation skips duplicate 41 and first bids at 42. This evidence alone cannot establish orders, fills or P&L.

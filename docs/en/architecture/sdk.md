@@ -145,7 +145,7 @@ The [independent example](https://github.com/hyophyop/qmtl/blob/next/contracts/f
 
 ```text
 quote(X) ── ask,bid ── subtractTicks@1 ── ≥ 5 ticks ───┐
-closedMinute(X) ── range(last=30) ─────── ≤ 12 ticks ──┼─ all → ok
+closedMinute(X) ── rangeTicks@1(30) ───── ≤ 12 ticks ──┼─ all → ok
 inventory(self,X) ── add(1 lot) ────────── ≤ 2 lots ───┘
 on quote(X):
   next(previous) = ok
@@ -171,7 +171,9 @@ bind    :: Capabilities -> Program p s -> Either Refusal (Plan p s)
 restore :: Program p s -> Checkpoint -> Either Recovery (State p s)
 step    :: Plan p s -> State p s -> Frame p c
         -> Either Fault (Progress p s c)
-continue :: Pending p s c -> VerifiedReply p c -> Either Fault (Progress p s c)
+matchReply :: Pending p s c -> Arrival -> RawReply
+           -> Either Rejection (Ready p s c)
+continue :: Ready p s c -> Either Fault (Progress p s c)
 
 data Progress p s c = Need (Pending p s c) | Done (Transition p s c)
 
@@ -185,7 +187,7 @@ The index `i` on `Op` and `Args` is the ordered list of port types. Registered o
 3. **One event.** Owners supply applied inputs and reconciled inventory under the [time contract](time.md). `step` reads prior state and returns next private state, timer proposals and an `Outcome` per output. Defer writes that depend on unavailable expressions. Preserve independent ready updates. For example, a new quote can replace a timer while missing history holds a decision. On `Fault`, apply none of that transition and record the cause and location.
 4. **Commit and recovery.** The state owner commits input positions, previous state version, transition and output references together. Never reapply duplicates. Recover timer registration and delivery by committed key. Separate owners handle [order planning and execution](execution.md). A failed strategy computation cannot roll back applied fills. Generalize the B1 scope and ordering checks above to state restoration. A schema change requires a verified migration and lineage. Otherwise hold with `unsupported_state_version` or `recovery_required`.
 
-A purely local evaluation finishes with `Done`. For external computation, `Need` returns a call specification and continuation position. The runtime performs the call and checks program, build, call key, frozen inputs, lineage, state version and deadline. Quarantine mismatches. Only the first reply matching that pending call goes to `continue`. Commit no outputs of an incomplete transition. Late or duplicate replies cannot advance another event or repeat a result.
+A purely local evaluation finishes with `Done`. For external computation, `Need` returns a call specification and continuation position. The runtime makes the call and supplies the reply and arrival evidence. Pure `matchReply` checks program, build, call key, frozen inputs, lineage, state version, deadline, result types and managed scope. For example, quarantine a write to a sell slot from a buy-only handler. A `Ready` packages the original pending call with its validated result so callers cannot attach it to another pending call. The owner accepts only the first match and resumes computation with `continue`. Commit no outputs of an incomplete transition. Late or duplicate replies cannot advance another event or repeat a result.
 
 `NoTrigger` means the event has no applicable decision expression. `Unavailable` means a required observation is missing. `Unchanged` is a valid decision requesting no change. An empty full set is an `Emit`. The executor continues independent risk reduction and expiry handling.
 
@@ -194,4 +196,4 @@ A purely local evaluation finishes with `Done`. For external computation, `Need`
 - **Composition.** Expand user functions that build declarations at authoring time. Register new primitives with input and output types, units, numerical rules, state and time dependencies, failure contract, semantic version and independent cases. Subgraphs must preserve state and delayed-label dependencies. Bind actual Python or Rust functions to reproducible code, dependencies, input and output formats, state recovery and evidence of effects. Record external observations through separate providers. Never run unverifiable code as a pure operation.
 - **Eligibility.** Match required capabilities to the action independently of strategy names. For example, reviewing M requires two-market alignment, partial quotes, order attribution, shared limits and a policy that assesses those results. Use the same definition where these are available. Return `unsupported_capability` and the location of a missing requirement. Separate evaluation needs from actual dispatch requirements. Preserve existing quote review under `institutional@1`.
 - **Normalization.** Expand templates, declaration functions and equivalent defaults. Remove display names, local variable names, source language and incidental enumeration order. Connect ports by name. Preserve market roles, output slots, initial values, event ordering rules and semantic versions. Separately from [graph identity](computation.md), freeze input revision, world, action, account, slot, deadlines, receiver and placement requests in the canonical request. Retry with the original resolution. Changed inputs or execution requirements require a new request even for the same strategy.
-- **Transition.** Preserve existing `ir=1` and `ir=2` semantics, receipts, retries and checkpoints. Expand `Target`, `Quotes` and `Cross` through compatibility paths for A, B/B1 and M respectively. Negotiate the new declaration format explicitly. Never send `ir=3` to legacy readers or drop states or triggers they cannot express. Allow only equivalent conversions after comparing the original format and [existing cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json). Byte encoding of the new format, build choices and performance await implementation trials.
+- **Transition.** Preserve existing `ir=1` and `ir=2` semantics, receipts, retries and checkpoints. Expand `Target`, `Quotes` and `Cross` through compatibility paths for A, B/B1 and M respectively. Expand the implicit count for `rangeTicks@1` in legacy B and B1 to 60 closed bars. Negotiate the new declaration format explicitly. Never send `ir=3` to legacy readers or drop states or triggers they cannot express. Allow only equivalent conversions after comparing the original format and [existing cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json). Byte encoding of the new format, build choices and performance await implementation trials.

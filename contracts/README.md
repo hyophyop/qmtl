@@ -75,9 +75,10 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 [전략 조합](fixtures/strategy_authoring.json)은 후속 설계용 사례다. `strategy.json#B`와 `#M`은 [기존 전략](fixtures/strategy.json)의 `input.definitions` 키를 가리킨다. 각 `variants`는 `base`에 한 번씩 덮어쓰고 생략한 값만 `defaults`로 채운다. 이 예제의 `auto`는 검증된 배치 중에서 계획기가 선택하도록 맡긴다. `forms`는 B를 만드는 독립 경로다. `expected.confirmed`는 비교할 논리 구조이며 최종 전송 인코딩은 열어 둔다. `graph_classes`는 그래프가 같은 경우를 묶는다. 같은 요청 ID로 재시도할 수 있는 변형은 `same_request_as_base`다.
 
 - 모든 봉은 첫 판단 전에 확정·적용됐다. `older_high`의 종료 위치에서만 고가를 교체한다. `missing_end_ms`는 별도 실행에서 첫 호가 전에 누락시킨다. `quotes`는 적용 순서다. `checkpoint_after_rows`건 뒤 복구해 나머지 행만 처리한다. `restored_bids`는 순번·가격·희망 잔량이다.
+- `handler`는 `confirmed`의 마지막 상태 전이와 출력을 등록한 함수에 맡긴다. 두 그래프의 ID는 다르다. `calls`의 각 행은 중복을 제외한 한 사건의 논리 호출과 반환값이다. 누락 시험에서는 첫 호가를 처리할 때 필요한 이력이 없어 호출하지 않는다.
 - `branch`는 관측한 값과 누락된 값에서 `choose(guard, present, missing)`와 `all(guard, missing >= 0)`을 비교한다. `operation`은 두 스프레드 차이의 절반을 음의 무한대 방향으로 내린다.
 - `trigger_case`는 고가 교체 없이 시작한다. 첫 매수 의도로 만든 모의 주문에 같은 체결을 두 번 통지한 뒤 100ms까지 진행한다. 마지막 열은 만료 판단 유무다. `review`는 모의 월드별로 심사를 시작할 수 있는지만 판정한다.
-- `pending`은 나머지 조건과 기한이 유효한 독립 대기 한 건에 대한 응답 순서다. 일치하지 않는 응답은 격리하고, 최초로 일치한 행(1부터 시작)에서만 전이를 확정한다.
+- `pending`은 나머지 조건과 기한이 유효한 독립 대기 한 건에 대한 응답 순서다. 호출과 상태가 같아도 허용된 매수 슬롯을 벗어나면 격리한다. 최초로 일치한 행(1부터 시작)에서만 전이를 확정한다.
 - `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
 
 ## 전략과 부하

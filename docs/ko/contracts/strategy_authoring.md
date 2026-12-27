@@ -116,6 +116,41 @@ let edge = half_edge.apply(x_spread - y_spread);
 
 복잡한 전략은 사건 처리 전체를 함수로 등록할 수도 있다. 이 경우에도 이전 전용 상태와 허용된 관측을 인자로 받고, 다음 상태·판단·타이머 변경안을 값으로 반환한다. SDK가 직렬화와 호출을 맡는다. 내부를 분석할 수 없는 함수는 선언한 경계까지 하나의 연산으로 유지한다. 검증되지 않은 내부 계산을 다른 소비자와 공유하거나 자동으로 나누지 않는다.
 
+### 일반 함수로 상태와 판단 반환하기
+
+앞의 연속 확인 규칙을 사건마다 실행하는 일반 함수로도 쓸 수 있다. 두 예 중 한 언어만 선택한다. 등록과 빌드 확인은 위와 같다. `handle`은 전용 상태의 이전 값과 지정한 식의 **계산된 값**을 전달한다. 함수 안에서 평소처럼 `if`를 쓸 수 있다.
+
+```python
+from qmtl import Full
+
+@operation("desk.confirm_bid", version=1)
+def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
+    desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
+    return eligible, desired
+
+native = on(q).handle(confirm_bid, state=prev, inputs=(ok, q.bid), slots=("buy",))
+```
+
+```rust
+use qmtl::{operation, Full, Result, Ticks};
+
+#[operation("desk.confirm_bid", version = 1)]
+fn confirm_bid(previous: bool, eligible: bool, price: Ticks) -> Result<(bool, Full)> {
+    let desired = if previous && eligible {
+        Full::bid("buy", price, 1)?
+    } else {
+        Full::empty()
+    };
+    Ok((eligible, desired))
+}
+
+let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
+```
+
+`Full`은 관리 슬롯의 희망 잔량을 나타내는 값이다. 함수는 다음 상태와 판단을 한 번에 돌려준다. `handle`에 지정한 `buy`가 빈 집합에도 적용된다. 같은 사건에서 두 반환값을 쓰더라도 한 번의 논리 호출로 처리한다. 누락된 필수 입력과 중복 사건은 함수를 호출하지 않는다. 누락 자체에 반응하려면 그 입력을 사유가 있는 선택형으로 선언해 누락을 관측값으로 받는다. 실패는 해당 전이의 `Fault`로 전달한다.
+
+`confirmed`와 `native`의 그래프 ID는 다르다. 독립 예제에서는 같은 입력과 초기값으로 판단과 상태를 대조한다. 함수 결과가 예제에서 같아도 서로의 캐시나 체크포인트를 그대로 가져오지 않는다. 두 구현을 함께 등록하려면 같은 의미 버전의 계약을 각각 검증해야 한다.
+
 ## 실행을 잃지 않고 결과 확인하기
 
 예제의 `day1@7`에서 60봉의 폭은 13틱, 30봉의 폭은 12틱이다. `trace()`에서 첫 차이는 41번 호가다. 기본형은 빈 전체 집합을, 30봉 전략은 4틱 매수 잔량 1을 원한다. 연속 확인을 추가하면 중복 41번을 건너뛰고 42번에 처음 매수 의도를 낸다. 이 기록만으로 주문·체결·손익이 발생했다고 표시할 수 없다.

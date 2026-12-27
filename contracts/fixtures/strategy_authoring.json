@@ -13,6 +13,7 @@
       "explicit": {"action": "evaluate", "placement": "auto", "window": 60},
       "short": {"window": 30},
       "confirmed": {"window": 30, "previous": false},
+      "handler": {"window": 30, "previous": false, "handler": "desk.confirm_bid@1"},
       "fill": {"triggers": ["fill", "quote"]},
       "timer": {"triggers": ["timer", "quote"], "ttl_ms": 100},
       "worker": {"placement": "worker"},
@@ -42,10 +43,12 @@
       "spreads_ticks": [[1,4], [2,3], [3,3], [4,3], [6,3]], "minimum_ticks": 0
     },
     "pending": {
-      "columns": ["call", "quote", "state_version", "build"],
-      "required": ["C1", 41, 3, "K1"],
-      "replies": [["C1",42,3,"K1"], ["C1",41,2,"K1"], ["C1",41,3,"K2"],
-                  ["C2",41,3,"K1"], ["C1",41,3,"K1"], ["C1",41,3,"K1"]]
+      "columns": ["call", "quote", "state_version", "build", "output_scope"],
+      "required": ["C1", 41, 3, "K1", "X.buy"],
+      "replies": [["C1",42,3,"K1","X.buy"], ["C1",41,2,"K1","X.buy"],
+                  ["C1",41,3,"K2","X.buy"], ["C2",41,3,"K1","X.buy"],
+                  ["C1",41,3,"K1","X.sell"], ["C1",41,3,"K1","X.buy"],
+                  ["C1",41,3,"K1","X.buy"]]
     },
     "review": {
       "strategy": "strategy.json#M",
@@ -77,14 +80,15 @@
   "expected": {
     "graph_classes": {
       "B": ["base", "explicit", "worker", "simulate", "revision"],
-      "B30": ["short"], "confirmed": ["confirmed"], "fill": ["fill"], "timer": ["timer"]
+      "B30": ["short"], "confirmed": ["confirmed"], "opaque": ["handler"],
+      "fill": ["fill"], "timer": ["timer"]
     },
     "same_request_as_base": ["explicit"],
     "confirmed": {
       "inputs": ["quote.X", "closed.minute.X", "self.inventory.X"],
       "nodes": {
         "spread": ["subtractTicks@1", {"lhs": "quote.X.ask", "rhs": "quote.X.bid"}],
-        "width": ["range@1", {"bars": "closed.minute.X", "count": 30}],
+        "width": ["rangeTicks@1", {"bars": "closed.minute.X", "count": 30}],
         "ok": ["all@1", [">=", "spread", "5 ticks"], ["<=", "width", "12 ticks"],
                ["<=", ["+", "self.inventory.X", "1 lot"], "2 lots"]]
       },
@@ -98,6 +102,13 @@
     "confirmed_results": ["empty", "duplicate", "bid", "empty", "empty", "bid"],
     "previous_after": [true, true, true, false, true, true],
     "restored_bids": [[42,4,1], [45,5,1]],
+    "handler": {
+      "columns": ["seq", "previous", "eligible", "bid_ticks", "next", "result"],
+      "calls": [[41,false,true,4,true,"empty"], [42,true,true,4,true,"bid"],
+                [43,true,false,4,false,"empty"], [44,false,true,4,true,"empty"],
+                [45,true,true,5,true,"bid"]],
+      "calls_with_missing_history": 0
+    },
     "branch": {"choose": [5, "unavailable", "unavailable"], "all": ["unavailable", "unavailable", "unavailable"]},
     "missing": {"result": "unavailable", "end_ms": -1740000, "previous_after": false, "intents": []},
     "trigger_case": {
@@ -107,7 +118,7 @@
       "inventory_lots": 2
     },
     "operation": {"edge_ticks": [-2,-1,0,0,1], "passes": [false,false,true,true,true]},
-    "pending": {"commits_after": [0,0,0,0,1,1], "chosen_row": 5},
+    "pending": {"commits_after": [0,0,0,0,0,1,1], "chosen_row": 6},
     "review": {"complete": ["eligible_for_review"], "single": ["unsupported_capability", "partial_quotes"]},
     "recovery": {
       "responses": [

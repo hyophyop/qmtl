@@ -145,7 +145,7 @@ Concept ID: `SDK-COMPOSITION`
 
 ```text
 quote(X) ── ask,bid ── subtractTicks@1 ── ≥ 5 ticks ───┐
-closedMinute(X) ── range(last=30) ─────── ≤ 12 ticks ──┼─ all → ok
+closedMinute(X) ── rangeTicks@1(30) ───── ≤ 12 ticks ──┼─ all → ok
 inventory(self,X) ── add(1 lot) ────────── ≤ 2 lots ───┘
 on quote(X):
   next(previous) = ok
@@ -171,7 +171,9 @@ bind    :: Capabilities -> Program p s -> Either Refusal (Plan p s)
 restore :: Program p s -> Checkpoint -> Either Recovery (State p s)
 step    :: Plan p s -> State p s -> Frame p c
         -> Either Fault (Progress p s c)
-continue :: Pending p s c -> VerifiedReply p c -> Either Fault (Progress p s c)
+matchReply :: Pending p s c -> Arrival -> RawReply
+           -> Either Rejection (Ready p s c)
+continue :: Ready p s c -> Either Fault (Progress p s c)
 
 data Progress p s c = Need (Pending p s c) | Done (Transition p s c)
 
@@ -185,7 +187,7 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 3. **한 사건**에서 소유자가 [시간 계약](time.md)에 따라 적용한 입력과 대사한 재고를 제공한다. `step`은 이전 상태를 읽고 다음 전용 상태, 타이머 변경안과 출력별 `Outcome`을 반환한다. 미준비인 식에 의존하는 쓰기는 보류한다. 독립적으로 준비된 상태 갱신은 유지한다. 예를 들어 호가 수신으로 타이머를 교체해도 이력 부족으로 판단은 보류할 수 있다. `Fault`이면 그 전이의 결과를 적용하지 않고 원인과 위치를 남긴다.
 4. **확정과 복구** 시 상태 소유자가 입력 위치, 이전 상태 버전, 전이와 출력 참조를 함께 확정한다. 중복은 재적용하지 않는다. 타이머 등록·결과 전달은 확정한 키로 복구한다. [주문 계획과 실행](execution.md)은 별도 소유자가 담당한다. 이미 적용한 체결은 전략 계산 실패로 되돌리지 않는다. 상태 복원은 위 B1의 범위와 순서 검사를 일반화한다. 스키마가 다르면 검증한 변환과 계보가 필요하다. 근거가 없으면 `unsupported_state_version` 또는 `recovery_required`로 보류한다.
 
-로컬 계산만 있으면 `Done`으로 끝난다. 외부 계산이 필요하면 `Need`로 호출 명세와 이어서 계산할 위치를 반환한다. 런타임이 호출하고 프로그램·빌드, 호출 키, 입력 고정·계보, 상태 버전과 기한을 대조한 뒤 불일치 응답을 격리하고 최초 일치 응답만 `continue`에 넣는다. 미완료 전이의 결과는 확정하지 않는다. 늦거나 중복된 응답으로 다음 사건을 진행하거나 결과를 다시 내지 않는다.
+로컬 계산만 있으면 `Done`으로 끝난다. 외부 계산이 필요하면 `Need`로 호출 명세와 이어서 계산할 위치를 반환한다. 런타임은 호출 후 응답과 수신 근거를 전달한다. 순수 함수 `matchReply`는 프로그램·빌드, 호출 키, 입력 고정·계보, 상태 버전과 기한을 대조하고 결과의 타입·관리 범위를 검증한다. 예를 들어 매수 슬롯 권한으로 매도 슬롯에 쓰는 응답은 격리한다. `Ready`는 원래 대기와 검증한 결과를 한 값으로 감싸 다른 대기에 끼워 넣을 수 없게 한다. 소유자는 최초 일치 응답만 채택하고 `continue`로 계산을 잇는다. 미완료 전이의 결과는 확정하지 않는다. 늦거나 중복된 응답으로 다음 사건을 진행하거나 결과를 다시 내지 않는다.
 
 `NoTrigger`는 해당 사건에 판단식이 없는 경우, `Unavailable`은 필요한 관측이 없는 경우다. `Unchanged`는 유효한 판단으로 변경을 요청하지 않은 경우다. 빈 전체 집합은 `Emit`이다. 판단과 무관한 위험 감축이나 기한 만료는 실행기가 계속 처리한다.
 
@@ -194,4 +196,4 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 - **조합**으로 표현할 수 있는 사용자 함수는 선언할 때 펼친다. 새 기본 연산은 입출력·단위·수치 규칙, 상태와 시간 의존성, 실패 계약, 의미 버전과 독립 사례를 등록한다. 하위 그래프에서 상태나 지연 라벨 의존성을 지울 수 없다. 실제 Python·Rust 함수는 재현할 수 있는 코드와 의존성, 입력·결과 형식, 상태 복구 및 효과의 검증 근거에 빌드를 연결한다. 구현이 외부에서 관측한 값은 별도 공급자로 기록한다. 검증할 수 없는 코드를 순수 연산으로 실행하지 않는다.
 - **지원 판정**은 전략 이름 대신 필요한 기능과 동작의 조합으로 한다. 예를 들어 M의 심사에는 두 시장의 정렬, 부분 호가, 주문 귀속, 공동 한도와 해당 결과를 평가할 정책이 필요하다. 이를 갖춘 월드에서는 같은 정의를 사용한다. 하나가 없으면 `unsupported_capability`와 해당 위치를 돌려준다. 평가에만 필요한 기능과 실제 전송 기능을 분리한다. 기존 `institutional@1`의 호가 심사 기준은 유지한다.
 - **정규화** 시 템플릿과 선언 함수, 의미가 같은 기본값을 먼저 펼친다. 표시 이름·지역 변수·선언 언어·의미에 영향이 없는 나열 순서를 제거하고 이름으로 포트를 연결한다. 시장 역할, 출력 슬롯, 초기값, 사건 순서 규칙과 의미 버전은 보존한다. [그래프 ID](computation.md)와 별도로 실제 입력 판본, 월드·동작·계정·슬롯, 기한·수신·배치 요구를 정규 요청에 고정한다. 재시도에는 원래 해석을 쓴다. 같은 전략도 다른 입력이나 실행 요구로 제출하면 새 요청이다.
-- **전환** 시 기존 `ir=1`과 `ir=2`의 해석, 접수증, 재시도와 체크포인트를 보존한다. `Target`·`Quotes`·`Cross`는 각각 A·B/B1·M의 의미를 펼치는 호환 경로를 둔다. 새 선언 형식은 기능 협상으로 구분한다. 기존 판독기에 `ir=3`을 보내거나 표현할 수 없는 상태·트리거를 생략하지 않는다. 원래 형식의 결과와 [기존 표본](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json)을 대조한 뒤 동등한 변환만 허용한다. 새 형식의 바이트 인코딩, 실제 빌드 방식과 성능은 구현 검증 대상이다.
+- **전환** 시 기존 `ir=1`과 `ir=2`의 해석, 접수증, 재시도와 체크포인트를 보존한다. `Target`·`Quotes`·`Cross`는 각각 A·B/B1·M의 의미를 펼치는 호환 경로를 둔다. 이때 기존 B와 B1의 `rangeTicks@1`에는 생략된 완료 봉 수 60을 명시한다. 새 선언 형식은 기능 협상으로 구분한다. 기존 판독기에 `ir=3`을 보내거나 표현할 수 없는 상태·트리거를 생략하지 않는다. 원래 형식의 결과와 [기존 표본](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy.json)을 대조한 뒤 동등한 변환만 허용한다. 새 형식의 바이트 인코딩, 실제 빌드 방식과 성능은 구현 검증 대상이다.
