@@ -10,6 +10,7 @@ use std::{
 
 mod check;
 mod edit;
+mod markets;
 pub(crate) mod state;
 pub use state::{Previous, StateUnit, state};
 mod events;

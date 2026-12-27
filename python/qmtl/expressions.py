@@ -257,7 +257,12 @@ def parse_expr(value, at, depth=0):
         "subtractTicks@1": "subtract",
         "and@1": "and",
     }.get(tag)
-    sites = (op + ".lhs", op + ".rhs") if op else ()
+    if tag == "choose":
+        sites = ("choose.if", "choose.yes", "choose.no")
+    elif tag in ("bid", "partial_bid"):
+        sites = ("buy", "buy.price", "buy.lots")
+    else:
+        sites = (op + ".lhs", op + ".rhs") if op else ()
     return Expr(
         tag,
         *(

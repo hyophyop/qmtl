@@ -311,6 +311,17 @@ class Program:
             if isinstance(self.rule, (ClosedBar, EitherQuotes))
             else self._quote_inputs()
         )
+        if any(key.startswith("label.") for key, _, _ in inputs):
+            # Report the same expression site on local construction and import.
+            if isinstance(self.rule, Rule):
+                for slot, value in self.rule.updates:
+                    parse_expr(value.wire(), slot.name)
+            if isinstance(self.output, Handler):
+                parse_expr(self.output.eligible.wire(), "eligible")
+                parse_expr(self.output.price.wire(), "price")
+            else:
+                site = "target" if isinstance(self.rule, ClosedBar) else "buy"
+                parse_expr(self.output.wire(), site)
         object.__setattr__(self, "_inputs", tuple(sorted(inputs)))
 
     def _quote_inputs(self):
@@ -363,6 +374,44 @@ class Program:
     @property
     def market(self):
         return self.rule.source.market if isinstance(self.rule, Rule) else self.rule.market
+
+    def markets(self) -> tuple[str, ...]:
+        """Ordered primary and optional peer, including roles with no direct reads."""
+        if isinstance(self.rule, ClosedBar) or self.rule.peer is None:
+            return (self.market,)
+        return self.market, self.rule.peer.market
+
+    def with_markets(self, primary: str, peer: str | None = None) -> Program:
+        """Rebind input roles simultaneously without changing state or operation names."""
+        old = self.markets()
+        new = (identifier(primary),) if peer is None else (identifier(primary), identifier(peer))
+        if len(old) != len(new) or primary == peer:
+            refuse("unsupported_alignment", "markets")
+        names = dict(zip(old, new, strict=True))
+
+        def rebind(term: Expr) -> Expr:
+            if term.tag == "read":
+                market, _, field = term.args[0].partition(".")
+                return Expr("read", names[market] + "." + field)
+            return Expr(term.tag, *(rebind(x) if isinstance(x, Expr) else x for x in term.args))
+
+        if isinstance(self.rule, ClosedBar):
+            rule = closed_bar(primary)
+        elif isinstance(self.rule, EitherQuotes):
+            rule = replace(self.rule, primary=quote(primary), peer=quote(peer))
+        else:
+            rule = replace(
+                self.rule,
+                source=quote(primary),
+                peer=quote(peer) if peer is not None else None,
+                updates=tuple((s, rebind(e)) for s, e in self.rule.updates),
+            )
+        output = self.output
+        if isinstance(output, Handler):
+            output = replace(output, eligible=rebind(output.eligible), price=rebind(output.price))
+        else:
+            output = rebind(output)
+        return replace(self, rule=rule, output=output)
 
     def expressions(self):
         return self._walk(include_constant_writes=True)
