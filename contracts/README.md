@@ -27,8 +27,11 @@
 | [첫 분석의 연속 적용](../docs/ko/contracts/first_run.md) | [application_checkpoint.json](fixtures/application_checkpoint.json) | 중간·마지막 저장 누락, 확인 단절과 손상 후 재개 |
 | [월드와 계정](../docs/ko/architecture/portfolio.md) | [배분](fixtures/rebalancing.json) · [원장](fixtures/world_book.json) · [기여도](fixtures/contribution.json) | 승인 범위와 한도 축소, 미결 의무와 정정, 같은 자본에서의 제외 재생 |
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
+| [호가 재동기화와 늦은 접수](../docs/ko/architecture/execution.md) | [순서와 만료](fixtures/dispatch_ordering.json) | 예약 뒤 재동기화·세션 교체·만료, 접수와 체결 순서에 따른 활성화·잔량·추가 발행 |
 
 ## 읽는 법
+
+[기록용 순서 사례](fixtures/dispatch_ordering.json)의 각 호가 사례는 최초 호가와 발행 권한, 예약에서 시작한다. 값은 변경 이력·발행 검사 시각·명령이 사용한 위치다. 단절에는 종류와 시각만 있다. 주문 통지 사례는 같은 초기 상태에서 4μs에 신규 발행을 마친 뒤 별도로 적용한다. 단순 취소 권한은 별도다. 추가 발행에서 최초 신규는 제외한다.
 
 각 JSON 파일은 추적표의 `concepts`, 고정한 `input`, 독립적으로 적은 `expected`로 구성한다. 같은 위치의 입력과 출력을 대응시킨다. `variants`의 각 변형은 원본에서 단독으로 실행한다. 필드 이름의 `_ms`와 `_us`는 밀리초와 마이크로초다. 수량과 가격은 정수 단위다.
 
