@@ -1,0 +1,11 @@
+{
+  "purpose": "Decompose the first late decision, receiver record or simulated command. No exchange orders, request credentials or new market samples.",
+  "workload": "M10 replay-v2 with the same scheduled offsets, file writes, decision/load budgets, restart evidence and prepared synthetic X controls. Normal/4, burst/4, burst/4 shared by A+B, hotspot/4 and disconnect/1. Three repetitions each. Each cell is a separate process. Rotate order by repetition and load index.",
+  "probe": {
+    "plain": "Keep M10 clocks, receipt ledger, bytes, controls and replay checks. No worker probes.",
+    "timed": "Also record queue submission, lane selection/hold/apply, writer acquisition, inserts, FULL commits, kernel exchange, first and second snapshots inside the execution journal. One monotonic host clock. Measure thread CPU separately. Do not add costs of overlapping workers.",
+    "metrics": "Count the first elapsed boundary strictly beyond each deadline. Subdivide only first crossings inside the command journal. Also report each interval distribution, paired final gains and first regressions, queue peak, drain and return to normal, misses by stage, payload and kernel bytes, measured process CPU including child processes, peak parent RSS and whole wall time including setup and replay. No p999 for small samples."
+  },
+  "safety": "Require identical scheduled and unavailable populations, exactly one selection/application per eligible copy per consumer, original TTL and first valid generation, ordered sealed replay, matched reservation and command bytes, no duplicate or external sends. Do not reduce FULL sync, fullfsync at the sender, revocation checks or recovery evidence. Do not interpret faster medians as meeting a deadline.",
+  "selection": "First reject regressions in authority, semantics, hard budget, recovery, required deadlines or allowed misses. Separate off, observe-only where meaningful, apply, and leave-one-out for combined changes. Use a common population, final p99 and whole cost against off. Repeat before enabling. Ineligible prior and candidate imply hold. Never use a cost win to admit an ineligible live configuration."
+}
