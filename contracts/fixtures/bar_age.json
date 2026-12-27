@@ -1,0 +1,54 @@
+{
+  "concepts": ["TIME-OBSERVATION","SDK-AUTHORING","SDK-COMPOSITION","SDK-STRATEGY-IR"],
+  "input": {
+    "calendar": "continuous-minute@1", "cut": 1000, "market": "X",
+    "count": 2, "max_age_ms": 62000, "smaller_ms": 61999,
+    "threshold": 8, "buy": [4,1], "slot": ["previous",false],
+    "history": [[-120000,-120000,-120000,1,true,9,2,6],[-60000,-60000,-60000,1,true,10,3,6],[0,1000,1000,1,true,11,4,6]],
+    "gap_end": -60000,
+    "events": [
+      ["quote",41,61999,61999],
+      ["quote",42,62000,62000],
+      ["quote",43,62001,62001],
+      ["bar",60000,64000,64000,1,false,13,4,6],
+      ["quote",44,65000,65000],
+      ["bar",60000,64500,65000,1,true,14,4,6],
+      ["quote",45,65000,65000],
+      ["quote",45,65000,65001],
+      ["bar",60000,65900,66000,2,true,12,4,6],
+      ["quote",46,66000,66000],
+      ["quote",47,66001,66001]
+    ],
+    "invalid": [null,false,true,-1,9223372036854775808,"62000",[],{}]
+  },
+  "expected": {
+    "feature": "strategy-bar-age@1",
+    "term": ["rangeTicks@2",["read","X.minute"],2,62000],
+    "strict": ["unavailable","unavailable","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","bid"],
+    "strict_version": [0,0,0,0,0,0,1,1,1,2,3],
+    "strict_commands": [[11,["O8","new","X",4,1]]],
+    "intent": ["empty","bid","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","bid"],
+    "version": [1,2,2,2,2,2,3,3,3,4,5],
+    "previous": [true,true,true,true,true,true,false,false,false,true,true],
+    "commands": [[2,["O8","new","X",4,1]],[7,["C9","cancel","O8"]]],
+    "outcomes": [
+      ["ready",0,1,61999,8,null],
+      ["ready",0,1,62000,8,null],
+      ["expired",0,1,62001,null,60000],
+      null,
+      ["expired",0,1,65000,null,60000],
+      null,
+      ["ready",60000,1,5000,10,null],
+      null,
+      null,
+      ["ready",60000,2,6000,8,null],
+      ["ready",60000,2,6001,8,null]
+    ],
+    "gap": ["gap",0,1,61999,null,-60000],
+    "none": ["no_close",null,null,null,null,60000],
+    "smaller": ["empty","unavailable","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","bid"],
+    "smaller_version": [1,1,1,1,1,1,2,2,2,3,4],
+    "invalid": ["invalid_size","max_age_ms"],
+    "absent": ["missing_port","max_age_ms"]
+  }
+}

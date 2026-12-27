@@ -120,6 +120,10 @@ let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
 let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
 ```
 
+### 도착이 늦은 완료 봉 다루기
+
+최신 분봉의 적용을 기다리려면 `closed(2).range_ticks()`를 유지한다. [이전 확정 봉을 제한적으로 허용](../architecture/sdk.md)할 때는 Python에서 `minutes("X").closed(2).allow_previous(max_age_ms=62_000).range_ticks()`, Rust에서 `minutes("X")?.closed(2)?.allow_previous(62_000)?.range_ticks()`를 쓴다. 두 경우 모두 최신 확정 봉부터 연속한 두 봉의 폭을 구한다. 한도를 바꾸면 요청도 달라진다. 재생에서 선택한 봉과 보류 사유는 행별로 확인한다.
+
 ### 직접 작성한 연산 사용하기
 
 Python과 Rust의 일반 함수가 위의 식을 반환하면 그 자리에서 그래프로 펼친다. 사건마다 실행할 새 알고리즘에는 별도 [등록 연산](../architecture/sdk.md)을 쓴다. 예를 들어 두 시장의 스프레드 차이를 반으로 나누고 음의 무한대 방향으로 내리는 규칙을 Python에서 한 번 정의한다.

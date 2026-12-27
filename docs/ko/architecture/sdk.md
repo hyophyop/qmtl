@@ -231,6 +231,7 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 | --- | --- | --- | --- |
 | `"subtractTicks@1"` | `SubtractTicksV1` | 틱 두 개 → 틱 | 없음 |
 | `"rangeTicks@1"` | `RangeTicksV1` | `bars`에 `minutes(market)` → 틱 | `count`에 연속 완료 봉 수 |
+| `"rangeTicks@2"` | `RangeTicksV2` | `bars`에 `minutes(market)` → 틱 | `count`와 `max_age_ms` |
 | `"add@1"` | `AddV1` | 같은 단위의 틱 또는 랏 두 개 → 같은 단위 | 없음 |
 | `"ge@1"`, `"le@1"` | `GeV1`, `LeV1` | 같은 단위의 틱 또는 랏 두 개 → 참·거짓 | 없음 |
 | `"and@1"` | `AndV1` | 참·거짓 두 개 → 참·거짓 | 없음 |
@@ -255,6 +256,15 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 - [한 번 고정한 관측](time.md)에서 등록 명세와 순서 있는 전체 인자 식이 같은 단항 호출만 묶는다. 하나의 실행·사건에서 입력 계보, 이전 상태 판본, 허용 빌드와 관리 범위가 반드시 같아야 한다. 결과가 같은 다른 식과 같은 입력을 받은 다른 사건에는 적용하지 않는다. 캐시의 수명은 그 사건의 계산으로 끝난다.
 - 전용 상태 갱신을 이름 순으로 평가한 뒤 판단식을 평가한다. 인자는 왼쪽부터 평가하고 중첩한 연산은 안쪽 결과부터 요청한다. `choose`의 조건과 선택한 가지만 계산한다. 결측이거나 아직 선택되지 않은 입력에 대한 바깥 호출은 없다. 같은 호출의 다음 사용처에는 계산값과 원래의 관측 근거를 전달한다. 호출 키·대기·응답은 최초로 필요한 위치 한 곳에만 남는다. 상태와 명령의 확정, 장애 복구와 기한은 [등록한 계산의 검증](../verification/operations.md)을 따른다.
 - [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/call_sharing.json)는 두 소비자에게 필요한 호출과 서로 다른 식의 대조군을 구분한다.
+
+### 최대 나이를 정한 완료 분봉
+
+[완료 봉 선택](time.md)의 대체 정책을 분봉 폭에 적용한다. `["rangeTicks@2",["read","X.minute"],count,max_age_ms]`는 `continuous-minute@1` 달력에서 60,000ms 간격으로 종료하는 봉을 쓴다. 관측 시각은 그 사건을 적용한 시각이다. `strategy@3`과 `strategy-bar-age@1`을 확인하고 보낸다. 기간과 달력은 이 의미 판본에 고정한다. 기존 `rangeTicks@1`은 계속 최신 종료 봉을 요구한다.
+
+- `count`는 연속 봉 수로 1~512다. `max_age_ms`는 가장 최근에 사용할 확정 봉의 종료 시각부터 잰 나이의 상한이다. 0부터 부호 있는 64비트 정수의 최댓값까지 포함한다. 나이가 상한과 같으면 사용한다. 상한 누락은 `missing_port`, 잘못된 상한은 `invalid_size`이며 위치는 `max_age_ms`다. 미지원 식으로 강등하지 않는다.
+- 최신 확정 봉을 선택한 뒤 그 봉부터 과거로 `count`개가 연속이어야 한다. 중간 공백을 건너뛰거나 더 오래된 창으로 다시 시도하지 않는다. 최대 나이는 창 끝의 봉에 적용한다. 나머지 봉의 수신·적용·확정 여부도 같은 범위에서 검증한다. 이력 요구량은 창을 이루는 봉의 수다. 최대 나이를 키워도 그 사이의 공백을 정상 봉으로 세지 않는다.
+- [기록](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/bar_age.json)에서 실제로 참조한 2판 창은 행의 `bar_windows`에 `count`, `max_age_ms` 순으로 한 번씩 기록한다. 각 항목은 두 매개변수와 `required_ms`, `status`, `end_ms`, `revision`, `age_ms`, `width`, `missing_ms`를 담는다. 마지막 다섯 값 중 해당하지 않는 값은 `null`이다. `ready`는 선택한 봉과 폭, `expired`는 상한을 넘겨 제외한 봉, `no_close`는 확정 봉 부재, `gap`은 선택한 창 안의 첫 공백을 나타낸다. 미준비 시각은 공백이면 그 종료 시각, 나머지는 최신 요구 시각이다. 호출·판단이 없는 사건과 선택하지 않은 식에는 해당 항목이 없다.
+- 같은 분 안에서도 나이 경계를 다시 검사한다. 지연 도착이나 정정이 앞선 판단을 바꾸지 않는다. 다른 상한이나 의무적인 최신 봉과 계산을 혼용하지 않는다. `window`는 봉 수만 바꾸며 상한을 보존한다. `op`와 단축 문법의 선언을 동일하게 해석한다.
 
 ### 확장과 호환성
 

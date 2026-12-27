@@ -175,6 +175,12 @@ Use [named inputs](architecture/sdk.md) and edit parameters in both SDKs. Compar
 
 Let authors choose [within-event call sharing](architecture/sdk.md). Compare the registered calculations needed for state updates and decisions on one frozen input. Distinguish equal numbers from identical expressions and skip unselected branches. Check calls, orders, storage and processing costs across [retries and recovery](contracts/strategy_authoring.md) in both languages.
 
+## M23
+
+**[Selecting finalized bars within an explicit age limit](https://github.com/hyophyop/qmtl/milestone/28)** · [#2199](https://github.com/hyophyop/qmtl/issues/2199)
+
+Compare the [required close and an explicit age limit](architecture/time.md) in both SDKs. Check the [contiguous window](architecture/sdk.md) across gaps, revisions and either side of the inclusive limit. Recover the same state and simulated commands in both directions.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

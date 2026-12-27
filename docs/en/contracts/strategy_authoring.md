@@ -120,6 +120,10 @@ let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
 let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
 ```
 
+### Handling late finalized bars
+
+Keep `closed(2).range_ticks()` to wait for the latest scheduled minute bar. To [allow an earlier finalized bar within a limit](../architecture/sdk.md), use `minutes("X").closed(2).allow_previous(max_age_ms=62_000).range_ticks()` in Python or `minutes("X")?.closed(2)?.allow_previous(62_000)?.range_ticks()` in Rust. Both measure the range over two consecutive bars ending at the latest finalized bar. Changing the limit changes the request. Inspect each replay row for the selected close or reason for holding.
+
 ### Using a custom operation
 
 Ordinary Python and Rust functions returning expressions expand into the graph during authoring. A new algorithm evaluated per event uses a [registered operation](../architecture/sdk.md). For example, define a rule once in Python that halves the spread difference between two markets and rounds down toward negative infinity.

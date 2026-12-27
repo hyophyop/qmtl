@@ -231,6 +231,7 @@ The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/con
 | --- | --- | --- | --- |
 | `"subtractTicks@1"` | `SubtractTicksV1` | Two ticks → ticks | None |
 | `"rangeTicks@1"` | `RangeTicksV1` | `minutes(market)` at `bars` → ticks | Consecutive finalized bars at `count` |
+| `"rangeTicks@2"` | `RangeTicksV2` | `minutes(market)` at `bars` → ticks | `count` and `max_age_ms` |
 | `"add@1"` | `AddV1` | Two ticks or two lots → same unit | None |
 | `"ge@1"`, `"le@1"` | `GeV1`, `LeV1` | Two ticks or two lots → Boolean | None |
 | `"and@1"` | `AndV1` | Two Booleans → Boolean | None |
@@ -255,6 +256,15 @@ The initial execution scope of the [function examples](../contracts/strategy_aut
 - On [one frozen observation](time.md), group unary calls only for the same registered specification and the same entire ordered argument tree. They must have the same lineage, prior state version, allowed build and scope in one run and event. Distinct expressions that produce the same value stay separate, as do other events with the same input. The cache ends with the computation of this event.
 - Evaluate private updates in name order before the decision expression. Evaluate operands from the left and request inner results before outer ones. Only the guard and selected arm of `choose` run. A missing or unselected argument produces no outer call. Further consumers get the result and original observation evidence. Only the first demand leaves a call key, wait and reply. State and command commits, recovery and deadlines follow the [registered calculation checks](../verification/operations.md).
 - The [independent case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/call_sharing.json) distinguishes two consumers from controls using different expressions.
+
+### Finalized minute bars with an age limit
+
+Apply the fallback policy for [finalized bars](time.md) to the range over minute bars. `["rangeTicks@2",["read","X.minute"],count,max_age_ms]` uses the `continuous-minute@1` calendar with closes every 60,000ms. Observe at the event's application time. Check `strategy@3` and `strategy-bar-age@1` before sending. This semantic version fixes both interval and calendar. The existing `rangeTicks@1` still requires the latest scheduled close.
+
+- `count` specifies 1–512 consecutive bars. `max_age_ms` bounds the age since the newest usable finalized close. It admits 0 through the maximum signed 64-bit integer. Equality with the limit is valid. A missing limit produces `missing_port` and an invalid one produces `invalid_size` at `max_age_ms`. Never downgrade an unsupported expression.
+- Select the latest finalized bar, then require `count` consecutive bars ending there. Never skip holes or retry with an older window. The age limit applies to the ending bar. Check receipt, application and finality for all the other bars at the same cut. History requirements count the bars in the window. Raising the age limit does not turn missing periods into bars.
+- For the [recording](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/bar_age.json), include each demanded v2 window once in the row's `bar_windows` sorted by `count` and `max_age_ms`. Each entry carries both parameters and `required_ms`, `status`, `end_ms`, `revision`, `age_ms`, `width` and `missing_ms`. Use `null` for inapplicable values among the last five. `ready` reports the chosen bar and width, `expired` the excluded bar, `no_close` the absence of a finalized bar, and `gap` the first missing close within the chosen window. The missing time is the gap's close when present and the required close otherwise. Omit entries for unselected expressions and events without evaluation.
+- Recheck age within the same minute. Late arrivals or revisions cannot change earlier decisions. Keep different limits and the required-close policy separate. `window` changes only the count. Interpret `op` and shorthand declarations identically.
 
 ### Extensions and compatibility
 
