@@ -193,6 +193,12 @@ Read and edit the previous value, update expression and full buy output in [a de
 
 Inspect the first consumer of each feature in an [authored strategy](contracts/strategy_authoring.md) in both SDKs. Compare [feature checks](architecture/sdk.md) during offline inspection and before acceptance. Verify the first refusal and absence of side effects on an unsupported world.
 
+## M26
+
+**[First differences between two runs of one recording](https://github.com/hyophyop/qmtl/milestone/31)** · [#2204](https://github.com/hyophyop/qmtl/issues/2204)
+
+After [running strategies](contracts/strategy_authoring.md) on one recording, locate the first changes in decisions, private state and commands. Compare only what current access permits. Distinguish partial progress, misaligned events and changed input. Label hypothetical and simulated commands separately.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

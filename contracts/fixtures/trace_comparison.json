@@ -1,0 +1,53 @@
+{
+  "concepts": ["SDK-AUTHORING","SDK-COMPOSITION","DEC-QUOTE-INTENT"],
+  "input": {
+    "feature":"trace-compare@1",
+    "fixtures":["strategy_authoring.json","state_edit.json","reactions.json","bar_age.json"],
+    "late_ttl_ms":102,
+    "cases": {
+      "window":["day1","template","short"],
+      "equivalent":["day1","template","expanded"],
+      "modes":["day1","short","short_simulation"],
+      "source":["day1","template","gap"],
+      "state_only":["edits","original","add_only"],
+      "state_guard":["edits","original","replace_only"],
+      "both":["edits","original","edited"],
+      "recovered":["edits","edited","edited_simulation"],
+      "hold":["bars","strict","permitted"],
+      "clock":["late","expiry","delayed"]
+    },
+    "prefixes":[0,1,2,8],
+    "unreadable":["revoked","scope","wrong_action","bad_response","unsupported"]
+  },
+  "expected": {
+    "columns":["status","aligned","decision","private","command","timeline"],
+    "cases": {
+      "window":["complete",6,1,null,1,null],
+      "equivalent":["complete",6,null,null,null,null],
+      "modes":["complete",6,null,null,null,null],
+      "source":["different_input",0,null,null,null,null],
+      "state_only":["complete",15,null,1,null,null],
+      "state_guard":["complete",15,11,10,null,null],
+      "both":["complete",15,2,1,2,null],
+      "recovered":["complete",15,null,null,null,null],
+      "hold":["complete",11,1,1,2,null],
+      "clock":["misaligned",6,null,null,null,7]
+    },
+    "prefixes":[
+      ["prefix",0,null,null,null,null],
+      ["prefix",1,null,1,null,null],
+      ["prefix",2,2,1,2,null],
+      ["prefix",8,2,1,2,null]
+    ],
+    "unreadable":["read_revoked","wrong_scope","wrong_scope","invalid_response","unsupported_capability"],
+    "window": {
+      "seq":41, "automatic":false,
+      "left":{"intent":"empty","market":"X","judged":true},
+      "right":{"intent":"bid","market":"X","judged":true,"partial":false,"bid":4,"lots":1},
+      "command":[null,["O8","new","X",4,1]]
+    },
+    "clock":[[true,"timer",110],[false,"quote",111]],
+    "modes":["hypothetical","simulated"],
+    "effects":{"acceptances":0,"resumes":0,"commands":0,"references":0,"live":0}
+  }
+}

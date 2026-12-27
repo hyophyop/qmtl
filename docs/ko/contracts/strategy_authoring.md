@@ -230,6 +230,15 @@ SDK는 생략한 요청 ID를 첫 전송 전에 발급하고 복구 가능한 �
 
 동기·비동기, 로컬·원격, 기본·상세 호출은 같은 제출 의미를 갖는다. 세션을 닫아도 참조로 다시 조회할 수 있다. 읽기 권한을 확인할 수 없으면 과거에 얻은 결과를 최신 응답으로 돌려주지 않는다.
 
+### 같은 입력에서 처음 달라진 행
+
+Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은 세션에서 읽은 `paper`의 평가와 모사를 비교한다. 비동기 호출은 같은 결과를 기다린다. 다른 세션이나 언어에서 만든 실행은 현재 월드에서 요청 ID로 다시 조회한다. [독립 비교 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/trace_comparison.json)는 다음 범위를 고정한다.
+
+- `trace-compare@1`을 지원하면 `compare`가 `world`와 두 실행 ID인 `left`·`right`를 받는다. 권한과 자료 접근을 두 실행에서 확인하고 같은 읽기 판본에서만 결과를 돌려준다. 새로 접수·재개하거나 참조를 쓰지 않는다. 세션·동작이 맞지 않으면 `wrong_scope`, 기능이 없으면 `unsupported_capability`다. 접근 철회나 불완전한 복구 근거를 이전 관측으로 채우지 않는다.
+- 응답의 `left`와 `right`는 원래 실행·요청 ID, 동작, 그래프, 고정한 입력, 행 수와 완료 여부를 담는다. 명령의 성격은 평가의 `hypothetical`과 모사의 `simulated`다. 입력 지문이 다르면 `different_input`으로 행을 비교하지 않는다. 같은 입력에서는 중복까지 포함해 `automatic`과 원래 `event` 전체가 같은 앞부분만 `aligned`에 센다.
+- 첫 사건 차이 또는 완료한 쪽의 끝을 넘어선 상대의 행은 `misaligned`로 멈추고 `timeline`에 1부터 센 행 번호와 양쪽 사건을 남긴다. 미완료 구간의 끝을 넘겨 비교하지 않는다. 두 쪽이 모두 끝나고 행이 정렬됐으면 `complete`, 더 관측해야 하면 `prefix`다. 이 표시는 비교 범위를 설명한다.
+- `first`의 `decision`·`private`·`command`는 각각 처음 달라진 행 번호, 사건, 좌우 값을 보여 준다. 해당 구간에서 차이를 관측하지 못했으면 `null`이다. 판단은 `judged`, `intent`와 해당하는 시장·목표량·매수가·수량·부분 여부·미준비 사유와 누락 위치를 비교한다. 전용 상태는 판본과 값이며 판본 0의 빈 상태는 상태가 없는 경우와 같다. 명령은 행의 명령 본문 전체를 비교한다. 원인, 체결이나 성과를 추정하지 않는다. 더 자세한 입력과 계산은 해당 행의 `trace()`에서 확인한다.
+
 ## 완료를 판단하는 사용자 시험
 
 [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)를 기준으로 각 SDK에서 다음을 확인한다. 일반 설계와 설치판에서 확인한 범위는 [추적표](../architecture/implementation_traceability.md)와 각 검증 기록에서 구분한다.

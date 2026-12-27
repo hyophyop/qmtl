@@ -230,6 +230,15 @@ When the caller omits an ID, the SDK issues one before first transmission and pr
 
 Synchronous and asynchronous calls, local and remote modes, and basic and advanced interfaces share submission semantics. References remain usable after session close. If current read permission cannot be verified, never return a previous result as a fresh response.
 
+### Locating the first differences on one recording
+
+Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compare `paper` evaluations and simulations read in one session. Await the same result in the asynchronous interfaces. Look up runs from another session or language by request ID in the current world. [Independent comparisons](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/trace_comparison.json) fix the following scope.
+
+- With `trace-compare@1`, `compare` takes `world` and two run IDs in `left` and `right`. Check access to both runs and their sources and return results under one read version. The operation creates no acceptance or reference and resumes neither run. Wrong sessions or actions give `wrong_scope`. A missing feature gives `unsupported_capability`. A revoked read or incomplete recovery evidence never falls back to a saved observation.
+- `left` and `right` identify each original run, request, action, graph, pinned input, row count and completion. Label commands `hypothetical` for evaluation and `simulated` for simulation. Report `different_input` without comparing rows when input fingerprints differ. Otherwise `aligned` counts only the leading rows with identical `automatic` and full `event` values, including duplicates.
+- Stop at the first event mismatch or an extra row past the end of a completed side with `misaligned`. In `timeline` retain the one-based row number and both events. Stop at the end of an incomplete prefix. Report `complete` if both runs have ended with aligned rows, or `prefix` when more observations are needed. These labels describe coverage.
+- The `decision`, `private` and `command` entries in `first` each show the first differing row number, event and both values. Use `null` where no difference was observed within coverage. A decision compares `judged`, `intent` and applicable market, target, bid, size, partial flag, unavailability reason and missing position. Private state compares version and values. Empty state at version zero equals absent state. Compare the entire command payload on each row. This infers no cause, fill or performance. Inspect the row in `trace()` for more inputs and calculations.
+
 ## User acceptance tests
 
 Check each SDK against the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json). See the [traceability table](../architecture/implementation_traceability.md) and verification records for the installed subset of the design.
