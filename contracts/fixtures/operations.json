@@ -25,6 +25,8 @@
   },
   "expected":{
     "feature":"operations@1",
+    "placements":[["local",1,0,null],["worker",1,1,null]],
+    "outside_branch":[["X",41,1],["X",42,1]],
     "half":[-4611686018427387904,-2,-1,0,0,1,4611686018427387903],
     "third":[-3074457345618258603,-1,-1,0,0,1,3074457345618258602],
     "intents":["no_trigger","empty","duplicate","unavailable","no_trigger","bid","no_trigger","bid","no_trigger","bid"],

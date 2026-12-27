@@ -68,3 +68,17 @@ def test_only_the_first_valid_response_before_or_at_the_deadline_commits():
     assert len(calls) == WANT["calls"]
     assert [row[0] for row in calls if row[-1] == "bid"] == WANT["confirmed"]
     assert WANT["missing_calls"] == SOURCE["expected"]["handler"]["calls_with_missing_history"]
+
+
+def test_same_time_precedes_branch_selection_and_placement_cost_is_not_latency():
+    revision = 0
+    primary = []
+    other = None
+    for market, seq, at, _, _ in INPUT["books"][:4]:
+        if market == "Y":
+            other = at
+        elif not primary or primary[-1][1] != seq:
+            revision += int(other == at)
+            primary.append([market, seq, revision])
+    assert primary == WANT["outside_branch"]
+    assert WANT["placements"] == [[place, 1, int(place == "worker"), None] for place in ("local", "worker")]
