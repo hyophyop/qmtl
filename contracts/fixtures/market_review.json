@@ -30,6 +30,7 @@
     "ports":[["alignment","inputs.alignment"],["partial_quotes","output.partial"],
              ["attribution","orders.owner"],["shared_limit","account.limit"],
              ["review_policy","review.policy"]],
+    "ready":{"warmup":60,"warmup_for":"quotes@1","market":"X","history":0,"unobserved":null},
     "outcome":"candidate","first_difference":null,"preparation":[1],
     "intents":["unavailable","bid","unchanged","bid","duplicate","no_trigger","duplicate","bid","unchanged","unchanged"],
     "quotes":6,"first":["Y",501,2],"last":[["X",43],["Y",504]],

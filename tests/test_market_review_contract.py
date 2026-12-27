@@ -18,6 +18,12 @@ M = data("strategy")["definitions"]["M"]
 
 def test_policy_and_consumers():
     roles = data("strategy_authoring")["review"]
+    ready = W["ready"]
+    default = data("strategy")["definitions"][POLICY["definition"]]
+    assert ready["warmup"] == POLICY["warmup"]
+    assert ready["warmup_for"] == default["decision"]["op"] != M["decision"]["op"]
+    assert ready["market"] == M["markets"][0] == default["markets"][0]
+    assert ready["history"] == 0 and ready["unobserved"] is None
     assert D["strategy"] == roles["strategy"]
     assert D["policy"] == POLICY["policy"]
     ports = W["ports"]
