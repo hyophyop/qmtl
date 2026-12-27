@@ -9,7 +9,7 @@ from functools import partial
 import math
 import os
 from importlib.util import find_spec
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
 import subprocess
@@ -285,13 +285,16 @@ class Session:
     def project(self) -> str:
         return self._target.channel.project
 
-    def _call(self, body: dict) -> dict:
+    def _call(self, body: dict, *, read_limit: float | None = None) -> dict:
         if self._closed:
             raise Failure("session_closed", stage="session")
         if self._missing and (refusal := strategy_features.unsupported(self._missing, body)):
             raise Failure("unsupported_capability", stage=refusal.stage, context=refusal.context)
         try:
-            response = self._target.channel.call(body)
+            channel = self._target.channel
+            if read_limit is not None and read_limit < channel.timeout:
+                channel = replace(channel, timeout=read_limit)
+            response = channel.call(body)
             if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):
                 return _validated_run(response, body, self.project)
             return response
