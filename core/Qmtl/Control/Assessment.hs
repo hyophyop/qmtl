@@ -4,15 +4,17 @@
 -- including automatic expirations and ignored duplicates.
 module Qmtl.Control.Assessment
   ( History(..), prepare, Assessment(..), Posting(..), Simulation(..)
-  , assess, validObservation, firstDifference
+  , assess, assessWithHistory, firstJudgment, validObservation, firstDifference
   ) where
 
 import Control.Monad (unless,when)
 import Data.List (findIndex)
+import qualified Data.Set as S
 import Data.Text (Text)
 import Numeric.Natural (Natural)
 import qualified Qmtl.Execution.Account as A
 import qualified Qmtl.Stream as Q
+import qualified Qmtl.Strategy.Composition as C
 import Qmtl.Strategy.Definition
 import Qmtl.Strategy.Input
 import Qmtl.Strategy.Replay
@@ -25,23 +27,31 @@ data History = History
 -- The supplement is additional evidence at the same cut. A later revision
 -- can supersede a visible one, never bypass the availability check.
 prepare :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text History
-prepare program config original extra inputs = do
+prepare program config original extra inputs =
+  fst <$> prepareReplay program config original extra inputs
+
+prepareReplay :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text (History,Replay)
+prepareReplay program config original extra inputs = do
   when (length inputs>64 || length original+length extra>512) (Left "buffer_limit")
-  case decision program of
-    Quotes {} -> pure ()
-    _ -> Left "unsupported_capability"
+  minutes <- case decision program of
+    Quotes {} -> pure 60
+    Cross {} -> pure 0
+    Composed c -> pure (maybe 0 toInteger (S.lookupMax (C.windows c)))
+    Target {} -> Left "unsupported_capability"
   let now=cut config
       end=now-now `mod` 60000
-      expected=[end-60000*i | i<-[59,58..0]]
-  before <- makeWindow now original
-  combined <- makeWindow now (original++extra)
-  let missing=[t | t<-expected,selectCandle combined t==Nothing]
-      versions=revisions combined
-      changes=filter (`notElem` revisions before) versions
-  _ <- launch Incremental program config (original++extra)
-  pure (History versions missing changes)
+      expected=[end-60000*i | i<-reverse [0..minutes-1]]
+  replay <- launch Incremental program config (original++extra)
+  let versions=barVersions (view replay)
+      ends=S.fromList (map fst versions)
+      missing=filter (`S.notMember` ends) expected
+  changes <- if null extra then pure [] else do
+    before <- S.fromList . revisions <$> makeWindow now original
+    pure (filter (`S.notMember` before) versions)
+  pure (History versions missing changes,replay)
 
 data Posting = Create !Text !Integer !Natural
+             | Repriced !Text !Text !Integer
              | Reduce !Text !Text
              | Matched !Text !Text !Natural
              | Released !Text !Natural
@@ -50,7 +60,7 @@ data Posting = Create !Text !Integer !Natural
 data Simulation = Simulation
   { frames :: ![Frame], postings :: ![(Int,Posting)], first :: !(Maybe Natural)
   , count :: !Int, fillDecisions :: !Int, appliedEvents :: !Int, ending :: !Natural
-  , peak :: !Natural
+  , peak :: !Natural, preparation :: ![Int]
   } deriving (Eq,Show)
 data Assessment = Ineligible !Text !(Maybe Int) !(Maybe Simulation)
                 | Candidate !Simulation deriving (Eq,Show)
@@ -74,46 +84,80 @@ eligible row = case (result row,report row) of
   (_,Declined _) -> False
   _ -> True
 
-translate :: Frame -> Either Text [Posting]
-translate row=do
-  let observed=case (message (event row),result row) of
-        (Price _ q,Judged {}) -> [PriceAt (Q.bid q)]
-        (Trade _ _ _ _ _,Skipped "duplicate") -> []
-        (Trade _ order ident n _,_) -> [Matched ident order n]
-        (CancelledAt ident n,Skipped why) | why/="duplicate" -> [Released ident n]
-        _ -> []
-  issued <- case report row of
-    Recorded command -> case A.instruction command of
-      A.Open request -> pure [Create (A.orderId request) (A.price request) (A.quantity request)]
-      A.Cancel ident order -> pure [Reduce ident order]
-      A.Reprice {} -> Left "unsupported_capability"
-    _ -> pure []
-  pure (observed++issued)
+-- Partial quotes always target the first market, even if a peer quote
+-- triggered the decision. Another market's mark cannot price this slot.
+translate :: Text -> Frame -> [Posting]
+translate primary row = observed++issued
+  where
+    observed=case (message (event row),result row) of
+      (Price market q,Judged {}) | market==primary -> [PriceAt (Q.bid q)]
+      (Trade _ _ _ _ _,Skipped "duplicate") -> []
+      (Trade market order ident n _,_) | market==primary -> [Matched ident order n]
+      (CancelledAt ident n,Skipped why) | why/="duplicate" -> [Released ident n]
+      _ -> []
+    issued=case report row of
+      Recorded command -> case A.instruction command of
+        A.Open request -> [Create (A.orderId request) (A.price request) (A.quantity request)]
+        A.Cancel ident order -> [Reduce ident order]
+        A.Reprice ident order price -> [Repriced ident order price]
+      _ -> []
+
+-- An expired or misaligned pair has both positions. It must fail, even
+-- when it is the first pair observed or later quotes restore freshness.
+preparing :: Frame -> Bool
+preparing row = case (result row,report row) of
+  (Judged (Unavailable "alignment" _) _ _,Declined "alignment") -> length (watermark row)==1
+  _ -> False
+
+-- Return every transition through the first usable quote, including automatic
+-- events. Never infer readiness from market names or a final snapshot.
+firstJudgment :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text [Frame]
+firstJudgment program config original extra inputs = do
+  (available,initial) <- prepareReplay program config original extra inputs
+  unless (null (gaps available)) (Left "missing_history")
+  advanceUntil [] initial inputs
+  where
+    advanceUntil _ _ [] = pure []
+    advanceUntil prefix r (e:rest) = do
+      (next,rows) <- apply r e
+      let acc = reverse rows ++ prefix
+      if any validObservation rows then pure (reverse acc) else advanceUntil acc next rest
 
 assess :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text Assessment
-assess program config original extra inputs = do
-  available <- prepare program config original extra inputs
-  if null (gaps available) then evaluateRows else pure (Ineligible "missing_history" Nothing Nothing)
+assess program config original extra inputs =
+  snd <$> assessWithHistory program config original extra inputs
+
+assessWithHistory :: Program -> Config -> [Candle] -> [Candle] -> [Datum] -> Either Text (History,Assessment)
+assessWithHistory program config original extra inputs = do
+  (available,initial) <- prepareReplay program config original extra inputs
+  result' <- if null (gaps available)
+    then evaluateRows initial
+    else pure (Ineligible "missing_history" Nothing Nothing)
+  pure (available,result')
   where
-    evaluateRows = do
-      let replay mode = launch mode program config (original++extra) >>= (\r -> run r inputs)
-      (reference,expected) <- replay Reference
-      (actual,rows) <- replay Incremental
+    evaluateRows initial = do
+      startAtCut <- launch Reference program config (original++extra)
+      (reference,expected) <- run startAtCut inputs
+      (actual,rows) <- run initial inputs
       case firstDifference expected rows of
         Just n -> pure (Ineligible "different_result" (Just n) Nothing)
         Nothing -> do
           unless (ledger reference==ledger actual && inventory reference==inventory actual &&
                   barVersions (view reference)==barVersions (view actual) &&
-                  positions (view reference)==positions (view actual) && expiry (view reference)==expiry (view actual))
+                  positions (view reference)==positions (view actual) && expiry (view reference)==expiry (view actual) &&
+                  privateView (view reference)==privateView (view actual) && marketViews reference==marketViews actual)
             (Left "recovery_required")
           let good=[Q.number q | row<-rows,validObservation row,Price _ q<-[message (event row)]]
               firstValid=case good of [] -> Nothing; n:_ -> Just n
               fills=[() | row<-rows,Trade {}<-[message (event row)],Judged {}<-[result row]]
-              exposure=maximum (initialInventory config:[held row+locked row | row<-rows])
-          effects <- mapM translate rows
-          let changes=[(n,change) | (n,events)<-zip [1..] effects,change<-events]
+              exposure=initialInventory config + maximum (0:[using row+locked row | row<-rows])
+              numbered=zip [1..] rows
+              waiting=[n | (n,row)<-numbered,preparing row]
+              changes=[(n,change) | (n,row)<-numbered,change<-translate (primaryMarket program) row]
               simulated=Simulation rows changes firstValid (length good) (length fills) (length inputs)
-                                   (inventory actual) exposure
-          if length good<2 || not (all eligible rows) then
-            pure (Ineligible "evaluation_failed" Nothing (Just simulated))
-          else pure (Candidate simulated)
+                                   (inventory actual) exposure waiting
+              failed=length good<2 || any (\row -> not (eligible row || preparing row)) rows
+              restored=any (\row -> case message (event row) of Standing {} -> True; _ -> False) rows
+          pure $ if failed then Ineligible "evaluation_failed" Nothing (Just simulated)
+                 else if restored then Ineligible "replay_only" Nothing (Just simulated)
+                 else Candidate simulated

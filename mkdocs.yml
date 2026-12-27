@@ -51,6 +51,7 @@ nav:
       - verification/world_submission.md
       - verification/composition.md
       - verification/operations.md
+      - verification/market_review.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

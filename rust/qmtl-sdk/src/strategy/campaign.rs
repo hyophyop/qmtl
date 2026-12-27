@@ -106,7 +106,7 @@ impl Campaign {
         slot: Id,
         backfill: Backfill,
     ) -> Result<Self> {
-        if !matches!(strategy.decision, Decision::Quotes { .. }) {
+        if matches!(strategy.decision, Decision::Target { .. }) {
             return Err(Failure::invalid());
         }
         if matches!(slot.as_str(), "common" | "unassigned") {

@@ -4,7 +4,7 @@
 module Qmtl.Strategy.Definition
   ( Draft(..), Rule(..), Expression(..), Primitive(..), Registration(..)
   , Port, Refusal(..), Program, Decision(..), Trigger(..), Lifetime(..)
-  , compile, decision, marketNames, triggers, connections, parameters
+  , compile, decision, primaryMarket, marketNames, triggers, connections, parameters
   , evaluate, bounded, validName
   ) where
 
@@ -48,12 +48,18 @@ parameters (Program _ _ p) = p
 connections :: Program -> [Port]
 connections (Program _ ps _) = ps
 
+primaryMarket :: Program -> Text
+primaryMarket p = case decision p of
+  Target x _ _ -> x
+  Quotes x _ _ _ _ _ _ _ -> x
+  Cross x _ _ _ _ _ -> x
+  Composed c -> C.primary c
+
 marketNames :: Program -> [Text]
 marketNames p = case decision p of
-  Target x _ _ -> [x]
-  Quotes x _ _ _ _ _ _ _ -> [x]
   Cross x y _ _ _ _ -> [x,y]
   Composed c -> C.markets c
+  _ -> [primaryMarket p]
 
 triggers :: Program -> [Trigger]
 triggers p = case decision p of

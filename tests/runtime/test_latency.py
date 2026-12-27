@@ -51,3 +51,29 @@ def test_unhandled_gap_and_broken_clock_are_refused(kernel_path):
     ]:
         with pytest.raises(ValueError, match=reason):
             invoke(kernel_path, {**spec, **changes})
+
+
+@pytest.mark.parametrize("name", ["normal", "burst", "control", "delayed"])
+def test_market_pair_loss_and_first_divergence(kernel_path, name):
+    from scripts.market_cases import WANT, load_tape
+
+    tape = load_tape(name)
+    spec = tape.spec(DEFINITIONS, mode="queue", speed=10000, force=True)
+    raw = invoke(kernel_path, spec, local_socket=True)
+    assert compare(tape, spec, raw) is None
+    total, held, new, amend, x, y = WANT["load"][name]
+    assert len(raw.samples) == total and len(raw.commands) == new + amend
+    assert sum(bool(p["frames"][0].get("blocked")) for p in raw.proof) == held
+    assert raw.footer["runtime"]["positions"] == [["X", x], ["Y", y]]
+    if raw.commands:
+        fault = compare(tape, spec, replace(raw, commands=raw.commands[1:]))
+        assert fault.rule == "CAP-EXECUTION-ADAPTERS" and fault.input == min(tape.required)
+    fault = compare(tape, spec, replace(raw, commands=raw.commands + ({"extra": True},)))
+    assert fault.rule == "EXEC-RESERVATION" and fault.input == total
+    fault = compare(tape, spec, replace(raw, proof=raw.proof[:1] + raw.proof))
+    assert fault.rule == "TIME-OBSERVATION" and fault.input == 1
+    first, second, *rest = raw.proof
+    row = dict(second["frames"][0], reserved=2)
+    changed = (first, {**second, "frames": [row]}, *rest)
+    fault = compare(tape, spec, replace(raw, proof=changed))
+    assert fault.rule == "DEC-QUOTE-INTENT" and fault.input == 1

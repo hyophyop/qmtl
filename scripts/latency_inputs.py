@@ -21,6 +21,7 @@ class Tape:
     schedule: tuple[int, ...]
     required: dict[int, list]
     definition: str = "B1"
+    quote_checks: tuple[dict, ...] = ()
 
     def spec(
         self,

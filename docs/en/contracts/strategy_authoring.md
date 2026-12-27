@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. [Composition and private state recovery](../verification/composition.md) are available. Both languages support [registered floor division and a confirmation handler](../verification/operations.md), including verification of builds from the other SDK. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
+**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. [Composition and private state recovery](../verification/composition.md) are available. Both languages support [registered floor division and a confirmation handler](../verification/operations.md), including verification of builds from the other SDK. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md). [Two-market review and recording](../verification/market_review.md) show the required capabilities and charged account limit.
 
 ## First strategy and result
 

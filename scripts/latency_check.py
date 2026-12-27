@@ -67,19 +67,16 @@ def compare(tape: Tape, spec: dict, raw: Raw) -> Difference | None:
             if tape.name in ("registered", "builtin") and i == 0 and frame["judged"]:
                 return fault("SDK-STRATEGY-IR", "non-trigger", frame)
             if event["type"] == "quote":
-                width = 12
-                if (
-                    not frame["judged"]
-                    or frame.get("edge") != event["ask"] - event["bid"]
-                    or frame.get("width") != width
-                ):
-                    return fault(
-                        "DEC-QUOTE-INTENT",
-                        {"spread": event["ask"] - event["bid"], "width": width},
-                        frame,
-                    )
-                if frame["positions"] != [[event["market"], event["seq"]]]:
-                    return fault("TIME-OBSERVATION", event, frame)
+                checks = tape.quote_checks[i] if tape.quote_checks else {
+                    "judged": True,
+                    "edge": event["ask"] - event["bid"],
+                    "width": 12,
+                    "positions": [[event["market"], event["seq"]]],
+                }
+                if frame["positions"] != checks["positions"]:
+                    return fault("TIME-OBSERVATION", checks["positions"], frame)
+                if any(frame.get(k) != v for k, v in checks.items()):
+                    return fault("DEC-QUOTE-INTENT", checks, frame)
             required = tape.required.get(i)
             if frame["command"] != required or len(consumer["writes"]) != int(required is not None):
                 return fault("EXEC-RESERVATION", required, frame)

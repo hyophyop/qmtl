@@ -96,6 +96,7 @@ def run(args: argparse.Namespace) -> None:
             tls=tls,
             feed=args.feed,
             cancelled=stopping,
+            review_capabilities=args.review_capabilities,
             diagnostics=args.control is not None,
         ) as owner,
     ):
@@ -145,6 +146,11 @@ def main() -> int:
         )
         sub.add_argument("--project", type=Path, required=True)
         sub.add_argument("--feed", choices=["guided", "continuous"], default="guided")
+        sub.add_argument(
+            "--review-capabilities",
+            nargs="*",
+            help="Enable only these recording-world review capabilities. Omit for the full set.",
+        )
         if command == "serve":
             sub.add_argument("--profile", type=Path, required=True)
             for option in ("--tls-cert", "--tls-key", "--tls-ca"):

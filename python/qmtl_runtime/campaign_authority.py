@@ -42,7 +42,7 @@ def append_indices(file: store.File, prior: list[dict], pause: bool) -> list[int
     possible = book.prepared(file)
     stop = len(possible)
     if pause:
-        stop = next((n + 1 for n, r in enumerate(possible) if r[1] in ("new", "cancel")), stop)
+        stop = next((n + 1 for n, r in enumerate(possible) if r[1] in book.COMMANDS), stop)
     store.retained([x["n"] for x in prior] == list(range(len(prior))))
     return list(range(len(prior), stop))
 
@@ -64,6 +64,7 @@ class CampaignAuthority:
             build=binding["artifact"] == self.settings.artifact,
             read=access["read"] and binding["revision"] == access["version"],
             generation=self._epoch(worker),
+            review=self.settings.review.missing(file.evidence["plan"]["strategy"]) is None,
         )
 
     def _decision(self, file: store.File, worker: str, *, event=None) -> dict:
@@ -228,13 +229,15 @@ class CampaignAuthority:
         stops = self._stops(file, view)
         history = view.records(file)
         ledger = book.reconcile(view, self.kernel, file.account)
+        missing = self.settings.review.missing(file.evidence["plan"]["strategy"])
         commands = []
         for row in history:
             i, op, *_ = row["record"]
-            if op in ("new", "cancel"):
+            if op in book.COMMANDS:
                 commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
         return dict(
             decision=authority,
+            missing=missing.consumer() if missing else None,
             reuse=self._reuse(file, view),
             checks=original and file.checked == self._epoch(worker),
             recorded=len(history),
@@ -290,6 +293,7 @@ class CampaignAuthority:
                     or binding["artifact"] != self.settings.artifact
                 ):
                     raise Failure("recovery_required", stage="assessment")
+                self.settings.review.check(evidence["plan"]["strategy"])
                 store.register(
                     self.db,
                     run,

@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module CampaignWire (errors, evaluateCut, gate, share, comparisons) where
+module CampaignWire (errors, Stage(..), evaluateCut, gate, share, comparisons) where
 
 import Control.Monad (when)
 import Data.Aeson
@@ -9,6 +9,7 @@ import Data.Text (Text)
 import qualified Qmtl.Control.Assessment as A
 import qualified Qmtl.Control.Campaign as C
 import qualified Qmtl.Placement.Identity as I
+import Qmtl.Strategy.Definition (marketNames)
 import Qmtl.Strategy.Replay (cut)
 import ReplayWire (recording,frame)
 import StrategyWire (strict,reason,strategy,logical)
@@ -19,40 +20,49 @@ errors = ["unsupported_capability","missing_history","evaluation_failed","differ
           "withdrawn","authority_changed","artifact_mismatch","invalid_identity","invalid_lineage",
           "private_state","recompute_forbidden","invalid_clock","replay_only"]
 
-evaluateCut :: Bool -> Object -> Parser Value
-evaluateCut warm o = do
+data Stage = Prepare | FirstJudgment | Assess
+
+evaluateCut :: Stage -> Object -> Parser Value
+evaluateCut stage o = do
   strict o ["op","strategy","recording","backfill"]
   program <- o .: "strategy" >>= strategy >>= either (const (fail "invalid_type")) pure
   body <- o .: "recording"
   (config,original,events) <- recording body
   backfill <- o .: "backfill"
   (_,extra,_) <- recording (KM.insert "events" (toJSON ([]::[Value])) (KM.insert "history" backfill body))
-  history <- reason (A.prepare program config original extra events)
-  let evidence=["logical" .= logical program,"history" .= A.bars history,"cut" .= cut config,
-                "supplemented" .= A.supplemented history,"missing" .= A.gaps history]
-  if warm then pure (object evidence) else do
-    result <- reason (A.assess program config original extra events)
-    let (outcome,divergence,simulation)=case result of
-          A.Ineligible why at report -> (why,at,report)
-          A.Candidate report -> ("candidate",Nothing,Just report)
-    pure (object (["outcome" .= outcome,"first_difference" .= divergence,
-                   "simulation" .= fmap simulated simulation]++evidence))
+  let evidence history=["logical" .= logical program,"history" .= A.bars history,"cut" .= cut config,
+                        "supplemented" .= A.supplemented history,"missing" .= A.gaps history]
+  case stage of
+    Prepare -> object . evidence <$> reason (A.prepare program config original extra events)
+    FirstJudgment -> do
+      rows <- reason (A.firstJudgment program config original extra events)
+      pure (object ["rows" .= map frame rows])
+    Assess -> do
+      (history,result) <- reason (A.assessWithHistory program config original extra events)
+      let (outcome,divergence,simulation)=case result of
+            A.Ineligible why at report -> (why,at,report)
+            A.Candidate report -> ("candidate",Nothing,Just report)
+      pure (object (["outcome" .= outcome,"first_difference" .= divergence,
+                     "simulation" .= fmap (simulated program) simulation]++evidence history))
   where
     posting (i,action) = case action of
       A.PriceAt px -> toJSON (i,String "mark",px)
       A.Create k p n -> toJSON (i,String "new",k,p,n)
+      A.Repriced k target px -> toJSON (i,String "amend",k,target,px)
       A.Reduce k target -> toJSON (i,String "cancel",k,target)
       A.Matched k order n -> toJSON (i,String "fill",k,order,n)
       A.Released k n -> toJSON (i,String "released",k,n)
-    simulated s=object ["rows" .= map frame (A.frames s),"postings" .= map posting (A.postings s),
+    simulated program s=object $ ["rows" .= map frame (A.frames s),"postings" .= map posting (A.postings s),
                         "first" .= A.first s,"quotes" .= A.count s,"peak" .= A.peak s,
                         "fill_judgments" .= A.fillDecisions s,"applied" .= A.appliedEvents s,
                         "inventory" .= A.ending s]
+                        ++["preparation" .= A.preparation s | length (marketNames program)>1]
 
 environment :: Object -> Parser C.Environment
 environment o=do
-  strict o ["now","owner","build","read","generation"]
+  strict o ["now","owner","build","read","generation","review"]
   C.Environment <$> o .: "now" <*> o .: "owner" <*> o .: "build" <*> o .: "read" <*> o .: "generation"
+                <*> (if KM.member "review" o then o .: "review" else pure True)
 
 entry :: Object -> Parser C.Event
 entry o=do

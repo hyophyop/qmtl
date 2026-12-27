@@ -60,6 +60,7 @@ event value = do
     [String label,k,order,n,p,u] | label `elem` ["fill","external_fill"] ->
       (if label=="fill" then Fill else ObservedFill) <$> parseJSON k <*> parseJSON order
         <*> parseJSON n <*> parseJSON p <*> parseJSON u
+    [String "amend",k,order,p] -> Amend <$> parseJSON k <*> parseJSON order <*> parseJSON p
     [String "cancel",k,order,n] -> Cancel <$> parseJSON k <*> parseJSON order <*> parseJSON n
     [String "settle",k,f] -> Settle <$> parseJSON k <*> parseJSON f
     [String "fee",k,u] -> Common <$> parseJSON k <*> parseJSON u

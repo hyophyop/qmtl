@@ -13,6 +13,9 @@ from .recording import fingerprint
 from .transport import Failure, decode, encode
 
 
+COMMANDS = frozenset(("new", "cancel", "amend"))
+
+
 def scope(account: str) -> dict:
     return dict(
         account=account,
@@ -111,21 +114,29 @@ def record(db: sqlite3.Connection, file: File, numbers: list[int], *, late=False
 
 def late_notice(db: sqlite3.Connection, file: File, notice: str) -> bool:
     entries = journal(db, file)
+    possible = prepared(file)
     matches = [
         (i, entry)
-        for i, entry in enumerate(prepared(file))
+        for i, entry in enumerate(possible)
         if entry[1] in ("fill", "released") and entry[2] == notice
     ]
     if len(matches) != 1:
         raise Failure("unknown_fill", stage="notice")
     n, entry = matches[0]
-    if any(row["n"] == n for row in entries):
+    recorded = {row["n"] for row in entries}
+    if n in recorded:
         return False
     # Locate the actual recording command. Neither a simulated order nor
     # another run's identical local order id can provide the evidence.
     target = entry[3] if entry[1] == "fill" else entry[2]
     required = "new" if entry[1] == "fill" else "cancel"
     if not any(r["n"] < n and r["record"][1:3] == [required, target] for r in entries):
+        raise Failure("invalid_order", stage="notice")
+    # A simulated fill after a missing amendment has no confirmed price.
+    if any(
+        event[1] == "amend" and event[3] == target and i not in recorded
+        for i, event in enumerate(possible[:n])
+    ):
         raise Failure("invalid_order", stage="notice")
     record(db, file, [n], late=True)
     return True
@@ -155,6 +166,12 @@ def project(
             retained((run, order) not in orders)
             orders[(run, order)] = (key, price * PRICE_SCALE)
             events.append(["reserve", key, "buy", [[slot, n]], price * PRICE_SCALE, FEE])
+        elif op == "amend":
+            _, order, price = payload
+            retained((run, order) in orders)
+            reference, _ = orders[(run, order)]
+            orders[(run, order)] = (reference, price * PRICE_SCALE)
+            events.append(["amend", key, reference, price * PRICE_SCALE])
         elif op == "fill":
             _, order, n = payload
             retained((run, order) in orders)
@@ -260,7 +277,7 @@ def reconcile(view: View, kernel: Kernel, account: str) -> dict:
     )
     result = projected["ledger"]
     cash, lots, reserved, _, _, _, fees, _ = result["book"]
-    count = sum(link["action"] in ("new", "cancel") for link in links)
+    count = sum(link["action"] in COMMANDS for link in links)
     fills = sum(link["action"] == "fill" for link in links)
     net = result["world"][-1] if "world" in result else None
     return dict(

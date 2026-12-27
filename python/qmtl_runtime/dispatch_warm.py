@@ -64,7 +64,7 @@ class Read:
         return self.request_bytes == len(HEALTH) and self.response_bytes == len(OK)
 
 
-def _health(client: Recorder, link: Link, now: int) -> Read:
+def health(client: Recorder, link: Link, now: int) -> Read:
     """Both endpoints are local. No wait, authentication, redirection or partial retry."""
     pair = client.pairs[link.name]
     sent = reply = 0
@@ -91,7 +91,14 @@ class Warmup:
         check(isinstance(window, Window))
         self.window: Window | None = window
 
-    def run(self, client: Recorder, mode: Selection, ready: Callable[[], bool]) -> tuple[Read, ...]:
+    def run(
+        self,
+        client: Recorder,
+        mode: Selection,
+        ready: Callable[[], bool],
+        *,
+        probe: Callable[[Recorder, Link, int], Read] = health,
+    ) -> tuple[Read, ...]:
         check(isinstance(mode, Selection))
         window, self.window = self.window, None
         if window is None or mode is Selection.OFF:
@@ -107,7 +114,7 @@ class Warmup:
                 break
             if mode is Selection.OBSERVE:
                 continue
-            result = _health(client, link, now)
+            result = probe(client, link, now)
             records.append(result)
             if not result.ok:
                 client.disconnect(link.name)

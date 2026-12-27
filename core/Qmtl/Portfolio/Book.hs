@@ -29,6 +29,7 @@ data Event
   | ForeignOrder !Text !Side !Natural !Integer
   | Fill !Text !Text !Natural !Integer !Natural
   | ObservedFill !Text !Text !Natural !Integer !Natural
+  | Amend !Text !Text !Integer
   | Cancel !Text !Text !Natural
   | Settle !Text !Text
   | Common !Text !Natural
@@ -183,6 +184,7 @@ key e = case e of
   ForeignOrder k _ _ _ -> k
   Fill k _ _ _ _ -> k
   ObservedFill k _ _ _ _ -> k
+  Amend k _ _ -> k
   Cancel k _ _ -> k
   Settle k _ -> k
   Common k _ -> k
@@ -258,6 +260,18 @@ step b event = case event of
   Settle _ ident -> do
     amount <- maybe (Left "unknown_fill") Right (M.lookup ident (unsettled s))
     update s {cash=cash s+amount,unsettled=M.delete ident (unsettled s)}
+  -- A simulated confirmation changes only the remaining bid's limit.
+  -- The original allocation still owns past fills and the unconsumed shares.
+  Amend _ ident price -> do
+    unless (domain b==Recording) (Left "wrong_domain")
+    unless (permitted b) (Left "unreconciled")
+    unless (price>0) (Left "invalid_reservation")
+    case M.lookup ident (orders s) of
+      Just (Local Buy allocation old unit) | A.pending allocation>0 -> do
+        let extra=toInteger (A.pending allocation)*(price-old)
+        when (extra>0 && extra>cashAvailable b) (Left "insufficient_cash")
+        update s {orders=M.insert ident (Local Buy allocation price unit) (orders s)}
+      _ -> Left "invalid_order"
   Cancel _ ident cumulative -> do
     order <- maybe (Left "invalid_order") Right (M.lookup ident (orders s))
     let filled = case order of
