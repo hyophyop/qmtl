@@ -16,7 +16,8 @@ def main(folder: Path):
     with Session.local(project) as session:
         world = session.world("paper")
         run = world.submit(maker, data="day1")
-        print(json.dumps(run.wait().summary()))
+        result = run.wait().summary()
+        print(json.dumps(result, separators=(",", ":")))
 
         plans, watch = declarations()
         world.register(watch)

@@ -1,6 +1,6 @@
 //! Give a new destination directory to evaluate day1 and save the declarations.
 use qmtl::{Handler, Observed, Registry, Result, Strategy};
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{env, fs, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
@@ -16,7 +16,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let session = Session::local(project, Feed::Guided)?;
     let world = session.world("paper")?;
     let run = world.submit(&maker, "day1")?;
-    println!("{}", run.wait()?.summary());
+    let completed = run.wait()?;
+    let result = completed.summary();
+    println!("{result}");
 
     let (plans, watch) = declarations(world.registry()?)?;
     world.register(watch)?;
@@ -27,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-type Plans = BTreeMap<&'static str, Strategy>;
+type Plans = [(&'static str, Strategy); 15];
 
 fn declarations(registry: Registry) -> Result<(Plans, Handler<Observed<bool>>)> {
     use qmtl::{bid, full, inventory, lots, minutes, on, quote, ticks};
@@ -143,7 +145,7 @@ fn declarations(registry: Registry) -> Result<(Plans, Handler<Observed<bool>>)> 
     let observed = on(&q).handle(watch, &prev, (&ok, q.bid()), ["buy"])?;
 
     Ok((
-        BTreeMap::from([
+        [
             ("window", maker30),
             ("confirmed", confirmed),
             ("armed", edited),
@@ -159,7 +161,7 @@ fn declarations(registry: Registry) -> Result<(Plans, Handler<Observed<bool>>)> 
             ("edge", edge_rule),
             ("native", native),
             ("observed", observed),
-        ]),
+        ],
         watch,
     ))
 }

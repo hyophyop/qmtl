@@ -40,6 +40,18 @@ def check_outputs(plans):
         ["subtractTicks@1", x_ask, ["read", x + ".bid"]],
         ["subtractTicks@1", y_ask, ["read", y + ".bid"]],
     ]
+    edge = plans["edge"]["decision"]
+    assert edge["alignment"] == "same_time"
+    signal = ["op", WANT["operations"]["edge"], difference]
+    same(
+        edge["output"],
+        [
+            "choose",
+            ["ge@1", signal, ["ticks", 0]],
+            ["bid", "buy", ["read", x + ".bid"], ["lots", 1]],
+            ["empty"],
+        ],
+    )
     same(prior, ["choose", ["ge@1", difference, ["ticks", spread]], bid, ["unchanged"]])
     same(
         plans["revised"]["decision"]["output"],
@@ -87,10 +99,16 @@ def check_declarations(plans):
             rules[name]["updates"],
             [["clip", state["clip"], ["lots", 2]], ["last", state["last"], update]],
         )
-    same(rules["prices"]["output"], rules["changed"]["output"])
-    edge = rules["edge"]
-    assert edge["alignment"] == "same_time"
-    same(edge["output"][1][1][1], WANT["operations"]["edge"])
+        last = ["previous", "last", "ticks"]
+        same(
+            rules[name]["output"],
+            [
+                "choose",
+                ["ge@1", last, ["ticks", 1]],
+                ["bid", "buy", last, ["previous", "clip", "lots"]],
+                ["empty"],
+            ],
+        )
     for name in ("native", "observed"):
         same(rules[name]["inputs"], [condition, price])
         same(rules[name]["handler"], WANT["operations"][name])
@@ -131,7 +149,15 @@ def run_example(install, command, folder):
     check_project(folder)
     files = {p.stem: p.read_bytes() for p in folder.glob("*.json")}
     check_declarations({name: json.loads(blob) for name, blob in files.items()})
+    before = {p: p.stat().st_mtime_ns for p in folder.glob("*.json")}
+    repeated = subprocess.run(
+        [*command, folder], cwd=install.root, env=install.env, timeout=30, capture_output=True
+    )
+    assert repeated.returncode != 0 and not repeated.stdout
+    assert before == {p: p.stat().st_mtime_ns for p in folder.glob("*.json")}
+    check_project(folder)
     return files, dict(
+        existing_refused=True,
         elapsed_ns=elapsed,
         stdout_bytes=len(result.stdout),
         export_bytes=sum(map(len, files.values())),
@@ -145,4 +171,11 @@ def authoring_guide_checks(install: Installed):
     python, py = run_example(install, [install.tools / "python", "-I", script], root / "python")
     rust, rs = run_example(install, [install.tools / "qmtl-guide"], root / "rust")
     assert python == rust
-    emit(stage="authoring_guide", python=py, rust=rs, plans=len(python), trade=False, **WANT["effects"])
+    emit(
+        stage="authoring_guide",
+        python=py,
+        rust=rs,
+        plans=len(python),
+        trade=False,
+        **WANT["effects"],
+    )

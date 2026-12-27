@@ -212,6 +212,9 @@ class Expr:
                     pending.append(child)
 
     def wire(self):
+        # A registered operation has an expression input. Leaves only carry scalars.
+        if self.depth == 0:
+            return [self.tag, *self.args]
         data = [self.tag]
         for arg in self.args:
             data.append(arg.wire() if isinstance(arg, (Expr, Spec)) else arg)

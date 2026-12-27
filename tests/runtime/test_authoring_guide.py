@@ -57,3 +57,20 @@ def test_exported_declarations_preserve_their_originals_and_refuse_corrupt_edits
         node[path[-1]] = replacement
         with pytest.raises(AssertionError):
             check_declarations(candidate)
+
+
+def test_scalar_leaves_and_operation_arguments_do_not_alias_previous_exports():
+    from examples.python.authoring_guide import declarations
+
+    plans, _ = declarations()
+    for plan in plans.values():
+        before = plan.export()
+        stack = [plan.wire()]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+                node.clear()
+        assert plan.export() == before
