@@ -6,11 +6,12 @@ immutable run from the beginning and checks the durable prefix first.
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import time
 
 from . import operation_journal as calls, trace_comparison
-from .checkpoint import RecordedPrefix, Transitions, broken, prefix, verify_history
+from .checkpoint import RecordedPrefix, Transitions, broken, verify_history
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -47,7 +48,8 @@ create table if not exists paper_commands(
 
 def command_entry(run: str, n: int, row: dict) -> tuple:
     payload, version = row["command"], row["consumed"]
-    return (run, n, identifier(payload[0]), fingerprint(payload), encode(payload), version)
+    raw = encode(payload)
+    return (run, n, identifier(payload[0]), hashlib.sha256(raw).hexdigest(), raw, version)
 
 
 def hold(progress: dict, code: str) -> dict:
@@ -229,10 +231,19 @@ class Paper:
             if self.world.call({"op": "inspect_paper", **key}) != grant:
                 raise Failure("recovery_required", stage="activation")
 
+        transitions = Transitions(digest, old, private=body.strategy.get("ir") == 3)
+
+        def append(n, row):
+            transitions.append(self._append(run, n, row, recording))
+
+        def save_prefix():
+            self.db.execute(
+                "update paper_jobs set prefix=? where run=?", (transitions.marker(), run)
+            )
+
         if journal:
             if waiting != b"[]" and not suffix:
                 raise Failure("recovery_required", stage="operation")
-            transitions = Transitions(digest, old)
             for n, row in enumerate(suffix, len(old) + 1):
                 pending = journal.propose(n, old[-1] if old else None, row, waiting)
                 if pending:
@@ -242,9 +253,9 @@ class Paper:
                     row = dict(row, calls=accepted)
                 active()
                 with self.db:
-                    marker = transitions.append(self._append(run, n, row, recording))
+                    append(n, row)
                     old.append(row)
-                    self.db.execute("update paper_jobs set prefix=? where run=?", (marker, run))
+                    save_prefix()
                     journal.mark(n)
                 waiting = b"[]"
                 if pending and cut == "first_result":
@@ -253,11 +264,8 @@ class Paper:
             active()
             with self.db:
                 for n, row in enumerate(suffix, len(old) + 1):
-                    self._append(run, n, row, recording)
-                self.db.execute(
-                    "update paper_jobs set prefix=? where run=?",
-                    (prefix(digest, old + suffix), run),
-                )
+                    append(n, row)
+                save_prefix()
         if not paused:
             verified, evidence = self._frames(run, recording)
             if evidence is None or evidence.digest != digest:

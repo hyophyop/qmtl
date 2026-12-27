@@ -25,32 +25,31 @@ def prefix(digest: str, rows: list[dict]) -> str:
 
 
 class Transitions:
-    """Incrementally encode ["transitions@1",digest,[...]] for private frames.
+    """Use the stored bytes for appends. Reads independently encode the full list."""
 
-    Only the append path uses this. Reads and recovery independently encode
-    the complete list. A fresh hash is seeded from verified rows on resume.
-    """
-
-    def __init__(self, digest: str, verified: list[dict]):
-        empty = encode(["transitions@1", digest, []])
-        self._hash = hashlib.sha256(empty[:-2])
+    def __init__(self, digest: str, verified: list[dict], *, private: bool):
+        empty = encode(["transitions@1", digest, []]) if private else b"[]"
+        self._end = b"]]" if private else b"]"
+        self._hash = hashlib.sha256(empty[: -len(self._end)])
         self._size = len(empty)
         self._separator = b""
         for row in verified:
-            self._feed(encode(row))
+            self.append(encode(row))
 
-    def _feed(self, row: bytes):
-        self._size += len(self._separator) + len(row)
-        if self._size > LIMIT:
+    def append(self, row: bytes) -> None:
+        size = self._size + len(self._separator) + len(row)
+        if size > LIMIT:
             raise Failure("message_limit")
         self._hash.update(self._separator)
         self._hash.update(row)
+        self._size = size
         self._separator = b","
 
-    def append(self, row: bytes) -> str:
-        self._feed(row)
+    def marker(self) -> str:
+        if not self._separator:
+            return fingerprint([])
         current = self._hash.copy()
-        current.update(b"]]")
+        current.update(self._end)
         return current.hexdigest()
 
 
