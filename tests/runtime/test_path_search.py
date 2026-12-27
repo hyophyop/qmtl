@@ -145,3 +145,23 @@ def test_budget_and_sample_validation_precede_exhaustive_search():
     ):
         with pytest.raises(Failure):
             replace(row, **change)
+
+
+def test_uniform_control_preserves_every_rank_with_and_without_mandatory_paths():
+    for locked in (frozenset(), frozenset({8}), frozenset({2, 4, 6})):
+        for target in range(max(1, len(locked)), 9):
+            expected = [c for c in combinations(range(1, 9), target) if locked <= set(c)]
+            assert [
+                routes(select(FROZEN, target, locked, Method.RANDOM, draw=i).chosen)
+                for i in range(len(expected))
+            ] == expected
+
+
+def test_frozen_rows_share_immutable_source_values_until_a_miss_needs_charging():
+    rows = FROZEN.events
+    new = Prefix.freeze(1, FROZEN.paths, CUT, FROZEN.limits, rows)
+    assert all(a is b for a, b in zip(new.events, rows, strict=True))
+    assert all(a is b.delays_us for a, b in zip(new.matrix, rows, strict=True))
+    misses = replace(rows[0], delays_us=(None,) * 8)
+    altered = replace(FROZEN, events=(misses, *rows[1:]))
+    assert altered.matrix[0] == (100,) * 8 and misses.delays_us == (None,) * 8

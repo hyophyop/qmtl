@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from itertools import combinations, islice
+from itertools import combinations
 from math import comb
 
 from .market_plan import MAX_CONNECTIONS, positive
@@ -46,6 +46,8 @@ class Event:
                 _check(natural(delay) <= self.closed_us - self.due_us)
 
     def read(self, selected: tuple[Route, ...]) -> tuple[int | None, ...]:
+        if selected == self.subscribed:
+            return self.delays_us
         values = dict(zip(self.subscribed, self.delays_us, strict=True))
         if not values.keys() >= set(selected):
             raise Failure("unobserved_path", stage="paths")
@@ -85,6 +87,7 @@ class Prefix:
     cut_us: int
     limits: Limits
     events: tuple[Event, ...]
+    matrix: tuple[tuple[int, ...], ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
         positive(self.plan)
@@ -99,6 +102,14 @@ class Prefix:
             _check(row.plan == self.plan and row.subscribed == self.paths)
             _check(0 <= self.cut_us - row.closed_us <= self.limits.max_age_us)
             _check(all(x is None or x <= self.limits.penalty_us for x in row.delays_us))
+        penalty = self.limits.penalty_us
+        rows = tuple(
+            tuple(penalty if v is None else v for v in event.delays_us)
+            if None in event.delays_us
+            else event.delays_us
+            for event in self.events
+        )
+        object.__setattr__(self, "matrix", rows)
 
     @classmethod
     def freeze(cls, plan, paths, cut_us, limits, events):
@@ -106,24 +117,22 @@ class Prefix:
         _check(isinstance(limits, Limits) and isinstance(events, tuple))
         natural(cut_us)
         _check(len(events) <= limits.maximum_rows)
+        routes(paths)
+        required = set(paths)
         eligible = []
         for event in events:
             _check(isinstance(event, Event))
             if event.plan != plan or not 0 <= cut_us - event.closed_us <= limits.max_age_us:
                 continue
-            if not set(paths).issubset(event.subscribed):
-                continue
-            eligible.append(
-                Event(event.event, plan, event.due_us, event.closed_us, paths, event.read(paths))
-            )
+            if event.subscribed == paths:
+                eligible.append(event)
+            elif required.issubset(event.subscribed):
+                eligible.append(
+                    Event(
+                        event.event, plan, event.due_us, event.closed_us, paths, event.read(paths)
+                    )
+                )
         return cls(plan, paths, cut_us, limits, tuple(eligible))
-
-    @property
-    def matrix(self):
-        return tuple(
-            tuple(self.limits.penalty_us if v is None else v for v in e.delays_us)
-            for e in self.events
-        )
 
     def losses(self) -> tuple[int, ...]:
         """Only the fastest path can change an event minimum. Ties contribute zero."""
@@ -167,6 +176,30 @@ def _draw(draw: int | None, count: int) -> int:
     return natural(draw, upper=count - 1)
 
 
+def _ranked(free: list[int], choose: int, rank: int) -> tuple[int, ...]:
+    """Skip whole lexicographic groups without constructing discarded subsets."""
+    result = []
+    for position, index in enumerate(free):
+        if not choose:
+            break
+        count = comb(len(free) - position - 1, choose - 1)
+        if rank < count:
+            result.append(index)
+            choose -= 1
+        else:
+            rank -= count
+    return tuple(result)
+
+
+def _eligible(prefix, required, method, draw):
+    _check(isinstance(prefix, Prefix) and isinstance(method, Method))
+    names = routes(prefix.paths)
+    _check(isinstance(required, frozenset) and all(positive(k) for k in required))
+    _check(required <= set(names))
+    _check((method is Method.RANDOM) == (draw is not None))
+    return [i for i, name in enumerate(names) if name not in required]
+
+
 def select(
     prefix: Prefix,
     target: int,
@@ -180,14 +213,10 @@ def select(
     The fixed control keeps required paths and then the first paths by number.
     The exhaustive control compares only equal-width eligible subsets.
     """
-    _check(isinstance(prefix, Prefix) and isinstance(method, Method))
-    names = routes(prefix.paths)
-    _check(isinstance(required, frozenset) and all(positive(k) for k in required))
-    _check(required <= set(names) and len(required) <= positive(target) <= len(names))
-    _check((method is Method.RANDOM) == (draw is not None))
+    free = _eligible(prefix, required, method, draw)
+    _check(len(required) <= positive(target) <= len(prefix.paths))
     choose = target - len(required)
-    free = [i for i, name in enumerate(names) if name not in required]
-    fixed = tuple(i for i, name in enumerate(names) if name in required)
+    fixed = tuple(i for i, path in enumerate(prefix.paths) if path.connection in required)
     count = comb(len(free), choose)
     if count > prefix.limits.max_combinations:
         raise Failure("search_limit", stage="paths")
@@ -199,12 +228,15 @@ def select(
     def cost(indices):
         return sum(min(row[i] for i in indices) for row in matrix)
 
-    candidates = (tuple(sorted(fixed + subset)) for subset in combinations(free, choose))
     if method is Method.CONTRIBUTION:
-        price, winner = min((cost(indices), indices) for indices in candidates)
+        # All sets share the mandatory paths, so ordering only optional indices breaks ties.
+        price, subset = min(
+            (cost(fixed + indices), indices) for indices in combinations(free, choose)
+        )
+        winner = tuple(sorted(fixed + subset))
     else:
         rank = _draw(draw, count) if method is Method.RANDOM else 0
-        winner = next(islice(candidates, rank, None))
+        winner = tuple(sorted(fixed + _ranked(free, choose, rank)))
         price = cost(winner)
     return Selection(prefix, tuple(prefix.paths[i] for i in winner), method, count, price)
 
@@ -213,11 +245,7 @@ def outgoing(
     prefix: Prefix, required: frozenset[int], method: Method, *, draw: int | None = None
 ) -> Route | None:
     """E1 never assigns a score to an unopened candidate."""
-    _check(isinstance(prefix, Prefix) and isinstance(method, Method))
-    _check(isinstance(required, frozenset) and all(positive(k) for k in required))
-    _check(required <= set(routes(prefix.paths)))
-    _check((method is Method.RANDOM) == (draw is not None))
-    permitted = [i for i, path in enumerate(prefix.paths) if path.connection not in required]
+    permitted = _eligible(prefix, required, method, draw)
     if not permitted or method is Method.FIXED:
         return None
     if method is Method.RANDOM:
