@@ -46,6 +46,7 @@ bash scripts/run_ci_local.sh
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [등록 연산과 사건 처리기](operations.md) |
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [월드 기능과 두 시장의 심사](market_review.md) |
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [완료 봉·두 시장·외부 신호 편집](event_rules.md) |
+| M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [호가·체결 판단과 만료 시 상태 복구](reactions.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -275,3 +276,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2190](https://github.com/hyophyop/qmtl/issues/2190)과 [#2191](https://github.com/hyophyop/qmtl/issues/2191)의 A·M 확장과 외부 신호 편집을 확인했다. A의 임계값을 높이면 2행에서, 목표의 기본값을 바꾸면 4행에서 처음 달라졌다. M의 가격을 4에서 5로 바꿔도 상대 시장의 주문을 건드리지 않았다. 신호 식의 최댓값을 최솟값으로 바꾸면 첫 주문이 5행에서 3행으로 이동했다.
 
 [설치판 시험과 비용](event_rules.md)에서 두 SDK로 조건 변경 4건, 중단 후 교차 복구 6건, 잘못된 파일 28건의 거부와 원본 보존을 확인했다. 재시도 후 추가 명령은 0건이었다. 로컬 전체 검사에서 Python 1,445건, Haskell·Rust와 문서·설치판을 검증했다. A와 M의 실행 요청은 63B와 266B 줄었다. A의 p99는 1,024쌍에서 증가했고 2,048쌍에서 감소했다. 실전 기한 충족 판정은 보류한다.
+
+## M20 · 호가·체결 판단과 만료 시 상태 복구
+
+[#2194](https://github.com/hyophyop/qmtl/issues/2194)에서 두 SDK에 `is_fill()`과 `reset_on_expiry`를 연결했다. 새 체결을 재고에 반영한 뒤에만 체결 판단을 실행한다. 만료된 호가에서 가져온 확인만 지우면 다음 매수 요청은 10행에서 9행으로 옮겨 간다. 중복 통지·교체한 타이머·취소 중 체결을 포함해 설치판으로 두 방향에서 네 번 복구했다. 매번 13행의 상태와 모의 명령 네 건이 같았고 잘못된 설정 16건은 접수 전에 거부했다.
+
+[재현 절차](reactions.md)에서 8,192회 수정의 누적 시간은 Python 4,040→3,023ms, Rust 499→412ms였다. Rust 첫 비교에서 악화한 p99는 추가 복사 제거 후 별도 비교에서 71.5→67.5µs였다. 기존 96호가와 새 13행의 기준·증분 응답이 일치했다. 로컬 CI(Python 1,472건 포함)와 GitHub의 브랜치·PR 검사 두 건을 통과했다. 외부 실측은 생략했다.

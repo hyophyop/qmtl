@@ -46,6 +46,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [Registered operations and event handlers](operations.md) |
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [World capabilities and two-market review](market_review.md) |
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [Editing bars, pairs and signals](event_rules.md) |
+| M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [Quote and fill decisions and state recovery at expiry](reactions.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -275,3 +276,9 @@ A delayed optional read exposed a fault injection even when the read was skipped
 [#2190](https://github.com/hyophyop/qmtl/issues/2190) and [#2191](https://github.com/hyophyop/qmtl/issues/2191) checked A and M expansion and observed signal edits. Raising A’s threshold first changed row 2. Changing its target fallback first changed row 4. Moving M’s price from 4 to 5 left the peer’s order intact. Replacing maximum with minimum in the signal expression moved the first order from row 5 to row 3.
 
 [Installed package checks and costs](event_rules.md) covered four condition changes, six cross-language recoveries and refusal of 28 invalid files with the originals intact. Retries added no commands. Local CI passed 1,445 Python tests, Haskell and Rust checks, documentation and both installed SDKs. Execution requests shrank by 63 bytes for A and 266 for M. A’s p99 rose over 1,024 pairs and fell over 2,048 pairs. Live deadlines remain unqualified.
+
+## M20 · Quote and fill decisions and state recovery at expiry
+
+[#2194](https://github.com/hyophyop/qmtl/issues/2194) added `is_fill()` and `reset_on_expiry` to both SDKs. The fill decision sees inventory after a fresh fill. Clearing only the confirmation derived from the expired quote moves the next bid request from row 10 to row 9. Four installed recoveries in both directions included duplicate notifications, a superseded timer and a fill during cancellation. All preserved the state across 13 rows and four mock commands. Both clients rejected 16 invalid edits before acceptance.
+
+In the [reproduction](reactions.md), cumulative time for 8,192 edits fell from 4,040 to 3,023ms in Python and 499 to 412ms in Rust. Rust p99 rose in the first trial. After removing extra copies a separate comparison measured 71.5→67.5µs. The earlier 96 quotes and new 13 rows yielded matching responses across their respective comparisons. Local CI (including 1,472 Python tests) and the GitHub branch and pull request checks passed. External measurements were skipped.
