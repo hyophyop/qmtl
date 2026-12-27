@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from qmtl_runtime.comparison_fields import command
 from .rechecked_commands import retained
 
 STAGES = ("accepted", "committed", "propagated", "reconciled")
@@ -46,11 +47,40 @@ def _reviewed(decision: dict, state: str, stage: str, done: bool, allowed: bool)
     )
 
 
+def commands_match(action: str, progress: dict) -> bool:
+    """Match one ordered command per emitting row, independent of the summary counts."""
+    rows = progress.get("rows", [])
+    proposed = progress.get("hypothetical", [])
+    recorded = progress.get("orders", [])
+    if not all(isinstance(xs, list) for xs in (rows, proposed, recorded)):
+        return False
+    journal, other = (proposed, recorded) if action == "evaluate" else (recorded, proposed)
+    if other:
+        return False
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or "command" not in row:
+            return False
+        item = row["command"]
+        if item is None:
+            continue
+        index = len(seen)
+        # Compare types on both sides. Python considers True equal to one.
+        if index >= len(journal) or not command(item) or not command(journal[index]):
+            return False
+        if item != journal[index] or item[0] in seen:
+            return False
+        seen.add(item[0])
+    return len(seen) == len(journal)
+
+
 def consistent(action: str, progress: dict) -> bool:
     """The caller checks the receipt and parses the state identifier at the boundary."""
     state, stage = progress["state"], progress["stage"]
     done, allowed = progress["complete"], progress["allowed"]
     if type(done) is not bool or type(allowed) is not bool or type(stage) is not str or not stage:
+        return False
+    if action in ("evaluate", "simulate") and not commands_match(action, progress):
         return False
     campaign = action == "campaign"
     decision = progress.get("decision")

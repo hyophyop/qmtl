@@ -98,6 +98,43 @@ impl Observation<'_> {
     }
 }
 
+fn list<'a>(progress: &'a Value, key: &str) -> Option<&'a [Value]> {
+    match progress.get(key) {
+        None => Some(&[]),
+        Some(Value::Array(xs)) => Some(xs),
+        _ => None,
+    }
+}
+
+fn commands_match(progress: &Value, journal: &str, other: &str) -> bool {
+    let (Some(rows), Some(expected), Some([])) = (
+        list(progress, "rows"),
+        list(progress, journal),
+        list(progress, other),
+    ) else {
+        return false;
+    };
+    let mut ids = std::collections::HashSet::new();
+    for row in rows {
+        let Some(cmd) = row.get("command") else {
+            return false;
+        };
+        if cmd.is_null() {
+            continue;
+        }
+        if !super::comparison::command(cmd) || expected.get(ids.len()) != Some(cmd) {
+            return false;
+        }
+        let Some(id) = cmd[0].as_str() else {
+            return false;
+        };
+        if !ids.insert(id) {
+            return false;
+        }
+    }
+    ids.len() == expected.len()
+}
+
 pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
     let observed = Observation {
         state: progress["state"]
@@ -112,7 +149,12 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
         allowed: progress["allowed"].as_bool().ok_or_else(Failure::broken)?,
     };
     let campaign = receipt["action"] == "campaign";
-    if !observed.consistent(progress, campaign) {
+    let matching = match receipt["action"].as_str() {
+        Some("evaluate") => commands_match(progress, "hypothetical", "orders"),
+        Some("simulate") => commands_match(progress, "orders", "hypothetical"),
+        _ => true,
+    };
+    if !observed.consistent(progress, campaign) || !matching {
         return Err(Failure::broken());
     }
     if !campaign {
@@ -218,6 +260,28 @@ mod tests {
         status["state"] = json!("complete");
         status["complete"] = json!(true);
         assert_eq!(check(&status, &receipt), Ok(State::Complete));
+    }
+
+    #[test]
+    fn distinct_commands_can_refer_to_one_target_but_must_match_exactly() {
+        let orders = json!([["M9", "amend", "P7", 5], ["C10", "cancel", "P7"]]);
+        let mut data = json!({
+            "orders": orders, "rows":[
+                {"command":null},{"command":orders[0]},{"command":orders[1]}
+            ]
+        });
+        let valid = |reply: &Value| commands_match(reply, "orders", "hypothetical");
+        assert!(valid(&data));
+        assert!(valid(&json!({"orders":[]})));
+        for wrong in [json!(true), json!(5.0), json!(null)] {
+            data["orders"][0][3] = wrong;
+            assert!(!valid(&data));
+        }
+        data["orders"] = orders;
+        data["rows"][2]["command"][0] = json!("M9");
+        data["orders"][1][0] = json!("M9");
+        assert!(!valid(&data));
+        assert!(!valid(&json!({"rows":[{}],"orders":[]})));
     }
 
     #[test]
