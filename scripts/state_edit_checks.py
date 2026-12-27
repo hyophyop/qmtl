@@ -56,6 +56,7 @@ def state_edit_checks(install: Installed):
             restored = store(folder, f"copy{i}", copy)
             assert run(reader, "evaluate", restored) == baseline
 
+            variants = {}
             for stage in VARIANTS:
                 action = "state_edit" if stage == "edited" else stage
                 edited = run(reader, action, rule)
@@ -68,11 +69,13 @@ def state_edit_checks(install: Installed):
                 assert result["receipt"]["graph"] != baseline["receipt"]["graph"]
                 assert run(reader, "evaluate", path, stage) == result
                 verify(result["progress"]["rows"], stage)
+                variants[stage] = path, result["progress"]
 
-            rows = result["progress"]["rows"]
+            path, expected = variants["edited"]
+            rows = expected["rows"]
             local = run(reader, "evaluate_local", path, "local")
             assert local["progress"]["rows"] == rows
-            for stop, n in (("first_judgment", 1), ("first_record", 13)):
+            for stop, n in (("first_judgment", 1), ("first_record", WANT["commands"][0][0])):
                 control(service, "hold_stage", service="dag", stage=stop)
                 start = run(reader, "simulate", path, stop)
                 prefix = start["progress"]
@@ -85,7 +88,7 @@ def state_edit_checks(install: Installed):
                 progress = final["progress"]
                 assert progress["complete"] and not progress["trading"]
                 assert progress["rows"] == rows
-                assert progress["orders"] == result["progress"]["hypothetical"]
+                assert progress["orders"] == expected["hypothetical"]
                 recoveries.append([n, len(rows), len(progress["orders"])])
             assert rule.read_bytes() == before
             assert run(writer, "evaluate", rule) == baseline

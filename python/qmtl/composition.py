@@ -323,9 +323,7 @@ class Program:
         peer_consumed = False
         has_call = False
         required = set()
-        # Boolean constants cannot refer to a market, another state, a trigger or a call.
-        writes = (v.walk() for _, v in self.rule.updates if v.tag != "bool")
-        for node in chain(self.output.walk(), *writes):
+        for node in self._walk(include_constant_writes=False):
             if node.tag == "op":
                 has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
@@ -357,15 +355,25 @@ class Program:
         return self.rule.source.market if isinstance(self.rule, Rule) else self.rule.market
 
     def expressions(self):
+        return self._walk(include_constant_writes=True)
+
+    def _walk(self, *, include_constant_writes: bool):
         if not isinstance(self.rule, Rule):
             return self.output.walk()
-        return chain(self.output.walk(), *(e.walk() for _, e in self.rule.updates))
+        # A constant assignment cannot read markets, private state, triggers or calls.
+        writes = (
+            e.walk() for _, e in self.rule.updates if include_constant_writes or e.tag != "bool"
+        )
+        return chain(self.output.walk(), *writes)
 
     def expand(self):
         return self
 
     def window(self, bars):
-        if not any(x.tag in ("rangeTicks@1", "rangeTicks@2") for x in self.expressions()):
+        if not any(
+            x.tag in ("rangeTicks@1", "rangeTicks@2")
+            for x in self._walk(include_constant_writes=False)
+        ):
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
         return replace(
