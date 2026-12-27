@@ -6,6 +6,8 @@ spec_version: v2.0
 
 Three decisions shape the [strategy lifecycle](../contracts/core_loop.md). The **execution planner** locates computations, the **world** sets operating scope and capital, and the **executor** decides what may happen now. Keep inputs and state ownership separate even within one process.
 
+[Physical receive and send paths](network.md) belong to the execution plan. Changing paths preserves ownership of logical subscriptions and commands.
+
 ## From logical graph to execution
 
 Strategies declare dependencies within a decision as a directed acyclic graph (DAG). Solid arrows show values exchanged from submission to recording. Dotted arrows carry evidence into the next evaluation. Fills become inputs to later decisions.

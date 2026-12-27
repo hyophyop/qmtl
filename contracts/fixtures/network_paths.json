@@ -1,0 +1,72 @@
+{
+  "concepts": ["PLAN-NETWORK-PATHS", "CONTRACT-MARKET-DATA", "EXEC-RESERVATION", "PLAN-COMPUTE-PLACEMENT"],
+  "input": {
+    "receive": {
+      "base": "market_data.json#input.race",
+      "readers_last_applied": {"A": 41, "B": 42},
+      "revoked": ["A"],
+      "active_generations": {"1": 1, "2": 2, "3": 1, "4": 1},
+      "next_copies_in_owner_order": [
+        [2, 1, 43, 5, 9, 115, 116],
+        [2, 2, 42, 4, 9, 116, 117],
+        [2, 2, 43, 5, 9, 118, 119],
+        [1, 1, 43, 5, 9, 120, 121]
+      ],
+      "replay_at_us": 151
+    },
+    "send": {
+      "command": "new-8", "reservation_units": 5,
+      "preparation": [["A1", "unavailable"], ["B2", "ready"], ["C3", "ready"]],
+      "expires_us": 125,
+      "final_checks": [
+        {"now_us": 122, "revoked": true, "generation_current": true},
+        {"now_us": 126, "revoked": false, "generation_current": true},
+        {"now_us": 122, "revoked": false, "generation_current": false},
+        {"now_us": 122, "revoked": false, "generation_current": true}
+      ],
+      "request_bytes": 80,
+      "lost_after_consumption": {
+        "before_first_byte": 0, "partial_write": 12, "response_lost": 80
+      },
+      "durable_consumption": {"command": "new-8", "path": "B2", "attempt": 1},
+      "on_restart": {"available_path": "C3", "outcome_proven": false},
+      "terminations": ["timeout", "late_body_complete"],
+      "late_fills": [
+        ["B2", "new-8", "F1", 2],
+        ["C3", "new-8", "F1", 2]
+      ]
+    },
+    "overlap": {
+      "shared_active": [["A", "B"], ["B", "C"]],
+      "opening": ["D"], "closing": ["E"], "candidate": "F", "reserved_slots": 1,
+      "max_age_ms": 10,
+      "columns": ["limit", "age_ms", "generation_current"],
+      "cases": [[6, 4, true], [7, 11, true], [7, 4, false], [7, 4, true]]
+    },
+    "cost": {
+      "off": [100, 100], "observe": [103, 104], "apply": [95, 97],
+      "expensive_apply": [101, 102],
+      "horizon": 4, "margin": 3, "allowed_misses": 0,
+      "columns": ["switch_cost", "misses", "fresh", "already_applied"],
+      "cases": [[9, 0, true, false], [8, 0, true, false], [8, 1, true, false], [8, 1, true, true], [8, 0, false, true]]
+    }
+  },
+  "expected": {
+    "receive": {
+      "session": "S", "selected_seq_path_generation_expiry_us": [[41, 2, 1, 150], [42, 3, 1, 150], [43, 2, 2, 168]],
+      "retired_copies": 1, "fresh_on_replay": [43], "deliver_after_restart": {"A": [], "B": [43]}
+    },
+    "send": {
+      "commit_paths": [null, null, null, "B2"],
+      "consumptions": 1, "reissues": 0, "held_while_unknown": 5,
+      "returned_slots": 1, "unique_filled_units": 2, "remaining_units": 3
+    },
+    "overlap": {"occupied": 5, "can_prepare": [false, false, false, true]},
+    "cost": {
+      "observation_overhead": [3, 4], "savings_after_overhead": [5, 3],
+      "expensive": {"saving_vs_observe": [2, 2], "saving_vs_off": [-1, -2], "decision": "keep"},
+      "gain_if_eligible": [0, 1, null, null, null],
+      "decision": ["keep", "switch", "reject", "rollback", "rollback"]
+    }
+  }
+}

@@ -6,6 +6,7 @@
 - **유지할 방향** — 두 모드에서 같은 실제 서비스와 제출 경로를 쓴다. 첫 공개 SDK는 Python과 Rust로 잠정 고정한다.
 - **승인 범위** — 아래 계약은 새 구현이 보존할 관측 결과와 금지할 전이를 정한다. 각 규칙은 연결된 정본에서 관리한다. 구현 중 비교할 여섯 가지 가설과 운영 수치는 열어 둔다. [구현 추적표](../architecture/implementation_traceability.md)의 상태는 빌드와 실행 근거에 따라 갱신한다.
 - **M10 추가 설계** — [멀티 웹소켓 수신](../contracts/market_data.md)은 기존 관측 규칙을 여러 연결에 적용한다. 실제 채널별 지원 범위와 지연 이득은 검증할 항목이다.
+- **M11~M13 설계 제안** — [경로 변경](../architecture/network.md)에서 관측과 발행 권한을 보존한다. [추가 비용과 원복](../verification/network_cost.md)을 검증한 조건에서만 기법을 채택한다.
 
 ## Haskell과 LiquidHaskell을 선택한 이유
 

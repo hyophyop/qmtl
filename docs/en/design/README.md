@@ -6,6 +6,7 @@
 - **Existing direction** — Both modes use the same real services and submission path. Python and Rust remain the provisional choices for the first public SDKs.
 - **Approval scope** — The contracts below fix observable outcomes and prohibited transitions for the new implementation. The linked sources own the rules. Six implementation hypotheses and operating budgets remain open. Update [implementation coverage](../architecture/implementation_traceability.md) from build and execution evidence.
 - **M10 extension** — [Multiple WebSockets](../contracts/market_data.md) apply the observation rules across connections. Channel coverage and latency gains await verification.
+- **M11–M13 proposal** — Preserve observations and authority across [route changes](../architecture/network.md). Adopt techniques only where [overhead and rollback](../verification/network_cost.md) have been tested.
 
 ## Why Haskell and LiquidHaskell
 
