@@ -8,7 +8,7 @@ Concept ID: `SDK-STRATEGY-IR`
 
 The initial public SDKs are **Python and Rust**. The author chooses one. The SDK emits a language-neutral intermediate representation (IR) of operations, connections and required capabilities. The Haskell core checks semantics and binds operations to executable builds. The author does not rewrite the strategy in another language for execution.
 
-**[Authoring and submission examples](../contracts/strategy_authoring.md)** compare basic calls and user extensions. A, B, B1 and M below are compatibility cases. The composable strategy IR at the end is a follow-up design.
+**[Authoring and submission examples](../contracts/strategy_authoring.md)** compare basic calls and user extensions. A, B, B1 and M below are compatibility cases. The [template editing checks](../verification/event_rules.md) show which parts of the composable strategy IR are available in the packages.
 
 The [M10 market data contract](../contracts/market_data.md) shows how Python and Rust specify connection counts and pass settings to the execution plan.
 
