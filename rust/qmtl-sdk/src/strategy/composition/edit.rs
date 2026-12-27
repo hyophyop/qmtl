@@ -67,7 +67,7 @@ impl Strategy {
             composed(d, "updates")?;
             let updates = d["updates"].as_array_mut().ok_or_else(Failure::broken)?;
             let index = check::position(updates, slot.name())?;
-            Previous::<T>::read(Id::parse(slot.name())?, &updates[index][1])?;
+            T::parse(slot.name(), &updates[index][1])?;
             updates[index] = slot.assignment(next);
             Ok(())
         })

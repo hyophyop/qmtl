@@ -1,13 +1,16 @@
 """Exercise unit boundaries, simultaneous writes and persistent paper commitments."""
 
+import secrets
 import sqlite3
 from contextlib import closing
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 from qmtl import (
     Failure,
     Recording,
+    Session,
     boolean,
     explain,
     full,
@@ -20,8 +23,10 @@ from qmtl import (
     ticks,
     worker,
 )
-from qmtl_runtime.checkpoint import checkpoint, prefix, restore
+from qmtl_runtime.checkpoint import RecordedPrefix, prefix
 from qmtl_runtime.comparison_reply import check
+from qmtl_runtime.deployment import Deployment
+from qmtl_runtime.owner import profile
 from qmtl_runtime.transport import decode, encode
 
 from examples.python.event_rules import amount_state, edit_amount, reactions
@@ -107,13 +112,13 @@ def test_recovery_checks_the_declared_unit_even_with_a_consistent_cut(engine):
     rows = result["rows"]
 
     def saved():
-        return encode(checkpoint("program", final, rows))
+        return encode(RecordedPrefix("program", rows).checkpoint(final))
 
-    assert restore(saved(), "program", rows, strategy=raw) == final
+    assert RecordedPrefix("program", rows).restore(saved(), strategy=raw) == final
     for item in (final, rows[-1]):
         item["private"]["values"]["last"][0] = "lots"
     with pytest.raises(Failure, match="recovery_required"):
-        restore(saved(), "program", rows, strategy=raw)
+        RecordedPrefix("program", rows).restore(saved(), strategy=raw)
 
 
 def test_unsupported_world_gets_neither_a_request_nor_a_private_file(world):
@@ -203,3 +208,69 @@ def test_intermediate_state_must_fit_the_plan_before_a_read_or_resume(world):
     with closing(sqlite3.connect(path)) as db:
         assert commands == list(db.execute("select * from paper_commands order by run,n"))
         assert db.execute("select count(*) from paper_frames").fetchone()[0] == len(runs) * 7
+
+
+@pytest.mark.parametrize("label", ["ticks", "lots"])
+@pytest.mark.parametrize("value", [-(1 << 63), -1, 0, (1 << 63) - 1])
+def test_extreme_literal_is_held_without_becoming_an_order(engine, label, value):
+    literal = ticks(value) if label == "ticks" else lots(value)
+    slot = state("balance", literal)
+    source = on(quote("X")).update(slot, slot.value).emit(full())
+    assert read_strategy(source.export()) == source
+    data = tape()
+    result = play(engine, source.wire(), dict(data, events=data["events"][:1]))
+    assert result["rows"][0]["command"] is None
+    assert result["state"]["private"] == dict(version=1, values={"balance": [label, value]})
+
+
+def test_recorded_prefix_binds_the_last_value_by_content_and_type(engine):
+    result = play(engine, declaration(), tape())
+    rows, state = result["rows"], result["state"]
+    bound = RecordedPrefix("job", rows)
+    original = encode(bound.checkpoint(state))
+    assert bound.restore(original, strategy=declaration()) == state
+    rows[-1]["private"]["values"]["armed"] = int(rows[-1]["private"]["values"]["armed"])
+    # Reading the journal again always obtains new evidence.
+    replacement = RecordedPrefix("job", rows)
+    assert replacement.marker != bound.marker
+    with pytest.raises(Failure, match="recovery_required"):
+        replacement.restore(original, strategy=declaration())
+    assert bound.restore(original, strategy=declaration()) == state
+
+
+def test_same_name_and_request_in_two_subjects_never_share_state(tmp_path, kernel_path):
+    token = secrets.token_urlsafe(32)
+
+    class TwoAuthors(Deployment):
+        def configuration(self, role):
+            cfg = super().configuration(role)
+            if role == "gateway":
+                cfg["incoming"]["reviewer"] = token
+            return cfg
+
+    with TwoAuthors(tmp_path / "project", kernel_path, mode="distributed") as owner:
+
+        def client(folder, channel):
+            path = tmp_path / folder / "profile.json"
+            path.parent.mkdir(mode=0o700)
+            path.write_bytes(encode(profile(channel, owner.mode)))
+            path.chmod(0o600)
+            return Session.connect(path)
+
+        primary = owner.client()
+        with client("a", primary) as a, client("b", replace(primary, token=token)) as b:
+            first, second = a.world("paper"), b.world("paper")
+            data = Recording(tape())
+            rule = amount_state()
+            original = first.submit(rule, data=data, request_id="identical")
+            changed = second.submit(edit_amount(rule), data=data, request_id="identical")
+            assert original.run != changed.run
+            for world, own, other, edited in (
+                (first, original, changed, False),
+                (second, changed, original, True),
+            ):
+                restored = world.lookup("identical")
+                assert restored.receipt == own.receipt
+                verify(restored.result()["rows"], edited=edited)
+                with pytest.raises(Failure, match="not_found"):
+                    world.reopen(other.reference())

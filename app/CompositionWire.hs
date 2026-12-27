@@ -81,7 +81,7 @@ term depth value = do
     [String "previous",String k] -> pure (Previous k Logical)
     [String "previous",String k,String "ticks"] -> pure (Previous k InTicks)
     [String "previous",String k,String "lots"] -> pure (Previous k InLots)
-    [String "previous",String k,_] -> pure (InvalidParameter "type_mismatch" k)
+    String "previous":String k:_ -> pure (InvalidParameter "type_mismatch" k)
     [String "next",String k] -> pure (Next k)
     [String "ticks",n] -> Ticks <$> parseJSON n
     [String "lots",n] -> Lots <$> parseJSON n

@@ -7,6 +7,7 @@ A digest detects torn or mixed data. Authority always comes from WorldService.
 from __future__ import annotations
 
 import hashlib
+from dataclasses import InitVar, dataclass, field
 
 from .private_state import declared, matches, seeds, unit
 from .recording import fingerprint
@@ -81,44 +82,61 @@ def verify_history(strategy: dict, rows: list[dict]) -> None:
         raise broken() from None
 
 
-def checkpoint(digest: str, state: dict, rows: list[dict]) -> dict:
-    marker = prefix(digest, rows)
-    final = {"state": state, "prefix": marker}
-    if "private" in state:
+@dataclass(frozen=True, slots=True)
+class RecordedPrefix:
+    """Evidence for exactly one read. Never take a marker supplied by the journal."""
+
+    digest: str
+    rows: InitVar[list[dict]]
+    marker: str = field(init=False)
+    last_private: bytes | None = field(init=False)
+    count: int = field(init=False)
+
+    def __post_init__(self, rows):
+        if rows and ("private" in rows[0]) != ("private" in rows[-1]):
+            raise broken()
+        last = encode(rows[-1]["private"]) if rows and "private" in rows[-1] else None
+        object.__setattr__(self, "last_private", last)
+        object.__setattr__(self, "count", len(rows))
+        object.__setattr__(self, "marker", prefix(self.digest, rows))
+
+    def checkpoint(self, state: dict) -> dict:
+        final = {"state": state, "prefix": self.marker}
+        if "private" not in state:
+            if self.last_private is not None:
+                raise broken()
+            return final
         if type(state.get("schema")) is not int or state["schema"] != 1:
             raise broken()
         private = fields(state["private"], {"version", "values"})
         if (
             type(private["version"]) is not int
-            or private["version"] < 0
+            or not 0 <= private["version"] <= self.count
             or not isinstance(private["values"], dict)
             or not all(unit(v) is not None for v in private["values"].values())
         ):
             raise broken()
-        if rows and encode(private) != encode(rows[-1].get("private")):
+        if self.count and encode(private) != self.last_private:
             raise broken()
-        final["cut"] = fingerprint(["private@1", digest, marker, state])
-    return final
+        final["cut"] = fingerprint(["private@1", self.digest, self.marker, state])
+        return final
 
-
-def restore(raw: bytes, digest: str, rows: list[dict], *, strategy: dict | None = None) -> dict:
-    if not isinstance(raw, bytes):
-        raise broken()
-    try:
-        final = fields(decode(raw), {"state", "prefix"}, {"cut"})
-        state = final["state"]
-        if not isinstance(state, dict):
+    def restore(self, raw: bytes, *, strategy: dict | None = None) -> dict:
+        if not isinstance(raw, bytes):
             raise broken()
-        if strategy is not None:
-            needs_state = strategy.get("ir") == 3
-            if needs_state != ("private" in state):
+        try:
+            final = fields(decode(raw), {"state", "prefix"}, {"cut"})
+            state = final["state"]
+            if not isinstance(state, dict):
                 raise broken()
-            if needs_state and not matches(declared(strategy), state["private"]):
+            if strategy is not None:
+                needs_state = strategy.get("ir") == 3
+                if needs_state != ("private" in state):
+                    raise broken()
+                if needs_state and not matches(declared(strategy), state["private"]):
+                    raise broken()
+            if self.checkpoint(state) != final:
                 raise broken()
-        if rows and ("private" in rows[0]) != ("private" in state):
-            raise broken()
-        if checkpoint(digest, state, rows) != final:
-            raise broken()
-        return state
-    except (Failure, KeyError, TypeError, AttributeError, ValueError, IndexError):
-        raise broken() from None
+            return state
+        except (Failure, KeyError, TypeError, AttributeError, ValueError, IndexError):
+            raise broken() from None
