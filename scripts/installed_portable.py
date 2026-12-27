@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from qmtl import Session, read_strategy, simulate, worker
+from qmtl import Failure, Session, read_strategy, simulate, worker
 
 
 def start(world, confirmed):
@@ -38,7 +38,17 @@ def inspect(world, maker, confirmed, saved):
     }
 
 
+def refusal(path):
+    try:
+        read_strategy(Path(path).read_bytes())
+    except Failure as error:
+        return [error.code, error.context["port"]]
+    raise AssertionError(path)
+
+
 def main():
+    if sys.argv[1] == "reject":
+        return [refusal(path) for path in sys.argv[2:]]
     profile, folder, phase = sys.argv[1:]
     rule = Path(folder)
     confirmed = read_strategy((rule / "confirmed").read_bytes())
