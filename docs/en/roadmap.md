@@ -235,6 +235,12 @@ After closing a session, use a [run reference](contracts/strategy_authoring.md) 
 
 Check the [authoring scenarios](contracts/strategy_authoring.md) for the first run, cross-language exchange, refusal sites, resume and result comparison on clients installed without the runtime. Compare to [existing expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json) and distinguish separate evidence for review and timing.
 
+## M33
+
+**[Unit-checked private strategy state](https://github.com/hyophyop/qmtl/milestone/38)** · [#2215](https://github.com/hyophyop/qmtl/issues/2215)
+
+Store and exchange previous prices and quantities with [both SDKs](contracts/strategy_authoring.md). Preserve [private state units](architecture/sdk.md) across edits and recovery. Check writes and output on the same event, missing inputs, expiry resets and commands.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

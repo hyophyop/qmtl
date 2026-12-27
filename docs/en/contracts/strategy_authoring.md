@@ -165,6 +165,38 @@ let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
+### Decide with a previous quote and quantity
+
+Remember the previous bid and the quantity to use next. The first quote produces no order. Given bids of four then five ticks, the original rule wants two lots at four ticks on its second decision. The edited rule wants five ticks. Each run owns its own state.
+
+```python
+from qmtl import quote, state, ticks, lots, on, full, bid
+
+x = quote("X")
+last = state("last", ticks(0))
+clip = state("clip", lots(1))
+ready = last.value >= ticks(1)
+rule = (on(x).update(last, x.bid).update(clip, lots(2))
+        .choose(ready, full(bid("buy", last.value, clip.value)), full()))
+slot, old = rule.update_for("last")
+changed = rule.replace_update(slot, old + ticks(1))
+```
+
+```rust
+use qmtl::{quote, state, ticks, lots, on, full, bid, Ticks, Lots};
+
+let x = quote("X")?;
+let last = state("last", Ticks(0))?;
+let clip = state("clip", Lots(1))?;
+let ready = last.value().ge(ticks(1));
+let rule = on(&x).update(&last, &x.bid()).update(&clip, &lots(2))
+    .choose(ready, full([bid("buy", last.value(), clip.value())?]), full([]))?;
+let (slot, old) = rule.update_as::<Ticks>("last")?;
+let changed = rule.replace_update(&slot, old + ticks(1))?;
+```
+
+Follow the [state units and recovery rules](../architecture/sdk.md). Python takes literal tick or lot expressions as initial values. Rust takes concrete values. When editing a known state type in Rust, read it with `update_as::<Ticks>`, `update_as::<Lots>` or `update_as::<bool>`. The existing `update_for` reads booleans.
+
 ### Select operations and inputs by name
 
 Choose a reference from the [built-in operations](../architecture/sdk.md). Bind the right operand of the subtraction first and take the range over 30 bars as in the previous example.

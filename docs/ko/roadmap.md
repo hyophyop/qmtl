@@ -235,6 +235,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 실행 서비스가 없는 설치 환경에서 [전략 작성 사용자 시험](contracts/strategy_authoring.md)의 첫 실행, 언어 간 교환, 거절 위치, 재개와 결과 대조를 확인한다. 이미 정한 [독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)과 대조하고 별도 근거가 필요한 심사와 처리 기한을 구분한다.
 
+## M33
+
+**[단위가 있는 전략 전용 상태](https://github.com/hyophyop/qmtl/milestone/38)** · [#2215](https://github.com/hyophyop/qmtl/issues/2215)
+
+[두 SDK](contracts/strategy_authoring.md)에서 직전 가격과 수량을 저장·교환한다. [상태의 단위](architecture/sdk.md)를 편집·복구할 때 유지하고, 같은 사건의 갱신과 출력, 입력 누락, 만료 시 초기화와 명령을 검산한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

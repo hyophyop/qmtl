@@ -196,7 +196,7 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 [독립 선언과 거부 위치](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/composition.json)는 `strategy@3`을 확인한 뒤 보내는 `ir=3`의 첫 범위다. 이 기능이 없는 판독기로 보내지 않는다. UTF-8 JSON의 2판 봉투에서 `decision.op`는 `compose@1`이다. `markets`의 첫 시장이 전체 매수 슬롯 `buy`와 보유량을 소유한다. 포트는 `[이름, 원천, 단위]`다. 시장 역할을 붙인 `X.ask`·`X.bid`·`X.inventory`·`X.minute`는 각각 그 시장의 매도·매수 가격, 자기 보유량, 완료 분봉을 가리킨다. 시세는 틱, 수량은 랏이다. 참조한 포트만 선언한다.
 
 - 식은 `[태그, 인자…]`다. `read`는 포트, `previous`는 전용 상태 이름을 받는다. `ticks`·`lots`·`bool`은 단위를 가진 상수다. `subtractTicks@1`·`add@1`·`le@1`·`ge@1`·`and@1`은 왼쪽과 오른쪽 순서다. `rangeTicks@1`은 완료 분봉 포트와 1~512개의 연속 구간을 받는다. 가장 최근에 빠진 종료 시각을 알린다. `choose`는 조건·참·거짓 순서이며 선택하지 않은 가지도 제출 시 검사한다. `bid`는 관리 슬롯·틱 가격·양의 랏 수량, `empty`는 같은 관리 범위의 빈 전체 집합이다.
-- `updates`의 각 항목은 `[이름, 불리언 초기값, 다음 값 식]`이다. 모두 사건 직전 값을 읽는다. 쓰기마다 미준비 여부를 판정한다. 하나 이상 쓰면 해당 사건의 상태 판본을 한 번 올린다. 같은 값을 다시 써도 평가한 사건은 구별한다. `output`과 상태 판본·값, 입력 위치를 함께 복구한다. 사례의 두 번째 41은 발생 시각이 같고 수신·적용만 1ms 늦다.
+- `updates`의 각 항목은 `[이름, 초기값, 다음 값 식]`이다. 모두 사건 직전 값을 읽는다. 쓰기마다 미준비 여부를 판정한다. 하나 이상 쓰면 해당 사건의 상태 판본을 한 번 올린다. 같은 값을 다시 써도 평가한 사건은 구별한다. `output`과 상태 판본·값, 입력 위치를 함께 복구한다. 사례의 두 번째 41은 발생 시각이 같고 수신·적용만 1ms 늦다.
 - `quote`마다 식을 평가한다. `fill`을 추가하면 최초 적용한 체결 뒤에도 평가한다. `timer`와 양의 `ttl_ms`, `expiry=["invalidate","withdraw"]`를 함께 두면 새 호가 수신부터 유효기간을 세고 만료 때 그 호가를 무효화하고 철회를 제안한다. 같은 시각의 사건은 기록 순서로 처리한다. 체결과 타이머는 독립적으로 선택한다.
 - 기록에서 `{"type":"advance","at":[100,100,100]}`는 시장 관측을 추가하지 않고 시계를 100ms까지 보낸다. 세 시각은 반드시 같아야 한다. 더 이른 만료를 먼저 처리하고, 바로 그 시각에 아직 유효한 만료가 있으면 이 행에서 처리한다. 없으면 `no_trigger`다. 과거 타이머 키를 재전달하는 `timer`와 구분한다.
 - 초기 범위의 식은 루트 깊이 0에서 깊이 32까지, 각 출력·갱신식은 8,192개 노드까지 허용한다. 공유 참조를 전송할 때 펼쳐진 각 사용을 센다. 갱신할 이름은 최대 32개다. 시장과 상태 이름은 영숫자로 시작하고 ASCII 영숫자·`_`·`-`를 쓴 1~80자다. 복구 시 실행·프로그램·입력·빌드와 함께 마지막 확정 행의 상태를 대조한다. 스키마, 판본 또는 값이 맞지 않으면 `recovery_required`로 보류한다.
@@ -279,7 +279,7 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 
 [기능별 독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/feature_sites.json)는 정규 선언을 기준으로 한다. 오프라인 `explain`은 `required_features`에 `[기능, 첫 사용 위치]` 쌍을 하나씩 담는다. 위치는 선언의 루트에서 시작하며 `/`로 필드와 0부터 센 배열 위치를 잇는다. 첫 위치는 편집할 식을 찾기 위한 정보다. 관측 시각, 실행 순서나 호출 횟수를 뜻하지 않는다.
 
-- 2판 템플릿은 `strategy@2`와 `/ir`을 표시한다. 3판 선언에는 `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1`, `operation-observed@1` 순으로 필요한 항목만 표시한다. 새 기능으로 자동 변환하지 않는다.
+- 2판 템플릿은 `strategy@2`와 `/ir`을 표시한다. 3판 선언에는 `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1`, `operation-observed@1`, `strategy-amount-state@1` 순으로 필요한 항목만 표시한다. 새 기능으로 자동 변환하지 않는다.
 - `/ir` 다음으로 형식의 `/decision/op`, 초기화의 `/decision/reset_on_expiry`, 처리기의 `/decision/handler`, 공유 정책의 `/decision/share_calls`를 확인한다. 이어서 이름순 `updates`의 각 갱신식과 `output`을, 처리기는 `inputs`를 순서대로 검사한다. 식은 루트부터 왼쪽 인자 순으로 모든 가지를 본다. `is_fill`, `op`, `rangeTicks@2`의 위치는 해당 식 전체를 가리킨다. 상태 이름과 등록 명세는 식이 아니다.
 - 유효한 선언에서 월드의 기본 요건과 심사 요청의 `campaign@1`을 먼저 확인한다. 이후 목록에서 처음 부족한 기능을 `unsupported_capability`로 거절한다. `context.port`는 기능 이름을 유지하고 `context.consumer`에 위치를 추가한다. 등록 계산의 단계는 `operation`, 나머지는 `strategy`다. 연결의 기능 확인 뒤 미지원 선언을 보내거나 요청 참조를 쓰지 않는다. 복구할 때 원래 요청과 접수증을 보존한다.
 
@@ -290,6 +290,15 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 - `update_for(name)`은 이름과 초기값을 가진 전용 상태와 다음 값 식을 돌려준다. `add_update`는 새 이름만, `replace_update`는 기존 이름만 받는다. 교체는 초기값과 갱신식을 함께 바꿀 수 있다. 없는 상태는 `foreign_state`, 중복 쓰기는 `conflicting_write`로 이름을 알린다. 이름을 다른 전략으로 옮길 때도 받는 쪽에서 선언한 상태만 읽는다.
 - `output_for("buy")`와 `with_output`은 전체 매수 식을 읽고 교체한다. 다른 슬롯은 `unauthorized_effect`다. 목표, 부분 변경, 등록 처리기에서는 `invalid_port`와 `updates` 또는 `buy`를 돌려준다. 부분 변경의 유지와 전체 집합의 철회는 의미가 다르다.
 - 각 편집은 새 선언을 검증해 시장 입력과 이력을 다시 구한다. 다른 갱신, 정렬, 트리거, 만료 처리와 호출 공유 정책을 보존한다. 새 식과 충돌하면 거절한다. 같은 식을 돌려놓으면 기존의 정규 요청을 얻는다. 원본과 이전 실행은 성공·실패에 관계없이 보존한다. 전송 형식과 [이전 값의 평가 규칙](../contracts/strategy_authoring.md)은 그대로다.
+
+### 틱과 로트를 기억하는 상태
+
+[독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/amount_state.json)는 `compose@1`의 전용 상태에 가격과 수량을 허용한다. 이름마다 단위를 고정한다.
+
+- 초기값과 기록된 값은 불리언 또는 `["ticks", n]`, `["lots", n]`이다. 수는 부호 있는 64비트 정수다. 단위 없는 정수, 다른 식이나 잘못된 형식은 `type_mismatch`, 범위를 넘는 정수는 `overflow`와 상태 이름으로 거부한다. 상태의 수와 실제 매수에 허용되는 가격·수량의 조건은 별도로 검증한다.
+- 불리언은 `["previous", 이름]`을 유지한다. 가격·수량은 각각 `["previous", 이름, "ticks"]`와 `["previous", 이름, "lots"]`로 읽는다. 선언·읽기·갱신·교체의 단위가 다르면 `type_mismatch`와 그 이름을 알린다. 선택되지 않을 수 있는 식도 검사한다. 등록된 연속 확인 처리기의 상태는 계속 불리언이다.
+- 이름순으로 첫 수치 상태의 초기값에서 `strategy-amount-state@1`을 요구한다. 이전 값을 먼저 읽는 식이 있어도 단위의 출처는 초기값이다. 불리언만 있으면 이 기능은 필요 없다.
+- 다른 쓰기와 출력은 같은 사건의 새 값을 볼 수 없다. 미준비인 쓰기는 이전 값과 단위를 유지하고 만료 때는 지정한 상태의 초기값만 복원한다. 산술 오류가 난 사건에서는 일부 갱신이나 주문을 확정하지 않는다. 복구 시 상태 이름과 단위, 판본과 기록을 함께 검산한다. 첫 상태 차이에는 이름마다 단위를 보존한 값을 표시한다.
 
 ### 확장과 호환성
 

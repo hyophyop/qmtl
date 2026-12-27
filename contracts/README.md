@@ -112,6 +112,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 
 [기능별 위치](fixtures/feature_sites.json)의 `forms`는 기존 파일의 `input` 아래 키를 순서대로 찾는다. `without_output`은 `mixed`의 출력을 `empty`로 교체한다. `constant_updates`는 같은 원본에서 공유를 해제하고 두 갱신값을 참으로 바꾸어 분봉 입력을 제거한다. `absent`에서 생략한 기능은 모두 지원한다. `first`에는 부족한 첫 기능의 단계·이름·위치를 적고, 부족하지 않으면 `null`로 둔다. `blocked`의 수치는 연결 확인 후 제출 시도가 일으킨 추가 효과다.
 
+[단위를 가진 상태](fixtures/amount_state.json)는 체결과 만료 사례의 13개 사건 중 호가 42·44만 바꾼다. `states`와 `initial`은 판본과 이름순 값을 `columns`의 단위로 나타낸다. `trail`은 직전 `last`를 기억한다. `edit`로 갱신식을 교체하면 그 값에 1틱을 더한다. `missing_first`는 이력이 없는 첫 호가에 `unready`를 추가한 상태로, 끝 칸은 쓰지 못한 `spread`의 초기값이다. `overflow`로 바꾸면 두 번째 호가에서 최초 산술 오류가 난다. `compare`는 상태만 편집한 뒤 공통 구간의 상태, 행 수, 판단·전용 상태·명령·시간축 각각의 첫 차이다. 행 번호는 1부터 센다.
+
 [전용 상태 편집](fixtures/state_edit.json)은 아래 완료 분봉의 11행 뒤에 호가 4개를 더한다. `more`는 순번과 시각(ms)이다. `narrow` 순번에서만 매도 호가를 6으로 낮춘다. `armed`는 사건 전 `previous`와 현재 폭 조건이 모두 참일 때만 참을 쓴다. `previous`의 새 갱신식에는 3틱 이상인 호가 차이를 추가한다. 원래 출력을 내려면 사건 전 `armed`가 필요하다. `first_change`와 중단 위치는 1부터 센다. 철회 요청 이후 취소가 확정되거나 주문이 체결된 행은 없다.
 
 [완료 분봉 선택](fixtures/bar_age.json)의 기준 시각 0은 10시 정각이다. 봉은 종료·수신·적용 시각(ms), 판본, 확정 여부, 고가·저가·종가 순이다. 호가는 순번과 발생·적용 시각이다. 수신 시각은 적용 시각과 같다. 창의 폭이 8틱 이하일 때 참을 쓰고, 직전 값도 참이면 4틱 매수 1랏을 제안한다. 미준비와 중복은 상태를 보존한다. `outcomes`는 상태, 검토한 종료 시각, 판본, 나이, 폭, 누락 시각 순이다.

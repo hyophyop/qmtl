@@ -165,6 +165,38 @@ let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
+### 직전 호가와 수량으로 판단하기
+
+직전 매수 호가와 다음에 쓸 수량을 따로 기억한다. 처음에는 주문하지 않는다. 4틱, 5틱 순으로 호가가 오면 원래 규칙은 두 번째 판단에서 4틱에 2로트를 원한다. 수정한 규칙은 5틱을 원한다. 두 선언의 상태는 각 실행에 속한다.
+
+```python
+from qmtl import quote, state, ticks, lots, on, full, bid
+
+x = quote("X")
+last = state("last", ticks(0))
+clip = state("clip", lots(1))
+ready = last.value >= ticks(1)
+rule = (on(x).update(last, x.bid).update(clip, lots(2))
+        .choose(ready, full(bid("buy", last.value, clip.value)), full()))
+slot, old = rule.update_for("last")
+changed = rule.replace_update(slot, old + ticks(1))
+```
+
+```rust
+use qmtl::{quote, state, ticks, lots, on, full, bid, Ticks, Lots};
+
+let x = quote("X")?;
+let last = state("last", Ticks(0))?;
+let clip = state("clip", Lots(1))?;
+let ready = last.value().ge(ticks(1));
+let rule = on(&x).update(&last, &x.bid()).update(&clip, &lots(2))
+    .choose(ready, full([bid("buy", last.value(), clip.value())?]), full([]))?;
+let (slot, old) = rule.update_as::<Ticks>("last")?;
+let changed = rule.replace_update(&slot, old + ticks(1))?;
+```
+
+[상태 단위와 복구](../architecture/sdk.md)를 따른다. Python은 초기값으로 틱·로트 상수식을 받고 Rust는 구체적인 값을 받는다. Rust에서 편집하려는 상태의 타입을 알고 있으면 `update_as::<Ticks>`, `update_as::<Lots>` 또는 `update_as::<bool>`로 읽는다. 기존 `update_for`는 불리언용이다.
+
 ### 연산과 입력을 이름으로 고르기
 
 [내장 연산 표](../architecture/sdk.md)에서 연산을 고른다. 다음은 앞 예제에서 뺄셈의 오른쪽 입력을 먼저 연결하고 30봉 폭을 계산하는 방법이다.
