@@ -353,14 +353,16 @@ class Program:
                     refuse("type_mismatch", name)
             if node.tag == "read":
                 name = node.args[0]
-                required.add(port(name))
-                if name.endswith(".close"):
+                market, _, field = name.partition(".")
+                if field == "close":
                     refuse("invalid_port", name)
-                if name.startswith(self.market + "."):
+                # Expr checked the port on construction. Check its owner once here.
+                required.add((name, *PORTS[field]))
+                if market == self.market:
                     continue
-                if name.endswith(".inventory"):
+                if field == "inventory":
                     refuse("foreign_state", "inventory")
-                if not peer or name not in (peer.market + ".ask", peer.market + ".bid"):
+                if not peer or market != peer.market or field not in ("ask", "bid"):
                     refuse("unsupported_alignment", "markets")
                 peer_consumed = True
             if peer and node.tag in ("rangeTicks@1", "rangeTicks@2"):
@@ -392,11 +394,14 @@ class Program:
         if old == new:
             return self
         names = dict(zip(old, new, strict=True))
+        reads = {}
+        for key, _, _ in self._inputs:
+            market, _, field = key.partition(".")
+            reads[key] = Expr("read", names[market] + "." + field)
 
         def rebind(term: Expr) -> Expr:
             if term.tag == "read":
-                market, _, field = term.args[0].partition(".")
-                return Expr("read", names[market] + "." + field)
+                return reads[term.args[0]]
             # A constant or previous-state read never depends on a market.
             if not term.depth:
                 return term
