@@ -74,3 +74,38 @@ def consistent(action: str, progress: dict) -> bool:
     if state == stage:
         return not allowed or stage == "propagated"
     return state not in _RESERVED and not allowed
+
+
+def evidence_matches(action: str, progress: dict, report: dict) -> bool:
+    """Check typed counts and which action can own the observed commands."""
+    orders = progress["orders"]
+    rows = progress.get("rows", [])
+    proposed = progress.get("hypothetical", [])
+    if not (
+        type(orders) is list
+        and type(report["commands"]) is int
+        and report["commands"] == len(orders)
+        and type(rows) is list
+        and type(report["rows"]) is int
+        and report["rows"] == len(rows)
+        and type(proposed) is list
+        and type(report["hypothetical"]) is int
+        and report["hypothetical"] == len(proposed)
+    ):
+        return False
+    stage = progress["stage"]
+    if (
+        action == "withdraw"
+        or "phase" in progress
+        or stage == "accepted"
+        or (action != "campaign" and stage == "committed")
+    ):
+        return not rows and not orders and not proposed
+    if proposed and action != "evaluate":
+        return False
+    if not orders or action == "simulate":
+        return True
+    # Stop decisions can retain commands recorded before the stop was committed.
+    return action == "campaign" and (
+        stage == "reconciled" or progress["decision"]["goal"] == "stop"
+    )

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from qmtl import Failure
+from qmtl.run_progress import evidence_matches
 from qmtl.session import _validated_run
 
 SPEC = json.loads(Path("contracts/fixtures/run_progress.json").read_bytes())
@@ -59,3 +60,23 @@ def test_explicit_decision_fields_cannot_be_omitted(field):
     del value["progress"]["decision"][field]
     with pytest.raises(Failure, match="invalid_response"):
         _validated_run(value, dict(op="lookup", run="R7"), "client")
+
+
+@pytest.mark.parametrize("name", WANT["invalid_evidence"])
+def test_impossible_counts_fail_before_exposing_an_observation(name):
+    source, changes, summary = DATA["evidence"][name]
+    original = reply(source)
+    report = dict(commands=0, rows=0, hypothetical=0)
+    action = original["receipt"]["action"]
+    assert evidence_matches(action, original["progress"], report)
+    assert not evidence_matches(action, original["progress"] | changes, report | summary)
+
+
+def test_stop_keeps_the_journal_but_withdrawal_has_none_of_its_own():
+    for name in ["record_permitted", "stop_sent", "stop_ack", "withdraw_ack"]:
+        original = reply(name)
+        progress = original["progress"] | dict(orders=[["existing"]])
+        report = dict(commands=1, rows=0, hypothetical=0)
+        assert evidence_matches(original["receipt"]["action"], progress, report) is (
+            name != "withdraw_ack"
+        )

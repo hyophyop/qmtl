@@ -460,20 +460,11 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
             .iter()
             .any(|&k| summary[k] != progress[k])
         || summary["data"] != receipt["binding"]["data"]
-        || !progress["orders"].is_array()
+        || !super::run_progress::evidence_matches(&receipt["action"], progress, summary)
         || !super::first_result::consistent(summary, progress)
-        || summary["rows"].as_u64()
-            != Some(progress["rows"].as_array().map_or(0, |a| a.len() as u64))
-        || summary["hypothetical"].as_u64()
-            != Some(
-                progress["hypothetical"]
-                    .as_array()
-                    .map_or(0, |a| a.len() as u64),
-            )
         || summary["placement"] != receipt["plan"]["placement"]
         || summary["live"] != false
         || summary.get("measured_pnl") != Some(&Value::Null)
-        || summary["commands"].as_u64() != progress["orders"].as_array().map(|a| a.len() as u64)
     {
         return Err(Failure::broken());
     }

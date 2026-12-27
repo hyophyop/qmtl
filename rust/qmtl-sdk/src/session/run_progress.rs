@@ -158,6 +158,43 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
     })
 }
 
+/// Compare exact list lengths with unsigned counts. Earlier reports may omit
+/// rows or hypothetical commands on an empty prefix.
+pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value) -> bool {
+    let length = |key: &str| match progress.get(key) {
+        None if key != "orders" => Some(0),
+        Some(Value::Array(xs)) => Some(xs.len() as u64),
+        _ => None,
+    };
+    let (Some(orders), Some(rows), Some(proposed)) =
+        (length("orders"), length("rows"), length("hypothetical"))
+    else {
+        return false;
+    };
+    if summary["commands"].as_u64() != Some(orders)
+        || summary["rows"].as_u64() != Some(rows)
+        || summary["hypothetical"].as_u64() != Some(proposed)
+    {
+        return false;
+    }
+    let stage = &progress["stage"];
+    if action == "withdraw"
+        || progress.get("phase").is_some()
+        || stage == "accepted"
+        || (action != "campaign" && stage == "committed")
+    {
+        return rows == 0 && orders == 0 && proposed == 0;
+    }
+    if proposed > 0 && action != "evaluate" {
+        return false;
+    }
+    // A stop can retain commands recorded before it was committed.
+    orders == 0
+        || action == "simulate"
+        || (action == "campaign"
+            && (stage == "reconciled" || progress["decision"]["goal"] == "stop"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

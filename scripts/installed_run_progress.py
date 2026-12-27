@@ -63,7 +63,12 @@ def scenario(channel, handles, spec):
         actual = channel.call(lookup)
         assert actual["receipt"]["action"] == action
         cases = [(k, row) for k, row in data["cases"].items() if row[0] == action]
-        batches.append([str(handle.reference()), len(cases)])
+        invalid = [
+            (data["cases"][key], progress, report)
+            for key, progress, report in data["evidence"].values()
+            if data["cases"][key][0] == action
+        ]
+        batches.append([str(handle.reference()), len(cases) + len(invalid)])
 
         def add(payload):
             script.append((lookup, dict(ok=True, value=payload), 0))
@@ -81,12 +86,18 @@ def scenario(channel, handles, spec):
             expected.append(
                 [handle.run, *row[1:4]] if name in want["observe"] else "invalid_response"
             )
+        for row, progress, report in invalid:
+            payload = synthetic(row)
+            payload["progress"].update(progress)
+            payload["summary"].update(report)
+            add(payload)
+            expected.append("invalid_response")
         add(impossible)
         expected.append("invalid_response")
         add(actual)
         current = actual["progress"]
         expected.append([handle.run, current["state"], current["stage"], current["complete"]])
-    assert sum(n for _, n in batches) == len(data["cases"])
+    assert sum(n for _, n in batches) == len(data["cases"]) + len(data["evidence"])
     return batches, script, expected
 
 
@@ -129,6 +140,7 @@ def check_progress(folder, rust, channel, world, fixture):
                         asynchronous=asynchronous,
                         observations=len(spec["expected"]["observe"]),
                         contradictions=len(spec["expected"]["invalid_response"]),
+                        invalid_evidence=len(spec["expected"]["invalid_evidence"]),
                         additional_refusals=2 * len(handles),
                         restored=len(handles),
                         lookups=len(calls) - 1,
