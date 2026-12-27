@@ -1,0 +1,177 @@
+# Write a strategy once and submit it to a world
+
+Concept ID: `SDK-AUTHORING`
+
+**Design target** · The Python and Rust examples propose an interface. See [first run](first_run.md) and [implementation coverage](../architecture/implementation_traceability.md) for the installed version. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
+
+## First strategy and result
+
+The example project has a pinned input called `day1` and a recording world called `paper`. These examples request evaluation only. The project resolves `day1`. In another project change the input binding and keep the strategy code.
+
+```python
+from qmtl import Session, Quotes
+
+maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
+with Session.local(project) as session:
+    world = session.world("paper")
+    run = world.submit(maker, data="day1")
+    print(run.wait().summary())
+```
+
+```rust
+use qmtl::{Feed, Session, Strategy};
+
+let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
+let session = Session::local(project, Feed::Guided)?;
+let world = session.world("paper")?;
+let run = world.submit(&maker, "day1")?;
+println!("{}", run.wait()?.summary());
+```
+
+The first result shows the request ID, run reference, evaluation interval and input coverage, first decision or blocker, kind of result and next action. For ambiguous names show only permitted candidates. For missing data identify what to prepare. Authors need no manual file parsing, wire objects, placement, backfill orchestration, timing or resume sequence. The same argument also accepts a prepared `Recording` or versioned input reference.
+
+- **Default action** is evaluation in the chosen world. Omit `data` only if the world has a single configured default. Pin and expose the cutoff, input revision and default policies. Omitted placement means `auto`, choosing a plan that meets all requirements. Never infer the connection mode, receiver plan, account or approval scope. For remote use, change only session creation to `Session.connect` or `Session::connect`.
+- **Additional actions** take the same strategy. Python's `world.submit(maker, data="day1", action=simulate, placement=worker)` and Rust's `world.request(&maker, "day1")?.simulate().placement(worker).submit()?` select a recording simulation. Choose `campaign(account, slot)` for world review. Each action has its own request and result. Internal stages driven by world policy stay linked to the original run. Evaluation implies no simulation, review or live approval.
+- **Preview** with `explain()` on the same request. Show expanded rules, defaults and their sources, required history, triggers, permissions, builds, candidate plans and rejection reasons. Local declaration checks can run offline. Mark facts requiring a world query as unverified. Preview creates no subscriptions, orders, reservations or approvals. When submitting against a pinned preview, require reconfirmation if its premises changed.
+
+Offer common submission alongside existing `Session.submit`, `run_strategy` and `submit_campaign` paths. Preserve the simulation default for Python `Trial` and the explicit choice in Rust `Trial`. When passing such an object to the new API, preserve its action and report conflicting actions or placements before sending. Both languages must expose detailed inputs, history supplements, recovery scope, deadlines and artifact selection.
+
+## Beyond templates
+
+For a window change alone use `maker.window(30)` in Python or `maker.window(30)?` in Rust. Keep the original declaration intact. The following builds the same variant directly from inputs.
+
+Change just the count of closed minute bars in B from 60 to 30. Each quote on `q` triggers evaluation. `lots` and `ticks` supply units. The managed scope of `full` is a single buy slot on X. Infer the scope of the empty set from the same output declaration. If ambiguous, require explicit markets and managed slots.
+
+```python
+from qmtl import quote, minutes, inventory, ticks, lots, on, full, bid
+
+q = quote("X")
+width = minutes("X").closed(30).range_ticks()
+ok = ((q.ask - q.bid >= ticks(5)) & (width <= ticks(12))
+      & (inventory("X") + lots(1) <= lots(2)))
+maker30 = on(q).choose(ok, full(bid("buy", q.bid, lots(1))), full())
+```
+
+```rust
+use qmtl::{quote, minutes, inventory, ticks, lots, on, full, bid};
+
+let q = quote("X")?;
+let width = minutes("X")?.closed(30)?.range_ticks();
+let ok = (q.ask() - q.bid()).ge(ticks(5))
+    & width.le(ticks(12))
+    & (inventory("X")? + lots(1)).le(lots(2));
+let maker30 = on(&q).choose(ok.clone(), full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+```
+
+`on`, `choose` and operators build immutable declarations without reading the current quote. Python diagnoses attempts to convert symbolic expressions to immediate truth values through `if`, `and` or chained comparisons and suggests alternatives. Rust checks units and result types statically where possible. Both paths revalidate dynamic inputs at the boundary.
+
+`closed(60)` must produce the same logical graph as the template. `closed(30)` changes it. A missing bar among the required 30 makes the result unavailable. Only a valid false condition emits an empty full set, requesting [withdrawal of managed slots](../architecture/decision_algebra.md). Check inventory plus desired size against the ceiling. This decision cannot establish executable size.
+
+### Customize just one part
+
+A template's `expand()` returns the same public declaration. Refer to subexpressions by name, replace or combine inputs, state, triggers and outputs, and submit the result directly. The next rule bids only on two consecutive eligible quotes satisfying the condition. Duplicates and unavailable inputs preserve the previous value. Read the prior condition and store the current one for the next event.
+
+```python
+from qmtl import state
+
+prev = state("previous", initial=False)
+confirmed = on(q).update(prev, ok).choose(
+    prev.value & ok, full(bid("buy", q.bid, lots(1))), full()
+)
+```
+
+```rust
+use qmtl::state;
+
+let prev = state("previous", false)?;
+let confirmed = on(&q).update(&prev, &ok)
+    .choose(prev.value() & ok, full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+```
+
+- Choose **events** and **lifetimes** independently. Add reevaluation on fills alone, or decide on quotes and expiry while fills update inventory only. `on(quote, fill, timer)` connects event-specific handlers. Apply a duplicate event once regardless of arrival time. Specify invalidation and withdrawal in the expiry handler.
+- **Arbitrary compositions** use the same declaration interface. Reuse functions that return subgraphs for statistics, models, multiple markets and slots, scores, targets or individual orders. Both SDKs offer `op(ref, inputs, params)` and typed ports even where no shorthand exists. Export the full declaration, read it in the other SDK, edit it and resubmit. Preserve the original and identify the location and reason if a version cannot be edited losslessly.
+
+### Using a custom operation
+
+Ordinary Python and Rust functions returning expressions expand into the graph during authoring. A new algorithm evaluated per event uses a [registered operation](../architecture/sdk.md). For example, define a rule once in Python that halves the spread difference between two markets and rounds down toward negative infinity.
+
+```python
+from qmtl import operation, Ticks
+
+@operation("desk.half_edge", version=1)
+def half_edge(delta: Ticks) -> Ticks:
+    return Ticks(delta.value // 2)
+
+edge = half_edge(x_spread - y_spread)
+```
+
+```rust
+let half_edge = registry.unary::<Ticks, Ticks>("desk.half_edge", 1)?;
+let edge = half_edge.apply(x_spread - y_spread);
+```
+
+Align both markets to the same tick unit and observation policy, then check `edge >= ticks(0)`. A difference of −1 tick must yield −1 tick. Reject truncation toward zero, which would enable the bid. The Rust example refers to the same registered build. A Rust registration is also usable from Python.
+
+The decorator creates an operation declaration. The SDK helps package dependencies and check cases for submission. The registry binds verified semantics to permitted builds. A name alone cannot authorize execution. Separate declarations from builds to inspect support and cost for local and worker paths. Register changed behavior on identical inputs under a new semantic version.
+
+Complex strategies can register an entire event handler. It takes previous private state and permitted observations and returns next state, decisions and timer proposals as values. The SDK handles serialization and invocation. Keep an opaque function as one operation at its declared boundary. Never automatically split or share unverified internals across consumers.
+
+### Returning state and decisions from an ordinary function
+
+The confirmation rule above can also run as an ordinary function on each event. Choose either language. Registration and build checks work as above. `handle` passes the prior private state and **evaluated values** of the specified expressions. Ordinary `if` works inside the function.
+
+```python
+from qmtl import Full
+
+@operation("desk.confirm_bid", version=1)
+def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
+    desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
+    return eligible, desired
+
+native = on(q).handle(confirm_bid, state=prev, inputs=(ok, q.bid), slots=("buy",))
+```
+
+```rust
+use qmtl::{operation, Full, Result, Ticks};
+
+#[operation("desk.confirm_bid", version = 1)]
+fn confirm_bid(previous: bool, eligible: bool, price: Ticks) -> Result<(bool, Full)> {
+    let desired = if previous && eligible {
+        Full::bid("buy", price, 1)?
+    } else {
+        Full::empty()
+    };
+    Ok((eligible, desired))
+}
+
+let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
+```
+
+`Full` is a value describing desired remaining sizes in managed slots. The function returns next state and decision together. The `buy` scope specified in `handle` applies even to the empty set. Consuming both outputs for an event requires one logical call. Skip calls for missing required inputs and duplicate events. To react to an absence, declare an optional input carrying the reason so the function observes that absence as a value. Propagate failure as a `Fault` of that transition.
+
+`confirmed` and `native` have distinct graph IDs. The independent example compares decisions and state on the same inputs and initial values. Agreement on the example cannot justify sharing caches or checkpoints. Registering both implementations under the same semantic version requires verifying each against its contract.
+
+## Follow a run through recovery
+
+In the example's `day1@7` the 60-bar range is 13 ticks and the 30-bar range is 12. The first difference in `trace()` is quote 41. The template emits an empty full set. The 30-bar strategy wants one lot remaining at bid 4. Adding confirmation skips duplicate 41 and first bids at 42. This evidence alone cannot establish orders, fills or P&L.
+
+| Call | Observable behavior |
+| --- | --- |
+| `world.submit(...)` | On acceptance a `Run` holds the immutable receipt and lookup reference. On rejection return stage, reason, first failing location and remedies. For unknown acceptance return the request ID and lookup instructions. |
+| `run.status()`, `run.wait()` | Read current state or wait read-only. For finite work wait for completion, a blocker or timeout. For ongoing work default to the first valid result. Allow a stage and deadline. Cancelling a wait or timing out leaves the run intact. |
+| `run.trace()`, `run.result()` | Show input positions, rules and state per decision. Separate intent, actual commands, replies, fills and remaining obligations. Distinguish evaluation, simulation, confirmed world attribution and [estimated exclusion effects](../architecture/portfolio.md). Leave unsupported performance unmeasured. |
+| `world.lookup(request_id)`, `run.resume()` | Find the original run in the same scope across sessions and languages. Explicit resumption rechecks current permissions and recovery conditions. |
+| `run.withdraw()` | For recording simulation create a new withdrawal request targeting the original run. World and account stops, cancellation confirmation, approval and activation remain separate actions of their respective owners. |
+
+When the caller omits an ID, the SDK issues one before first transmission and preserves a recoverable request reference and resolved submission. The same rules apply to explicit IDs. If recovery records for an automatic ID cannot be saved, require an explicit ID before sending. After a crash the principal must be able to find and look up pending requests in the project. Keep credentials out of references. Distinguish a new `submit` from retrying the original request. Never automatically reissue after a [lost response](../architecture/architecture.md).
+
+Synchronous and asynchronous calls, local and remote modes, and basic and advanced interfaces share submission semantics. References remain usable after session close. If current read permission cannot be verified, never return a previous result as a fresh response.
+
+## User acceptance tests
+
+Check each SDK against the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json). Before implementation only the expectations can be cross-checked.
+
+1. Prepare the sample in a fresh project. Obtain the first evaluation result and, separately, the first blocker without CLI branching, JSON, manual request keys, test timers or operator credentials.
+2. Compare graphs, decisions and rejection locations across templates, direct composition and imports from the other language. Change windows, reevaluation events, user state and operations without editing core or SDK sources.
+3. Send the same strategy through replay, simulation and world review. A multi-market strategy must reach the end in a capable world. A world missing a capability must identify it and its first consumer. Check the first divergence after placement changes and restart, duplicate effects, input loss, backlog recovery and deadlines in [execution trials](../verification/replay.md).
+4. Recover in the other language after a lost response. Check repeated and changed requests, read revocation and outstanding obligations. Separate user examples from installation, fault and performance tests while using the same public API.

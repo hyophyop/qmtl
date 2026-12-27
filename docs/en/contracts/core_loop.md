@@ -4,6 +4,8 @@ Concept ID: `CONTRACT-CORE-LOOP-GOLDEN-PATH`
 
 An author defines a strategy once using the [Python or Rust SDK](../architecture/sdk.md) and submits it to a world. In world W, A and B can use the same feature while retaining independent evaluation and approval. C replays a different cutoff and receives only observations available at that point.
 
+[Strategy authoring and run lookup](strategy_authoring.md) describes the proposed interface to this flow in both SDKs. A single run reference connects acceptance, results and outstanding obligations.
+
 The result contains a request ID, DAG or strategy version, world, acceptance status and a read-only progress reference. **Submission alone grants no live authority.**
 
 Scope the request ID to the authenticated principal and project. The same canonical request, including world, action and target version, returns the original receipt and the same run reference across reconnects. Reject changed content under that ID. Neither session nor calling convention enters the key. Check current read permission on lookup. Distinguish the original receipt from current progress and revocation status. If the outcome of the original effect is uncertain, hold reissue until the owner's records reconcile.

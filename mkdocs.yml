@@ -20,6 +20,7 @@ nav:
   - Product and principles:
       - contracts/first_run.md
       - contracts/core_loop.md
+      - contracts/strategy_authoring.md
       - contracts/forecast.md
       - architecture/design_principles.md
       - architecture/architecture.md
