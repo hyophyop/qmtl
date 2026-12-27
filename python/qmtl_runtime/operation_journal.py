@@ -97,7 +97,7 @@ def replies(pending, calls):
 
 
 def match(pending, messages):
-    states = {decode(p.request)["key"]: p for p in pending}
+    states = {p.key: p for p in pending}
     for message in messages:
         key = message.get("key") if isinstance(message, dict) else None
         if isinstance(key, str) and key in states:
@@ -108,7 +108,7 @@ def match(pending, messages):
 
 
 def payload(pending):
-    return encode([decode(p.request) for p in pending])
+    return b"[" + b",".join(p.request for p in pending) + b"]"
 
 
 class Journal:

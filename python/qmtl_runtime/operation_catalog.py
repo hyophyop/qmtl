@@ -13,6 +13,17 @@ _BUILTINS = (
 )
 
 
+def _verified(key, raw):
+    try:
+        if isinstance(raw, bytes):
+            item = Spec.read(decode(raw)["semantic"])
+            if item.key == key and raw == encode(item.binding()):
+                return item
+    except (KeyError, TypeError, Failure):
+        pass
+    fail("recovery_required", "registry")
+
+
 class Catalog:
     def __init__(self, db: sqlite3.Connection):
         self.db = db
@@ -28,22 +39,16 @@ class Catalog:
             "select binding from operation_builds where subject=? and name=? and version=?",
             (subject, *key),
         ).fetchone()
-        if row is None:
-            return None
-        try:
-            item = Spec.read(decode(row[0])["semantic"])
-            if item.key == key and row[0] == encode(item.binding()):
-                return item
-        except (KeyError, TypeError, Failure, ValueError):
-            pass
-        fail("recovery_required", "registry")
+        return None if row is None else _verified(key, row[0])
 
     def entries(self, subject):
-        keys = self.db.execute(
-            "select name,version from operation_builds where subject=? order by name,version",
+        rows = self.db.execute(
+            "select name,version,binding from operation_builds where subject=? order by name,version",
             (subject,),
         )
-        return [op.binding() for op in (*_BUILTINS, *(self._load(subject, tuple(k)) for k in keys))]
+        return [x.binding() for x in _BUILTINS] + [
+            _verified((name, version), raw).binding() for name, version, raw in rows
+        ]
 
     def register(self, subject, package):
         data = fields(package, {"semantic", "checks"})
@@ -52,13 +57,12 @@ class Catalog:
             fail("verification_failed", item.port)
         binding = item.binding()
         with self.db:
-            found = self._load(subject, item.key)
-            if found is None:
+            if all(b.key != item.key for b in _BUILTINS):
                 self.db.execute(
-                    "insert into operation_builds values (?,?,?,?)",
+                    "insert into operation_builds values(?,?,?,?) on conflict(subject,name,version) do nothing",
                     (subject, *item.key, encode(binding)),
                 )
-            elif found != item:
+            if self._load(subject, item.key) != item:
                 fail("conflicting_registration", item.port)
         return binding
 

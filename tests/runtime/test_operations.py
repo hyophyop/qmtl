@@ -13,9 +13,7 @@ from qmtl import (
     Ticks,
     bid,
     full,
-    inventory,
     lots,
-    minutes,
     on,
     operation,
     quote,
@@ -29,47 +27,12 @@ from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.owner import profile
 from qmtl_runtime.transport import encode
 
+from examples.python.operations import confirm_bid, half_edge, handler, pair, third, two
+
 ROOT = Path("contracts/fixtures")
 CASE = json.loads((ROOT / "operations.json").read_bytes())
 DATA, WANT = CASE["input"], CASE["expected"]
 AUTHOR = json.loads((ROOT / "strategy_authoring.json").read_bytes())["expected"]
-
-
-@operation("desk.half_edge", version=1)
-def half_edge(delta: Ticks) -> Ticks:
-    return Ticks(delta.value // 2)
-
-
-@operation("desk.confirm_bid", version=1)
-def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
-    desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
-    return eligible, desired
-
-
-@operation("lab.third", version=1)
-def third(delta: Ticks) -> Ticks:
-    return Ticks(delta.value // 3)
-
-
-@operation("lab.confirm", version=1)
-def two(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
-    desired = Full.bid("buy", price, 2) if previous and eligible else Full.empty()
-    return eligible, desired
-
-
-def handler(f=confirm_bid):
-    q = quote("X")
-    width = minutes("X").closed(30).range_ticks()
-    ok = (q.ask - q.bid >= ticks(5)) & (width <= ticks(12)) & (inventory("X") + lots(1) <= lots(2))
-    prev = state("previous", initial=False)
-    return on(q).handle(f, state=prev, inputs=(ok, q.bid), slots=("buy",))
-
-
-def pair(f=half_edge):
-    x = quote("X")
-    y = quote("Y")
-    delta = (x.ask - x.bid) - (y.ask - y.bid)
-    return on(x).aligned(y).choose(f(delta) >= ticks(0), full(bid("buy", x.bid, lots(1))), full())
 
 
 @pytest.fixture
@@ -140,6 +103,10 @@ def test_register_requires_a_build_binding_and_keeps_semantic_versions_immutable
     assert pair(stored) == pair(third)
     plan = w.explain(pair(stored), data=books())
     assert plan.details["plan"]["operations"] == [spec]
+    assert [
+        [c["placement"], c["kernel_exchanges"], c["new_processes"], c["elapsed_ns"]]
+        for c in plan.details["placements"]
+    ] == WANT["placements"]
     assert plan.submit().summary()["complete"]
     owner.operate("world", dict(op="permission", subject="researcher", read=False))
     with pytest.raises(Failure, match="read_revoked"):
@@ -297,3 +264,108 @@ def test_already_applied_fill_before_another_call_is_never_reversed(world):
     assert len(final["orders"]) == 1
     assert all(not r.get("calls") for r in final["rows"] if r["event"]["type"] == "fill")
     assert len([r for r in final["rows"] if r.get("calls")]) == WANT["calls"]
+
+
+def test_same_time_is_an_input_cut_not_just_a_lazy_branch(kernel_path):
+    from qmtl_runtime.kernel import Kernel
+
+    x, y = quote("X"), quote("Y")
+    # Guard is true with or without the peer. Without a valid comparison cut
+    # neither private state nor intent may advance, even on this selected arm.
+    cell = state("seen", initial=False)
+    p = (
+        on(x)
+        .aligned(y)
+        .update(cell, x.ask >= x.bid)
+        .choose(
+            x.ask >= x.bid,
+            full(bid("buy", x.bid, lots(1))),
+            full(bid("buy", half_edge(y.bid), lots(1))),
+        )
+    )
+    with Kernel(kernel_path) as k:
+        for mode in ("reference", "incremental"):
+            out = k("strategyReplay", strategy=p.wire(), recording=books().wire(), evaluation=mode)
+            before, stale = out["rows"][1], out["rows"][3]
+            assert [
+                [r["event"]["market"], r["event"]["seq"], r["private"]["version"]]
+                for r in (before, stale)
+            ] == WANT["outside_branch"]
+            assert before["intent"] == "bid"
+            assert stale["intent"] == "unavailable" and stale["command"] is None
+            assert before["private"] == stale["private"] and not stale.get("calls")
+
+
+def test_explicit_portable_usage_and_handler_clocks(kernel_path):
+    from qmtl import op
+    from qmtl_runtime.catalog import example
+    from qmtl_runtime.kernel import Kernel
+    from qmtl_runtime.requirements import history_for
+
+    assert op(half_edge, {"delta": ticks(-3)}, {}).wire() == half_edge(ticks(-3)).wire()
+    assert handler().window(16).wire()["decision"]["state"] == ["previous", False]
+    assert history_for(handler().window(16).wire()) == 16
+    tape = example(gap=False)
+    choice = handler().wire()
+    with Kernel(kernel_path) as k:
+
+        def bad(spec, code, at):
+            assert k("strategyPlan", strategy=spec) == dict(rejected=code, port=at)
+
+        bad(dict(choice, triggers=["fill", "quote"]), "unsupported_trigger", "triggers")
+        bad(
+            dict(choice, decision=dict(choice["decision"], handler=half_edge.spec.wire())),
+            "type_mismatch",
+            "handler",
+        )
+        bad(
+            dict(choice, decision=dict(choice["decision"], inputs=[["bool", True], ["lots", 1]])),
+            "type_mismatch",
+            "price",
+        )
+        assert k("strategyReplay", strategy=choice, recording=tape, evaluation="reference") == k(
+            "strategyReplay", strategy=choice, recording=tape, evaluation="incremental"
+        )
+
+
+def test_unsupported_shape_effects_and_registry_collisions():
+    import sqlite3
+    from contextlib import closing
+
+    from qmtl_runtime.operation_catalog import Catalog
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        catalog = Catalog(db)
+        catalog.register("A", third.package())
+        assert third.spec.binding() not in catalog.entries("B")
+        with pytest.raises(Failure, match="no_artifact"):
+            catalog.require(
+                "B", {"operations": [third.spec.binding()], "strategy": pair(third).wire()}
+            )
+        with pytest.raises(Failure, match="conflicting_registration"):
+            catalog.register(
+                "A", dict(third.package(), semantic=[half_edge.spec.name, 1, "floor_div", 3])
+            )
+        with pytest.raises(Failure, match="unsupported_operation"):
+            catalog.register("B", dict(semantic=["lab.open", 1, "callback", 1], checks=[]))
+
+
+def test_async_sdk_registers_same_build_and_queries_original(world):
+    import asyncio
+
+    from qmtl import AsyncSession
+
+    _, sync = world
+    w = AsyncSession(sync._session).world("paper")
+
+    async def run():
+        assert await w.register(two) == two.spec.binding()
+        registry = await w.registry()
+        assert registry.handler("lab.confirm", 1) == two
+        plan = await w.explain(handler(two), data="day1", placement=worker)
+        assert plan.details["history"] == 30
+        handle = await plan.submit()
+        return handle.request_id, await handle.result()
+
+    key, result = asyncio.run(run())
+    assert result == sync.lookup(key).result() and result["complete"]

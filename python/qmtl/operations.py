@@ -137,23 +137,6 @@ def _body(fn):
     kinds = [ast.unparse(a.annotation) for a in args.args]
     names = [a.arg for a in args.args]
     returns = ast.unparse(declaration.returns)
-    if kinds == ["Ticks"] and returns == "Ticks":
-        shape = Shape.FLOOR
-        (x,) = names
-        pattern = f"return Ticks({x}.value // PARAM)"
-    elif kinds == ["bool", "bool", "Ticks"] and returns == "tuple[bool, Full]":
-        shape = Shape.CONFIRM
-        previous, ok, price = names
-        match declaration.body:
-            case [ast.Assign(targets=[ast.Name(id=target)]), ast.Return()]:
-                pass
-            case _:
-                fail("unsupported_operation", "handler")
-        if target in names:
-            fail("conflicting_write", "handler")
-        pattern = f"{target} = Full.bid('buy', {price}, PARAM) if {previous} and {ok} else Full.empty()\nreturn {ok}, {target}"
-    else:
-        fail("type_mismatch", "signature")
     module = ast.Module(body=declaration.body, type_ignores=[])
     numbers = [
         node.value
@@ -163,9 +146,28 @@ def _body(fn):
     if len(numbers) != 1:
         fail("unsupported_operation", "body")
     n = positive(numbers[0], "parameter")
-    if "PARAM" in names or ast.dump(module) != ast.dump(
-        ast.parse(pattern.replace("PARAM", str(n)))
-    ):
+    if kinds == ["Ticks"] and returns == "Ticks":
+        shape = Shape.FLOOR
+        (x,) = names
+        pattern = f"return Ticks({x}.value // {n})"
+    elif kinds == ["bool", "bool", "Ticks"] and returns == "tuple[bool, Full]":
+        shape = Shape.CONFIRM
+        previous, ok, price = names
+        match declaration.body:
+            case [ast.Assign(targets=[ast.Name(id=target)]), ast.Return()]:
+                pass
+            case _:
+                fail("unsupported_operation", "handler")
+        if target in (*names, "Full"):
+            fail("conflicting_write", "handler")
+        pattern = f"{target} = Full.bid('buy', {price}, {n}) if {previous} and {ok} else Full.empty()\nreturn {ok}, {target}"
+    else:
+        fail("type_mismatch", "signature")
+    constructor = Ticks if shape == Shape.FLOOR else Full
+    symbol = constructor.__name__
+    if symbol in names or fn.__globals__.get(symbol) is not constructor:
+        fail("unsupported_operation", "source")
+    if ast.dump(module) != ast.dump(ast.parse(pattern)):
         fail("unsupported_operation", "body")
     return shape, n
 

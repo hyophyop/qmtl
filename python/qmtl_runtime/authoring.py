@@ -124,6 +124,11 @@ def prepare(
         for p in ("local", "worker")
         if chosen
     ]
+    if plan.get("operations"):
+        for choice in choices:
+            choice.update(
+                kernel_exchanges=1, new_processes=int(choice["placement"] == "worker"), elapsed_ns=None
+            )
     inspection = dict(
         project=settings.project,
         world="paper",

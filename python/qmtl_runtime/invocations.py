@@ -27,8 +27,9 @@ FIELDS = frozenset(
 )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class Pending:
+    key: str
     request: bytes
     expected: bytes
     opened: int
@@ -36,6 +37,9 @@ class Pending:
 
     @classmethod
     def read(cls, raw):
+        return cls(raw)
+
+    def __init__(self, raw):
         fields(raw, FIELDS)
         for key in ("key", "run", "program", "build"):
             identifier(raw[key])
@@ -58,7 +62,11 @@ class Pending:
         if not isinstance(raw["arguments"], list):
             fail("type_mismatch", operation.port)
         expected = operation.calculate(raw["arguments"])
-        return cls(encode(raw), encode(expected), opened, deadline)
+        object.__setattr__(self, "key", raw["key"])
+        object.__setattr__(self, "request", encode(raw))
+        object.__setattr__(self, "expected", encode(expected))
+        object.__setattr__(self, "opened", opened)
+        object.__setattr__(self, "deadline", deadline)
 
     def receive(self, reply):
         try:

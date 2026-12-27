@@ -374,7 +374,10 @@ step :: Checked -> Private -> M.Map Text (Integer,Integer) -> Natural
 step program (Private version values) quotes inventory range = do
   unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
   let obs = Observations quotes inventory range values
-  (changed,(edge,width,calls),choice) <- evaluateMethod obs (method program)
+  -- Alignment belongs to the whole event, before writes or lazy selection.
+  (changed,(edge,width,calls),choice) <- case peer program of
+    Just y | M.notMember y quotes -> pure (M.empty,mempty,Left ("alignment",Nothing))
+    _ -> evaluateMethod obs (method program)
   let revision = if M.null changed then version else version+1
       next = Private revision (changed `M.union` values)
       intent = either (uncurry Unready) Proposed choice

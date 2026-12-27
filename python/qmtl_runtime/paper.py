@@ -10,7 +10,7 @@ import sqlite3
 import time
 
 from . import operation_journal as calls
-from .checkpoint import checkpoint, prefix, restore
+from .checkpoint import Transitions, checkpoint, prefix, restore
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -206,6 +206,7 @@ class Paper:
         if journal:
             if waiting != b"[]" and not suffix:
                 raise Failure("recovery_required", stage="operation")
+            transitions = Transitions(digest, old)
             for n, row in enumerate(suffix, len(old) + 1):
                 pending = journal.propose(n, old[-1] if old else None, row, waiting)
                 if pending:
@@ -215,11 +216,9 @@ class Paper:
                     row = dict(row, calls=accepted)
                 active()
                 with self.db:
-                    self._append(run, n, row, recording)
+                    marker = transitions.append(self._append(run, n, row, recording))
                     old.append(row)
-                    self.db.execute(
-                        "update paper_jobs set prefix=? where run=?", (prefix(digest, old), run)
-                    )
+                    self.db.execute("update paper_jobs set prefix=? where run=?", (marker, run))
                     journal.mark(n)
                 waiting = b"[]"
                 if pending and cut == "first_result":
@@ -242,12 +241,14 @@ class Paper:
                 raise Failure("recovery_required", stage="reconciliation")
             self._finish(run, digest, result["state"], verified)
 
-    def _append(self, run, n, row, recording):
-        self.db.execute("insert into paper_frames values(?,?,?)", (run, n, encode(row)))
+    def _append(self, run, n, row, recording) -> bytes:
+        raw = encode(row)
+        self.db.execute("insert into paper_frames values(?,?,?)", (run, n, raw))
         if recording and row["command"]:
             self.db.execute(
                 "insert into paper_commands values(?,?,?,?,?,?)", command_entry(run, n, row)
             )
+        return raw
 
     def _finish(self, run: str, digest: str, final: dict, rows: list[dict]):
         with self.db:

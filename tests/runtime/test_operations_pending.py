@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from qmtl_runtime.invocations import Accepted, Pending
-from qmtl_runtime.transport import Failure
+from qmtl_runtime.transport import Failure, encode
 
 ROOT = Path("contracts/fixtures")
 CASE = json.loads((ROOT / "operations.json").read_bytes())
@@ -94,3 +94,33 @@ def test_mutations_cannot_change_captured_values_or_committed_receipt():
     assert first.evidence()["result"] == WANT["matched"]
     assert pending.receive(dict(candidate, extra=3)) is pending
     assert pending.receive(dict(candidate, received=True)) is pending
+
+
+def test_transition_prefix_matches_complete_document_at_every_restart_cut():
+    from qmtl_runtime.checkpoint import Transitions, prefix
+
+    rows = [
+        dict(
+            event=e,
+            private=dict(version=i, values={"previous": i % 2 == 0}),
+            calls=[{"key": "u\\n한글", "received": n}],
+        )
+        for i, (e, _, n, *_) in enumerate(DATA["books"])
+    ]
+    for start in range(len(rows) + 1):
+        current = Transitions("job", rows[:start])
+        for n in range(start, len(rows)):
+            assert current.append(encode(rows[n])) == prefix("job", rows[: n + 1])
+
+
+def test_partial_matching_cannot_emit_another_invocations_state():
+    from qmtl_runtime.operation_journal import match
+
+    first = Pending.read(REQ)
+    other = Pending.read(dict(REQ, key="C2"))
+    one = dict(REQ, received=19, result=WANT["matched"])
+    two = dict(one, key="C2", received=20)
+    with pytest.raises(Failure, match="recovery_required"):
+        match((first, other), [one, one, dict(two, received=23)])
+    responses = [dict(one, received=23), two, one, dict(one, received=21)]
+    assert [r["received"] for r in match((first, other), responses)] == [19, 20]

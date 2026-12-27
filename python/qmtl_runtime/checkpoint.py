@@ -6,8 +6,10 @@ A digest detects torn or mixed data. Authority always comes from WorldService.
 
 from __future__ import annotations
 
+import hashlib
+
 from .recording import fingerprint
-from .transport import Failure, decode, encode, fields
+from .transport import LIMIT, Failure, decode, encode, fields
 
 
 def broken():
@@ -18,6 +20,36 @@ def prefix(digest: str, rows: list[dict]) -> str:
     if rows and "private" in rows[0]:
         return fingerprint(["transitions@1", digest, rows])
     return fingerprint(rows)
+
+
+class Transitions:
+    """Incrementally encode ["transitions@1",digest,[...]] for private frames.
+
+    Only the append path uses this. Reads and recovery independently encode
+    the complete list. A fresh hash is seeded from verified rows on resume.
+    """
+
+    def __init__(self, digest: str, verified: list[dict]):
+        empty = encode(["transitions@1", digest, []])
+        self._hash = hashlib.sha256(empty[:-2])
+        self._size = len(empty)
+        self._separator = b""
+        for row in verified:
+            self._feed(encode(row))
+
+    def _feed(self, row: bytes):
+        self._size += len(self._separator) + len(row)
+        if self._size > LIMIT:
+            raise Failure("message_limit")
+        self._hash.update(self._separator)
+        self._hash.update(row)
+        self._separator = b","
+
+    def append(self, row: bytes) -> str:
+        self._feed(row)
+        current = self._hash.copy()
+        current.update(b"]]")
+        return current.hexdigest()
 
 
 def checkpoint(digest: str, state: dict, rows: list[dict]) -> dict:
