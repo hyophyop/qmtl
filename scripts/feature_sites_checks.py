@@ -2,6 +2,7 @@
 
 import json
 import secrets
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
@@ -32,9 +33,9 @@ def limited_peer(folder, absent):
             pass
 
         def do_POST(self):
-            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            messages.append(request["op"])
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
             payload = json.dumps({"ok": True, "value": handshake}).encode("utf8")
+            messages.append((json.loads(raw)["op"], len(raw), len(payload)))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
@@ -57,11 +58,11 @@ def limited_peer(folder, absent):
         thread = Thread(target=server.serve_forever, args=(0.02,))
         thread.start()
         try:
-            yield profile
+            yield profile, messages
         finally:
             server.shutdown()
             thread.join()
-        assert messages == ["health"] * 4, messages
+        assert [op for op, _, _ in messages] == ["health"] * 4, messages
         assert list(folder.iterdir()) == [profile] and profile.read_bytes() == original
 
 
@@ -79,19 +80,23 @@ def feature_sites_checks(install: Installed):
         assert left["required_features"] == WANT["uses"][name]
         assert left["world"] is left["build"] is left["placement"] is None and not left["trade"]
 
-    rejected = 0
+    elapsed = {}
+    exchanges = []
     cases = list(refusals())
     cases.append(("mixed", ["strategy@3", "campaign@1"], ["campaign", None, None]))
     for i, (name, absent, (stage, port, consumer)) in enumerate(cases):
-        with limited_peer(folder / f"peer{i}", absent) as profile:
+        with limited_peer(folder / f"peer{i}", absent) as (profile, log):
             action = "check_review" if stage == "campaign" else "check"
-            for cmd in sdk:
-                for variant in (action, action + "_async"):
+            for lang, cmd in zip(("python", "rust"), sdk, strict=True):
+                for suffix in ("", "_async"):
+                    variant = action + suffix
+                    start = time.perf_counter_ns()
                     result = install.invoke([*cmd, profile, variant, files[name], "-", "attempt"])
                     assert result == dict(
                         error="unsupported_capability", stage=stage, port=port, consumer=consumer
                     ), (i, variant, result)
-                    rejected += 1
+                    elapsed.setdefault(lang + suffix, []).append(time.perf_counter_ns() - start)
+        exchanges.extend(log)
 
     with external(install, "featuresok") as (profile, _):
         receipts = [
@@ -103,8 +108,10 @@ def feature_sites_checks(install: Installed):
     emit(
         stage="feature_sites",
         declarations=len(files),
-        refusals=rejected,
-        blocked_submissions=0,
+        refusals=sum(map(len, elapsed.values())),
+        refusal_ns=elapsed,
+        health_bytes=[sum(count) for count in zip(*(row[1:] for row in exchanges), strict=True)],
+        submitted=sum(op == "submit" for op, _, _ in exchanges),
         supported=len(receipts),
         receipts=1,
         trade=False,
