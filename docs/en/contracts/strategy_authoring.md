@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. [Composition and private state recovery](../verification/composition.md) are available. Both languages support [registered floor division and a confirmation handler](../verification/operations.md), including verification of builds from the other SDK. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md). [Two-market review and recording](../verification/market_review.md) show the required capabilities and charged account limit. [Editing bars, pairs and external signals](../verification/event_rules.md) covers changing a condition in the other language and resuming an interrupted run. [Fills and expiry](../verification/reactions.md) shows how to branch with `is_fill()` and select state with `reset_on_expiry`. [Named inputs](../verification/named_inputs.md) compares both SDKs with shorthand expressions. [Shared calls](../verification/call_sharing.md) retain the first demand within each event and isolate it from later requests. [Finalized bar selection](../verification/bar_age.md) compares delayed and revised closes against the age limit. [Private state edits](../verification/state_edit.md) compare the first decision changed by each assignment and output revision. [Required strategy features and first uses](../verification/feature_sites.md) covers offline inspection, rejection and preservation of previous runs. [First differences between runs](../verification/trace_comparison.md) compares decisions, private state and commands on the common prefix.
+After the [first run](first_run.md), start with the example below. The author chooses the rules, input and world. The SDK translates the declaration into the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md). See [SDK evidence](#sdk-evidence) for coverage and reproduction by task.
 
 ## First strategy and result
 
@@ -277,6 +277,18 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 - `left` and `right` identify each original run, request, action, graph, pinned input, row count and completion. Label commands `hypothetical` for evaluation and `simulated` for simulation. Report `different_input` without comparing rows when input fingerprints differ. Otherwise `aligned` counts only the leading rows with identical `automatic` and full `event` values, including duplicates.
 - Stop at the first event mismatch or an extra row past the end of a completed side with `misaligned`. In `timeline` retain the one-based row number and both events. Stop at the end of an incomplete prefix. Report `complete` if both runs have ended with aligned rows, or `prefix` when more observations are needed. These labels describe coverage.
 - The `decision`, `private` and `command` entries in `first` each show the first differing row number, event and both values. Use `null` where no difference was observed within coverage. A decision compares `judged`, `intent` and applicable market, target, bid, size, partial flag, unavailability reason and missing position. Private state compares version and values. Empty state at version zero equals absent state. Compare the entire command payload on each row. This infers no cause, fill or performance. Inspect the row in `trace()` for more inputs and calculations.
+
+<a id="sdk-evidence"></a>
+
+## SDK evidence
+
+| Task | Coverage in the two installed SDKs |
+| --- | --- |
+| Find and recover a run | [World submission and lost replies](../verification/world_submission.md), [strategy exchange and private state recovery](../verification/composition.md) |
+| Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md) |
+| Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
+| Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [sharing a call within an event](../verification/call_sharing.md) |
+| Compare before and after submission | [Required features and their first use](../verification/feature_sites.md), [first differences on the common prefix](../verification/trace_comparison.md), [two-market review and account limits](../verification/market_review.md) |
 
 ## User acceptance tests
 
