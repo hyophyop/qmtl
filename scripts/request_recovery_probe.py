@@ -84,7 +84,8 @@ def refreshes(previous, current, name, old, new):
     def by_request():
         receipt = prior.receipt
         reply = previous._call(dict(op="lookup", request_id=name))
-        return _run(old, reply, receipt=receipt)
+        assert reply["receipt"] == receipt
+        return _run(old, reply)
 
     return {
         "request": (previous, by_request),

@@ -477,6 +477,11 @@ def test_checked_input_cannot_be_replaced_by_a_different_valid_plan(remote):
         ]:
             with pytest.raises(Failure, match="invalid_response"):
                 _check(plan.details, s.project, proposal)
+        reply = s.lookup(run.request_id)
+        reply["receipt"]["accepted"] = 1
+        assert reply["receipt"] == run.receipt  # Python treats the integer as True.
+        with pytest.raises(Failure, match="invalid_response"):
+            _run(world, reply, expected=run._accepted)
         for field, value in [
             ("live", True),
             ("measured_pnl", 1),
@@ -487,7 +492,7 @@ def test_checked_input_cannot_be_replaced_by_a_different_valid_plan(remote):
             reply = s.lookup(run.request_id)
             reply["summary"][field] = value
             with pytest.raises(Failure, match="invalid_response"):
-                _run(world, reply, receipt=run.receipt)
+                _run(world, reply, expected=run._accepted)
 
 
 def test_new_history_constraints_and_simulated_effects(remote):

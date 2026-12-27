@@ -6,10 +6,11 @@ import asyncio
 import json
 import selectors
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from qmtl import AsyncSession, Failure, Quotes, Session, simulate, worker
@@ -147,11 +148,27 @@ def restart(owner, path, rust, expected):
                 assert session.world("paper").lookup(handle.request_id).receipt == handle.receipt
 
 
-def assert_unchanged(handle, before):
+def assert_unchanged(owner, handle, before, expected):
     assert handle.result() == before
-    assert before["stage"] == "accepted" and not before["trading"]
-    assert not before["orders"] and not before.get("rows")
-    assert not before.get("obligations") and not before.get("withdrawals")
+    assert before["stage"] == "accepted" and not before["trading"] and not before["orders"]
+
+    # The restored project contains exactly one unstarted submission. A withdrawal
+    # needs its own receipt, and no recorded work can precede a paper job.
+    def ledger(role):
+        uri = (owner.data / role / "state.sqlite").as_uri()
+        return closing(sqlite3.connect(f"{uri}?mode=ro", uri=True))
+
+    with ledger("gateway") as gateway:
+        rows = gateway.execute("select request_id, run from receipts").fetchall()
+        assert (handle.request_id, handle.run) in rows
+    with ledger("dag") as dag:
+        effects = dict(
+            rows=dag.execute("select count(*) from paper_frames").fetchone()[0],
+            commands=dag.execute("select count(*) from paper_commands").fetchone()[0],
+            withdrawals=len(rows) - 1,
+            obligations=dag.execute("select count(*) from paper_jobs").fetchone()[0],
+        )
+        assert effects == expected["stale_effects"], effects
 
 
 def restore(root, rust, contract):
@@ -192,7 +209,7 @@ def restore(root, rust, contract):
                 before = replacement.result()
                 for check in checks:
                     assert check_steps("restore", check(), wanted, key) == before["stage"]
-                    assert_unchanged(replacement, before)
+                    assert_unchanged(owner, replacement, before, wanted)
 
                 def permission(allowed):
                     owner.operate(
@@ -203,7 +220,7 @@ def restore(root, rust, contract):
                 for check in checks:
                     assert check_steps("denied", check(), wanted, key) == before["stage"]
                 permission(True)
-                assert_unchanged(replacement, before)
+                assert_unchanged(owner, replacement, before, wanted)
                 assert replacement.resume().summary()["stage"] == "reconciled"
 
 

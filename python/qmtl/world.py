@@ -123,7 +123,9 @@ class World:
             if "reference_scope" in response
             else self._reference_scope()
         )
-        references.verify(self._session._references, self._session.project, scope, response["receipt"])
+        references.verify(
+            self._session._references, self._session.project, scope, response["receipt"]
+        )
         return run
 
     def _reference_scope(self) -> str:
@@ -186,26 +188,51 @@ class Plan:
                 confirmation=plan["confirmation"],
             )
         )
-        return _run(request._world, response, plan=plan)
+        return _run(request._world, response, expected=plan)
 
 
-def _run(world: World, response: dict, *, receipt=None, plan=None) -> Run:
+@dataclass(frozen=True, slots=True, init=False)
+class _Accepted:
+    """Store the address and canonical receipt together, once per accepted submission."""
+
+    request_id: str
+    run: str
+    wire: bytes = field(repr=False)
+
+    def __init__(self, current: dict, prepared: dict | None):
+        # Session validated both IDs. An inspected plan also has a verified graph.
+        if prepared is None:
+            plan = current["plan"]
+            if current["graph"] != references.fingerprint(plan.get("strategy", plan)):
+                raise _invalid()
+        elif any(encode(current[k]) != encode(prepared[k]) for k in ("graph", "plan", "binding")):
+            raise _invalid()
+        object.__setattr__(self, "run", current["run"])
+        object.__setattr__(self, "request_id", current["request_id"])
+        object.__setattr__(self, "wire", encode(current))
+
+
+def _run(world: World, response: dict, *, expected: _Accepted | dict | None = None) -> Run:
     try:
-        return _observed(world, response, receipt, plan)
+        return _observed(world, response, expected)
     except (KeyError, IndexError, TypeError, AttributeError, ValueError):
         raise _invalid() from None
 
 
-def _observed(world: World, response: dict, receipt, plan) -> Run:
+def _observed(world: World, response: dict, expected: _Accepted | dict | None) -> Run:
     current = response["receipt"]
     if current["world"] != "paper" or "binding" not in current:
         raise Failure("wrong_scope", stage="world")
     status = response["progress"]
     report = response.get("summary")
-    if (receipt is not None and current != receipt) or not isinstance(report, dict):
+    if not isinstance(report, dict):
         raise _invalid()
-    if plan and any(current.get(k) != plan[k] for k in ("graph", "plan", "binding")):
-        raise _invalid()
+    if isinstance(expected, _Accepted):
+        if encode(current) != expected.wire:
+            raise _invalid()
+        accepted = expected
+    else:
+        accepted = _Accepted(current, expected)
     if (
         current["action"] != current["plan"]["kind"]
         or any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
@@ -222,13 +249,9 @@ def _observed(world: World, response: dict, receipt, plan) -> Run:
         or not first_result.consistent(report, status)
         or report.get("rows") != len(status.get("rows", []))
         or report.get("hypothetical") != len(status.get("hypothetical", []))
-        or current["graph"]
-        != references.fingerprint(current["plan"].get("strategy", current["plan"]))
     ):
         raise _invalid()
-    return Run(
-        world, current["request_id"], current["run"], encode(current), encode(report), status
-    )
+    return Run(world, accepted, encode(report), status)
 
 
 _PHASES = ("accepted", "committed", "propagated", "reconciled")
@@ -269,31 +292,36 @@ def _delay(run, deadline, stage):
 @dataclass(frozen=True, slots=True)
 class Run:
     _world: World
-    request_id: str
-    run: str
-    _receipt: bytes = field(repr=False)
+    _accepted: _Accepted
     _summary: bytes = field(repr=False)
     _progress: dict = field(repr=False, compare=False)
 
     @property
+    def run(self) -> str:
+        return self._accepted.run
+
+    @property
+    def request_id(self) -> str:
+        return self._accepted.request_id
+
+    @property
     def receipt(self):
-        return decode(self._receipt)
+        return decode(self._accepted.wire)
 
     def summary(self) -> dict:
         """The immutable observation returned with this handle. Use wait for a fresh one."""
         return decode(self._summary)
 
     def _refresh(self, operation: Literal["lookup", "trace", "resume"] = "lookup") -> Run:
-        original = self.receipt
         try:
-            response = self._world._session._call(dict(op=operation, run=original["run"]))
+            response = self._world._session._call(dict(op=operation, run=self.run))
         except Failure as error:
             if operation != "resume" or error.code != "outcome_unknown":
                 raise
             raise Failure(
-                error.code, stage=error.stage, context={"request_id": original["request_id"]}
+                error.code, stage=error.stage, context={"request_id": self.request_id}
             ) from None
-        return _run(self._world, response, receipt=original)
+        return _run(self._world, response, expected=self._accepted)
 
     def status(self) -> dict:
         return self._refresh().summary()
@@ -312,9 +340,7 @@ class Run:
         left, right = self.receipt, other.receipt
         body = comparison_reply.request(left, right)
         if not session._has_comparison:
-            raise Failure(
-                "unsupported_capability", stage="compare", context={"port": COMPARISON}
-            )
+            raise Failure("unsupported_capability", stage="compare", context={"port": COMPARISON})
         return comparison_reply.check(session._call(body), left, right)
 
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:

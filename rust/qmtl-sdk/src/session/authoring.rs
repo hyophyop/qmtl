@@ -435,11 +435,11 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
         ));
     }
     let matches = match expected {
+        Expected::Accepted(original) => &original.data["receipt"] == receipt,
         Expected::Prepared(plan) => ["plan", "graph", "binding"]
             .iter()
             .all(|&key| plan[key] == receipt[key]),
-        Expected::Accepted(original) => &original.data["receipt"] == receipt,
-        Expected::Recovery => true,
+        Expected::Recovery => receipt["graph"] == graph(&receipt["plan"]),
     };
     if !matches
         || receipt["action"] != receipt["plan"]["kind"]
@@ -449,7 +449,6 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
         || ["state", "stage", "complete"]
             .iter()
             .any(|&k| summary[k] != progress[k])
-        || receipt["graph"] != graph(&receipt["plan"])
         || summary["data"] != receipt["binding"]["data"]
         || !progress["orders"].is_array()
         || !super::first_result::consistent(summary, progress)

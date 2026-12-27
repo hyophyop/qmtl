@@ -111,10 +111,10 @@ def test_reject_forged_first_decision_or_mismatched_holds(world):
             selected = selected[k]
         selected[path[-1]] = value
         with pytest.raises(Failure, match="invalid_response"):
-            _run(paper, bad, receipt=run.receipt)
+            _run(paper, bad, expected=run._accepted)
     for k in ("valid_decisions", "first_input_hold", "first_command_hold", "first_decision"):
         del reply["summary"][k]
         if k != "first_decision":
             with pytest.raises(Failure, match="invalid_response"):
-                _run(paper, reply, receipt=run.receipt)
-    assert _run(paper, reply, receipt=run.receipt).summary() == reply["summary"]
+                _run(paper, reply, expected=run._accepted)
+    assert _run(paper, reply, expected=run._accepted).summary() == reply["summary"]
