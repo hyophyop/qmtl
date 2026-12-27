@@ -22,12 +22,17 @@ from .market_schedule import REVISION, Arm
 from .market_trial import trial
 from .network_baseline import OUTPUT
 from .network_meter import detail
+from .network_options import OPTIONS, effects
 from .network_spans import samples_for
 
 PROTOCOL = OUTPUT.parent / "protocol.json"
 
 
-def plan():
+ADOPTION = OUTPUT.parent / "adoption.json"
+CHOICES = {option.name: option for option in OPTIONS}
+
+
+def plan(options=False):
     for repeat in range(3):
         for i, (load, arm) in enumerate(
             (
@@ -39,6 +44,10 @@ def plan():
             )
         ):
             methods = ("plain", "timed")
+            if options:
+                methods = tuple(CHOICES)
+                offset = (repeat * 3 + i * 2) % len(methods)
+                methods = methods[offset:] + methods[:offset]
             for method in methods[::-1] if (repeat + i) % 2 else methods:
                 yield repeat, load, arm, method
 
@@ -48,15 +57,20 @@ def child_cpu():
     return round(1e9 * (child.ru_stime + child.ru_utime))
 
 
-def measure(number):
-    repeat, load, arm, method = tuple(plan())[number]
+def measure(number, options=False):
+    repeat, load, arm, method = tuple(plan(options))[number]
     events, opened, spec, source, hot = inspect_public(ARCHIVE)
     tape = hot if load == "hotspot" else events
     own = process_time_ns()
     children = child_cpu()
     begin = monotonic_ns()
-    with detail() if method == "timed" else nullcontext([]) as logs:
-        row = asyncio.run(trial(load, arm, tape, opened, spec))
+    if options:
+        logs = []
+        with effects(CHOICES[method]) as (controls, ready):
+            row = asyncio.run(trial(load, arm, tape, opened, spec, controls=controls))
+    else:
+        with detail() if method == "timed" else nullcontext([]) as logs:
+            row = asyncio.run(trial(load, arm, tape, opened, spec))
     end = monotonic_ns()
     total = process_time_ns() - own
     kernels = child_cpu() - children
@@ -65,7 +79,15 @@ def measure(number):
     check(row, arm, load, tape, opened, spec)
     if method == "timed":
         samples_for(row, logs)
+    costs = dict()
+    if options:
+        costs.update(
+            ready=ready.summary() if ready else None,
+            setup_ns=row["base"] * 1000 - begin,
+            close_ns=end - row["finished"] * 1000,
+        )
     return dict(
+        **costs,
         row=row,
         source=source,
         method=method,
@@ -77,7 +99,7 @@ def measure(number):
     )
 
 
-def capture(destination: Path):
+def capture(destination: Path, options=False):
     if destination.exists() or subprocess.check_output(["git", "status", "--porcelain"]):
         raise ValueError("Capture from a clean revision to a new path")
     meta = dict(
@@ -85,12 +107,14 @@ def capture(destination: Path):
         artifact=artifact(kernel_path()),
         host=host(),
         protocol=digest(REVISION.read_bytes()),
-        study=digest(PROTOCOL.read_bytes()),
+        study=digest((ADOPTION if options else PROTOCOL).read_bytes()),
         started=datetime.now(timezone.utc).isoformat(),
     )
     observations = []
-    for i, (repeat, load, arm, method) in enumerate(plan()):
+    for i, (repeat, load, arm, method) in enumerate(plan(options)):
         command = [sys.executable, "-m", "scripts.network_probe", "--one", str(i)]
+        if options:
+            command.append("--options")
         result = json.loads(subprocess.check_output(command, timeout=150))
         observations.append(result)
         print(i, repeat, load, arm.name, method, round(result["whole_ns"] / 1e6, 3), flush=True)
@@ -106,16 +130,19 @@ def capture(destination: Path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument(
-        "--one", type=int, choices=range(len(tuple(plan()))), help=argparse.SUPPRESS
+    parser.add_argument(
+        "--options", action="store_true", help="Compare individual and combined candidate changes"
     )
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--one", type=int, help=argparse.SUPPRESS)
     action.add_argument("--out", type=Path)
     args = parser.parse_args()
     if args.one is not None:
-        sys.stdout.buffer.write(wire(measure(args.one)))
+        if not 0 <= args.one < len(tuple(plan(args.options))):
+            parser.error("Unknown cell")
+        sys.stdout.buffer.write(wire(measure(args.one, args.options)))
     else:
-        capture(args.out)
+        capture(args.out, args.options)
 
 
 if __name__ == "__main__":

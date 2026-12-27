@@ -146,7 +146,7 @@ async def feed(groups, events, schedule, base):
     return frames, handoff
 
 
-async def trial(load_name, arm, events, opening, spec):
+async def trial(load_name, arm, events, opening, spec, *, controls=recording):
     schedule = build(arm, load_name, events, opening)
     with TemporaryDirectory() as scratch, ExitStack() as scope:
         root = Path(scratch)
@@ -155,7 +155,7 @@ async def trial(load_name, arm, events, opening, spec):
         db.execute("pragma journal_mode=wal")
         db.executescript(DDL)
         groups, lanes, files = readers(db, events, arm, spec, path, root, scope)
-        with recording(root, len(schedule.due)) as commands:
+        with controls(root, len(schedule.due)) as commands:
             meter = Meter(events, files, commands)
             with patch.object(market_store, "record", meter.record):
                 cpu = process_time_ns()

@@ -337,15 +337,36 @@ def selected(db: sqlite3.Connection, job: Job, name: str, update: int) -> Quote 
     return pick.quote
 
 
-def record(
-    transaction: AbstractContextManager[sqlite3.Connection],
-    job: Job,
-    name: str,
-    before: Checkpoint,
-    events: tuple[Event, ...],
-) -> Checkpoint:
+@dataclass(frozen=True, slots=True)
+class Write:
+    """One consumer's immutable prefix. Compare its own tail under the writer."""
+
+    before: Checkpoint
+    after: Checkpoint
+    rows: tuple[tuple, ...]
+
+    def persist(self, db: sqlite3.Connection):
+        run, name = self.rows[0][:2]
+        moved = db.execute(
+            "update market_tails set entries=?,digest=? "
+            "where run=? and symbol=? and entries=? and digest=?",
+            (
+                self.after.entries,
+                self.after.digest,
+                run,
+                name,
+                self.before.entries,
+                self.before.digest,
+            ),
+        )
+        if moved.rowcount != 1:
+            raise recovery(self.before.entries + 1, self.after.entries)
+        db.executemany("insert into market_log values(?,?,?,?,?,?,?)", self.rows)
+
+
+def stage(job: Job, name: str, before: Checkpoint, events: tuple[Event, ...]) -> Write:
     if not events:
-        return before
+        raise recovery()
     state = before.history
     rows = []
     digest = before.digest
@@ -356,16 +377,26 @@ def record(
         index += 1
         digest = _extend(digest, kind, body)
         rows.append((job.run, name, index, source_id, kind, body, digest))
+    return Write(before, Checkpoint(index, digest, state), tuple(rows))
+
+
+def commit(transaction: AbstractContextManager[sqlite3.Connection], change: Write):
     with transaction as db:
-        moved = db.execute(
-            "update market_tails set entries=?,digest=? "
-            "where run=? and symbol=? and entries=? and digest=?",
-            (index, digest, job.run, name, before.entries, before.digest),
-        )
-        if moved.rowcount != 1:
-            raise recovery(before.entries + 1, index)
-        db.executemany("insert into market_log values(?,?,?,?,?,?,?)", rows)
-    return Checkpoint(index, digest, state)
+        change.persist(db)
+
+
+def record(
+    transaction: AbstractContextManager[sqlite3.Connection],
+    job: Job,
+    name: str,
+    before: Checkpoint,
+    events: tuple[Event, ...],
+) -> Checkpoint:
+    if not events:
+        return before
+    change = stage(job, name, before, events)
+    commit(transaction, change)
+    return change.after
 
 
 def commit_pending(
