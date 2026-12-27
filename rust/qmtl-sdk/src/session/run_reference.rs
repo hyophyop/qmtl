@@ -6,7 +6,23 @@ use std::{fmt, str::FromStr};
 const PREFIX: &str = "paper@1:";
 
 /// A portable reference to the original receipt. Store its Display text privately.
-/// Parse the text on another client before calling World::reopen.
+/// A holder still needs current permission in the session used to reopen it.
+///
+/// ```
+/// use qmtl::{Result, RunReference, Session, WorldRun};
+///
+/// fn save<S>(run: &WorldRun<'_, S>) -> String {
+///     run.reference().to_string()
+/// }
+///
+/// fn read_again(session: &Session, saved: &str) -> Result<()> {
+///     let key: RunReference = saved.parse()?;
+///     let run = session.world("paper")?.reopen(&key)?;
+///     assert_eq!(run.reference(), key);
+///     println!("{}", run.summary());
+///     Ok(())
+/// }
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RunReference {
     run: Id,

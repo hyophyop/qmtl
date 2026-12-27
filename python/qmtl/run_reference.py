@@ -13,6 +13,16 @@ from .references import DIGEST
 _PREFIX = "paper@1:"
 
 
+def receipt_bytes(receipt: dict) -> bytes:
+    """The same canonical UTF-8 bytes support refresh and portable comparison."""
+    try:
+        return json.dumps(
+            receipt, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
+        ).encode("utf-8")
+    except (TypeError, ValueError, RecursionError):
+        raise Failure("invalid_response", stage="reference") from None
+
+
 @dataclass(frozen=True, slots=True)
 class RunReference:
     """Save str(run.reference()) and reopen it through a currently authorized world."""
@@ -38,11 +48,8 @@ class RunReference:
         return cls(run, digest)
 
     @classmethod
-    def _from_receipt(cls, receipt: dict) -> RunReference:
-        raw = json.dumps(
-            receipt, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
-        ).encode("utf-8")
-        return cls(receipt["run"], sha256(raw).hexdigest())
+    def _from_bytes(cls, run: str, wire: bytes) -> RunReference:
+        return cls(run, sha256(wire).hexdigest())
 
     def __str__(self) -> str:
         return f"{_PREFIX}{self.run}:{self._digest}"

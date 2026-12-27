@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from qmtl import RunReference
+from qmtl.run_reference import receipt_bytes
 from qmtl_runtime.transport import encode
 
 from .request_recovery_probe import client, prepare, timed
@@ -39,7 +40,12 @@ def measure(session, name, groups, reverse, log):
     for label, metrics in timed(variants, groups, reverse, log).items():
         result[label].update(metrics)
 
+    def reencode():
+        return RunReference._from_bytes(held.run, receipt_bytes(held.receipt))
+
+    assert reencode() == key
     offline = {
+        "reencode": (held.run, reencode),
         "issue": (held.run, held.reference),
         "parse": (held.run, lambda: RunReference.parse(token)),
     }

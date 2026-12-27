@@ -17,7 +17,7 @@ from qmtl_runtime.transport import Failure, decode, encode, identifier
 from . import references
 from .authoring import draft
 from .operations import Operation, Registry
-from .run_reference import RunReference
+from .run_reference import RunReference, receipt_bytes
 from .strategy import same_plan
 
 if TYPE_CHECKING:
@@ -218,7 +218,7 @@ class _Accepted:
             raise _invalid()
         object.__setattr__(self, "run", current["run"])
         object.__setattr__(self, "request_id", current["request_id"])
-        object.__setattr__(self, "wire", encode(current))
+        object.__setattr__(self, "wire", receipt_bytes(current))
 
 
 def _run(world: World, response: dict, *, expected: _Accepted | dict | None = None) -> Run:
@@ -237,7 +237,7 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
     if not isinstance(report, dict):
         raise _invalid()
     if isinstance(expected, _Accepted):
-        if encode(current) != expected.wire:
+        if receipt_bytes(current) != expected.wire:
             raise _invalid()
         accepted = expected
     else:
@@ -319,7 +319,7 @@ class Run:
 
     def reference(self) -> RunReference:
         """Produce an offline reference that can cross SDK and session boundaries."""
-        return RunReference._from_receipt(self.receipt)
+        return RunReference._from_bytes(self.run, self._accepted.wire)
 
     def summary(self) -> dict:
         """The immutable observation returned with this handle. Use wait for a fresh one."""

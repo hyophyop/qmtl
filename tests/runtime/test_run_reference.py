@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from qmtl import Failure, Quotes, RunReference, Session
+from qmtl.run_reference import receipt_bytes
 
 SPEC = json.loads(Path("contracts/fixtures/run_reference.json").read_bytes())
 DATA, EXPECTED = SPEC["input"], SPEC["expected"]
@@ -12,7 +13,8 @@ MAKER = Quotes("X", 5, 12, 2, 1)
 
 
 def test_reference_canonical_bytes_and_id_limits():
-    key = RunReference._from_receipt(DATA["encoding_example"])
+    receipt = DATA["encoding_example"]
+    key = RunReference._from_bytes(receipt["run"], receipt_bytes(receipt))
     assert key == RunReference.parse(EXPECTED["text"])
     assert str(key) == EXPECTED["text"]
     assert str(RunReference.parse(str(key))) == str(key)
