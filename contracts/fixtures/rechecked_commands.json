@@ -1,0 +1,50 @@
+{
+  "concepts": ["SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "source": "market_review",
+    "orders": [["O8","new","X",4,1],["M9","amend","O8",5],["O10","new","X",5,1]],
+    "posted": [[1,"mark",4],[2,"new","O8",4,1],[4,"mark",5],[4,"amend","M9","O8",5],[6,"fill","F8","O8",1],[8,"new","O10",5,1],[9,"mark",6]],
+    "cancel": [[3,"cancel","C9","O8"],["C9","cancel","O8"]],
+    "traces": {
+      "initial": ["approve","activate"],
+      "unconfirmed": ["approve","activate","apply","recheck"],
+      "committed": ["approve","activate","apply","reconcile","recheck"],
+      "propagated": ["approve","activate","apply","reconcile","recheck","apply"],
+      "repeated": ["approve","activate","apply","reconcile","recheck","apply","recheck"],
+      "stopped": ["approve","activate","apply","reconcile","stop","recheck"]
+    },
+    "columns": ["trace", "stage", "posted_count", "order_count", "change"],
+    "cases": {
+      "first": ["committed","committed",2,1,null],
+      "applied": ["propagated","propagated",4,2,null],
+      "again": ["repeated","committed",7,3,null],
+      "cancel_request": ["committed","committed",2,1,"append_cancel"],
+      "too_early": ["initial","committed",2,1,null],
+      "no_reconciliation": ["unconfirmed","committed",2,1,null],
+      "after_stop": ["stopped","committed",2,1,null],
+      "wrong_phase": ["committed","propagated",2,1,null],
+      "other_proof": ["committed","committed",2,1,"foreign_reconcile"],
+      "gap": ["committed","committed",2,1,"revision_gap"],
+      "stale": ["committed","committed",2,1,"past_decision"],
+      "wrong_target": ["propagated","propagated",4,2,"other_target"],
+      "no_post": ["committed","committed",1,1,null],
+      "unlisted": ["committed","committed",4,1,null],
+      "unposted": ["propagated","propagated",4,3,null],
+      "wrong_row": ["committed","committed",2,1,"row_zero"],
+      "wrong_quantity": ["committed","committed",2,1,"boolean_size"],
+      "other_market": ["committed","committed",2,1,"other_market"],
+      "other_price": ["committed","committed",4,2,"other_amend_price"],
+      "other_order": ["committed","committed",2,1,"other_cancel_target"],
+      "reordered": ["committed","committed",4,2,"reverse_commands"],
+      "reused_id": ["committed","committed",4,2,"duplicate_id"],
+      "corrupt_trace": ["committed","committed",2,1,"no_action"],
+      "corrupt_entry": ["committed","committed",2,1,"truncate_post"]
+    }
+  },
+  "expected": {
+    "retain": ["first","applied","again","cancel_request"],
+    "refuse": ["too_early","no_reconciliation","after_stop","wrong_phase","other_proof","gap","stale","wrong_target","no_post","unlisted","unposted","wrong_row","wrong_quantity","other_market","other_price","other_order","reordered","reused_id","corrupt_trace","corrupt_entry"],
+    "new_permission": false,
+    "complete": false
+  }
+}
