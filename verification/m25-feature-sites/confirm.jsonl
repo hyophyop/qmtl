@@ -1,0 +1,4 @@
+{"language": "py", "build": "original", "n": 8192, "total_ns": 2421020835, "bytes": 21536768, "p50_ns": 279708, "p95_ns": 352958, "p99_ns": 452250, "p100_ns": 11663208}
+{"language": "py", "build": "candidate", "n": 8192, "total_ns": 1942692576, "bytes": 21536768, "p50_ns": 230541, "p95_ns": 258958, "p99_ns": 408625, "p100_ns": 2585833}
+{"language": "rs", "build": "original", "n": 8192, "total_ns": 529244730, "bytes": 21536768, "p50_ns": 63750, "p95_ns": 68500, "p99_ns": 86500, "p100_ns": 240125}
+{"language": "rs", "build": "candidate", "n": 8192, "total_ns": 393516739, "bytes": 21536768, "p50_ns": 47333, "p95_ns": 50167, "p99_ns": 57625, "p100_ns": 592875}

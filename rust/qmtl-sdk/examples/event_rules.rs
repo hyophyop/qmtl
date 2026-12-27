@@ -1,8 +1,8 @@
 //! Read and edit an exported rule before choosing an evaluation or a paper run.
 use qmtl::{
-    Expression, Failure, Id, Placement, Primitive, RangeTicksV2, Recording, Result, Session,
-    Strategy, bid, boolean, choose, closed_bar, fill, full, inventory, is_fill, lots, minutes, on,
-    on_either, op, partial_bid, quote, state, ticks, timer, unchanged,
+    AsyncSession, Expression, Failure, Id, Placement, Primitive, RangeTicksV2, Recording, Result,
+    Session, Strategy, bid, boolean, choose, closed_bar, fill, full, inventory, is_fill, lots,
+    minutes, on, on_either, op, partial_bid, quote, state, ticks, timer, unchanged,
 };
 use serde_json::{Value, json};
 use std::{env, fs};
@@ -140,6 +140,25 @@ fn stricter(strategy: Strategy) -> Result<Strategy> {
     Err(Failure::invalid())
 }
 
+async fn submit_async(
+    profile: &str,
+    strategy: &Strategy,
+    key: &str,
+    review: bool,
+) -> Result<Value> {
+    let session = AsyncSession::connect(profile).await?;
+    let world = session.world("paper")?;
+    let draft = world.request(strategy, "day1")?.request_id(Id::parse(key)?);
+    let request = if review {
+        draft.campaign(Id::parse("joint")?, Id::parse("pair")?)
+    } else {
+        draft.evaluate()
+    };
+    let receipt = request.submit().await.map(|run| run.receipt().clone());
+    session.close().await?;
+    receipt
+}
+
 fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> Result<Value> {
     if action == "bar_age" {
         return Ok(bar_age(Some(62_000))?.wire());
@@ -156,6 +175,19 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
         "read" => return Ok(strategy.wire()),
+        "explain" => return Ok(strategy.explain()),
+        "check_async" | "check_review_async" => {
+            return tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|_| Failure::invalid())?
+                .block_on(submit_async(
+                    profile,
+                    &strategy,
+                    key,
+                    action == "check_review_async",
+                ));
+        }
         "restore" | "add_only" | "replace_only" | "state_edit" => {
             return Ok(edit_state(&strategy, action)?.wire());
         }
@@ -168,6 +200,15 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     let session = Session::connect(profile)?;
     let world = session.world("paper")?;
     let key = Id::parse(key)?;
+    if matches!(action, "check" | "check_review") {
+        let draft = world.request(&strategy, "day1")?.request_id(key);
+        let request = if action == "check_review" {
+            draft.campaign(Id::parse("joint")?, Id::parse("pair")?)
+        } else {
+            draft.evaluate()
+        };
+        return Ok(request.submit()?.receipt().clone());
+    }
     let run = if action == "recover" {
         let earlier = world.lookup(&key)?;
         let next = earlier.resume()?;
@@ -200,7 +241,17 @@ fn main() -> Result<()> {
     let answer = match perform(profile, action, source, tape, key) {
         Ok(value) => value,
         Err(error) => {
-            json!({"error":error.error,"port":error.context.as_ref().and_then(|v|v.get("port"))})
+            let context = error.context.as_deref();
+            let port = context.and_then(|v| v.get("port"));
+            let mut report = json!({"error":error.error,"port":port});
+            if matches!(
+                action.as_str(),
+                "check" | "check_async" | "check_review" | "check_review_async"
+            ) {
+                report["stage"] = json!(error.stage);
+                report["consumer"] = json!(context.and_then(|v| v.get("consumer")));
+            }
+            report
         }
     };
     println!("{answer}");

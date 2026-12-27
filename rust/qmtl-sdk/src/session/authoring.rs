@@ -79,7 +79,13 @@ impl Strategy {
     pub fn explain(&self) -> Value {
         let strategy = self.wire();
         let history = self.history();
-        json!({"history":history,"triggers":strategy["triggers"],"strategy":strategy,"world":null,"build":null,"placement":null,"trade":false})
+        let requirements = super::strategy_features::explain(&strategy);
+        let mut details = json!({
+            "history":history, "triggers":strategy["triggers"], "required_features":requirements,
+            "world":null, "build":null, "placement":null, "trade":false,
+        });
+        details["strategy"] = strategy;
+        details
     }
 }
 
@@ -507,7 +513,6 @@ impl AsyncSession {
             .map_err(|_| Failure::broken())?
     }
     async fn inspect(&self, draft: Draft) -> Result<Prepared> {
-        self.strategies.check(&draft.dag["strategy"])?;
         if draft.dag["kind"] == "campaign" && !self.campaign {
             return Err(Failure::at(
                 "campaign",
@@ -515,6 +520,7 @@ impl AsyncSession {
                 "Select a campaign-enabled Gateway.",
             ));
         }
+        self.strategies.check(&draft.dag["strategy"])?;
         let details=self.message(&json!({"op":"explain","world":"paper","dag":draft.dag,"request_id":draft.id.as_str()})).await?;
         crate::strategy::composition::operations::verify_bindings(&details["plan"])?;
         let scope = references::digest(&details["scope"])?;

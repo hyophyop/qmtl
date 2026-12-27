@@ -219,12 +219,22 @@ class Expr:
         return Expr(self.tag, *(a.window(bars) if isinstance(a, Expr) else a for a in self.args))
 
 
+# These leaves contain no user data. The expression is immutable and wire() makes a fresh list.
+_EMPTY = Expr("empty")
+_UNCHANGED = Expr("unchanged")
+_FILL = Expr("is_fill")
+_FALSE, _TRUE = Expr("bool", False), Expr("bool", True)
+_LEAVES = {e.tag: e for e in (_EMPTY, _UNCHANGED, _FILL)}
+
+
 def parse_expr(value, at, depth=0):
     if depth > 32:
         refuse("buffer_limit", at)
     if not isinstance(value, list) or not value or not isinstance(value[0], str):
         refuse("invalid_input", at)
     tag, *args = value
+    if not args and tag in _LEAVES:
+        return _LEAVES[tag]
     if tag in ("rangeTicks@1", "rangeTicks@2") and args:
         return Expr(tag, parse_expr(args[0], "range.bars", depth + 1), *args[1:])
     if tag == "op":
@@ -235,7 +245,7 @@ def parse_expr(value, at, depth=0):
         if args[0].startswith("label."):
             refuse("noncausal_input", at)
     if len(args) == 1 and not isinstance(args[0], list):
-        return Expr(tag, args[0])
+        return boolean(args[0]) if tag == "bool" else Expr(tag, args[0])
     op = {
         "ge@1": "compare",
         "le@1": "compare",
@@ -364,11 +374,13 @@ def ticks(n):
 
 def is_fill() -> Expr:
     """True only on a new posting to this strategy's own inventory."""
-    return Expr("is_fill")
+    return _FILL
 
 
 def boolean(b):
-    return Expr("bool", b)
+    if type(b) is not bool:
+        refuse("unsupported_operation", "bool")
+    return _TRUE if b else _FALSE
 
 
 def choose(condition, yes, no):
@@ -384,12 +396,12 @@ def partial_bid(slot, price, size):
 
 
 def unchanged():
-    return Expr("unchanged")
+    return _UNCHANGED
 
 
 def full(*orders):
     if not orders:
-        return Expr("empty")
+        return _EMPTY
     if len(orders) > 1:
         refuse("conflicting_write", "buy")
     return require(orders[0], "full", "buy")

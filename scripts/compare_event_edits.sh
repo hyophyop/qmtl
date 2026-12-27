@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 before=${1:?supply baseline revision}
 after=${2:?supply candidate revision}
 suite=${3:-events}
-case "$suite" in events|reactions|named|state) ;; *) echo "Expected events, reactions, named or state" >&2; exit 2 ;; esac
+case "$suite" in events|reactions|named|state|features) ;; *) echo "Expected events, reactions, named, state or features" >&2; exit 2 ;; esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export PYTHONDONTWRITEBYTECODE=1

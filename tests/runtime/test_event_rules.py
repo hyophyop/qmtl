@@ -267,7 +267,7 @@ def test_event_negotiation_precedes_receipt(world):
     for rule, name in ((goal(), "A"), (pair(), "M")):
         with pytest.raises(Failure, match="unsupported_capability") as err:
             w.submit(rule, data=Recording(tape(name)))
-        assert err.value.context == {"port": WANT["features"][1]}
+        assert err.value.context == {"port": WANT["features"][1], "consumer": "/decision/op"}
     assert not w.requests()
     assert w.submit(strategy("M"), data=Recording(tape("M"))).summary()["complete"]
 

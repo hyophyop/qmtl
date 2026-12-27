@@ -21,6 +21,7 @@ from .market_review_checks import market_review_checks
 from .event_checks import event_checks
 from .bar_age_checks import bar_age_checks
 from .state_edit_checks import state_edit_checks
+from .feature_sites_checks import feature_sites_checks
 from .reaction_checks import reaction_checks
 from .sharing_checks import sharing_checks
 
@@ -69,6 +70,7 @@ def main():
     reaction_checks(install_env)
     bar_age_checks(install_env)
     state_edit_checks(install_env)
+    feature_sites_checks(install_env)
     sharing_checks(install_env)
     documented_commands(install_env)
     profile_isolation(install_env)

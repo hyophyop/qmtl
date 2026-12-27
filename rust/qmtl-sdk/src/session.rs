@@ -651,7 +651,6 @@ impl AsyncSession {
         .await
     }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
-        self.strategies.check(&dag["strategy"])?;
         let study = forecast::is_study(&dag["kind"]);
         let market = dag["kind"] == "receive";
         if market && !self.market {
@@ -682,6 +681,7 @@ impl AsyncSession {
                 "Use a recording-enabled Gateway.",
             ));
         }
+        self.strategies.check(&dag["strategy"])?;
         let value = self
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;

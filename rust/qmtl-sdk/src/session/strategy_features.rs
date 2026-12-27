@@ -1,105 +1,227 @@
 use super::{Failure, Result};
 use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+};
 
-/// Validate capabilities before keeping a request reference or contacting a worker.
+// Variant order is negotiation order, independently of the order of the expressions.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Feature {
+    Template,
+    Composition,
+    Events,
+    Reactions,
+    Operations,
+    Sharing,
+    BarAge,
+}
+use Feature::*;
+
+const OPTIONAL: [Feature; 6] = [Composition, Events, Reactions, Operations, Sharing, BarAge];
+
+impl Feature {
+    fn tag(self) -> &'static str {
+        match self {
+            Template => "strategy@2",
+            Composition => "strategy@3",
+            Events => "strategy-events@1",
+            Reactions => "strategy-reactions@1",
+            Operations => "operations@1",
+            Sharing => "strategy-call-sharing@1",
+            BarAge => "strategy-bar-age@1",
+        }
+    }
+
+    fn missing(self, site: Option<&str>) -> Failure {
+        let tag = self.tag();
+        let stage = if self == Operations {
+            "operation"
+        } else {
+            "strategy"
+        };
+        let mut context = json!({"port":tag});
+        if let Some(path) = site {
+            context["consumer"] = Value::from(path);
+        }
+        Failure::at(
+            stage,
+            "unsupported_capability",
+            &format!("Use a Gateway with {tag}."),
+        )
+        .with(context)
+    }
+}
+
+type Sites = BTreeMap<Feature, String>;
+
+fn visit(
+    expr: &Value,
+    base: &str,
+    indices: &mut Vec<usize>,
+    sites: &mut Sites,
+    depth: usize,
+) -> Result<()> {
+    if depth > 32 {
+        return Err(
+            Failure::at("strategy", "buffer_limit", "Use a shallower expression.")
+                .with(json!({"port":"expression"})),
+        );
+    }
+    let items = expr.as_array().ok_or_else(Failure::invalid)?;
+    let tag = items
+        .first()
+        .and_then(Value::as_str)
+        .ok_or_else(Failure::invalid)?;
+    if matches!(tag, "rangeTicks@1" | "rangeTicks@2")
+        && items.get(2).and_then(Value::as_u64).is_none()
+    {
+        return Err(Failure::invalid());
+    }
+    let feature = match tag {
+        "is_fill" => Some(Reactions),
+        "op" => Some(Operations),
+        "rangeTicks@2" => Some(BarAge),
+        _ => None,
+    };
+    if let Some(feature) = feature {
+        sites.entry(feature).or_insert_with(|| {
+            let mut path = base.to_owned();
+            for i in indices.iter() {
+                write!(&mut path, "/{i}").expect("writing to a String");
+            }
+            path
+        });
+    }
+    // Operand 1 of a registered call describes its implementation.
+    let start = if tag == "op" { 2 } else { 1 };
+    for (i, arg) in items.iter().enumerate().skip(start) {
+        if arg.is_array() {
+            indices.push(i);
+            visit(arg, base, indices, sites, depth + 1)?;
+            indices.pop();
+        }
+    }
+    Ok(())
+}
+
+fn required(strategy: &Value) -> Result<Sites> {
+    let mut sites = Sites::new();
+    match strategy["ir"].as_u64() {
+        Some(2) => return Ok(Sites::from([(Template, "/ir".to_owned())])),
+        Some(3) => sites.insert(Composition, "/ir".to_owned()),
+        _ => return Err(Failure::invalid()),
+    };
+    let d = &strategy["decision"];
+    if matches!(d["op"].as_str(), Some("on_close@1" | "on_either@1")) {
+        sites.insert(Events, "/decision/op".to_owned());
+    }
+    if d.get("reset_on_expiry").is_some() {
+        sites.insert(Reactions, "/decision/reset_on_expiry".to_owned());
+    }
+    if d.get("share_calls").is_some() {
+        sites.insert(Sharing, "/decision/share_calls".to_owned());
+    }
+    let mut indices = Vec::new();
+    if d["op"] == "handle@1" {
+        sites.insert(Operations, "/decision/handler".to_owned());
+        if let Some(inputs) = d["inputs"].as_array() {
+            for (i, expr) in inputs.iter().enumerate() {
+                indices.push(i);
+                visit(expr, "/decision/inputs", &mut indices, &mut sites, 0)?;
+                indices.clear();
+            }
+        }
+    } else {
+        if let Some(updates) = d["updates"].as_array() {
+            for (i, update) in updates.iter().enumerate() {
+                indices.extend([i, 2]);
+                visit(&update[2], "/decision/updates", &mut indices, &mut sites, 0)?;
+                indices.clear();
+            }
+        }
+        visit(
+            &d["output"],
+            "/decision/output",
+            &mut indices,
+            &mut sites,
+            0,
+        )?;
+    }
+    Ok(sites)
+}
+
+pub(super) fn explain(strategy: &Value) -> Vec<(&'static str, String)> {
+    required(strategy)
+        .expect("the SDK has checked this strategy and its expression depth")
+        .into_iter()
+        .map(|(feature, site)| (feature.tag(), site))
+        .collect()
+}
+
+/// Check the declaration before keeping a request reference or sending the draft.
 #[derive(Default)]
 pub(super) struct StrategyFeatures {
-    composition: bool,
-    events: bool,
-    reactions: bool,
-    operations: bool,
-    sharing: bool,
-    bar_age: bool,
+    supported: BTreeSet<Feature>,
 }
 
 impl StrategyFeatures {
     pub(super) fn advertised(features: &[Value]) -> Self {
-        let has = |tag: &str| features.iter().any(|v| v == tag);
-        Self {
-            composition: has("strategy@3"),
-            events: has("strategy-events@1"),
-            reactions: has("strategy-reactions@1"),
-            operations: has("operations@1"),
-            sharing: has("strategy-call-sharing@1"),
-            bar_age: has("strategy-bar-age@1"),
-        }
+        let supported = OPTIONAL
+            .into_iter()
+            .filter(|f| features.iter().any(|v| v == f.tag()))
+            .collect();
+        Self { supported }
     }
 
     pub(super) fn require_operations(&self) -> Result<()> {
-        if self.operations {
-            return Ok(());
+        if self.supported.contains(&Operations) {
+            Ok(())
+        } else {
+            Err(Operations.missing(None))
         }
-        Err(Failure::at(
-            "operation",
-            "unsupported_capability",
-            "Use a Gateway with operations@1.",
-        )
-        .with(json!({"port":"operations@1"})))
     }
 
     pub(super) fn check(&self, strategy: &Value) -> Result<()> {
-        if strategy["ir"] != 3 {
+        if self.supported.len() == OPTIONAL.len() || strategy["ir"] != 3 {
             return Ok(());
         }
-        let decision = &strategy["decision"];
-        let missing = |tag: &str| {
-            Failure::at(
-                "strategy",
-                "unsupported_capability",
-                &format!("Use a Gateway with {tag}."),
-            )
-            .with(json!({"port":tag}))
-        };
-        if !self.composition {
-            return Err(missing("strategy@3"));
+        if !self.supported.contains(&Composition) {
+            return Err(Composition.missing(Some("/ir")));
         }
-        if !self.events && matches!(decision["op"].as_str(), Some("on_close@1" | "on_either@1")) {
-            return Err(missing("strategy-events@1"));
-        }
-        if !self.reactions
-            && (decision.get("reset_on_expiry").is_some() || contains_term(decision, "is_fill"))
-        {
-            return Err(missing("strategy-reactions@1"));
-        }
-        if !self.operations && (decision["op"] == "handle@1" || contains_term(decision, "op")) {
-            self.require_operations()?;
-        }
-        if !self.sharing && decision.get("share_calls").is_some() {
-            return Err(missing("strategy-call-sharing@1"));
-        }
-        if !self.bar_age && contains_term(decision, "rangeTicks@2") {
-            return Err(missing("strategy-bar-age@1"));
+        for (feature, path) in required(strategy)? {
+            if !self.supported.contains(&feature) {
+                return Err(feature.missing(Some(&path)));
+            }
         }
         Ok(())
     }
 }
 
-/// Inspect every expression, including unselected branches, without
-/// interpreting slot names and operation metadata as expression tags.
-fn contains_term(d: &Value, tag: &str) -> bool {
-    fn visit(expr: &Value, tag: &str) -> bool {
-        let Some((head, children)) = expr.as_array().and_then(|a| a.split_first()) else {
-            return false;
-        };
-        if head == "op" {
-            return tag == "op" || visit(&expr[2], tag);
-        }
-        head == tag || children.iter().any(|x| visit(x, tag))
-    }
-    if d["op"] == "handle@1" {
-        return d["inputs"]
-            .as_array()
-            .is_some_and(|args| args.iter().any(|arg| visit(arg, tag)));
-    }
-    visit(&d["output"], tag)
-        || d["updates"]
-            .as_array()
-            .is_some_and(|updates| updates.iter().any(|row| visit(&row[2], tag)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn raw_negotiation_rejects_invalid_and_excessive_expressions() {
+        let peer = StrategyFeatures::advertised(&[json!("strategy@3")]);
+        let mut raw = json!({"ir":3,"decision":{"op":"compose@1","output":["empty"]}});
+        for _ in 0..33 {
+            let old = raw["decision"]["output"].take();
+            raw["decision"]["output"] = json!(["choose", ["bool", true], old, ["empty"]]);
+        }
+        assert_eq!(peer.check(&raw).unwrap_err().error, "buffer_limit");
+        for bad in [
+            json!(null),
+            json!({}),
+            json!([]),
+            json!([null]),
+            json!(["rangeTicks@2"]),
+        ] {
+            raw["decision"]["output"] = bad;
+            assert_eq!(peer.check(&raw).unwrap_err().error, "invalid_input");
+        }
+    }
+
     #[test]
     fn ranges_in_updates_handlers_and_unselected_choices_require_age_support() {
         let old = StrategyFeatures::advertised(&[json!("strategy@3"), json!("operations@1")]);

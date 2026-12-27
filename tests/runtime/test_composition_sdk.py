@@ -126,7 +126,7 @@ def test_ir_negotiation_precedes_request_and_persistence(world):
     w._session._missing |= {"strategy@3"}
     with pytest.raises(Failure, match="unsupported_capability") as err:
         w.submit(direct())
-    assert err.value.context == {"port": "strategy@3"}
+    assert err.value.context == {"port": "strategy@3", "consumer": "/ir"}
     assert not w.requests()
     assert w.submit(MAKER).summary()["complete"]
 

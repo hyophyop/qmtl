@@ -175,14 +175,16 @@ def test_negotiation_checks_actual_terms_in_all_branches(world):
         .update(state("op", False), boolean(True))
         .update(state("is_fill", False), boolean(False))
     )
-    for change in (
-        rule.emit(full()).reset_on_expiry("op"),
-        rule.choose(boolean(False), choose(is_fill(), full(), full()), full()),
-        rule.update(state("flag", False), is_fill()).emit(full()),
+    dead = rule.choose(boolean(False), choose(is_fill(), full(), full()), full())
+    updated = rule.update(state("flag", False), is_fill()).emit(full())
+    for consumer, change in (
+        ("/decision/reset_on_expiry", rule.emit(full()).reset_on_expiry("op")),
+        ("/decision/output/2/1", dead),
+        ("/decision/updates/0/2", updated),
     ):
         with pytest.raises(Failure, match="unsupported_capability") as exc:
             w.submit(change, data=Recording(tape(INPUT["events"][:2])))
-        assert exc.value.context == {"port": WANT["features"][1]}
+        assert exc.value.context == {"port": WANT["features"][1], "consumer": consumer}
     assert not w.requests()
     w._session._missing |= {"operations@1"}
     assert w.submit(rule.emit(full()), data=Recording(tape(INPUT["events"][:2]))).summary()[
