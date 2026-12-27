@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from qmtl_runtime import comparison_reply
+from qmtl_runtime import comparison_reply, first_result
 from qmtl_runtime.config import COMPARISON
 from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
@@ -187,7 +187,7 @@ class Plan:
 def _run(world: World, response: dict, *, receipt=None, plan=None) -> Run:
     try:
         return _observed(world, response, receipt, plan)
-    except (KeyError, TypeError, AttributeError, ValueError):
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError):
         raise _invalid() from None
 
 
@@ -213,6 +213,7 @@ def _observed(world: World, response: dict, receipt, plan) -> Run:
         or report["measured_pnl"] is not None
         or type(report.get("commands")) is not int
         or report["commands"] != len(status["orders"])
+        or not first_result.consistent(report, status)
         or report.get("rows") != len(status.get("rows", []))
         or report.get("hypothetical") != len(status.get("hypothetical", []))
         or current["graph"]
@@ -296,9 +297,7 @@ class Run:
         left, right = self.receipt, other.receipt
         body = comparison_reply.request(left, right)
         if not session._has_comparison:
-            raise Failure(
-                "unsupported_capability", stage="compare", context={"port": COMPARISON}
-            )
+            raise Failure("unsupported_capability", stage="compare", context={"port": COMPARISON})
         return comparison_reply.check(session._call(body), left, right)
 
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:

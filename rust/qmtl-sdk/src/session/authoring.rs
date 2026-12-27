@@ -437,6 +437,7 @@ fn validate(run: Run, prior: Option<&Value>, plan: Option<&Value>) -> Result<Run
         || receipt["graph"] != graph(&receipt["plan"])
         || summary["data"] != receipt["binding"]["data"]
         || !progress["orders"].is_array()
+        || !super::first_result::consistent(summary, progress)
         || summary["rows"].as_u64()
             != Some(progress["rows"].as_array().map_or(0, |a| a.len() as u64))
         || summary["hypothetical"].as_u64()

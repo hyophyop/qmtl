@@ -8,6 +8,7 @@ from . import recording
 from .catalog import Catalog
 from .config import Settings
 from .data_ref import DataRef
+from .first_result import observations
 from .kernel import Kernel
 from .permissions import Access
 from .receipts import Receipt
@@ -193,80 +194,6 @@ def _recording(progress: dict) -> dict:
     )
 
 
-def _first_decision(row, index):
-    event = row["event"]
-    return dict(
-        row=index,
-        automatic=row["automatic"],
-        event={k: event[k] for k in ("type", "at", "market", "seq") if k in event},
-        **{k: row[k] for k in ("intent", "market", "target", "bid", "lots", "partial") if k in row},
-    )
-
-
-def _observations(rows, missing):
-    """Summarize an observed prefix, keeping strategy and planner outcomes independent."""
-    preparation = []
-    first = first_valid = decision = command = None
-    attempts = valid = duplicates = 0
-    start = end = None
-    unavailable = (
-        dict(row=None, reason="closed.minute", missing_end_ms=missing[0]) if missing else None
-    )
-    for index, row in enumerate(rows, 1):
-        event = row["event"]
-        if not row["automatic"]:
-            end = event["at"][1]
-            if start is None:
-                start = end
-        intent = row["intent"]
-        if not row["judged"]:
-            duplicates += intent == "duplicate"
-            continue
-        attempts += 1
-        if first is None:
-            first = row
-        if intent == "unavailable":
-            if row["reason"] == "alignment" and len(row["positions"]) == 1:
-                preparation.append(index)
-            elif unavailable is None:
-                unavailable = dict(row=index, reason=row["reason"], missing_end_ms=row["missing"])
-            continue
-
-        valid += 1
-        if decision is None:
-            decision = _first_decision(row, index)
-        if blocked := row.get("blocked"):
-            if command is None:
-                command = dict(row=index, reason=blocked)
-        elif first_valid is None and event["type"] == "quote":
-            first_valid = [event["market"], event["seq"], index]
-
-    if preparation and not valid and unavailable is None:
-        unavailable = dict(row=preparation[0], reason="alignment", missing_end_ms=None)
-    hold = unavailable
-    if command and (hold is None or command["row"] < (hold["row"] or 0)):
-        hold = command
-    return dict(
-        interval_ms=[start, end] if start is not None else None,
-        rows=len(rows),
-        decisions=attempts,
-        valid_decisions=valid,
-        duplicates=duplicates,
-        seq=first["event"].get("seq") if first else None,
-        intent=first["intent"] if first else None,
-        width_ticks=first.get("width") if first else None,
-        preparation=preparation,
-        first_valid=first_valid,
-        first_decision=decision,
-        first_input_hold=unavailable,
-        first_command_hold=command,
-        input_ready=unavailable is None if attempts or unavailable else None,
-        hold_row=hold["row"] if hold else None,
-        hold=hold["reason"] if hold else None,
-        missing_end_ms=hold.get("missing_end_ms") if hold else None,
-    )
-
-
 def _guidance(action, status, observations):
     if status:
         return status
@@ -285,9 +212,7 @@ def _guidance(action, status, observations):
 
 def summary(receipt: dict, progress: dict) -> dict:
     action = receipt["action"]
-    observations = _observations(
-        progress.get("rows", []), progress.get("history", {}).get("missing")
-    )
+    observed = observations(progress.get("rows", []), progress.get("history", {}).get("missing"))
     return dict(
         request_id=receipt["request_id"],
         run=receipt["run"],
@@ -296,7 +221,7 @@ def summary(receipt: dict, progress: dict) -> dict:
         data=receipt["binding"]["data"],
         requested=receipt["binding"]["requested"],
         placement=receipt["plan"].get("placement"),
-        **observations,
+        **observed,
         commands=len(progress.get("orders", [])),
         **(
             {"recording": _recording(progress)}
@@ -309,5 +234,5 @@ def summary(receipt: dict, progress: dict) -> dict:
         state=progress["state"],
         stage=progress["stage"],
         complete=progress["complete"],
-        next=_guidance(action, progress.get("next"), observations),
+        next=_guidance(action, progress.get("next"), observed),
     )

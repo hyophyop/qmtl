@@ -8,19 +8,23 @@ from .sdk_conformance import ROOT, Installed, control, emit, external
 from .trace_comparison_cases import DATA, WANT, summary, verify
 
 
+def readers(install: Installed):
+    shutil.copy2(ROOT / "examples/python/compare_recordings.py", install.root / "compare.py")
+    return ([install.tools / "python", "compare.py"], [install.tools / "qmtl-compare"])
+
+
 def trace_comparison_checks(install: Installed):
     folder = install.root / "comparison"
     folder.mkdir()
     py, rs = clients(install)
-    shutil.copy2(ROOT / "examples/python/compare_recordings.py", install.root / "compare.py")
-    readers = ([install.tools / "python", "compare.py"], [install.tools / "qmtl-compare"])
+    observers = readers(install)
     comparisons = 0
     with external(install, "comparison") as (profile, control_path):
 
         def read(a, b):
             return [
                 install.invoke([*cmd, mode, profile, a, b])
-                for cmd in readers
+                for cmd in observers
                 for mode in ("sync", "async")
             ]
 

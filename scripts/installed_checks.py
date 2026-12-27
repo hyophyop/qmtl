@@ -24,6 +24,7 @@ from .state_edit_checks import state_edit_checks
 from .feature_sites_checks import feature_sites_checks
 from .trace_comparison_checks import trace_comparison_checks
 from .optional_input_checks import optional_input_checks
+from .first_result_checks import first_result_checks
 from .reaction_checks import reaction_checks
 from .sharing_checks import sharing_checks
 
@@ -75,6 +76,7 @@ def main():
     feature_sites_checks(install_env)
     trace_comparison_checks(install_env)
     optional_input_checks(install_env)
+    first_result_checks(install_env)
     sharing_checks(install_env)
     documented_commands(install_env)
     profile_isolation(install_env)

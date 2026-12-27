@@ -53,7 +53,8 @@ def test_summary_matches_each_phase_of_the_same_tapes(world):
 
 
 def test_hold_precedence_and_first_nonquote_result():
-    from qmtl_runtime.authoring import _guidance, _observations
+    from qmtl_runtime.authoring import _guidance
+    from qmtl_runtime.first_result import observations
 
     timer = dict(
         event=dict(type="timer", id=7, at=[0, 0, 0]),
@@ -73,7 +74,7 @@ def test_hold_precedence_and_first_nonquote_result():
         blocked="closed.minute",
     )
     prior = deepcopy([timer, fill])
-    seen = _observations([timer, fill], [])
+    seen = observations([timer, fill], [])
     assert [timer, fill] == prior
     assert seen["interval_ms"] == [1, 1] and seen["first_decision"]["automatic"]
     assert seen["first_decision"]["event"] == dict(type="timer", at=[0, 0, 0])
@@ -82,4 +83,38 @@ def test_hold_precedence_and_first_nonquote_result():
     assert seen["input_ready"] is False
     assert _guidance("simulate", "Resume the original run.", seen) == "Resume the original run."
     assert "original simulation" in _guidance("withdraw", None, seen)
-    assert _observations([], [])["input_ready"] is None
+    assert observations([], [])["input_ready"] is None
+
+
+def test_reject_forged_first_decision_or_mismatched_holds(world):
+    from qmtl.world import _run
+
+    _, paper = world
+    paper.register(confirm_bid)
+    _, strategy, tape = next(row for row in recordings() if row[0] == "required")
+    run = paper.submit(read_strategy(encode(strategy)), data=Recording(tape)).wait()
+    reply = paper._session.lookup(run.request_id)
+    for path, value in [
+        (("valid_decisions",), True),
+        (("first_decision", "row"), True),
+        (("first_decision", "event", "seq"), 42),
+        (("first_input_hold", "row"), 5),
+        (("first_input_hold", "missing_end_ms"), 0),
+        (("first_command_hold", "row"), 11),
+        (("first_command_hold", "reason"), "quote"),
+        (("input_ready",), True),
+        (("hold_row",), 10),
+    ]:
+        bad = deepcopy(reply)
+        selected = bad["summary"]
+        for k in path[:-1]:
+            selected = selected[k]
+        selected[path[-1]] = value
+        with pytest.raises(Failure, match="invalid_response"):
+            _run(paper, bad, receipt=run.receipt)
+    for k in ("valid_decisions", "first_input_hold", "first_command_hold", "first_decision"):
+        del reply["summary"][k]
+        if k != "first_decision":
+            with pytest.raises(Failure, match="invalid_response"):
+                _run(paper, reply, receipt=run.receipt)
+    assert _run(paper, reply, receipt=run.receipt).summary() == reply["summary"]
