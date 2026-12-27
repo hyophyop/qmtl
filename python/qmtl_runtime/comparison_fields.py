@@ -2,7 +2,7 @@
 
 import re
 
-from .transport import IDENTIFIER
+from .transport import IDENTIFIER, Failure
 
 _NAME = re.compile(r"[0-9a-zA-Z_-]{1,80}")
 
@@ -136,3 +136,25 @@ def command(value):
 
 
 VALID = {"decision": decision, "private": private, "command": command}
+
+
+COMMANDS = {"evaluate": "hypothetical", "simulate": "simulated"}
+
+
+def action_of(receipt: dict) -> str:
+    action = receipt["action"]
+    if receipt["world"] != "paper" or action not in COMMANDS:
+        raise Failure("wrong_scope", stage="compare")
+    return action
+
+
+def identity(receipt: dict) -> dict:
+    action = action_of(receipt)
+    return dict(
+        run=receipt["run"],
+        request_id=receipt["request_id"],
+        graph=receipt["graph"],
+        input=receipt["plan"]["input"],
+        action=action,
+        commands=COMMANDS[action],
+    )

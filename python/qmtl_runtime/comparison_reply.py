@@ -1,7 +1,6 @@
 """Validate bounded comparison evidence against both original receipts."""
 
-from .comparison_fields import VALID, position
-from .trace_comparison import action_of, identity
+from .comparison_fields import VALID, action_of, identity, position
 from .transport import Failure, fields, natural
 
 

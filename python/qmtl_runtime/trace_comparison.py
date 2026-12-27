@@ -6,7 +6,6 @@ from . import comparison_fields as evidence
 from .recording import graph
 from .transport import Failure, fields, identifier
 
-_COMMANDS = {"evaluate": "hypothetical", "simulate": "simulated"}
 _DECISION = ("judged", "intent", "market", "target", "bid", "lots", "partial", "reason", "missing")
 
 
@@ -21,7 +20,7 @@ class Lookup:
     def parse(cls, raw):
         fields(raw, {"run", "request_id", "plan", "artifact"})
         plan = raw["plan"]
-        if not isinstance(plan, dict) or identifier(plan.get("kind")) not in _COMMANDS:
+        if not isinstance(plan, dict) or identifier(plan.get("kind")) not in evidence.COMMANDS:
             raise Failure("wrong_scope", stage="compare")
         fields(
             plan, {"kind", "strategy", "input", "placement", "latency", "artifact"}, {"operations"}
@@ -46,25 +45,6 @@ class Lookup:
         )
 
 
-def action_of(receipt: dict) -> str:
-    action = receipt["action"]
-    if receipt["world"] != "paper" or action not in _COMMANDS:
-        raise Failure("wrong_scope", stage="compare")
-    return action
-
-
-def identity(receipt: dict) -> dict:
-    action = action_of(receipt)
-    return dict(
-        run=receipt["run"],
-        request_id=receipt["request_id"],
-        graph=receipt["graph"],
-        input=receipt["plan"]["input"],
-        action=action,
-        commands=_COMMANDS[action],
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class Observation:
     source: dict
@@ -73,7 +53,7 @@ class Observation:
 
     @classmethod
     def read(cls, receipt, progress):
-        source = identity(receipt)
+        source = evidence.identity(receipt)
         if not isinstance(progress, dict):
             raise Failure("invalid_response", stage="compare")
         if progress.get("state") == "recovery_required":

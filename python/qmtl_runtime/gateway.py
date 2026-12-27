@@ -15,7 +15,7 @@ from . import operation_catalog
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
 from .review_capabilities import ReviewCapabilities
-from . import authoring, comparison_reply, forecast, recording, trace_comparison
+from . import authoring, comparison_fields, comparison_reply, forecast, recording, trace_comparison
 from .catalog import Catalog, read_catalog
 from .transport import Failure, decode, encode, fields, identifier
 
@@ -315,7 +315,7 @@ class Gateway:
         def lookup(run):
             row = self._lookup(subject, {"op": "lookup", "run": run})
             saved = decode(row.identity)
-            trace_comparison.action_of(saved)
+            comparison_fields.action_of(saved)
             return trace_comparison.Lookup(
                 run, row.request_id, saved["plan"], row.artifact
             ), saved.get("binding")
