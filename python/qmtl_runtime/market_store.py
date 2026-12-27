@@ -127,14 +127,46 @@ class Checkpoint:
 
 KINDS = {"pick": Pick, "apply": Decision, "hold": Interruption}
 NAMES = {t: k for k, t in KINDS.items()}
+# Column order is a storage contract. Preserve named fields on the public trace.
+COLUMNS = {
+    "pick": (
+        "quote",
+        "connection",
+        "generation",
+        "session",
+        "owner_order",
+        "received_us",
+        "selected_us",
+        "source_us",
+    ),
+    "apply": (
+        "update",
+        "order",
+        "applied_us",
+        "completed_us",
+        "send_check_us",
+        "expires_us",
+        "outcome",
+    ),
+}
 
 
 def _row(event: Event) -> tuple[int | None, str, bytes]:
-    return (
-        event.quote.update if isinstance(event, Pick) else None,
-        NAMES[type(event)],
-        encode(event.wire()),
-    )
+    kind = NAMES[type(event)]
+    named = event.wire()
+    body = [named[key] for key in COLUMNS[kind]] if kind in COLUMNS else named
+    return event.quote.update if isinstance(event, Pick) else None, kind, encode(body)
+
+
+def _event(kind: str, body: bytes) -> Event:
+    value = decode(body)
+    if isinstance(value, list) and kind in COLUMNS:
+        value = dict(zip(COLUMNS[kind], value, strict=True))
+    event = KINDS[kind].parse(value)
+    # Early M10 recordings used named fields. Never alter an existing chain.
+    if _row(event)[2] != body and encode(event.wire()) != body:
+        raise recovery()
+    return event
 
 
 def _extend(digest: str, kind: str, body: bytes) -> str:
@@ -182,8 +214,8 @@ def replay(db: sqlite3.Connection, job: Job, name: str) -> Checkpoint:
         for ordinal, source_id, kind, body, stored in rows:
             if ordinal != index + 1 or _extend(digest, kind, body) != stored:
                 raise recovery()
-            event = KINDS[kind].parse(decode(body))
-            if _row(event) != (source_id, kind, body):
+            event = _event(kind, body)
+            if (event.quote.update if isinstance(event, Pick) else None) != source_id:
                 raise recovery()
             state = state.append(job.plan, name, event)
             digest = stored
@@ -202,8 +234,11 @@ def selected(db: sqlite3.Connection, job: Job, name: str, update: int) -> Quote 
     ).fetchone()
     if row is None:
         return None
-    pick = Pick.parse(decode(row[0]))
-    if (pick.quote.name, pick.quote.update) != (name, update):
+    try:
+        pick = _event("pick", row[0])
+    except (KeyError, ValueError, TypeError) as exc:
+        raise recovery(update, update) from exc
+    if not isinstance(pick, Pick) or (pick.quote.name, pick.quote.update) != (name, update):
         raise recovery(update, update)
     return pick.quote
 

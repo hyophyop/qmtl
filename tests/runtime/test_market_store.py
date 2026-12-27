@@ -153,3 +153,16 @@ def test_binding_fences_ownership_order_and_closed_runs(tmp_path):
         assert check_job(db, job, initial=True) == Phase.COMPLETE
         with pytest.raises(Failure, match="recovery_required"):
             change(db, job, Phase.COMPLETE, Phase.STARTED)
+
+
+def test_positional_storage_preserves_named_early_recordings(tmp_path):
+    from qmtl_runtime.market_store import _event, _row
+    from qmtl_runtime.transport import encode
+
+    for value in (message(1), Decision(41, 1, 120, 121, 122, 150, "wide")):
+        _, kind, compact = _row(value)
+        named = encode(value.wire())
+        assert len(compact) < len(named)
+        assert _event(kind, named) == _event(kind, compact) == value
+        with pytest.raises(ValueError):
+            _event(kind, encode(json.loads(compact)[:-1]))
