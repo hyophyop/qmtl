@@ -39,6 +39,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M10 | [#2166](https://github.com/hyophyop/qmtl/pull/2166) | [95b02ca3](https://github.com/hyophyop/qmtl/commit/95b02ca39e9a8484b9ddf871d65e46c0b9f35432) | [Public market data and decision recovery](receiver.md) |
 | M11 | [#2175](https://github.com/hyophyop/qmtl/pull/2175) | [ae9a0e7d](https://github.com/hyophyop/qmtl/commit/ae9a0e7d8d0848e109752d554121a3b60eff5ad0) | [Path generations and dispatch latency](network_measurements.md) |
 | M12 | [#2176](https://github.com/hyophyop/qmtl/pull/2176) | [878ae111](https://github.com/hyophyop/qmtl/commit/878ae11113b1719d98e2fff08251fb12acd6fa96) | [Mock sending and unresolved reserves](send_paths.md) |
+| M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [Channels and path selection](path_experiments.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -235,3 +236,7 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M12 · Mock sending and unresolved reserves
 
 [Send records](send_paths.md) cover 1,764 local trials at 3 and 10 levels and three points of abrupt termination. Of 34,398 attempts, 33,894 completed through the response body, 252 arrived before body stalls and 252 did not arrive and retained reserves. No setting met 5ms for first new and 8ms for total refresh. Warming and dynamic selection stay off. Local verification passed 1,001 Python checks, installation and recovery of both SDKs, and Haskell contracts and proofs. Effects on live accounts and external networks remain untested.
+
+## M13 · Channels and path selection
+
+[Channel and path verification](path_experiments.md) found the first signal and mock command differences at the second synthetic observation on both venues. Of 21 six-path subsets requiring path 8, only the minimum-cost prefix missed an event in the following interval. Slots are released only on confirmed termination. An aborted candidate generation cannot be reused. The 1,183 Python tests including two review regressions, Haskell, Rust and installed checks passed. Concurrent venue capture, six Tokyo connections and host or OS measurements were omitted as requested. Measurements for 15 physical loads and 20 techniques are empty. No automatic selection or trading authority was enabled.
