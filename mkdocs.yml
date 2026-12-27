@@ -40,6 +40,7 @@ nav:
       - architecture/implementation_traceability.md
       - verification/product.md
       - verification/consistency.md
+      - verification/dispatch.md
       - verification/progress.md
       - verification/services.md
       - verification/assurance.md

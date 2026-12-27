@@ -6,7 +6,6 @@ module DispatchWire (dispatchRequest, continueJournal) where
 import Control.Monad (when)
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
-import Data.List (foldl')
 import Data.Aeson.Types (Parser,Pair)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -188,26 +187,41 @@ history o = do
 dispatchRequest :: Object -> Parser Value
 dispatchRequest o = toJSON . map frame . snd <$> history o
 
--- One private pipe belongs to one journal. This is a calculation only:
--- the owner must commit a step before it may continue from that position.
+-- A private pipe may calculate a short, ordered prefix. No additional
+-- step can consume a grant after a send attempt, even if it was refused.
 data Cursor = Cursor !Natural !State
+
+ready :: [(Integer,Fact)] -> Bool
+ready inputs = case map snd inputs of
+  [Change Quote{},Reserve{}] -> True
+  [Change Quote{},Send{}] -> True
+  [Reserve{},Send{}] -> True
+  [Change Quote{},Reserve{},Send{}] -> True
+  _ -> False
 
 continueJournal :: Maybe Cursor -> Object -> Parser (Cursor,Value)
 continueJournal prior o = do
   op <- o .: "op" :: Parser Text
   when (op /= "accountReplay") (fail "unsupported_operation")
   if KM.member "after" o then do
-    strict o ["op","after","event"]
+    let batch = KM.member "events" o
+    strict o ["op","after",if batch then "events" else "event"]
     case prior of
       Nothing -> fail "invalid_checkpoint"
       Just (Cursor n state) -> do
         expected <- o .: "after"
         when (expected /= n) (fail "invalid_checkpoint")
-        input <- o .: "event" >>= event
-        let step@(Step next _) = transition state input
-        pure (Cursor (n+1) next, toJSON [frame step])
+        inputs <- if batch then readyEvents else (:[]) <$> (o .: "event" >>= event)
+        pure (advance n state (replay state inputs))
   else do
-    (initial,steps) <- history o
-    let advance (Cursor n _) (Step next _) = Cursor (n+1) next
-        restored = foldl' advance (Cursor 0 initial) steps
-    restored `seq` pure (restored, toJSON (map frame steps))
+    (startState,steps) <- history o
+    pure (advance 0 startState steps)
+  where
+    readyEvents = do
+      rows <- o .: "events" >>= mapM event
+      when (not (ready rows)) (fail "invalid_input")
+      pure rows
+    advance n startState steps =
+      let step (Cursor k _) (Step next _) = Cursor (k+1) next
+          cursor = foldl' step (Cursor n startState) steps
+      in cursor `seq` (cursor,toJSON (map frame steps))

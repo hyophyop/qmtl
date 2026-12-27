@@ -108,7 +108,7 @@ def http_traffic(rows, busy, bodies, connects):
     )
 
 
-def expected_answers(chain):
+def expected_reports(chain):
     answers = []
     for op in OPS:
         for kind in KINDS:
@@ -116,7 +116,11 @@ def expected_answers(chain):
             grant = {**trace["grant"], "action": kind if op == "resume" else "lookup"}
             report = {k: v for k, v in trace["progress"].items() if op == "trace" or k != "trace"}
             answers.append(dict(receipt=trace["receipt"], grant=grant, progress=report))
-    return digest(answers)
+    return answers
+
+
+def expected_answers(chain):
+    return digest(expected_reports(chain))
 
 
 def metrics(groups):

@@ -213,3 +213,7 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M8 · Valuation and recovery
 
 [Upgrade and comparative trials](consistency.md) preserve independent expectations and both performance captures. Check the M8 merge and outstanding items in the query above before continuing the [M9](../roadmap.md#m9) dispatch study.
+
+## M9 · Dispatch latency and improvements
+
+[Historical observations and paired trials](dispatch.md) link the first deadline crossing to the scope of each commit and to recovery tests. [M10](../roadmap.md#m10) separates gains in market data receipt from processing cost.

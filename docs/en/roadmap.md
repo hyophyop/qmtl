@@ -93,6 +93,8 @@ See [evidence and reproduction](verification/consistency.md) for approval record
 
 Locate the first deadline miss for [required actions](verification/latency.md) in queueing, decisions, authorization, durable recording and dispatch. Vary one condition at a time in repeated runs at equal load. Apply changes that preserve authority, reservations, commitment before dispatch and reconciliation after interruption. Compare latency including logs, bytes, backlog and recovery. Sample SDK reads separately.
 
+[Investigation results](verification/dispatch.md) identify missed deadlines and where the improvement applies.
+
 ## M10
 
 **[Market data over multiple WebSockets and latency evaluation](https://github.com/hyophyop/qmtl/milestone/15)** · [#2158](https://github.com/hyophyop/qmtl/issues/2158) · [#2159](https://github.com/hyophyop/qmtl/issues/2159) · [#2160](https://github.com/hyophyop/qmtl/issues/2160) · [#2161](https://github.com/hyophyop/qmtl/issues/2161) · [#2162](https://github.com/hyophyop/qmtl/issues/2162)

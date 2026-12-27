@@ -101,21 +101,36 @@ def read_all(receiver):
     return b"".join(iter(lambda: receiver.recv(4096), b""))
 
 
+def interrupt_inputs(point):
+    if point in ("after_commit", "after_first", "after_write"):
+        from .action_cases import episode
+
+        trial = episode("hedge")
+        start = next(i for i, (key, _) in enumerate(trial.events) if key == "X")
+        return trial.config, trial.events[:start], trial.events[start : start + 3]
+    order = request()
+    prior = tuple((f"e{i}", item) for i, item in enumerate(prepared(order), 1))
+    return config(), prior, (("open", send(order)),)
+
+
 def child(kernel_path, db, fd, point, authority):
     # Killed by the controlling process while blocked on a separate pipe.
+    settings, _, offered = interrupt_inputs(point)
     with (
         socket.socket(fileno=fd) as sender,
-        Journal(db, kernel_path, config(), location=authority) as journal,
+        Journal(db, kernel_path, settings, location=authority) as journal,
     ):
-        result = journal.apply("open", send(request()))
+        result = journal.apply_ready(offered)[-1]
         if not result.outbound:
             raise RuntimeError("open must be new")
         payload = result.outbound
         if point == "partial_write":
             sender.sendall(payload[: len(payload) // 2])
-        elif point == "accepted_reply_lost":
+        elif point == "after_first":
+            sender.sendall(payload[:1])
+        elif point in ("accepted_reply_lost", "after_write"):
             sender.sendall(payload)
-        elif point != "before_first_byte":
+        elif point not in ("before_first_byte", "after_commit"):
             raise ValueError(point)
         print(len(payload), flush=True)
         if sys.stdin.buffer.read(1):
@@ -134,9 +149,10 @@ def _pair():
 
 def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
     db = root / f"{authority.value}-{point}.db"
-    r = request()
-    with Journal(db, kernel_path, config(), create=True, location=authority) as journal:
-        record(journal, prepared(r))
+    settings, seed, offered = interrupt_inputs(point)
+    with Journal(db, kernel_path, settings, create=True, location=authority) as journal:
+        for key, event in seed:
+            journal.apply(key, event)
     with _pair() as (sender, receiver):
         cmd = [
             sys.executable,
@@ -167,6 +183,9 @@ def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
                     "partial_write": full // 2,
                     "before_first_byte": 0,
                     "accepted_reply_lost": full,
+                    "after_commit": 0,
+                    "after_first": 1,
+                    "after_write": full,
                 }[point]
                 wire = b""
                 while len(wire) < length:
@@ -174,7 +193,7 @@ def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
                     if not received:
                         raise RuntimeError("short transmission")
                     wire += received
-                if point == "accepted_reply_lost":
+                if length == full:
                     accepted = decode(wire)
                     if not accepted["consumed"]:
                         raise RuntimeError("unauthorized mock")
@@ -186,15 +205,24 @@ def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
             if proc.returncode != -9 or read_all(receiver):
                 raise RuntimeError("incorrect interruption")
     terminated = perf_counter_ns()
-    with Journal(db, kernel_path, config(), location=authority) as restored:
+    with Journal(db, kernel_path, settings, location=authority) as restored:
         prefix = restored.read()
         recovered = recoverable(prefix.frames[-1])
         original = command_record(prefix.frames[-1])
         restored_at = perf_counter_ns()
-        replayed = restored.apply("open", send(r))
-        different_key = restored.apply("late", send(r))
+        if prefix.keys != tuple(key for key, _ in (*seed, *offered)):
+            raise RuntimeError("incomplete recording")
+        for i in range(len(offered)):
+            (replayed,) = restored.apply_ready(offered[i:])
+            if (
+                not replayed.duplicate
+                or replayed.outbound
+                or replayed.frame != prefix.frames[len(seed) + i]
+            ):
+                raise RuntimeError("duplicate prefix changed")
+        different_key = restored.apply("late", offered[-1][1])
         end = perf_counter_ns()
-        if not replayed.duplicate or replayed.outbound or different_key.outbound:
+        if different_key.outbound:
             raise RuntimeError("repeated dispatch")
         if different_key.frame.get("reason") != "already_consumed":
             raise RuntimeError(different_key.frame)
@@ -202,6 +230,7 @@ def crash_trial(root, kernel_path, point, authority=Authority.SENDER):
             raise RuntimeError("recovery diverged from sent content")
         return {
             "interruption": point,
+            "new_entries": len(prefix.keys) - len(seed),
             "bytes": length,
             "full": full,
             "resends": 0,

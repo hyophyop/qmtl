@@ -145,7 +145,46 @@ class Snapshot:
         return Prefix(tuple(row.key for row in self.rows), events, frames, previous)
 
 
-# A single-step reply has the same envelope as a list of all replayed frames.
+@dataclass(frozen=True, slots=True)
+class RecordingInput:
+    key: str
+    event: dict
+    body: bytes
+
+    @classmethod
+    def parse(cls, pair: tuple[str, dict], location: Authority) -> RecordingInput:
+        if not isinstance(pair, tuple) or len(pair) != 2:
+            raise Failure("invalid_input")
+        key = identifier(pair[0])
+        event = evidence_for(decode(encode(pair[1])), location)
+        return cls(key, event, encode(event))
+
+
+def ready_prefix(
+    first: RecordingInput,
+    offered: tuple[tuple[str, dict], ...],
+    prior: Snapshot,
+    location: Authority,
+) -> tuple[RecordingInput, ...]:
+    """Only contiguous, unconfirmed steps of one recording decision may share a commit."""
+    prefix = (first,)
+    for item in offered[1:3]:
+        kind = prefix[-1].event.get("type")
+        if kind not in ("quote", "reserve"):
+            break
+        if not isinstance(item, tuple) or len(item) != 2 or not isinstance(item[1], dict):
+            break
+        next_kind = item[1].get("type")
+        if next_kind != "send" and not (kind == "quote" and next_kind == "reserve"):
+            break
+        key = identifier(item[0])
+        if any(entry.key == key for entry in prefix) or any(row.key == key for row in prior.rows):
+            break
+        prefix += (RecordingInput.parse(item, location),)
+    return prefix
+
+
+# The reply envelope is the same for any number of replayed frames.
 EMPTY_REPLY_SIZE = len(encode({"ok": True, "value": []})) + 1
 
 
@@ -155,26 +194,41 @@ class Checkpoint:
     request_bytes: int
     response_bytes: int
 
-    def next_request_size(self, body: bytes) -> int:
-        size = self.request_bytes + len(body) + bool(self.snapshot.rows)
+    def next_request_size(self, inputs: tuple[RecordingInput, ...]) -> int:
+        # Each appended row needs a comma unless the journal is empty.
+        commas = len(inputs) - int(not self.snapshot.rows)
+        size = self.request_bytes + sum(len(item.body) for item in inputs) + commas
         if size > LIMIT:
             raise Failure("message_limit")
         return size
 
     def extend(
-        self, key: str, event: dict, body: bytes, request_bytes: int, reply: Reply
-    ) -> tuple[Checkpoint, Applied]:
-        require(isinstance(reply.value, list) and len(reply.value) == 1)
-        frame = reply.value[0]
+        self, inputs: tuple[RecordingInput, ...], request_bytes: int, reply: Reply
+    ) -> tuple[Checkpoint, tuple[Applied, ...]]:
+        require(isinstance(reply.value, list) and len(reply.value) == len(inputs))
         previous = self.snapshot
         count = len(previous.rows)
         length = self.response_bytes + reply.response_bytes - EMPTY_REPLY_SIZE + bool(count)
-        dispatch = command_record(frame)
-        digest = chain(previous.tail, key, event, frame)
-        entry = Entry(count + 1, key, body, encode(frame), digest, encode(dispatch))
-        current = Snapshot(digest, previous.rows + (entry,))
-        applied = Applied(frame, False, None if dispatch is None else entry.dispatch)
-        return Checkpoint(current, request_bytes, length), applied
+        entries = []
+        applied = []
+        digest = previous.tail
+        for item, frame in zip(inputs, reply.value, strict=True):
+            dispatch = command_record(frame)
+            if dispatch is not None:
+                require(item.event.get("type") == "send" and len(entries) + 1 == len(inputs))
+            digest = chain(digest, item.key, item.event, frame)
+            entry = Entry(
+                count + len(entries) + 1,
+                item.key,
+                item.body,
+                encode(frame),
+                digest,
+                encode(dispatch),
+            )
+            entries.append(entry)
+            applied.append(Applied(frame, False, None if dispatch is None else entry.dispatch))
+        current = Snapshot(digest, previous.rows + tuple(entries))
+        return Checkpoint(current, request_bytes, length), tuple(applied)
 
 
 class Journal:
@@ -277,38 +331,55 @@ class Journal:
         return checked
 
     def _advance(
-        self, checked: Checkpoint, key: str, event: dict, body: bytes
-    ) -> tuple[Checkpoint, Applied]:
+        self, checked: Checkpoint, inputs: tuple[RecordingInput, ...]
+    ) -> tuple[Checkpoint, tuple[Applied, ...]]:
         previous = checked.snapshot
-        size = checked.next_request_size(body)
-        # No continuation until the caller commits. A failed calculation,
-        # insert or commit forces full verification on the next request.
+        size = checked.next_request_size(inputs)
+        # No continuation until commit. A failed calculation, insert or
+        # commit forces full verification before another request can issue.
         self._checkpoint = None
-        reply = self._kernel.exchange("accountReplay", after=len(previous.rows), event=event)
-        updated, result = checked.extend(key, event, body, size, reply)
+        params = (
+            {"event": inputs[0].event}
+            if len(inputs) == 1
+            else {"events": [item.event for item in inputs]}
+        )
+        reply = self._kernel.exchange("accountReplay", after=len(previous.rows), **params)
+        updated, results = checked.extend(inputs, size, reply)
         if updated.response_bytes > LIMIT:
             # Preserve the full replay's framing error and pipe lifecycle.
-            self._kernel("accountReplay", config=self._config, events=[*previous.events(), event])
+            self._kernel("accountReplay", config=self._config, events=updated.snapshot.events())
             raise Failure("message_limit")
-        return updated, result
+        return updated, results
 
     def apply(self, key: str, event: dict) -> Applied:
-        key = identifier(key)
-        effective = evidence_for(decode(encode(event)), self._location)
-        body = encode(effective)
+        return self.apply_ready(((key, event),))[0]
+
+    def apply_ready(self, offered: tuple[tuple[str, dict], ...]) -> tuple[Applied, ...]:
+        """Commit a nonempty prefix of immediately available replayable inputs.
+
+        Advance the source by the returned length only. Never offer events
+        that depend on a reply until that reply has actually been received.
+        """
+        if not isinstance(offered, tuple) or not offered:
+            raise Failure("invalid_input")
+        first = RecordingInput.parse(offered[0], self._location)
         with self._transaction(write=True) as db:
             previous = self._resume(db)
-            duplicate = previous.snapshot.existing(key, body)
+            duplicate = previous.snapshot.existing(first.key, first.body)
             if duplicate is not None:
-                return duplicate
-            updated, result = self._advance(previous, key, effective, body)
-            entry = updated.snapshot.rows[-1]
-            db.execute("insert into entries values(?,?,?,?,?,?)", entry)
-            db.execute("update metadata set n=?,tail=? where id=1", (entry.position, entry.digest))
+                return (duplicate,)
+            inputs = ready_prefix(first, offered, previous.snapshot, self._location)
+            updated, results = self._advance(previous, inputs)
+            entries = updated.snapshot.rows[len(previous.snapshot.rows) :]
+            db.executemany("insert into entries values(?,?,?,?,?,?)", entries)
+            db.execute(
+                "update metadata set n=?,tail=? where id=1",
+                (entries[-1].position, updated.snapshot.tail),
+            )
             # A successful statement may still have skipped or changed a row.
             require(self._snapshot(db) == updated.snapshot)
         self._checkpoint = updated
-        return result
+        return results
 
     def __enter__(self):
         return self

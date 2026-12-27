@@ -144,3 +144,5 @@ Keep the [account actions](https://github.com/hyophyop/qmtl/blob/next/contracts/
 Distinguish original individual arrivals from prepared synthetic inputs. After the initial group, each group whose first key appears in `triggers` advances the schedule by 12ms for normal input or zero for a burst. A group dependent on an earlier send cannot arrive before that send’s last byte. Other waiting inputs age in the queue. Synthetic source times are separate from elapsed host time. Alternate order and sink and compare instrumentation, commit unit and synchronization one at a time on identical inputs. Exclude the weaker durability control from adoption.
 
 Find the first crossing for each decision with nonoverlapping waiting, calculation and authority checks, recording and writing intervals. Report sink bytes, kernel traffic, peak backlog, recovery, final input completion and elapsed times including logging and probes. Elapsed time outside thread CPU alone cannot establish device latency. SDK lookups form a separate population without order deadlines.
+
+See the [dispatch comparison](dispatch.md) for results using matched inputs and delivery guarantees.
