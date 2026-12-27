@@ -145,6 +145,8 @@ The decorator creates an operation declaration. The SDK helps package dependenci
 
 Complex strategies can register an entire event handler. It takes previous private state and permitted observations and returns next state, decisions and timer proposals as values. The SDK handles serialization and invocation. Keep an opaque function as one operation at its declared boundary. Never automatically split or share unverified internals across consumers.
 
+When the same registered calculation feeds state and decisions, select [within-event reuse](../architecture/sdk.md) using `confirmed.share_calls()` in Python or `confirmed.share_calls()?` in Rust. In this example first include `half_edge` in `ok`. Use the original declaration to retrieve an earlier request.
+
 ### Returning state and decisions from an ordinary function
 
 The confirmation rule above can also run as an ordinary function on each event. Choose either language. Registration and build checks work as above. `handle` passes the prior private state and **evaluated values** of the specified expressions. Ordinary `if` works inside the function.

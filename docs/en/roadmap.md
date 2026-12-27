@@ -169,6 +169,12 @@ Author [quote and fill decisions](architecture/sdk.md) in both SDKs and select s
 
 Use [named inputs](architecture/sdk.md) and edit parameters in both SDKs. Compare spread, finalized bar range and inventory limits in the [authoring example](contracts/strategy_authoring.md) with direct composition. Distinguish binding order from operand roles and check retries, refusal sites and cost.
 
+## M22
+
+**[Sharing identical registered calculations within an event](https://github.com/hyophyop/qmtl/milestone/27)** · [#2197](https://github.com/hyophyop/qmtl/issues/2197)
+
+Let authors choose [within-event call sharing](architecture/sdk.md). Compare the registered calculations needed for state updates and decisions on one frozen input. Distinguish equal numbers from identical expressions and skip unselected branches. Check calls, orders, storage and processing costs across [retries and recovery](contracts/strategy_authoring.md) in both languages.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

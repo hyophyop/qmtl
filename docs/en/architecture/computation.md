@@ -44,6 +44,8 @@ Withhold reuse and record the reason if any condition cannot be verified. Indepe
 A transferable **immutable artifact** can enter another domain as a new input after checking separate read authority, content digest, production lineage and temporal eligibility.
 For example, a feature revised after market close is ineligible when reproducing a morning decision.
 
+When several consumers use a [registered calculation in a strategy](sdk.md) during one event, keep the original observation and private state scope. Do not carry call results across events.
+
 ## Selecting published inputs with TagQuery
 
 Concept ID: `GRAPH-TAGQUERY`

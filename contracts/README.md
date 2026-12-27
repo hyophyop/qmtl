@@ -22,6 +22,7 @@
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
+| [계산의 재사용](../docs/ko/architecture/computation.md) | [사건 안의 호출](fixtures/call_sharing.json) | 등록식·인자·선택·시점별 호출 수, 전용 상태, 중복과 미결 취소 |
 | [이름으로 연산 연결](../docs/ko/architecture/sdk.md) | [이름과 매개변수](fixtures/named_inputs.json) | 입력 순서와 피연산자의 역할, 단위와 창 길이, 중복·오타·누락과 첫 판단 차이 |
 | [호가·체결 판단과 만료](../docs/ko/architecture/sdk.md) | [사건별 상태](fixtures/reactions.json) | 체결 후 재고, 중복 제거, 지정 상태 초기화, 미결 예약과 동시각 순서 |
 | [완료 봉과 두 시장의 식](../docs/ko/architecture/sdk.md) | [템플릿과 등록 식](fixtures/event_rules.json) | A·M의 확장·수정, 원래 전략 복구, 신호 유효 시각·관측 원천·개정과 수치 범위 |
@@ -93,6 +94,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 - `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
 
 [템플릿과 등록 식](fixtures/event_rules.json)은 `strategy.json`의 `bar`·`cross`·`standing`·`registered`와 같은 입력을 쓴다. `forms`가 공개 식의 전송 형태다. 각 편집은 하나씩 적용한다. 판단 차이와 중단 위치는 1부터 센다. 목표 주문은 호가를 먼저 적용한 뒤 지정한 봉까지 확인한다. 신호 시험의 호가는 `replay`의 가격이고 이력·재고는 동일하다. 두 극값과 오버플로는 최초 유효 신호를 각각 바꿔 따로 확인한다. `invalid`는 첫 거부 사유와 위치다. `duplicate_attempts`는 같은 요청에서 추가로 확정한 명령 수다.
+
+[사건 안의 호출](fixtures/call_sharing.json)은 이전과 현재의 호가에서 호가 차이에 1틱을 더해 절반으로 내린 값이 모두 3틱 이상이면 매수한다. 첫 번째 수신으로 상태를 쓴다. 전용 상태 갱신과 판단이 같은 식을 각각 사용한다. `alternative`는 판단에서만 바꾸는 인자 식이다. `nested`는 연산을 한 번 더 감싼 경우의 호출 인자를 나열한다. `skipped`는 호출이 없는 가지만 선택하고 `missing`은 필요한 완료 봉이 없다.
 
 [이름과 매개변수](fixtures/named_inputs.json)는 이름, 연산, 입력 쌍, 매개변수 쌍 순서다. 앞 행의 결과는 이름으로, 시장 입력은 포트로, 상수는 단위와 값으로 참조한다. `signals`는 기본 30봉, `reversed`는 뺄셈의 입력 역할 교환, `long`은 60봉이다. `confirmed`는 직전에도 조건이 참일 때만 매수한다. `gap`은 30봉 중 첫 봉이 없는 경우다. 행 번호는 1부터 센다.
 

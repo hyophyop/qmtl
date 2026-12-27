@@ -1,0 +1,35 @@
+{
+  "concepts": ["SDK-AUTHORING","SDK-COMPOSITION","SDK-STRATEGY-IR","GRAPH-REUSE"],
+  "input": {
+    "data": "strategy_authoring.json#input.quotes",
+    "operation": ["desk.half_edge",1,"floor_div",2],
+    "argument": ["add@1",["subtractTicks@1",["read","X.ask"],["read","X.bid"]],["ticks",1]],
+    "alternative": ["subtractTicks@1",["read","X.ask"],["subtractTicks@1",["read","X.bid"],["ticks",1]]],
+    "minimum": 3,
+    "slot": ["previous",false],
+    "price": "X.bid",
+    "size": 1,
+    "sharing": "identical@1",
+    "other_version": 2,
+    "invalid": [null,false,true,"","identical@2",0,["identical@1"]]
+  },
+  "expected": {
+    "feature": "strategy-call-sharing@1",
+    "input": [6,null,6,5,6,6],
+    "result": [3,null,3,2,3,3],
+    "separate": [2,0,2,2,2,2],
+    "shared": [1,0,1,1,1,1],
+    "different_tree": [2,0,2,2,2,2],
+    "different_version": [2,0,2,2,2,2],
+    "nested": [[6,3],[],[6,3],[5,2],[6,3],[6,3]],
+    "skipped": [0,0,0,0,0,0],
+    "missing": [0,0,0,0,0,0],
+    "before": [0,1,1,2,3,4],
+    "version": [1,1,2,3,4,5],
+    "previous": [true,true,true,false,true,true],
+    "intent": ["empty","duplicate","bid","empty","empty","bid"],
+    "commands": [[3,["O8","new","X",4,1]],[4,["C9","cancel","O8"]]],
+    "invalid": ["unsupported_operation","share_calls"],
+    "empty": ["missing_port","edge"]
+  }
+}
