@@ -205,6 +205,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 같은 [처리기 입력](contracts/strategy_authoring.md)을 필수로 둘 때와 누락을 허용할 때의 호출, 전용 상태와 판단을 대조한다. [등록한 연산](architecture/sdk.md)에 전달한 사유와 누락 위치, 배치 변경 후 재개와 모의 명령을 확인한다.
 
+## M28
+
+**[전략 입력과 명령 보류를 구분하는 첫 결과](https://github.com/hyophyop/qmtl/milestone/33)** · [#2208](https://github.com/hyophyop/qmtl/issues/2208)
+
+같은 [실행의 요약](contracts/strategy_authoring.md)과 원기록에서 첫 유효 판단, 첫 입력 누락과 명령 보류를 따로 확인한다. [월드의 진행 상태](contracts/core_loop.md)를 보존하고 취소 확인 대기와 자료 보충을 구분한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.

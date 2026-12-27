@@ -205,6 +205,12 @@ After [running strategies](contracts/strategy_authoring.md) on one recording, lo
 
 Compare calls, private state and decisions for required and optional [handler inputs](contracts/strategy_authoring.md). Verify the reason and missing position sent to the [registered operation](architecture/sdk.md), resumption across placements and simulated commands.
 
+## M28
+
+**[First results separating strategy inputs from command holds](https://github.com/hyophyop/qmtl/milestone/33)** · [#2208](https://github.com/hyophyop/qmtl/issues/2208)
+
+Check the first valid decision, missing input and command hold separately in the [run summary](contracts/strategy_authoring.md) and its trace. Preserve [world progress](contracts/core_loop.md) and distinguish pending cancellation from a need for more data.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
