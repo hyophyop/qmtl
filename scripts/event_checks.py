@@ -8,6 +8,7 @@ from .event_cases import (
     INPUT,
     WANT,
     invalid,
+    observations,
     original,
     review_tape,
     tape,
@@ -59,6 +60,12 @@ def event_checks(install: Installed):
                 again = use(reader, "evaluate", exchanged, "base")
                 assert base["receipt"] == again["receipt"]
                 verify(name, base["progress"]["rows"], edited=False)
+                if name in FORMS:
+                    stricter = store(directory, key + "strict", use(reader, "stricter", exchanged))
+                    cut = use(writer, "evaluate", stricter, "cut")
+                    assert cut["receipt"]["graph"] != base["receipt"]["graph"]
+                    key_name = "threshold" if name == "A" else "minimum"
+                    assert observations(cut["progress"]["rows"]) == WANT[name][key_name]
                 changed = use(reader, "edit", exchanged)
                 edited = store(directory, key + "edit", changed)
                 assert use(writer, "read", edited) == changed
@@ -101,6 +108,7 @@ def event_checks(install: Installed):
     emit(
         stage="event_rules",
         recoveries=len(reports),
+        changed_conditions=2 * len(FORMS),
         declarations=reports[:3],
         refusals=2 * len(WANT["invalid"]),
         trade=False,

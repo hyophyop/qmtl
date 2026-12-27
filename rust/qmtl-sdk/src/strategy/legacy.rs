@@ -128,12 +128,17 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             return Err(refusal("type_mismatch", name));
         }
     }
+    // Each input is unique and checked by name. Compare the remaining
+    // fields without serializing the expression tree or sorting port rows.
+    if table.len() != wire["ports"].as_array().ok_or_else(bad)?.len() {
+        return Err(bad());
+    }
     for v in [&mut wire, &mut raw] {
-        for k in ["triggers", "ports"] {
-            v[k].as_array_mut()
-                .ok_or_else(bad)?
-                .sort_by_cached_key(|v| v.to_string());
-        }
+        v["ports"].take();
+        v["triggers"]
+            .as_array_mut()
+            .ok_or_else(bad)?
+            .sort_unstable_by(|a, b| a.as_str().cmp(&b.as_str()));
     }
     if wire != raw {
         return Err(bad());

@@ -358,7 +358,9 @@ data Outcome = Unready !Text !(Maybe Integer) | Proposed !Request
              | Requoted !Patch deriving (Eq,Show)
 type Missing = (Text,Maybe Integer)
 type Metrics = (First Integer,First Integer,[Call])
-data Observed = Prices !Sources !(M.Map Text (Integer,Integer)) | Final !Integer
+-- In the pair rule the left and right spreads are inputs to the gap.
+data Edge = FirstSpread | OuterGap
+data Observed = Prices !Edge !(M.Map Text (Integer,Integer)) | Final !Integer
 data Observations = Observations
   { observed :: !Observed, held :: Natural
   , window :: Natural -> Either Integer Integer, prior :: M.Map Text Bool
@@ -386,13 +388,16 @@ instance Applicative Eval where
     pure (e<>e',fn <*> arg)
 
 selected :: Eval a -> (a -> Eval b) -> Eval b
-selected (Eval condition) proceed = Eval $ do
+selected = selectWith (<>)
+
+selectWith :: (Metrics -> Metrics -> Metrics) -> Eval a -> (a -> Eval b) -> Eval b
+selectWith combine (Eval condition) proceed = Eval $ do
   (notes,result) <- condition
   case result of
     Left missing -> pure (notes,Left missing)
     Right value -> do
       (next,answer) <- runEval (proceed value)
-      pure (notes<>next,answer)
+      pure (combine notes next,answer)
 
 missingValue :: Text -> Maybe Integer -> Eval a
 missingValue k t = Eval (Right (mempty,Left (k,t)))
@@ -424,16 +429,13 @@ execute obs = go
     go (Range count) = case window obs count of
       Left end -> missingValue "closed.minute" (Just end)
       Right n -> number (mempty,First (Just n),[]) n
-    go (Difference a b) = case observed obs of
-      -- For an either-market comparison the outer difference is the
-      -- compared edge. Evaluating left first still determines faults.
-      Prices LatestPair _ -> Eval $ do
-        (metrics,result) <- runEval ((,) <$> go a <*> go b)
-        case result of
-          Left missing -> pure (metrics,Left missing)
-          Right (Amount x,Amount y) -> runEval (number ((First (Just (x-y)),mempty,[])<>metrics) (x-y))
-      _ -> selected ((,) <$> go a <*> go b) $
-        \(Amount x,Amount y) -> number (First (Just (x-y)),mempty,[]) (x-y)
+    go (Difference a b) = selectWith priority ((,) <$> go a <*> go b) $
+      \(Amount x,Amount y) -> number (First (Just (x-y)),mempty,[]) (x-y)
+      where
+        -- Only the current metric changes priority. Operands and calls still run left to right.
+        priority = case observed obs of
+          Prices OuterGap _ -> flip (<>)
+          _ -> (<>)
     go (Apply spec@(_,_,_,divisor) arg) = selected (go arg) $ \(Amount x) ->
       let y = x `div` divisor in number (mempty,mempty,[Unary spec x y]) y
     go (Plus a b) = selected ((,) <$> go a <*> go b) $
@@ -488,11 +490,10 @@ step :: Checked -> Private -> M.Map Text (Integer,Integer) -> Natural
      -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call])
 step program (Private version values) quotes inventory range = do
   unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
-  let kind = case method program of
-        Paired {} -> LatestPair
-        _ | peer program/=Nothing -> SameTime
-          | otherwise -> Quotes
-      obs = Observations (Prices kind quotes) inventory range values
+  let edgeView = case method program of
+        Paired {} -> OuterGap
+        _ -> FirstSpread
+      obs = Observations (Prices edgeView quotes) inventory range values
   -- Alignment belongs to the whole event, before writes or lazy selection.
   (changed,(edge,width,calls),choice) <- case peer program of
     Just y | M.notMember y quotes ||

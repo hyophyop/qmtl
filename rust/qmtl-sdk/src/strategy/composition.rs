@@ -334,7 +334,18 @@ impl Strategy {
         check::read(decode_message(payload)?)
     }
     pub fn export(&self) -> Result<Vec<u8>> {
-        serde_json::to_vec(&self.wire()).map_err(|_| Failure::invalid())
+        match &self.decision {
+            Decision::Composed(program) => serde_json::to_vec(&program.wire),
+            _ => serde_json::to_vec(&self.wire()),
+        }
+        .map_err(|_| Failure::invalid())
+    }
+
+    fn expanded_wire(&self) -> Result<Value> {
+        match self.expand()?.decision {
+            Decision::Composed(program) => Ok(program.wire),
+            _ => Err(Failure::invalid()),
+        }
     }
     pub(crate) fn history(&self) -> usize {
         match &self.decision {
@@ -345,66 +356,64 @@ impl Strategy {
     }
     pub fn expand(&self) -> Result<Self> {
         let market = self.market.as_str();
-        let Decision::Quotes {
-            minimum,
-            maximum,
-            ceiling,
-            lots: size,
-            ttl,
-            operation,
-            prices,
-        } = &self.decision
-        else {
-            return match &self.decision {
-                Decision::Composed(_) => Ok(self.clone()),
-                Decision::Target { threshold, lots: n } => {
-                    let bar = closed_bar(market)?;
-                    bar.target(choose(
-                        bar.close().ge(ticks(*threshold)),
-                        lots(n.get() as i64),
-                        lots(0),
-                    ))
+        match &self.decision {
+            Decision::Composed(_) => Ok(self.clone()),
+            Decision::Target { threshold, lots: n } => {
+                let bar = closed_bar(market)?;
+                bar.target(choose(
+                    bar.close().ge(ticks(*threshold)),
+                    lots(n.get() as i64),
+                    lots(0),
+                ))
+            }
+            Decision::Cross {
+                minimum,
+                lots: n,
+                right,
+                ttl,
+                prices: [l, r],
+            } => {
+                let x = quote(market)?;
+                let y = quote(right.as_str())?;
+                let diff = x.difference(*l, *r) - y.difference(*l, *r);
+                on_either(&x, &y, ttl.get())?.choose(
+                    diff.ge(ticks(*minimum)),
+                    partial_bid("buy", x.bid(), lots(n.get() as i64))?,
+                    unchanged(),
+                )
+            }
+            Decision::Quotes {
+                minimum,
+                maximum,
+                ceiling,
+                lots: size,
+                ttl,
+                operation,
+                prices,
+            } => {
+                if operation.is_some() {
+                    return Err(refusal("unsupported_operation", "filter"));
                 }
-                Decision::Cross {
-                    minimum,
-                    lots: n,
-                    right,
-                    ttl,
-                    prices: [l, r],
-                } => {
-                    let x = quote(market)?;
-                    let y = quote(right.as_str())?;
-                    let diff = x.difference(*l, *r) - y.difference(*l, *r);
-                    on_either(&x, &y, ttl.get())?.choose(
-                        diff.ge(ticks(*minimum)),
-                        partial_bid("buy", x.bid(), lots(n.get() as i64))?,
-                        unchanged(),
-                    )
-                }
-                Decision::Quotes { .. } => unreachable!(),
-            };
-        };
-        if operation.is_some() {
-            return Err(refusal("unsupported_operation", "filter"));
+                let q = quote(market)?;
+                let width = minutes(market)?.closed(60)?.range_ticks();
+                let n = size.get() as i64;
+                let ok = q.difference(prices[0], prices[1]).ge(ticks(*minimum))
+                    & width.le(ticks(*maximum as i64))
+                    & (inventory(market)? + lots(n)).le(lots(ceiling.get() as i64));
+                let rule = match ttl {
+                    Some(t) => on(&q).events([fill(market)?, timer(t.get())?]),
+                    None => on(&q),
+                };
+                rule.choose(ok, full([bid("buy", q.bid(), lots(n))?]), full([]))
+            }
         }
-        let q = quote(market)?;
-        let width = minutes(market)?.closed(60)?.range_ticks();
-        let n = size.get() as i64;
-        let ok = q.difference(prices[0], prices[1]).ge(ticks(*minimum))
-            & width.le(ticks(*maximum as i64))
-            & (inventory(market)? + lots(n)).le(lots(ceiling.get() as i64));
-        let rule = match ttl {
-            Some(t) => on(&q).events([fill(market)?, timer(t.get())?]),
-            None => on(&q),
-        };
-        rule.choose(ok, full([bid("buy", q.bid(), lots(n))?]), full([]))
     }
     pub fn window(&self, bars: usize) -> Result<Self> {
         if self.history() == 0 {
             return Err(refusal("missing_port", "range.bars"));
         }
         let n = count(bars)?;
-        let mut wire = self.expand()?.wire();
+        let mut wire = self.expanded_wire()?;
         if wire["decision"]["op"] == "handle@1" {
             for expr in wire["decision"]["inputs"]
                 .as_array_mut()
@@ -424,7 +433,7 @@ impl Strategy {
         check::read(wire)
     }
     pub fn with_events(&self, events: impl IntoIterator<Item = Event>) -> Result<Self> {
-        let mut wire = self.expand()?.wire();
+        let mut wire = self.expanded_wire()?;
         if matches!(
             wire["decision"]["op"].as_str(),
             Some("on_close@1" | "on_either@1")

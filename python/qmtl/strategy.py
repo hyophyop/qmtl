@@ -8,7 +8,16 @@ from enum import StrEnum
 from qmtl_runtime.transport import Failure, decode, encode, fields, identifier, natural
 
 from .composition import Program, closed_bar, expanded, on_either
-from .expressions import choose, lots, partial_bid, quote, refuse, ticks, unchanged
+from .expressions import (
+    choose,
+    lots,
+    partial_bid,
+    quote,
+    refuse,
+    sources,
+    ticks,
+    unchanged,
+)
 from .graph import Field
 
 
@@ -97,24 +106,6 @@ def _price_ports(lhs: Field, rhs: Field) -> list[list[str]]:
     return [["lhs", f"quote.{lhs}", "ticks"], ["rhs", f"quote.{rhs}", "ticks"]]
 
 
-def _sources(ports):
-    if not isinstance(ports, list):
-        refuse("invalid_port", "ports")
-    table = {}
-    for row in ports:
-        if not isinstance(row, list) or len(row) != 3 or not all(isinstance(k, str) for k in row):
-            refuse("invalid_port", "ports")
-        name, source, unit = row
-        if name in table:
-            refuse("duplicate_port", name)
-        if source.startswith("label."):
-            refuse("noncausal_input", name)
-        if source.endswith(".inventory") and source != "self.inventory":
-            refuse("foreign_state", name)
-        table[name] = (source, unit)
-    return table
-
-
 def _field(sources, key):
     if key not in sources:
         refuse("missing_port", key)
@@ -150,14 +141,17 @@ def _legacy(raw: dict):
     d = raw["decision"]
     if not isinstance(m, list) or not isinstance(d, dict):
         refuse("invalid_input", "decision")
-    sources = _sources(raw["ports"])
+    triggers = raw["triggers"]
+    if not isinstance(triggers, list) or not all(isinstance(t, str) for t in triggers):
+        refuse("invalid_input", "decision")
+    inputs = sources(raw["ports"])
     try:
         n = d["lots"]
         match d["op"]:
             case "target@1":
                 maker = Target(m[0], d["threshold"], n)
             case "quotes@1" | "cross@1":
-                lhs, rhs = _field(sources, "lhs"), _field(sources, "rhs")
+                lhs, rhs = _field(inputs, "lhs"), _field(inputs, "rhs")
                 if d["op"] == "quotes@1":
                     registration = Registration.read(d["filter"]) if "filter" in d else None
                     maker = Quotes(
@@ -177,13 +171,14 @@ def _legacy(raw: dict):
                 refuse("unsupported_operation", "decision")
         canonical = maker.wire()
         for name, source, unit in canonical["ports"]:
-            if name not in sources:
+            if name not in inputs:
                 refuse("missing_port", name)
-            if source != sources[name][0]:
+            if source != inputs[name][0]:
                 refuse("invalid_port", name)
-            if unit != sources[name][1]:
+            if unit != inputs[name][1]:
                 refuse("type_mismatch", name)
-        if encode(_ordered(canonical)) != encode(_ordered(raw)):
+        # All integer operands have passed their strict constructor checks.
+        if _ordered(canonical) != _ordered(raw):
             refuse("invalid_input", "decision")
         return maker
     except (TypeError, IndexError, KeyError):

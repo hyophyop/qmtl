@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import chain
 
 from qmtl_runtime.operation_rules import Shape, Spec
@@ -25,6 +25,7 @@ from .expressions import (
     quote,
     refuse,
     require,
+    sources,
     ticks,
 )
 from .operations import Operation
@@ -227,7 +228,7 @@ def _event_inputs(rule, value):
         require(value, "partial", "buy")
         names = {rule.market, rule.peer.market}
         allowed = ("ask", "bid")
-    used = set()
+    required = set()
     for node in value.walk():
         if node.tag == "previous":
             refuse("foreign_state", node.args[0])
@@ -236,11 +237,12 @@ def _event_inputs(rule, value):
             market, _, field = name.partition(".")
             if market not in names or field not in allowed:
                 refuse("invalid_port", name)
-            used.add(market)
-    if used != names:
+            required.add(port(name))
+    if {p[0].partition(".")[0] for p in required} != names:
         if isinstance(rule, ClosedBar):
             refuse("missing_port", rule.market + ".close")
         refuse("unsupported_alignment", "markets")
+    return required
 
 
 def _event_rule(markets, triggers, d):
@@ -266,11 +268,17 @@ def _event_rule(markets, triggers, d):
 class Program:
     rule: Rule | ClosedBar | EitherQuotes
     output: Expr | Handler
+    _inputs: tuple[tuple[str, str, str], ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
-        if isinstance(self.rule, (ClosedBar, EitherQuotes)):
+        inputs = (
             _event_inputs(self.rule, self.output)
-            return
+            if isinstance(self.rule, (ClosedBar, EitherQuotes))
+            else self._quote_inputs()
+        )
+        object.__setattr__(self, "_inputs", tuple(sorted(inputs)))
+
+    def _quote_inputs(self):
         if not isinstance(self.rule, Rule):
             refuse("invalid_input", "triggers")
         if isinstance(self.output, Handler):
@@ -284,9 +292,12 @@ class Program:
             slots = {s.name for s, _ in self.rule.updates}
         peer = self.rule.peer
         peer_consumed = False
+        required = set()
         for node in self.expressions():
             if node.tag == "previous" and node.args[0] not in slots:
                 refuse("foreign_state", node.args[0])
+            if node.tag == "read":
+                required.add(port(node.args[0]))
             if node.tag == "read" and node.args[0].endswith(".close"):
                 refuse("invalid_port", node.args[0])
             if node.tag == "read" and not node.args[0].startswith(self.market + "."):
@@ -299,6 +310,7 @@ class Program:
                 refuse("unsupported_alignment", "markets")
         if peer and not peer_consumed:
             refuse("unsupported_alignment", "markets")
+        return required
 
     @property
     def market(self):
@@ -317,6 +329,13 @@ class Program:
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
         return Program(replace(self.rule, updates=updates), self.output.window(bars))
+
+    def with_condition(self, condition: Expr) -> Program:
+        """Replace the top-level choice's condition and recheck its inputs."""
+        if not isinstance(self.output, Expr) or self.output.tag != "choose":
+            refuse("invalid_port", "choose.if")
+        _, yes, no = self.output.args
+        return replace(self, output=choose(condition, yes, no))
 
     def with_target_fallback(self, value: Expr) -> Program:
         """Keep the outer condition and its true target."""
@@ -351,10 +370,7 @@ class Program:
         )
 
     def wire(self):
-        ports = [
-            list(p)
-            for p in sorted({port(e.args[0]) for e in self.expressions() if e.tag == "read"})
-        ]
+        ports = [list(row) for row in self._inputs]
         if isinstance(self.rule, ClosedBar):
             return dict(
                 ir=3,
@@ -474,33 +490,16 @@ class Program:
         return cls(rule, parse_expr(d["output"], "buy"))
 
     def _ports(self, inputs):
-        expected = self.wire()["ports"]
-        if not isinstance(inputs, list):
-            refuse("invalid_port", "ports")
-        seen = set()
-        for value in inputs:
-            if (
-                not isinstance(value, list)
-                or len(value) != 3
-                or not all(isinstance(x, str) for x in value)
-            ):
-                refuse("invalid_port", "ports")
-            name, source, unit = value
-            if name in seen:
-                refuse("duplicate_port", name)
-            seen.add(name)
-            _, src, kind = port(name)
-            if source.startswith("label."):
-                refuse("noncausal_input", name)
-            if source.endswith(".inventory") and source != "self.inventory":
-                refuse("foreign_state", "inventory")
-            if source != src:
+        provided = sources(inputs)
+        for name, (source, unit) in provided.items():
+            _, expected, kind = port(name)
+            if source != expected:
                 refuse("invalid_port", name)
             if unit != kind:
                 refuse("type_mismatch", name)
-        if sorted(inputs) != expected:
-            mismatch = seen.symmetric_difference(row[0] for row in expected)
-            refuse("invalid_port", min(mismatch, default="ports"))
+        mismatch = provided.keys() ^ {row[0] for row in self._inputs}
+        if mismatch:
+            refuse("invalid_port", min(mismatch))
 
 
 def expanded(maker, bars=60):

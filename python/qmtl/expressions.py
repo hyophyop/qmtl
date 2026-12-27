@@ -45,6 +45,24 @@ def port(name):
     return (name, *PORTS[k])
 
 
+def sources(ports):
+    if not isinstance(ports, list):
+        refuse("invalid_port", "ports")
+    table = {}
+    for row in ports:
+        if not isinstance(row, list) or len(row) != 3 or not all(isinstance(k, str) for k in row):
+            refuse("invalid_port", "ports")
+        name, source, unit = row
+        if name in table:
+            refuse("duplicate_port", name)
+        if source.startswith("label."):
+            refuse("noncausal_input", name)
+        if source.endswith(".inventory") and source != "self.inventory":
+            refuse("foreign_state", name)
+        table[name] = (source, unit)
+    return table
+
+
 def require(value, unit, at):
     if not isinstance(value, Expr) or value.unit != unit:
         refuse("type_mismatch", at)

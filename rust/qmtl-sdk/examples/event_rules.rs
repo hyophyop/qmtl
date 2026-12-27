@@ -48,6 +48,20 @@ fn edit(strategy: Strategy) -> Result<Strategy> {
     Err(Failure::invalid())
 }
 
+fn stricter(strategy: Strategy) -> Result<Strategy> {
+    let expanded = strategy.expand()?;
+    if expanded == goal()? {
+        return expanded.with_condition(closed_bar("X")?.close().ge(ticks(10)));
+    }
+    if expanded == pair()? {
+        let x = quote("X")?;
+        let y = quote("Y")?;
+        let gap = (x.ask() - x.bid()) - (y.ask() - y.bid());
+        return expanded.with_condition(gap.ge(ticks(3)));
+    }
+    Err(Failure::invalid())
+}
+
 fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> Result<Value> {
     if action == "declare" {
         return Ok(json!({"A":goal()?.wire(),"M":pair()?.wire()}));
@@ -56,6 +70,7 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     match action {
         "read" => return Ok(strategy.wire()),
         "edit" => return Ok(edit(strategy)?.wire()),
+        "stricter" => return Ok(stricter(strategy)?.wire()),
         _ => (),
     }
     let session = Session::connect(profile)?;

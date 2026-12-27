@@ -39,6 +39,14 @@ fn typed_events_and_edits_keep_the_other_operands() -> Result<()> {
         assert!(rule.with_events([timer(10)?]).is_err());
         assert_eq!(rule.explain()["history"], 0);
     }
+    let x = quote("X")?;
+    let y = quote("Y")?;
+    let narrowed = m.with_condition(x.ask().ge(y.bid()))?;
+    assert_eq!(narrowed, read(&narrowed.wire())?);
+    assert_eq!(narrowed.wire()["ports"].as_array().unwrap().len(), 3);
+    assert!(narrowed.with_condition(x.ask().ge(x.bid())).is_err());
+    let strict = a.with_condition(closed_bar("X")?.close().ge(ticks(10)))?;
+    assert_eq!(strict, Strategy::target("X", 10, 8)?.expand()?);
     let mut goal = form["A"].clone();
     goal["decision"]["output"][3] = json!(["lots", input["edits"]["otherwise_lots"]]);
     assert_eq!(a.with_target_fallback(lots(1))?, read(&goal)?);

@@ -324,8 +324,10 @@ pub(super) fn declared(
     if let Some(inputs) = ports {
         scope.verify(inputs)?
     }
-    let ports: Vec<_> = scope.inputs.into_values().collect();
-    let wire = json!({"ir":3,"markets":markets,"triggers":triggers,"ports":ports,"decision":d});
+    let mut wire = json!({"ir":3,"markets":markets});
+    wire["triggers"] = triggers;
+    wire["ports"] = Value::Array(scope.inputs.into_values().collect());
+    wire["decision"] = d;
     let p = Program {
         wire,
         history: scope.history,

@@ -24,12 +24,17 @@ from qmtl import (
     unchanged,
     worker,
 )
+from qmtl.authoring import draft
+from qmtl_runtime.authoring import prepare
+from qmtl_runtime.catalog import EXAMPLES
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.kernel import Kernel
 from qmtl_runtime.owner import profile
-from qmtl_runtime.transport import encode
+from qmtl_runtime.permissions import INITIAL
+from qmtl_runtime.recording import parse
+from qmtl_runtime.transport import decode, encode
 
-from examples.python.event_rules import edit, goal, pair
+from examples.python.event_rules import edit, goal, pair, stricter
 from examples.python.operations import half_edge
 from scripts.event_cases import (
     CHANGES,
@@ -46,7 +51,8 @@ from scripts.event_cases import (
     target_order,
     verify,
 )
-from scripts.strategy_cases import check_standing, signal_case, standing_case
+from scripts.strategy_cases import check_standing, main_case, signal_case, standing_case
+from scripts.world_planning import Context
 
 
 @pytest.fixture(scope="module")
@@ -114,9 +120,42 @@ def test_expand_round_trip_and_edit(engine, name):
         verify(name, replay(engine, item, tape(name)), edited=changed)
 
 
+@pytest.mark.parametrize("name", ["A", "M", "B1", "registered"])
+def test_only_checked_expansions_shrink_on_the_execution_hop(engine, name):
+    template = strategy(name)
+    data = Recording(main_case() if name == "B1" else tape(name))
+
+    def check(rule, expected):
+        request = draft(rule, data=data, action=simulate)
+        original_bytes = encode(request)
+        prepared = prepare(Context(), "ann", INITIAL, engine, EXAMPLES, request, None)
+        assert encode(request) == original_bytes and request["strategy"] == rule.wire()
+        sent = decode(prepared.dag)
+        assert read_strategy(encode(sent["strategy"])) == expected
+        if rule != expected:
+            assert sent["strategy"] == prepared.inspection["plan"]["strategy"]
+            assert len(encode(sent["strategy"])) < len(rule.export())
+        else:
+            assert sent["strategy"] == rule.wire()
+        assert parse(sent, engine).plan() == prepared.inspection["plan"]
+        return prepared
+
+    base = check(template, template)
+    if name != "registered":
+        expanded = template.expand()
+        checked = check(expanded, template)
+        assert checked.identity == base.identity and checked.inspection == base.inspection
+        independent = expanded.wire()
+        independent["ports"].clear()
+        assert expanded.wire()["ports"]
+    revised = template.window(30) if name == "B1" else edit(template)
+    assert check(revised, revised).identity != base.identity
+
+
 def test_final_revision_and_reconciliation(engine):
     rule = strategy("A")
     threshold = replace(rule, threshold=CHANGES["threshold"])
+    assert threshold.expand() == stricter(rule)
     assert plan(engine, threshold) == plan(engine, threshold.expand())
     assert observations(replay(engine, threshold.expand(), tape("A"))) == WANT["A"]["threshold"]
     for item in (rule, rule.expand(), edit(rule)):
@@ -128,6 +167,15 @@ def test_final_revision_and_reconciliation(engine):
 
 def test_both_triggers_preserve_arrival_order_and_deadlines(engine):
     rule = strategy("M")
+    assert stricter(rule) == replace(rule, minimum=CHANGES["minimum"]).expand()
+    x, y = quote("X"), quote("Y")
+    limited = rule.expand().with_condition(x.ask >= y.bid)
+    assert {n for n, *_ in limited.wire()["ports"]} == {"X.bid", "X.ask", "Y.bid"}
+    assert read_strategy(limited.export()) == limited
+    with pytest.raises(Failure, match="unsupported_alignment"):
+        limited.with_condition(x.ask >= x.bid)
+    with pytest.raises(Failure, match="type_mismatch"):
+        limited.with_condition(ticks(1))
     for variant, key in (("minimum", "minimum"), ("ttl_ms", "short")):
         other = replace(rule, **{variant: CHANGES[variant]})
         assert plan(engine, other) == plan(engine, other.expand())
@@ -199,7 +247,8 @@ def test_unrecognized_fields_and_aliases_are_never_discarded(engine, name):
         malformed = deepcopy(value)
         malformed["decision"]["effect"] = "other"
         duplicate = dict(value, version=value["ir"])
-        for raw in (malformed, duplicate):
+        map_keys = dict(value, triggers=dict.fromkeys(value["triggers"], True))
+        for raw in (malformed, duplicate, map_keys):
             with pytest.raises(Failure):
                 read_strategy(encode(raw))
             with pytest.raises(Failure):

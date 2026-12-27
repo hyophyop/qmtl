@@ -59,6 +59,16 @@ def edit(strategy):
     raise ValueError("Expected the goal, pair or observed edge example")
 
 
+def stricter(strategy):
+    expanded = strategy.expand()
+    if expanded == goal():
+        return expanded.with_condition(closed_bar("X").close >= ticks(10))
+    if expanded == pair():
+        x, y = quote("X"), quote("Y")
+        return expanded.with_condition((x.ask - x.bid) - (y.ask - y.bid) >= ticks(3))
+    raise ValueError("Expected the goal or pair example")
+
+
 def perform(profile, action, source, tape, key):
     from pathlib import Path
 
@@ -67,6 +77,8 @@ def perform(profile, action, source, tape, key):
     strategy = read_strategy(Path(source).read_bytes())
     if action == "read":
         return strategy.wire()
+    if action == "stricter":
+        return stricter(strategy).wire()
     if action == "edit":
         return edit(strategy).wire()
     with Session.connect(profile) as session:

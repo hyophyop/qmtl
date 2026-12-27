@@ -80,14 +80,35 @@ impl EitherQuotes {
 }
 
 impl Strategy {
+    fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
+        let mut wire = self.expanded_wire()?;
+        let mut d = wire["decision"].take();
+        change(&mut d)?;
+        let peer = wire["markets"][1].as_str().map(Id::parse).transpose()?;
+        // An edit can add or remove reads. Infer the required ports again.
+        check::declared(self.market.clone(), peer, d, wire["triggers"].take(), None)
+    }
+
+    /// Keep the two branches, replacing only the outer choice's condition.
+    pub fn with_condition(&self, condition: Expr<bool>) -> Result<Self> {
+        self.revised(|d| {
+            if d["output"][0] != "choose" {
+                return Err(refusal("invalid_port", "choose.if"));
+            }
+            d["output"][1] = condition.0;
+            Ok(())
+        })
+    }
+
     /// Preserve the existing condition and selected target.
     pub fn with_target_fallback(&self, fallback: Expr<Lots>) -> Result<Self> {
-        let mut d = self.expand()?.wire()["decision"].take();
-        if d["op"] != "on_close@1" || d["output"][0] != "choose" {
-            return Err(refusal("invalid_port", "target"));
-        }
-        d["output"][3] = fallback.0;
-        check::declared(self.market.clone(), None, d, json!(["bar"]), None)
+        self.revised(|d| {
+            if d["op"] != "on_close@1" || d["output"][0] != "choose" {
+                return Err(refusal("invalid_port", "target"));
+            }
+            d["output"][3] = fallback.0;
+            Ok(())
+        })
     }
 
     /// Shift only prices of proposed bids, preserving guards and keep decisions.
@@ -101,17 +122,12 @@ impl Strategy {
                 node[2] = Value::Array(vec!["add@1".into(), price, offset.clone()]);
             }
         }
-        let mut wire = self.expand()?.wire();
-        let mut d = wire["decision"].take();
-        if d["op"] != "on_either@1" {
-            return Err(refusal("invalid_port", "buy"));
-        }
-        let peer = Id::parse(
-            wire["markets"][1]
-                .as_str()
-                .ok_or_else(|| refusal("invalid_port", "markets"))?,
-        )?;
-        shift(&mut d["output"], &delta.0);
-        check::declared(self.market.clone(), Some(peer), d, json!(["quote"]), None)
+        self.revised(|d| {
+            if d["op"] != "on_either@1" {
+                return Err(refusal("invalid_port", "buy"));
+            }
+            shift(&mut d["output"], &delta.0);
+            Ok(())
+        })
     }
 }
