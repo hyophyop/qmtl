@@ -214,6 +214,45 @@ let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
 
 `confirmed`와 `native`의 그래프 ID는 다르다. 독립 예제에서는 같은 입력과 초기값으로 판단과 상태를 대조한다. 함수 결과가 예제에서 같아도 서로의 캐시나 체크포인트를 그대로 가져오지 않는다. 두 구현을 함께 등록하려면 같은 의미 버전의 계약을 각각 검증해야 한다.
 
+### 누락이 확인을 끊도록 작성하기
+
+이전 예제의 적합 여부 `ok`에 필요한 완료 봉이 없다면 확인을 끊고 싶을 수 있다. [선택형 입력](../architecture/sdk.md)을 받는 처리기를 등록한다. 등록소에서 Python은 `handler("lab.watch", 1)`, Rust는 `observed_handler("lab.watch", 1)`로 조회한다. Rust의 `handler`는 `bool`을 받고 `observed_handler`는 `Observed<bool>`을 받는다.
+
+```python
+from qmtl import Missing, Observed
+
+@operation("lab.watch", version=1)
+def watch(previous: bool, eligible: Observed[bool], price: Ticks) -> tuple[bool, Full]:
+    if isinstance(eligible, Missing):
+        return False, Full.empty()
+    ok = eligible.value
+    desired = Full.bid("buy", price, 1) if previous and ok else Full.empty()
+    return ok, desired
+
+observed = on(q).handle(watch, state=prev, inputs=(ok, q.bid), slots=("buy",))
+```
+
+```rust
+use qmtl::Observed;
+
+#[operation("lab.watch", version = 1)]
+fn watch(previous: bool, eligible: Observed<bool>, price: Ticks) -> Result<(bool, Full)> {
+    let Observed::Ready(ok) = eligible else {
+        return Ok((false, Full::empty()));
+    };
+    let desired = if previous && ok {
+        Full::bid("buy", price, 1)?
+    } else {
+        Full::empty()
+    };
+    Ok((ok, desired))
+}
+
+let observed = on(&q).handle(watch, &prev, (&ok, q.bid()), ["buy"])?;
+```
+
+판단을 보류한 경우와 빈 전체 집합을 낸 경우는 다르다. [독립 예제](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/optional_input.json)의 43번 호가는 허용한 나이를 1ms 넘었다. 이때 호출 인자와 취소 요청이 처음 어떻게 달라지는지 확인한다.
+
 ## 실행을 잃지 않고 결과 확인하기
 
 예제의 `day1@7`에서 60봉의 폭은 13틱, 30봉의 폭은 12틱이다. `trace()`에서 첫 차이는 41번 호가다. 기본형은 빈 전체 집합을, 30봉 전략은 4틱 매수 잔량 1을 원한다. 연속 확인을 추가하면 중복 41번을 건너뛰고 42번에 처음 매수 의도를 낸다. 이 기록만으로 주문·체결·손익이 발생했다고 표시할 수 없다.

@@ -250,6 +250,14 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 - 입력을 고정한 뒤 원래 실행·그래프·빌드·연산·호출 키, 사건과 위치, 입력·계보, 이전 상태 판본, 인자, 허용 슬롯, 시작과 기한을 함께 대조한다. [시간 계약](time.md)에 따라 시작부터 기한까지 양 끝을 포함한다. 기록에서는 사건 적용 시각부터 미리 정한 5ms의 가상 예산을 쓴다. 결과를 독립 검산한다. 수신 근거가 있고 일치하는 최초 결과만 원래 사건에 쓴다. 늦거나 중복된 응답으로 다른 사건의 상태나 주문을 바꾸지 않는다.
 - 계산 중의 전이는 잠정 상태다. 소유자는 대기와 결과를 영속화하고 판단·상태·명령을 일치하는 결과에만 연결한다. 중단 뒤 순수 계산을 반복할 수 있다. 같은 호출에 결과나 명령을 두 번 확정하지 않는다. 이미 적용한 체결은 보존한다. 복구할 근거가 손상되면 `recovery_required`로 보류한다.
 
+### 누락 사유를 받는 연속 확인 처리기
+
+[선택형 입력 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/optional_input.json)는 `handle@1`에서 `confirm_observed`를 선택한다. 처리기 인자의 `Observed[bool]` 또는 `Observed<bool>`이 적합 여부만 선택형으로 지정한다. `inputs`의 두 식과 단위는 기존 연속 확인 처리기와 같다. 이 형식은 한 시장의 호가에서만 호출한다.
+
+- `arguments`는 이전 상태, 관측한 적합 여부, 가격 순서다. 가운데 값은 `["ready", 참거짓]` 또는 `["missing","closed.minute",누락 종료 시각]`이다. 시각은 부호 있는 64비트 밀리초다. 연속 창의 공백이나 이용할 수 있는 봉이 없을 때의 위치는 [완료 봉 선택](time.md)을 따른다. 나이 상한을 쓴 경우 `bar_windows`에서도 원인을 확인한다.
+- 값이 있으면 기존 `confirm_bid`와 같은 상태와 전체 의도를 반환한다. 누락을 관측하면 다음 상태를 거짓으로 정하고 `buy`의 빈 집합을 반환한다. 상태 판본은 호출을 적용할 때 한 번 증가한다. 가격은 계속 필수다. 가격 누락, 시장 정렬 실패, 중복 및 계산 오류는 선택형 값에 넣지 않는다. `confirm_bid`의 인자와 빌드는 유지한다.
+- 등록 검산은 이전 상태 거짓·참 순서로 가격 4틱에서 `ready` 거짓, `ready` 참, `missing` 종료 시각 −60,000ms를 각각 확인한다. 사유와 위치까지 호출과 응답에 결합한다. 지원 기능 `operation-observed@1`의 첫 소비자는 `/decision/inputs/0`이고 등록에서는 `/package/semantic/2`다. 부족할 때는 `operation` 단계에서 거절한다. `operations@1`도 없으면 이를 먼저 보고한다.
+
 ### 한 사건 안에서 등록 계산 공유하기
 
 - 작성자는 `compose@1`의 `share_calls()`로 `decision.share_calls="identical@1"`을 선택한다. 생략하면 기존처럼 등장한 곳마다 별도로 요청한다. `separate_calls()`는 선택을 제거한다. 공유를 선택하면 실행 그래프와 요청이 달라진다. 두 SDK는 `strategy@3`·`operations@1`·`strategy-call-sharing@1`을 확인한다. 알 수 없는 값은 `unsupported_operation`과 `share_calls`로, 등록 계산이 없는 선택은 `missing_port`와 `edge`로 거부한다. 이 선택은 처리기를 포함한 다른 판단 형식에는 적용하지 않는다.
@@ -271,7 +279,7 @@ Python 내장 연산은 사전 또는 이름과 값의 쌍을 담은 목록·튜
 
 [기능별 독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/feature_sites.json)는 정규 선언을 기준으로 한다. 오프라인 `explain`은 `required_features`에 `[기능, 첫 사용 위치]` 쌍을 하나씩 담는다. 위치는 선언의 루트에서 시작하며 `/`로 필드와 0부터 센 배열 위치를 잇는다. 첫 위치는 편집할 식을 찾기 위한 정보다. 관측 시각, 실행 순서나 호출 횟수를 뜻하지 않는다.
 
-- 2판 템플릿은 `strategy@2`와 `/ir`을 표시한다. 3판 선언에는 `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1` 순으로 필요한 항목만 표시한다. 새 기능으로 자동 변환하지 않는다.
+- 2판 템플릿은 `strategy@2`와 `/ir`을 표시한다. 3판 선언에는 `strategy@3`, `strategy-events@1`, `strategy-reactions@1`, `operations@1`, `strategy-call-sharing@1`, `strategy-bar-age@1`, `operation-observed@1` 순으로 필요한 항목만 표시한다. 새 기능으로 자동 변환하지 않는다.
 - `/ir` 다음으로 형식의 `/decision/op`, 초기화의 `/decision/reset_on_expiry`, 처리기의 `/decision/handler`, 공유 정책의 `/decision/share_calls`를 확인한다. 이어서 이름순 `updates`의 각 갱신식과 `output`을, 처리기는 `inputs`를 순서대로 검사한다. 식은 루트부터 왼쪽 인자 순으로 모든 가지를 본다. `is_fill`, `op`, `rangeTicks@2`의 위치는 해당 식 전체를 가리킨다. 상태 이름과 등록 명세는 식이 아니다.
 - 유효한 선언에서 월드의 기본 요건과 심사 요청의 `campaign@1`을 먼저 확인한다. 이후 목록에서 처음 부족한 기능을 `unsupported_capability`로 거절한다. `context.port`는 기능 이름을 유지하고 `context.consumer`에 위치를 추가한다. 등록 계산의 단계는 `operation`, 나머지는 `strategy`다. 연결의 기능 확인 뒤 미지원 선언을 보내거나 요청 참조를 쓰지 않는다. 복구할 때 원래 요청과 접수증을 보존한다.
 

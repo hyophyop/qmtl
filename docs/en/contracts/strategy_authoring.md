@@ -214,6 +214,45 @@ let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
 
 `confirmed` and `native` have distinct graph IDs. The independent example compares decisions and state on the same inputs and initial values. Agreement on the example cannot justify sharing caches or checkpoints. Registering both implementations under the same semantic version requires verifying each against its contract.
 
+### Breaking confirmation on absence
+
+A missing closed bar for the previous example's `ok` condition can break a streak of confirmations. Register a handler taking an [optional input](../architecture/sdk.md). Look it up with `handler("lab.watch", 1)` on the Python registry and `observed_handler("lab.watch", 1)` on the Rust registry. Rust distinguishes `handler` for `bool` from `observed_handler` for `Observed<bool>`.
+
+```python
+from qmtl import Missing, Observed
+
+@operation("lab.watch", version=1)
+def watch(previous: bool, eligible: Observed[bool], price: Ticks) -> tuple[bool, Full]:
+    if isinstance(eligible, Missing):
+        return False, Full.empty()
+    ok = eligible.value
+    desired = Full.bid("buy", price, 1) if previous and ok else Full.empty()
+    return ok, desired
+
+observed = on(q).handle(watch, state=prev, inputs=(ok, q.bid), slots=("buy",))
+```
+
+```rust
+use qmtl::Observed;
+
+#[operation("lab.watch", version = 1)]
+fn watch(previous: bool, eligible: Observed<bool>, price: Ticks) -> Result<(bool, Full)> {
+    let Observed::Ready(ok) = eligible else {
+        return Ok((false, Full::empty()));
+    };
+    let desired = if previous && ok {
+        Full::bid("buy", price, 1)?
+    } else {
+        Full::empty()
+    };
+    Ok((ok, desired))
+}
+
+let observed = on(&q).handle(watch, &prev, (&ok, q.bid()), ["buy"])?;
+```
+
+Holding a decision differs from issuing an empty full set. Quote 43 in the [independent example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/optional_input.json) exceeds the age limit by 1ms. Check the first change in the call arguments and cancellation request there.
+
 ## Follow a run through recovery
 
 In the example's `day1@7` the 60-bar range is 13 ticks and the 30-bar range is 12. The first difference in `trace()` is quote 41. The template emits an empty full set. The 30-bar strategy wants one lot remaining at bid 4. Adding confirmation skips duplicate 41 and first bids at 42. This evidence alone cannot establish orders, fills or P&L.

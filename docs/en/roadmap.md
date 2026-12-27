@@ -199,6 +199,12 @@ Inspect the first consumer of each feature in an [authored strategy](contracts/s
 
 After [running strategies](contracts/strategy_authoring.md) on one recording, locate the first changes in decisions, private state and commands. Compare only what current access permits. Distinguish partial progress, misaligned events and changed input. Label hypothetical and simulated commands separately.
 
+## M27
+
+**[Optional inputs with reasons for absence](https://github.com/hyophyop/qmtl/milestone/32)** · [#2206](https://github.com/hyophyop/qmtl/issues/2206)
+
+Compare calls, private state and decisions for required and optional [handler inputs](contracts/strategy_authoring.md). Verify the reason and missing position sent to the [registered operation](architecture/sdk.md), resumption across placements and simulated commands.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

@@ -22,6 +22,7 @@
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
+| [선택형 입력](../docs/ko/architecture/sdk.md) | [누락 관측](fixtures/optional_input.json) | 적합 여부와 누락 사유·위치, 호출 시점, 전용 상태와 철회 요청 |
 | [실행 비교](../docs/ko/contracts/strategy_authoring.md) | [두 실행의 최초 차이](fixtures/trace_comparison.json) | 같은 자료의 판단·전용 상태·명령, 미완료와 관측 불일치, 권한 철회 |
 | [기능별 최초 사용](../docs/ko/architecture/sdk.md) | [확인 순서](fixtures/feature_sites.json) | 정규 위치, 미선택 식과 명세, 편집 전후의 첫 미지원 기능과 거절 단계 |
 | [전용 상태와 출력](../docs/ko/architecture/sdk.md) | [이름으로 상태 편집](fixtures/state_edit.json) | 추가·교체와 출력의 첫 판단 차이, 상태와 모의 명령 |
@@ -98,6 +99,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 - `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
 
 [템플릿과 등록 식](fixtures/event_rules.json)은 `strategy.json`의 `bar`·`cross`·`standing`·`registered`와 같은 입력을 쓴다. `forms`가 공개 식의 전송 형태다. 각 편집은 하나씩 적용한다. 판단 차이와 중단 위치는 1부터 센다. 목표 주문은 호가를 먼저 적용한 뒤 지정한 봉까지 확인한다. 신호 시험의 호가는 `replay`의 가격이고 이력·재고는 동일하다. 두 극값과 오버플로는 최초 유효 신호를 각각 바꿔 따로 확인한다. `invalid`는 첫 거부 사유와 위치다. `duplicate_attempts`는 같은 요청에서 추가로 확정한 명령 수다.
+
+[선택형 입력](fixtures/optional_input.json)은 `recording`의 11행에 두 연속 확인 처리기를 연결한다. `calls`는 1부터 센 행 번호와 인자·결과다. `other_missing`은 과거 봉 하나 또는 전체가 없는 첫 관측, `missing_price`는 가격까지 같은 미준비 창에 의존할 때의 판단·상태 판본·호출 수다. `invalid`는 관측값으로 거절할 인자이며 `registered`는 검산할 인자·결과 쌍이다.
 
 [최초 차이](fixtures/trace_comparison.json)의 `cases`는 입력과 왼쪽·오른쪽 전략이다. `day1`은 60봉 템플릿과 전개식·30봉, `gap`은 완료 봉 하나가 없는 별도 자료다. `edits`는 상태 편집의 15행, `bars`는 나이 상한의 11행이다. `late`는 체결 반응의 첫 6행 뒤에 43번 호가를 111ms에 적용한다. 한쪽만 만료 시간을 `late_ttl_ms`로 바꾼다. `prefixes`는 `both`에서 오른쪽 실행이 끝내지 못한 접두 구간의 길이다. 행은 1부터 세고 정렬이 멈춘 지점 이후는 비교하지 않는다.
 
