@@ -47,6 +47,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [World capabilities and two-market review](market_review.md) |
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [Editing bars, pairs and signals](event_rules.md) |
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [Quote and fill decisions and state recovery at expiry](reactions.md) |
+| M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [Strategy composition with named inputs and parameters](named_inputs.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -282,3 +283,9 @@ A delayed optional read exposed a fault injection even when the read was skipped
 [#2194](https://github.com/hyophyop/qmtl/issues/2194) added `is_fill()` and `reset_on_expiry` to both SDKs. The fill decision sees inventory after a fresh fill. Clearing only the confirmation derived from the expired quote moves the next bid request from row 10 to row 9. Four installed recoveries in both directions included duplicate notifications, a superseded timer and a fill during cancellation. All preserved the state across 13 rows and four mock commands. Both clients rejected 16 invalid edits before acceptance.
 
 In the [reproduction](reactions.md), cumulative time for 8,192 edits fell from 4,040 to 3,023ms in Python and 499 to 412ms in Rust. Rust p99 rose in the first trial. After removing extra copies a separate comparison measured 71.5→67.5µs. The earlier 96 quotes and new 13 rows yielded matching responses across their respective comparisons. Local CI (including 1,472 Python tests) and the GitHub branch and pull request checks passed. External measurements were skipped.
+
+## M21 · Strategy composition with named inputs and parameters
+
+For [#2195](https://github.com/hyophyop/qmtl/issues/2195), [both installations](named_inputs.md) produced the same 540-byte declaration and receipt for eight operations across binding orders and languages. Reversing the subtraction roles or changing the window changed the first decision. Eight attempts to reuse the original key with an edited declaration failed. After recovery both languages agreed on six rows of private state, bid intents at 42 and 45 and the simulated new and cancel requests.
+
+Full local checks (1,504 Python tests, Haskell, Rust, docs and installations) and both branch and PR checks passed. For 8,192 local construction and export calls, each language retained 8,880,128 bytes. Cumulative times fell from 1,158 to 790ms for Python and 125 to 98ms for Rust. Both rounds improved p99, though the maximum grew for Python in the first and Rust in the second. Duplicate keys already collapsed into a dictionary cannot be detected.

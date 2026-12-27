@@ -47,6 +47,7 @@ bash scripts/run_ci_local.sh
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [월드 기능과 두 시장의 심사](market_review.md) |
 | M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [완료 봉·두 시장·외부 신호 편집](event_rules.md) |
 | M20 | [#2196](https://github.com/hyophyop/qmtl/pull/2196) | [744f40ad](https://github.com/hyophyop/qmtl/commit/744f40ad97858b09707947896d747a1d5b88c494) | [호가·체결 판단과 만료 시 상태 복구](reactions.md) |
+| M21 | [#2198](https://github.com/hyophyop/qmtl/pull/2198) | [7c0265d2](https://github.com/hyophyop/qmtl/commit/7c0265d2f1e890583755b76a551f66688d8d7435) | [이름 있는 입력과 매개변수로 전략 조합](named_inputs.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -282,3 +283,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2194](https://github.com/hyophyop/qmtl/issues/2194)에서 두 SDK에 `is_fill()`과 `reset_on_expiry`를 연결했다. 새 체결을 재고에 반영한 뒤에만 체결 판단을 실행한다. 만료된 호가에서 가져온 확인만 지우면 다음 매수 요청은 10행에서 9행으로 옮겨 간다. 중복 통지·교체한 타이머·취소 중 체결을 포함해 설치판으로 두 방향에서 네 번 복구했다. 매번 13행의 상태와 모의 명령 네 건이 같았고 잘못된 설정 16건은 접수 전에 거부했다.
 
 [재현 절차](reactions.md)에서 8,192회 수정의 누적 시간은 Python 4,040→3,023ms, Rust 499→412ms였다. Rust 첫 비교에서 악화한 p99는 추가 복사 제거 후 별도 비교에서 71.5→67.5µs였다. 기존 96호가와 새 13행의 기준·증분 응답이 일치했다. 로컬 CI(Python 1,472건 포함)와 GitHub의 브랜치·PR 검사 두 건을 통과했다. 외부 실측은 생략했다.
+
+## M21 · 이름 있는 입력과 매개변수로 전략 조합
+
+[#2195](https://github.com/hyophyop/qmtl/issues/2195)의 [두 설치판 비교](named_inputs.md)에서 입력을 나열한 순서와 작성 언어를 바꿔도 여덟 연산의 선언 540바이트와 접수증이 같았다. 뺄셈의 좌우 역할이나 창 길이를 바꾸면 첫 판단이 달라졌다. 변경한 선언에 원래 요청 키를 쓴 8건은 거절됐다. 중단 뒤 재개한 두 언어에서 6행의 상태와 42·45번 매수 의도, 모의 신규·취소 요청이 일치했다.
+
+로컬 전체 검사(Python 1,504건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 로컬 8,192회 작성·내보내기에서 언어별 8,880,128바이트를 유지하고 누적 시간이 Python 1,158→790ms, Rust 125→98ms로 줄었다. 두 회차의 p99가 개선됐지만 첫 회차의 Python과 두 번째의 Rust에서 최대 시간은 늘었다. 이미 하나의 값으로 합쳐진 사전 키의 중복은 검출할 수 없다.
