@@ -111,3 +111,29 @@ def test_account_priced_only_in_the_written_market():
     for p, remaining in zip((old, exact, over), W["amend_available"], strict=True):
         free = initial - count * (p + unit)
         assert remaining == (free if free >= 0 else "insufficient_cash")
+
+
+
+def test_first_ready_and_required_writes_are_independent_of_observed_sends():
+    assert W["summary"] == dict(
+        preparation=W["preparation"], first_valid=W["first"], hold_row=None, input_ready=True
+    )
+    pattern = D["load"]
+    load = data("strategy_load")
+    normal, burst, control = (load[k] for k in ("normal", "burst", "control"))
+    assert pattern["order"] == ["python", "rust", "rust", "python"]
+    assert pattern["sinks"] == ["record", "socket"]
+    assert pattern["stall_us"][1] > normal["period_us"] > D["budget_us"]
+    assert normal["period_us"] < 1_000 * M["decision"]["ttl_ms"] <= control["period_us"]
+    assert pattern["spread"][0] - pattern["spread"][1] == M["decision"]["minimum"]
+    assert len(set(pattern["bids"][0])) == len(pattern["bids"][0]) == 2
+    assert burst["simultaneous"] > burst["capacity"]
+    for name in pattern["paths"]:
+        n = (load[name]["length"] if name in ("normal", "control")
+             else burst["simultaneous"] + burst["subsequent_normal"])
+        # Each available pair requires one initial opening or a price change.
+        pairs, remainder = divmod(n, 2)
+        assert remainder == 0
+        last = [seq + pairs - 1 for seq in pattern["seq"]]
+        commands = [n, 0, 0] if name == "control" else [1, 1, pairs - 1]
+        assert W["load"][name] == [n, *commands, *last]

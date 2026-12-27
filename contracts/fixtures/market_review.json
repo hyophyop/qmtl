@@ -18,7 +18,13 @@
     "standing":["Y","P7",0,4,2],
     "extra_fill":["Y","P7",10,"F8",1],
     "stale":["X",44,109,4,9],
-    "amend_cash":[1000,2,400,10,490,491]
+    "amend_cash":[1000,2,400,10,490,491],
+    "load":{
+      "reference":"strategy_load.json","seq":[41,501],"bids":[[4,5],[100]],"spread":[5,3],
+      "order":["python","rust","rust","python"],"sinks":["record","socket"],
+      "mode":"queue","workers":2,"sync":true,"stall_us":[0,80000,0,0,0],
+      "paths":["normal","control","burst","delayed"],"warmup":0
+    }
   },
   "expected":{
     "ports":[["alignment","inputs.alignment"],["partial_quotes","output.partial"],
@@ -38,6 +44,12 @@
     "changed_time":"conflict","missing_peer":"evaluation_failed","stale":"evaluation_failed","short":"evaluation_failed",
     "standing":"replay_only","capacity_pair":"insufficient_capacity","required":"unqualified",
     "amend_available":[180,0,"insufficient_cash"],
+    "summary":{"preparation":[1],"first_valid":["Y",501,2],"hold_row":null,"input_ready":true},
+    "load_columns":["quotes","unavailable","new","amend","last_X","last_Y"],
+    "load":{
+      "normal":[200,1,1,99,140,600],"control":[20,20,0,0,50,510],
+      "burst":[140,1,1,69,110,570],"delayed":[140,1,1,69,110,570]
+    },
     "live_orders":0
   }
 }
