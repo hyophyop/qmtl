@@ -57,8 +57,8 @@ def check_outputs(plans):
         plans["revised"]["decision"]["output"],
         ["choose", ["ge@1", ["subtractTicks@1", x_ask, y_ask], ["ticks", delta]], bid, prior],
     )
-    same(plans["swapped"], rebound(plans["revised"], DATA["roles"]))
-    same(plans["moved"], rebound(plans["confirmed"], ["Z"]))
+    same(plans["swapped"], rebound(plans["revised"], dict(zip((x, y), DATA["roles"], strict=True))))
+    same(plans["moved"], rebound(plans["confirmed"], {market: "Z"}))
 
 
 def check_declarations(plans):

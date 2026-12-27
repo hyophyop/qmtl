@@ -42,12 +42,11 @@ def expected(kind, *, boundary=False):
 
 def renamed(raw):
     """Give the primary the lexically last name, preserving the role of each read."""
-    return rebound(raw, DATA["rename"])
+    return rebound(raw, dict(zip(DATA["pair"]["markets"], DATA["rename"], strict=True)))
 
 
-def rebound(raw, markets):
+def rebound(raw, names):
     """Relabel these fixture declarations in a single pass, including swaps."""
-    names = dict(zip(raw["markets"], markets, strict=True))
 
     def change(value):
         if isinstance(value, dict):
