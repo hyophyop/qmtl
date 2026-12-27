@@ -28,9 +28,10 @@ FIELDS = frozenset(
 
 
 @dataclass(frozen=True, slots=True, init=False)
-class Pending:
+class Expected:
+    """Validated invocation and the only committed value it may produce."""
+
     key: str
-    request: bytes
     receipt: bytes
     opened: int
     deadline: int
@@ -71,7 +72,6 @@ class Pending:
             result=operation.calculate(raw["arguments"]),
         )
         object.__setattr__(self, "key", raw["key"])
-        object.__setattr__(self, "request", encode(raw))
         object.__setattr__(self, "receipt", encode(receipt))
         object.__setattr__(self, "opened", opened)
         object.__setattr__(self, "deadline", deadline)
@@ -85,6 +85,17 @@ class Pending:
             return False
         receipt = record.copy()
         return self._timely(receipt.pop("received", None)) and encode(receipt) == self.receipt
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class Pending(Expected):
+    """Only outstanding calls need the full canonical request for an echoed reply."""
+
+    request: bytes
+
+    def __init__(self, raw):
+        Expected.__init__(self, raw)
+        object.__setattr__(self, "request", encode(raw))
 
     def receive(self, reply):
         try:

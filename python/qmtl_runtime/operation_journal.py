@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from .checkpoint import broken
-from .invocations import Accepted, Pending
+from .invocations import Accepted, Expected, Pending
 from .recording import fingerprint, graph
 from .transport import Failure, decode, encode
 
@@ -40,7 +40,7 @@ class Dispatch:
             {encode(x["semantic"]): x["build"] for x in plan["operations"]},
         )
 
-    def requests(self, n, prior, row):
+    def requests(self, n, prior, row, *, binding: type[Expected] = Pending):
         calls = row.get("calls", [])
         if not calls:
             return ()
@@ -65,7 +65,7 @@ class Dispatch:
             args = call["arguments"]
             key = fingerprint([self.digest, index, build, cut, semantic, args])
             pending.append(
-                Pending.read(
+                binding.read(
                     dict(
                         key=key,
                         run=self.run,
@@ -156,13 +156,13 @@ class Journal:
         try:
             previous = None
             for n, row in enumerate(rows, 1):
-                pending = self.job.requests(n, previous, row)
-                if pending:
+                expected = self.job.requests(n, previous, row, binding=Expected)
+                if expected:
                     # The committed list is in first-demand order. Rebuild
                     # each key from the prior cut instead of inventing a full
                     # network response from the very data being verified.
-                    if len({p.key for p in pending}) != len(pending) or not all(
-                        p.verifies(c) for p, c in zip(pending, row["calls"], strict=True)
+                    if len({p.key for p in expected}) != len(expected) or not all(
+                        p.verifies(c) for p, c in zip(expected, row["calls"], strict=True)
                     ):
                         raise broken()
                 previous = row
@@ -180,7 +180,7 @@ class Journal:
             if not isinstance(requests, list) or (complete and requests):
                 raise broken()
             for request in requests:
-                Pending.read(request)
+                Expected.read(request)
                 if request["run"] != self.job.run or request["cut"]["position"] != n + 1:
                     raise broken()
             return waiting

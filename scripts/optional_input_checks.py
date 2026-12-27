@@ -20,22 +20,21 @@ def optional_input_checks(install: Installed):
     day = store(folder, "day", bars.tape())
     none = store(folder, "absent", absence("no_close"))
     stage, feature, where = WANT["registration"]
-    with limited_peer(folder / "unsupported", [feature]) as (profile, _):
-        for author, runner in zip(authors, runners, strict=True):
+    with limited_peer(folder / "no_operations", ["operations@1", feature], handshakes=2) as (
+        profile,
+        _,
+    ):
+        for author in authors:
+            assert install.invoke([*author, profile, "register"]) == dict(
+                error="unsupported_capability", stage=stage, context=dict(port="operations@1")
+            )
+    with limited_peer(folder / "unsupported", [feature], handshakes=6) as (profile, _):
+        for author in authors:
             assert install.invoke([*author, profile, "register"]) == dict(
                 error="unsupported_capability",
                 stage=stage,
                 context=dict(port=feature, consumer=where),
             )
-            assert install.invoke(
-                [*runner, profile, "check", optional, "-", "unsupported"]
-            ) == dict(
-                error="unsupported_capability",
-                stage=stage,
-                port=feature,
-                consumer=WANT["uses"][-1][1],
-            )
-    with limited_peer(folder / "no_submit", [feature]) as (profile, _):
         for runner in runners:
             for mode in ("check", "check_async"):
                 assert install.invoke(

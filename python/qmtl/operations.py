@@ -7,7 +7,6 @@ executed by the converter, SDK verifier or recording runtime.
 from __future__ import annotations
 
 import ast
-import builtins
 import inspect
 import textwrap
 from dataclasses import dataclass
@@ -184,6 +183,44 @@ def op(ref, inputs, params):
     return ref(inputs["delta"])
 
 
+def _handler_pattern(fn, names, steps, observed, lots):
+    previous, value, price = names
+    reserved = {*names, "Full"}
+    guard = ""
+    ok = value
+    if observed:
+        if (
+            fn.__globals__.get("Missing") is not Missing
+            or fn.__globals__.get("isinstance", isinstance) is not isinstance
+            or fn.__code__.co_freevars
+        ):
+            fail("unsupported_operation", "source")
+        if "isinstance" in names or "Missing" in names:
+            fail("conflicting_write", "handler")
+        reserved.update(("Missing", "isinstance"))
+        match steps:
+            case [ast.If(), ast.Assign(targets=[ast.Name(id=ok)]), *steps]:
+                if ok in reserved:
+                    fail("conflicting_write", "handler")
+                reserved.add(ok)
+            case _:
+                fail("unsupported_operation", "handler")
+        guard = (
+            f"if isinstance({value}, Missing):\n    return False, Full.empty()\n"
+            f"{ok} = {value}.value\n"
+        )
+    match steps:
+        case [ast.Assign(targets=[ast.Name(id=target)]), ast.Return()]:
+            if target in reserved:
+                fail("conflicting_write", "handler")
+        case _:
+            fail("unsupported_operation", "handler")
+    return (
+        f"{guard}{target} = Full.bid('buy', {price}, {lots}) if {previous} and {ok} else Full.empty()\n"
+        f"return {ok}, {target}"
+    )
+
+
 def _body(fn):
     if not inspect.isfunction(fn):
         fail("unsupported_operation", "source")
@@ -225,42 +262,9 @@ def _body(fn):
         kinds in (["bool", "bool", "Ticks"], ["bool", "Observed[bool]", "Ticks"])
         and returns == "tuple[bool, Full]"
     ):
-        previous, eligible, price = names
-        steps = declaration.body
-        prefix = ""
-        reserved = {*names, "Full"}
-        if kinds[1] == "Observed[bool]":
-            shape = Shape.OBSERVED
-            if (
-                fn.__globals__.get("Missing") is not Missing
-                or fn.__globals__.get("isinstance", isinstance) is not builtins.isinstance
-            ):
-                fail("unsupported_operation", "source")
-            reserved.update(("Missing", "isinstance"))
-            if "isinstance" in names or "Missing" in names:
-                fail("conflicting_write", "handler")
-            match steps:
-                case [ast.If(), ast.Assign(targets=[ast.Name(id=ok)]), *steps]:
-                    if ok in reserved:
-                        fail("conflicting_write", "handler")
-                    reserved.add(ok)
-                case _:
-                    fail("unsupported_operation", "handler")
-            prefix = f"if isinstance({eligible}, Missing):\n    return False, Full.empty()\n{ok} = {eligible}.value\n"
-        else:
-            shape = Shape.CONFIRM
-            ok = eligible
-        match steps:
-            case [ast.Assign(targets=[ast.Name(id=target)]), ast.Return()]:
-                pass
-            case _:
-                fail("unsupported_operation", "handler")
-        if target in reserved:
-            fail("conflicting_write", "handler")
-        pattern = (
-            prefix
-            + f"{target} = Full.bid('buy', {price}, {n}) if {previous} and {ok} else Full.empty()\nreturn {ok}, {target}"
-        )
+        observed = kinds[1] == "Observed[bool]"
+        shape = Shape.OBSERVED if observed else Shape.CONFIRM
+        pattern = _handler_pattern(fn, names, declaration.body, observed, n)
     else:
         fail("type_mismatch", "signature")
     constructor = Ticks if shape == Shape.FLOOR else Full

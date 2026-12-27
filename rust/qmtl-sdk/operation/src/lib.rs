@@ -93,12 +93,7 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
             quote!(::qmtl::Unary::__floor),
         ),
         [prev, arg, px] => {
-            let Some((Stmt::Local(binding), prefix)) = f
-                .block
-                .stmts
-                .split_last()
-                .and_then(|(_, head)| head.split_last())
-            else {
+            let [prefix @ .., Stmt::Local(binding), _] = f.block.stmts.as_slice() else {
                 return Err(fail());
             };
             let Pat::Ident(p) = &binding.pat else {

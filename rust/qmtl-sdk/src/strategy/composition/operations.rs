@@ -51,7 +51,21 @@ impl Observed<bool> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shape {
+pub(super) enum Port {
+    Edge,
+    Handler,
+}
+impl Port {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Edge => "edge",
+            Self::Handler => "handler",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
     Floor,
     Confirm,
     Observed,
@@ -64,10 +78,10 @@ impl Shape {
             Self::Observed => "confirm_observed",
         }
     }
-    fn port(self) -> &'static str {
+    fn port(self) -> Port {
         match self {
-            Self::Floor => "edge",
-            Self::Confirm | Self::Observed => "handler",
+            Self::Floor => Port::Edge,
+            Self::Confirm | Self::Observed => Port::Handler,
         }
     }
 }
@@ -108,10 +122,10 @@ impl Operation {
             parameter: positive(n, "parameter")?,
         })
     }
-    pub(super) fn check(raw: &Value, want: Shape) -> Result<Self> {
+    pub(super) fn check(raw: &Value, want: Port) -> Result<Self> {
         let op = Self::parse(raw)?;
-        if op.shape.port() != want.port() {
-            return Err(refusal("type_mismatch", want.port()));
+        if op.shape.port() != want {
+            return Err(refusal("type_mismatch", want.name()));
         }
         Ok(op)
     }
@@ -266,9 +280,9 @@ impl Registry {
             .0
             .iter()
             .find(|op| op.name == name && op.version == version)
-            .ok_or_else(|| refusal("no_artifact", want.port()))?;
+            .ok_or_else(|| refusal("no_artifact", want.port().name()))?;
         if op.shape != want {
-            return Err(refusal("type_mismatch", want.port()));
+            return Err(refusal("type_mismatch", want.port().name()));
         }
         Ok(op.clone())
     }
@@ -296,7 +310,7 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     fn visit(node: &Value, ops: &mut Vec<Operation>) -> Result<()> {
         if let Some(items) = node.as_array() {
             if items.first().is_some_and(|v| v == "op") {
-                let spec = Operation::check(&node[1], Shape::Floor)?;
+                let spec = Operation::check(&node[1], Port::Edge)?;
                 if !ops.contains(&spec) {
                     ops.push(spec)
                 }
@@ -312,7 +326,7 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     let mut ops = vec![];
     if d["op"] == "handle@1" {
         visit(&d["inputs"], &mut ops)?;
-        ops.push(Operation::check(&d["handler"], Shape::Confirm)?);
+        ops.push(Operation::check(&d["handler"], Port::Handler)?);
     } else if plan["strategy"]["ir"] == 3 {
         if d["op"] == "compose@1" {
             for row in d["updates"].as_array().ok_or_else(Failure::broken)? {

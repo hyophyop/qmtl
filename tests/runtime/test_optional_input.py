@@ -67,7 +67,17 @@ def test_observed_type_requires_an_explicit_handling_rule():
         desired = Full.bid("buy", price, 1) if previous and ok else Full.empty()
         return ok, desired
 
-    for unsafe in (skip, retain):
+    def shadow(Missing):
+        def hidden(previous: bool, eligible: Observed[bool], price: Ticks) -> tuple[bool, Full]:
+            if isinstance(eligible, Missing):
+                return False, Full.empty()
+            ok = eligible.value
+            desired = Full.bid("buy", price, 1) if previous and ok else Full.empty()
+            return ok, desired
+
+        return hidden
+
+    for unsafe in (skip, retain, shadow(Ready)):
         with pytest.raises(Failure, match="unsupported_operation"):
             operation("test.unchecked", version=1)(unsafe)
 
