@@ -57,6 +57,15 @@ Account for the [same request ID in two stores](https://github.com/hyophyop/qmtl
 4. Match a present reference by the resolved action, execution plan and input binding. A name and a pinned reference resolving to the same revision have the same meaning, as do an omitted default and its explicit value. Do not restore an old read grant. On a mismatch, return `request_conflict` and preserve both file and receipt. Use a fresh ID to submit a new plan.
 5. Lookup does not write references or automatically submit, resume or withdraw. An existing handle reads against its original receipt. Resumption and withdrawal remain explicit actions after verification.
 
+### Reading and resuming a receipted run
+
+As in the [two-run example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/accepted_run.json), restoring a server can take its acceptance history back to an earlier point. A new run assigned to the same subject, request ID and plan has a distinct identity.
+
+- `world.lookup(request_id)` finds the current acceptance. An existing handle's `status`, `result`, `trace`, `wait` and `resume` address only the **run ID in its receipt**. The server selects the target before acting. The client also checks the entire returned receipt against its original.
+- Revoked read access gives `read_revoked` first. When the original run is gone, stop with `not_found`. No fallback to the request ID or automatic resume or submission is allowed. Reconcile any current acceptance for the same ID against the original receipt before use.
+- A lost resume reply preserves `outcome_unknown` and the original request ID. Inspect status through the original handle or read the current receipt to check progress and run identity without retransmission. Withdrawal remains a separate request targeting the original simulation.
+- This guarantee applies to an existing handle with a receipt. Private references for uncertain requests may lack a run ID. If all server acceptance and ledger records and the received receipt are lost, an ID and plan alone cannot identify a past run.
+
 ### Reading decisions and command holds separately
 
 `summary()` describes the observed prefix of a [recording](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/first_result.json). Row numbers start at one and include automatic events. Reading the same request again does not advance it.

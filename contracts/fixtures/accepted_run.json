@@ -1,0 +1,29 @@
+{
+  "concepts": ["SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "source": "strategy_authoring.json#input.base",
+    "same": {"id":"q7","world":"paper","data":"day1@7","action":"simulate","placement":"worker"},
+    "handle": "R7",
+    "restored": {"run":"R8","stage":"accepted"},
+    "reads": ["status","result","trace","wait"],
+    "steps": {
+      "restart": ["read","R7","reply"],
+      "restore": ["read","R8","reply"],
+      "absent": ["read",null,"reply"],
+      "denied": ["revoked","R8","reply"],
+      "lost": ["read","R7","missing"]
+    }
+  },
+  "expected": {
+    "steps": {
+      "restart": ["accepted","reconciled","reconciled"],
+      "restore": ["not_found","not_found","accepted"],
+      "absent": ["not_found","not_found",null],
+      "denied": ["read_revoked","read_revoked","accepted"],
+      "lost": ["accepted","outcome_unknown","reconciled"]
+    },
+    "recovery": {"request_id":"q7"},
+    "stale_effects": {"rows":0,"commands":0,"withdrawals":0,"obligations":0},
+    "manual_resumes":1, "automatic_retries":0, "live_grants":0
+  }
+}

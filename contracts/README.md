@@ -21,6 +21,7 @@
 | [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
+| [접수된 실행](../docs/ko/contracts/strategy_authoring.md) | [기존 핸들과 새 접수](fixtures/accepted_run.json) | 접수한 실행 지정, 복구·재시작·읽기 철회와 재개 응답 유실 |
 | [미확정 요청 복구](../docs/ko/contracts/strategy_authoring.md) | [같은 ID의 두 저장소](fixtures/request_recovery.json) | 조회 권한·접수 우선순위, 원래 해석과 다른 실행, 관련 없는 파일과 조회의 효과 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
 | [선택형 입력](../docs/ko/architecture/sdk.md) | [누락 관측](fixtures/optional_input.json) | 적합 여부와 누락 사유·위치, 호출 시점, 전용 상태와 철회 요청 |

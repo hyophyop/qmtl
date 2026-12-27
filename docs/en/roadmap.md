@@ -217,6 +217,12 @@ Check the first valid decision, missing input and command hold separately in the
 
 Both SDKs check a receipt against the [original submission](contracts/strategy_authoring.md) during recovery. Honor current [world permissions](contracts/core_loop.md) first and distinguish absent receipts, damaged references and different runs under the same ID.
 
+## M30
+
+**[Read and resume only the accepted run](https://github.com/hyophyop/qmtl/milestone/35)** · [#2211](https://github.com/hyophyop/qmtl/issues/2211)
+
+An [existing handle](contracts/strategy_authoring.md) reads and resumes only its receipted run. A new acceptance with the same request ID and plan after a restore cannot be advanced by the earlier handle.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

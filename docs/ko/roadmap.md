@@ -217,6 +217,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 두 SDK에서 [원래 제출 해석](contracts/strategy_authoring.md)과 접수증을 대조해 미확정 요청을 복구한다. [월드](contracts/core_loop.md)의 현재 권한을 우선하고 미접수, 저장 기록 손상, 같은 ID의 다른 실행을 구분한다.
 
+## M30
+
+**[접수한 실행에 한정한 조회와 재개](https://github.com/hyophyop/qmtl/milestone/35)** · [#2211](https://github.com/hyophyop/qmtl/issues/2211)
+
+[기존 핸들](contracts/strategy_authoring.md)이 접수증에 있는 실행만 읽고 재개한다. 복구 뒤 같은 ID로 같은 계획이 다시 접수돼도 다른 실행은 진행시키지 않는다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.
