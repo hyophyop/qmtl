@@ -80,7 +80,12 @@ impl Strategy {
         let strategy = self.wire();
         let history = self.history();
         let requirements = super::strategy_features::explain(&strategy);
-        json!({"history":history,"triggers":strategy["triggers"],"strategy":strategy,"required_features":requirements,"world":null,"build":null,"placement":null,"trade":false})
+        let mut details = json!({
+            "history":history, "triggers":strategy["triggers"], "required_features":requirements,
+            "world":null, "build":null, "placement":null, "trade":false,
+        });
+        details["strategy"] = strategy;
+        details
     }
 }
 

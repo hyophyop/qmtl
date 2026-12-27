@@ -5,12 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from qmtl_runtime.data_ref import DataRef
-from qmtl_runtime.requirements import history_for
+from qmtl_runtime.requirements import requirements
 from qmtl_runtime.transport import Failure, identifier
 
 from .campaign import Backfill, Campaign, Execution, Load, review_fields
 from .strategy import Placement, Recording, Strategy, Trial, TrialKind
-from .strategy_features import required
 
 evaluate = TrialKind.EVALUATE
 simulate = TrialKind.SIMULATE
@@ -70,10 +69,11 @@ def declaration(strategy):
 def explain(strategy):
     """Inspect a declaration offline. Availability and build require world authority."""
     graph = declaration(strategy)
+    needs = requirements(graph)
     return dict(
         strategy=graph,
-        history=history_for(graph),
-        required_features=[[use.feature, use.consumer] for use in required(graph)],
+        history=needs.history,
+        required_features=[list(pair) for pair in needs.uses],
         triggers=graph["triggers"],
         world=None,
         build=None,

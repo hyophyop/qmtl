@@ -1,6 +1,9 @@
 use super::{Failure, Result};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+};
 
 // Variant order is negotiation order, independently of the order of the expressions.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -14,6 +17,8 @@ enum Feature {
     BarAge,
 }
 use Feature::*;
+
+const OPTIONAL: [Feature; 6] = [Composition, Events, Reactions, Operations, Sharing, BarAge];
 
 impl Feature {
     fn tag(self) -> &'static str {
@@ -50,7 +55,7 @@ impl Feature {
 
 type Sites = BTreeMap<Feature, String>;
 
-fn visit(expr: &Value, path: &str, sites: &mut Sites) {
+fn visit(expr: &Value, base: &str, indices: &mut Vec<usize>, sites: &mut Sites) {
     let Some(items) = expr.as_array() else { return };
     let tag = items.first().and_then(Value::as_str);
     let feature = match tag {
@@ -60,13 +65,21 @@ fn visit(expr: &Value, path: &str, sites: &mut Sites) {
         _ => None,
     };
     if let Some(feature) = feature {
-        sites.entry(feature).or_insert_with(|| path.to_owned());
+        sites.entry(feature).or_insert_with(|| {
+            let mut path = base.to_owned();
+            for i in indices.iter() {
+                write!(&mut path, "/{i}").expect("writing to a String");
+            }
+            path
+        });
     }
     // Operand 1 of a registered call describes its implementation.
     let start = if tag == Some("op") { 2 } else { 1 };
     for (i, arg) in items.iter().enumerate().skip(start) {
         if arg.is_array() {
-            visit(arg, &format!("{path}/{i}"), sites);
+            indices.push(i);
+            visit(arg, base, indices, sites);
+            indices.pop();
         }
     }
 }
@@ -88,20 +101,25 @@ fn required(strategy: &Value) -> Sites {
     if d.get("share_calls").is_some() {
         sites.insert(Sharing, "/decision/share_calls".to_owned());
     }
+    let mut indices = Vec::new();
     if d["op"] == "handle@1" {
         sites.insert(Operations, "/decision/handler".to_owned());
         if let Some(inputs) = d["inputs"].as_array() {
             for (i, expr) in inputs.iter().enumerate() {
-                visit(expr, &format!("/decision/inputs/{i}"), &mut sites);
+                indices.push(i);
+                visit(expr, "/decision/inputs", &mut indices, &mut sites);
+                indices.clear();
             }
         }
     } else {
         if let Some(updates) = d["updates"].as_array() {
             for (i, update) in updates.iter().enumerate() {
-                visit(&update[2], &format!("/decision/updates/{i}/2"), &mut sites);
+                indices.extend([i, 2]);
+                visit(&update[2], "/decision/updates", &mut indices, &mut sites);
+                indices.clear();
             }
         }
-        visit(&d["output"], "/decision/output", &mut sites);
+        visit(&d["output"], "/decision/output", &mut indices, &mut sites);
     }
     sites
 }
@@ -121,7 +139,7 @@ pub(super) struct StrategyFeatures {
 
 impl StrategyFeatures {
     pub(super) fn advertised(features: &[Value]) -> Self {
-        let supported = [Composition, Events, Reactions, Operations, Sharing, BarAge]
+        let supported = OPTIONAL
             .into_iter()
             .filter(|f| features.iter().any(|v| v == f.tag()))
             .collect();
@@ -137,7 +155,7 @@ impl StrategyFeatures {
     }
 
     pub(super) fn check(&self, strategy: &Value) -> Result<()> {
-        if strategy["ir"] != 3 {
+        if self.supported.len() == OPTIONAL.len() || strategy["ir"] != 3 {
             return Ok(());
         }
         for (feature, path) in required(strategy) {
