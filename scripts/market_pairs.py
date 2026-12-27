@@ -207,7 +207,7 @@ def summarize(data, protocol, events, measured, counts):
     )
 
 
-def sample(events, protocol):
+def sample(events, protocol, *, hotspot=None):
     groups = {name: [] for name in protocol["symbols"]}
     paths = protocol["subsets"][-1]
     length = LOAD["normal"]["length"]
@@ -217,6 +217,15 @@ def sample(events, protocol):
             rows.append(e)
     if min(map(len, groups.values())) < -(-length // len(groups)):
         raise ValueError("insufficient common events for the declared load")
+    if hotspot is not None:
+        a, b, c = groups
+        i, j = hotspot["sentinels"]
+        leading = [a] * LOAD["burst"]["simultaneous"]
+        leading[i], leading[j] = b, c
+        names = list(groups)
+        remaining = [names[i % len(names)] for i in range(LOAD["burst"]["subsequent_normal"])]
+        series = {key: iter(values) for key, values in groups.items()}
+        return [next(series[key]) for key in leading + remaining]
     return [e for row in zip(*groups.values()) for e in row][:length]
 
 

@@ -24,7 +24,7 @@ from .latency_io import digest, kernel_path, wire
 from .market_capture import host, save, version
 from .market_pairs import load, sample
 from .market_recording import micros, recording
-from .market_schedule import Arm, build, matrix
+from .market_schedule import POLICY, PREFIX, REVISION, Arm, build, matrix, rotation
 
 
 class Meter:
@@ -104,16 +104,30 @@ def readers(db, events, arm, spec, path, folder, scope):
 
 async def feed(groups, events, schedule, base):
     frames = []
+    handoff = {}
+    receipts = [{} for _ in range(PREFIX)] if schedule.replacement else []
     for step in schedule.steps:
         remaining = base + step.due - micros()
         if remaining > 0:
             await asyncio.sleep(remaining / 1e6)
         path = Route(step.slot, step.generation)
         if step.action == "lost":
+            if schedule.replacement:
+                start = micros()
+                slot, scores = rotation([(p[1], p[2]) for p in receipts])
+                if slot != step.slot or scores != schedule.replacement["observed_us"]:
+                    raise ValueError("winner differs at handover")
+                handoff["score_start"] = start
+                handoff["retired"] = micros()
             for group in groups.values():
                 group.lost(path, "injected")
             continue
         if step.action == "open":
+            if schedule.replacement:
+                earliest = handoff["retired"] + schedule.replacement["open_us"]
+                while (remaining := earliest - micros()) > 0:
+                    await asyncio.sleep(remaining / 1e6)
+                handoff["opened"] = micros()
             for group in groups.values():
                 group.opened(path)
             continue
@@ -125,9 +139,11 @@ async def feed(groups, events, schedule, base):
             received = micros()
             group.frame(path, raw, received_us=received)
             frames.append([step.index, step.path, step.due, received, micros(), len(raw)])
+            if step.index < len(receipts):
+                receipts[step.index][step.path] = event.copies[step.path].received
             if len(frames) % 32 == 0:
                 await asyncio.sleep(0)
-    return frames
+    return frames, handoff
 
 
 async def trial(load_name, arm, events, opening, spec):
@@ -144,7 +160,7 @@ async def trial(load_name, arm, events, opening, spec):
             with patch.object(market_store, "record", meter.record):
                 cpu = process_time_ns()
                 base = micros()
-                frames = await feed(groups, events, schedule, base)
+                frames, handoff = await feed(groups, events, schedule, base)
                 through = micros()
                 await asyncio.gather(*(lane.flush() for lane in lanes.values()))
                 drained = micros()
@@ -181,6 +197,7 @@ async def trial(load_name, arm, events, opening, spec):
             cpu_ns=elapsed_cpu,
             ledger_bytes=payload_bytes,
             copies=frames,
+            handoff=handoff,
             groups=[g.status() for g in groups.values()],
             lanes=stats,
             recording=recording_result,
@@ -198,9 +215,11 @@ def pilot():
 async def acquire(source, mode):
     data, protocol, events, _, _ = load(source)
     cells = sample(events, protocol)
+    hot = sample(events, protocol, hotspot=POLICY["hotspot"])
     spec = protocol["replay"]
     observed = dict(
         source=digest(source.read_bytes()),
+        policy=digest(REVISION.read_bytes()),
         started=datetime.now(timezone.utc).isoformat(),
         version=version(),
         artifact=artifact(kernel_path()),
@@ -210,7 +229,8 @@ async def acquire(source, mode):
     )
     order = matrix(spec) if mode == "matrix" else pilot()
     for repeat, load_name, arm in order:
-        row = await trial(load_name, arm, cells, data["handshakes_us"], spec)
+        tape = hot if load_name == "hotspot" else cells
+        row = await trial(load_name, arm, tape, data["handshakes_us"], spec)
         observed["samples"].append(dict(repeat=repeat, **row))
         print(
             datetime.now(timezone.utc).isoformat(),
