@@ -45,6 +45,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [Composition and private state recovery](composition.md) |
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [Registered operations and event handlers](operations.md) |
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [World capabilities and two-market review](market_review.md) |
+| M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [Editing bars, pairs and signals](event_rules.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -268,3 +269,9 @@ In [#2184](https://github.com/hyophyop/qmtl/issues/2184), each installed SDK che
 For [#2185](https://github.com/hyophyop/qmtl/issues/2185), both installed SDKs agreed on review capabilities, preparation, shared limits, amendments, fills and reconciliation. Ten rows produced two new orders, one amendment and one fill. One lot remained open, so confirmed attribution was withheld. A separate seven-row recording reconciled at 90. The other language recovered after separate DAG Manager and world interruptions.
 
 A delayed optional read exposed a fault injection even when the read was skipped. The reproducer and fix passed all 1,402 Python tests, Haskell, Rust, docs and installation checks. [Two runs including instrumentation and logging](market_review.md) agreed on 8,000 inputs and 3,840 required sends without losses or duplicates. In bursts 33/560 and 91/560 commands missed 5 ms. Neither real-time qualification nor live order authority was granted.
+
+## M19 · Editing bars, pairs and signals
+
+[#2190](https://github.com/hyophyop/qmtl/issues/2190) and [#2191](https://github.com/hyophyop/qmtl/issues/2191) checked A and M expansion and observed signal edits. Raising A’s threshold first changed row 2. Changing its target fallback first changed row 4. Moving M’s price from 4 to 5 left the peer’s order intact. Replacing maximum with minimum in the signal expression moved the first order from row 5 to row 3.
+
+[Installed package checks and costs](event_rules.md) covered four condition changes, six cross-language recoveries and refusal of 28 invalid files with the originals intact. Retries added no commands. Local CI passed 1,445 Python tests, Haskell and Rust checks, documentation and both installed SDKs. Execution requests shrank by 63 bytes for A and 266 for M. A’s p99 rose over 1,024 pairs and fell over 2,048 pairs. Live deadlines remain unqualified.

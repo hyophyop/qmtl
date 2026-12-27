@@ -45,6 +45,7 @@ bash scripts/run_ci_local.sh
 | M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [전략 조합과 전용 상태 복구](composition.md) |
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [등록 연산과 사건 처리기](operations.md) |
 | M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [월드 기능과 두 시장의 심사](market_review.md) |
+| M19 | [#2193](https://github.com/hyophyop/qmtl/pull/2193) | [ad2b974c](https://github.com/hyophyop/qmtl/commit/ad2b974c541b2ecd48c3c972c16abd5b589dae63) | [완료 봉·두 시장·외부 신호 편집](event_rules.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -268,3 +269,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2185](https://github.com/hyophyop/qmtl/issues/2185)의 심사 기능, 준비 구간, 공동 한도, 정정·체결과 대사를 설치한 두 SDK로 확인했다. 10행에서 신규·정정·신규 3건과 체결 1건이 일치했다. 미결 1랏이 남아 확정 귀속은 보류했다. 7행에서 끝내고 대사한 별도 기록의 확정 귀속은 90이다. DAG Manager와 월드를 각각 중단한 뒤 다른 언어에서 복구했다.
 
 공통 CI의 선택 읽기 모의 장애가 실행 지연으로 생략되는 반례를 재현하고 고쳤다. 전체 재실행은 Python 1,402건과 Haskell·Rust, 문서, 설치판 확인까지 통과했다. [계측·로그를 포함한 두 회차](market_review.md)에서 총 입력 8,000개와 필수 전송 3,840건은 일치했고 누락·중복은 없었다. 집중 유입에서 5ms 기한을 넘긴 명령은 각각 33/560, 91/560이었다. 실시간 적격성과 실제 주문 권한은 부여하지 않았다.
+
+## M19 · 완료 봉·두 시장·외부 신호 편집
+
+[#2190](https://github.com/hyophyop/qmtl/issues/2190)과 [#2191](https://github.com/hyophyop/qmtl/issues/2191)의 A·M 확장과 외부 신호 편집을 확인했다. A의 임계값을 높이면 2행에서, 목표의 기본값을 바꾸면 4행에서 처음 달라졌다. M의 가격을 4에서 5로 바꿔도 상대 시장의 주문을 건드리지 않았다. 신호 식의 최댓값을 최솟값으로 바꾸면 첫 주문이 5행에서 3행으로 이동했다.
+
+[설치판 시험과 비용](event_rules.md)에서 두 SDK로 조건 변경 4건, 중단 후 교차 복구 6건, 잘못된 파일 28건의 거부와 원본 보존을 확인했다. 재시도 후 추가 명령은 0건이었다. 로컬 전체 검사에서 Python 1,445건, Haskell·Rust와 문서·설치판을 검증했다. A와 M의 실행 요청은 63B와 266B 줄었다. A의 p99는 1,024쌍에서 증가했고 2,048쌍에서 감소했다. 실전 기한 충족 판정은 보류한다.
