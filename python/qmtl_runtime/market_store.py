@@ -10,11 +10,10 @@ from hashlib import sha256
 from threading import Lock
 
 from .market_history import (
+    EVENT_TYPES,
     Clock,
-    Decision,
     Event,
     History,
-    Interruption,
     observe,
     recovery,
 )
@@ -125,8 +124,7 @@ class Checkpoint:
     history: History
 
 
-KINDS = {"pick": Pick, "apply": Decision, "hold": Interruption}
-NAMES = {t: k for k, t in KINDS.items()}
+NAMES = {t: k for k, t in EVENT_TYPES.items()}
 # Column order is a storage contract. Preserve named fields on the public trace.
 COLUMNS = {
     "pick": (
@@ -162,7 +160,7 @@ def _event(kind: str, body: bytes) -> Event:
     value = decode(body)
     if isinstance(value, list) and kind in COLUMNS:
         value = dict(zip(COLUMNS[kind], value, strict=True))
-    event = KINDS[kind].parse(value)
+    event = EVENT_TYPES[kind].parse(value)
     # Early M10 recordings used named fields. Never alter an existing chain.
     if _row(event)[2] != body and encode(event.wire()) != body:
         raise recovery()

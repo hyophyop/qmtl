@@ -26,7 +26,7 @@ from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fie
 
 from .graph import DataDag, ObserveThree, PublishDemo
 from .strategy import Trial
-from . import forecast
+from . import forecast, market_response
 from .campaign import Campaign, response_matches
 
 
@@ -166,7 +166,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             raise Failure("invalid_response", stage="gateway")
         if market:
             identifier(receipt["artifact"])
-            if not market_plan.matches(receipt, progress, request):
+            if not market_response.matches(receipt, progress, request, grant):
                 raise Failure("invalid_response", stage="gateway")
         paper = action in ("evaluate", "simulate", "withdraw", "campaign")
         world, domain = ("paper", "recording") if paper else ("research", "research_data")
