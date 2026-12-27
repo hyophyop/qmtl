@@ -119,7 +119,7 @@ Test [pre-send recovery](architecture/execution.md) against a mock venue. Compar
 
 **[Verify paths per venue and environment](https://github.com/hyophyop/qmtl/milestone/18)** · [#2172](https://github.com/hyophyop/qmtl/issues/2172) · [#2173](https://github.com/hyophyop/qmtl/issues/2173)
 
-Compare [channel observations](contracts/market_data.md) and vary actual subscription counts, addresses and hosts to measure [costs and limits](verification/network_cost.md). Record tested combinations and outstanding gaps.
+Implement comparisons of [channel observations](contracts/market_data.md) and [cost and limit](verification/network_cost.md) checks by subscription count, address and host. This milestone covers implementation and functional tests against independent inputs. It excludes simultaneous venue capture and field measurements with changed connection counts, hosts or OS settings, including six paths in Tokyo. Fixed recording subsets and synthetic outcomes cannot establish performance in deployment.
 
 ## Shared receive checks from M10 onward
 
