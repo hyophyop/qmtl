@@ -259,6 +259,12 @@ Check [run status in both SDKs](contracts/strategy_authoring.md). Reject replies
 
 Reuse [closed-bar and two-market decisions](contracts/strategy_authoring.md) in the other language. Verify original outputs, input changes, market roles, receive deadlines, the first command and resumption after interruption.
 
+## M37
+
+**[Rebinding market roles in both SDKs](https://github.com/hyophyop/qmtl/milestone/42)** · [#2221](https://github.com/hyophyop/qmtl/issues/2221)
+
+Rebind [strategy market inputs](contracts/strategy_authoring.md) in the other language and read them back. Verify joint renaming of roles and data, the first change when only roles are swapped on the same tape, the original run and resumption.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

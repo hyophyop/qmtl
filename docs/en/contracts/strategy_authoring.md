@@ -218,6 +218,29 @@ let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous)
 - Passing the original expression to `bar.target(prior)` or `pair.emit(previous)` reproduces the expanded declaration. Edits preserve the original and derive the new input dependencies. Foreign markets, incompatible units and output scopes, and invalid lifetimes are refused before transmission. Rust rejects unit mismatches at compile time.
 - [Bar revisions, receive deadlines and order scopes](../architecture/sdk.md) still apply. A zero target changes the target quantity. A partial `unchanged()` retains an existing order. Use `with_output` above to replace the full managed buy set.
 
+### Change market inputs
+
+On an expanded declaration, `markets()` reports the primary market followed by the peer. The primary determines event and order attribution. Without a peer, Python returns a one-element tuple and the second Rust value is `None`. A constant output with no read ports retains its roles.
+
+```python
+primary, peer = pair.markets()
+swapped = pair.with_markets(peer, primary)
+moved = confirmed.with_markets("Z")
+```
+
+```rust
+let (primary, peer) = pair.markets();
+if let Some(peer) = peer {
+    let swapped = pair.with_markets(peer, Some(primary))?;
+    assert_eq!(swapped.markets(), (peer, Some(primary)));
+}
+let moved = confirmed.with_markets("Z", None)?;
+```
+
+Map the two old names simultaneously. Read quotes, fills, closed bars and inventory in the new roles and derive ports again. Preserve same-time alignment or reaction to either arrival, receive deadlines, state names and initial values, expiry behavior, registered operations, call sharing and the order slot. A state or slot named after a market keeps its name. No observations, orders or state from an existing run are copied to the new declaration.
+
+In the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_roles.json), renaming the recording as well keeps the first bid at row 3. Swapping only the roles on the same recording advances it to row 2. A different role count or two identical markets cause `unsupported_alignment`. Check identifier syntax. Both construction and import report `noncausal_input` and the offending site when an expression reads a post-hoc label (`label.*`).
+
 ### Decide with a previous quote and quantity
 
 Remember the previous bid and the quantity to use next. The first quote produces no order. Given bids of four then five ticks, the original rule wants two lots at four ticks on its second decision. The edited rule wants five ticks. Each run owns its own state.

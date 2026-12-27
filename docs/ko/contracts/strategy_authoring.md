@@ -218,6 +218,29 @@ let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous)
 - 가져온 식을 그대로 `bar.target(prior)` 또는 `pair.emit(previous)`에 연결하면 펼친 선언과 같다. 편집해도 원본은 보존한다. 새 식에 필요한 입력을 다시 계산한다. 다른 시장·단위·출력 범위와 잘못된 유효기간은 전송 전에 거절한다. Rust에서는 입력과 출력의 단위가 맞지 않으면 컴파일되지 않는다.
 - [봉 정정·두 시장의 수신 기한·주문 범위](../architecture/sdk.md)는 유지한다. 목표 0은 목표량을 바꾼다. 부분 변경의 `unchanged()`는 기존 주문을 유지한다. 전체 매수 집합의 교체는 위의 `with_output`을 쓴다.
 
+### 시장 입력 바꾸기
+
+펼친 선언의 `markets()`는 주시장, 상대시장 순으로 역할을 알려 준다. 주시장은 사건과 주문의 귀속을 정한다. 상대시장이 없는 경우 Python의 튜플은 원소가 하나이고 Rust의 두 번째 값은 `None`이다. 읽기 포트가 없는 상수 출력도 역할은 유지한다.
+
+```python
+primary, peer = pair.markets()
+swapped = pair.with_markets(peer, primary)
+moved = confirmed.with_markets("Z")
+```
+
+```rust
+let (primary, peer) = pair.markets();
+if let Some(peer) = peer {
+    let swapped = pair.with_markets(peer, Some(primary))?;
+    assert_eq!(swapped.markets(), (peer, Some(primary)));
+}
+let moved = confirmed.with_markets("Z", None)?;
+```
+
+기존 두 시장의 이름을 한 번에 대응시킨다. 바뀐 역할로 호가·체결·완료 봉·재고를 읽고 필요한 포트를 다시 구한다. 같은 시각 정렬과 어느 쪽이든 도착하면 판단하는 방식, 수신 기한, 상태 이름과 초깃값, 만료 처리, 등록 연산과 호출 공유, 주문 슬롯을 보존한다. 시장 이름과 같은 상태나 슬롯은 그대로 둔다. 새 선언에 기존 실행의 관측·주문·상태를 복사하지 않는다.
+
+[독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_roles.json)에서 입력 기록도 같이 바꾸면 첫 매수는 3행에 남는다. 같은 기록에서 역할만 바꾸면 2행으로 앞당겨진다. 역할 수를 바꾸거나 두 시장을 합치면 `unsupported_alignment`로 거절한다. 식별자 형식을 검사하고 사후 라벨(`label.*`)을 읽는 식은 선언을 작성하거나 가져올 때 모두 `noncausal_input`과 위치를 알린다.
+
 ### 직전 호가와 수량으로 판단하기
 
 직전 매수 호가와 다음에 쓸 수량을 따로 기억한다. 처음에는 주문하지 않는다. 4틱, 5틱 순으로 호가가 오면 원래 규칙은 두 번째 판단에서 4틱에 2로트를 원한다. 수정한 규칙은 5틱을 원한다. 두 선언의 상태는 각 실행에 속한다.
