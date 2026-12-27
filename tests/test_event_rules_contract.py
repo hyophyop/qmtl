@@ -121,6 +121,11 @@ def test_both_trigger_orders_and_exclusive_deadline():
     assert want["first_difference"] == [
         difference(want["base"], want[k]) for k in ("minimum", "short")
     ]
+    cut = INPUT["review_through"]
+    assert want["base"][:cut] == ["unavailable", "unchanged", "bid", "unchanged"]
+    assert want["review"] == "candidate"
+    assert want["base"][cut:] == ["unavailable"]
+    assert want["expired_review"] == "evaluation_failed"
     i = want["base"].index("bid") - len(sample["seed"])
     m, _, _, px, ask = sample["updates"][forward[i]]
     assert m == x and px + EDITS["improve_ticks"] < ask

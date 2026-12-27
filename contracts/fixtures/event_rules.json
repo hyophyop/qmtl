@@ -22,6 +22,7 @@
       }
     },
     "edits":{"threshold":10,"otherwise_lots":1,"minimum":3,"ttl_ms":50,"improve_ticks":1},
+    "review_through":4,
     "target_order":{"quote":["X",41,0,4,9],"inventory":1,"capacity":8,"through_bar":4},
     "filter":{"declaration":"B1","port":["signal","observed.signal","ticks"],"registration":"registered",
               "edit":["subtract",["spread"],["min",["signal"],["constant",0]]]},
@@ -55,7 +56,7 @@
       "short":["unavailable","unchanged","unavailable","unchanged","unavailable"],
       "first_difference":[3,3],
       "improved_orders":[["O8","new","X",5,1]],
-      "review":"candidate"
+      "review":"candidate","expired_review":"evaluation_failed"
     },
     "registered":{
       "base":["unavailable","no_trigger","empty","no_trigger","bid","unavailable"],
