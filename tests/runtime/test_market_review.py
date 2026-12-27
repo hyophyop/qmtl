@@ -331,3 +331,22 @@ def test_only_a_reconciled_slot_reports_recording_attribution(desk):
     sibling = world.submit(M, data=TAPE, action=campaign("joint", "second"))
     assert sibling.status()["recording"]["confirmed_slot_net"] is None
     assert sibling.result()["account"]["summary"] == WANT["closed_account"]
+
+
+def test_first_pair_expired_is_a_real_hold_even_if_a_later_pair_is_ready(desk):
+    _, world, _ = desk
+    events = [message(row) for row in DATA["expired_pair"]]
+    expected = WANT["expired_pair"]
+    for cut in (expected["hold_row"], len(events)):
+        tape = TAPE.wire()
+        tape["events"] = events[:cut]
+        run = world.submit(M, data=Recording(tape), action=ACTION)
+        summary = run.summary()
+        recovered = cut >= expected["first_valid"][-1]
+        assert summary["first_valid"] == (expected["first_valid"] if recovered else None)
+        assert summary["hold"] == "alignment"
+        for key in ("preparation", "hold_row", "input_ready"):
+            assert summary[key] == expected[key]
+        assert summary["state"] == "evaluation_failed"
+        timing = run.trace()["trace"]["timing"]
+        assert (timing["first_judgment_ns"] is not None) == recovered

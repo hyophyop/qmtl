@@ -205,7 +205,7 @@ def summary(receipt: dict, progress: dict) -> dict:
             hold_row = hold_row or i
         elif valid is None and row.get("judged") and event["type"] == "quote":
             valid = [event["market"], event["seq"], i]
-    if not valid and preparation and (hold_row is None or preparation[0] < hold_row):
+    if not valid and preparation and hold_row is None:
         hold_row = preparation[0]
     hold = rows[hold_row - 1] if hold_row else None
     missing = progress.get("history", {}).get("missing", [])
