@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "source": "binance-spot",
+  "channel": "bookTicker",
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+  "clock": "one host, monotonic microseconds from the capture barrier, after frame delivery",
+  "reference": 1,
+  "subsets": [[1], [1, 2], [1, 2, 3, 4], [1, 2, 3, 4, 5, 6, 7, 8]],
+  "warmup_seconds": 5,
+  "seconds": 180,
+  "max_frames": 240000,
+  "live": "Start after all opens. End at time or frame limit. Keep disconnections, invalid frames and unilateral observations. Do not reconnect during capture.",
+  "gain": "Reference receive minus earliest valid receive and minus adopted receive on the same symbol and update ID. Exclude conflicts, report unmatched and unselected separately.",
+  "replay": {
+    "policy": "latest_snapshot",
+    "ttl_us": 1000000,
+    "minimum_bps": 1,
+    "sample": "First common normalized snapshots on all 8 paths, increasing IDs within each symbol, round robin across the three symbols. Keep each first path copy and its original delay from the earliest receipt.",
+    "workload": "contracts/fixtures/strategy_load.json",
+    "loads": ["normal", "burst", "disconnect"],
+    "disconnect": "Use normal pacing. Remove path 1 on indices 40..59, all paths on 120..124. Reopen retired slots with a fresh generation. Distinguish unavailable inputs from queue loss.",
+    "order": [[1, 2, 4, 8], [8, 4, 2, 1], [4, 1, 8, 2]],
+    "controls": {
+      "sharding": "Four replicas, one multiplexed group versus three symbol groups.",
+      "sharing": "Four replicas and two readers, separate receivers versus a shared receiver.",
+      "replacement": "Two replicas. At index 40 replace the path with worse median receive lag on the first 40 events by path 3, withholding it for its observed opening time. Compare with fixed paths 1 and 2."
+    },
+    "recording": "All decisions to a local file after consumer commit. Separately sample every twentieth input through a pre-admitted, independent M9 X/reserve/open recording episode. No exchange orders.",
+    "limits": "Charge CPU, application bytes and local recording. No NIC timestamps, TLS overhead, affinity guarantee, independent hosts, order acknowledgement or live trading inference."
+  }
+}
