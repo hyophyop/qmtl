@@ -33,6 +33,7 @@ bash scripts/run_ci_local.sh
 | M6 | [#2138](https://github.com/hyophyop/qmtl/pull/2138) | [b69f8f60](https://github.com/hyophyop/qmtl/commit/b69f8f60875bac2e01b169100a133881ac3c5920) | [월드 원장과 여섯 가설](campaign.md) |
 | M7 | [#2151](https://github.com/hyophyop/qmtl/pull/2151) | [fc497900](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac) | [설치와 대사](product.md) |
 | M8 | [#2164](https://github.com/hyophyop/qmtl/pull/2164) | [e14a7809](https://github.com/hyophyop/qmtl/commit/e14a7809c7e585755c3b20f497b4b42b347f8ea8) | [평가와 복구](consistency.md) |
+| M9 | [#2165](https://github.com/hyophyop/qmtl/pull/2165) | [2959774c](https://github.com/hyophyop/qmtl/commit/2959774c9fe82e9a9ae11a44b4e7c18328ba82a4) | [전송 지연과 복구](dispatch.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
