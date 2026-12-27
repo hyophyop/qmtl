@@ -2,7 +2,7 @@
 -- | Revisions of a recording adapter. Times and delay budgets are integral
 -- microseconds. Unknown products/revisions cannot be used for execution.
 module Qmtl.Execution.Venue
-  ( Rules, rules, venue, revision, Style(..), Acceptance, accepted
+  ( Rules, rules, venue, revision, Style(..), Acceptance, accepted, afterFill, receiptStyle
   , activeAt, cancellableAt, effectiveWhilePending, amendment
   , Budget(..), internalBudget
   ) where
@@ -14,7 +14,15 @@ import Qmtl.Strategy.Definition (validName)
 data Quantity = Total | Leaves deriving (Eq,Show)
 data Rules = RecordingSpot !Text !Quantity deriving (Eq,Show)
 data Style = Ordinary | PostOnly deriving (Eq,Show)
-data Acceptance = Receipt !Rules !Integer !Style deriving (Eq,Show)
+data Acceptance = Receipt !Rules !Integer !Style | AlreadyEffective !Style deriving (Eq,Show)
+
+-- A confirmed fill establishes effectiveness without inventing a receipt time.
+afterFill :: Style -> Acceptance
+afterFill = AlreadyEffective
+
+receiptStyle :: Acceptance -> Style
+receiptStyle (Receipt _ _ style) = style
+receiptStyle (AlreadyEffective style) = style
 
 rules :: Text -> Text -> Text -> Natural -> Either Text Rules
 rules name productName api rev
@@ -38,10 +46,12 @@ accepted r now style
   | otherwise = Right (Receipt r now style)
 
 activeAt :: Acceptance -> Integer -> Bool
+activeAt (AlreadyEffective _) _ = True
 activeAt (Receipt _ start style) now = now >= start + delay
   where delay = case style of Ordinary -> 20; PostOnly -> 0
 
 cancellableAt :: Acceptance -> Integer -> Bool
+cancellableAt (AlreadyEffective _) _ = True
 cancellableAt (Receipt _ start _) now = now >= start+10
 
 effectiveWhilePending :: Acceptance -> Integer -> Bool
