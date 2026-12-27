@@ -100,6 +100,32 @@ let confirmed = on(&q).update(&prev, &ok)
 - Choose **events** and **lifetimes** independently. Add reevaluation on fills alone, or decide on quotes and expiry while fills update inventory only. `on(quote, fill, timer)` connects event-specific handlers. Apply a duplicate event once regardless of arrival time. Specify invalidation and withdrawal in the expiry handler.
 - **Arbitrary compositions** use the same declaration interface. Reuse functions that return subgraphs for statistics, models, multiple markets and slots, scores, targets or individual orders. Both SDKs offer `op(ref, inputs, params)` and typed ports even where no shorthand exists. Export the full declaration, read it in the other SDK, edit it and resubmit. Preserve the original and identify the location and reason if a version cannot be edited losslessly.
 
+### Editing state and output in an imported strategy
+
+Read [assignments and output](../architecture/sdk.md) by name from `confirmed` above or the same declaration imported with Python’s `read_strategy` or Rust’s `Strategy::read`. The new `armed` records the previous state and the current condition. The buy decision uses `armed` as it stood at the start of the event. The spread test also affects only the new value. The existing five-tick test above is stricter than the added three-tick test. The [independent case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/state_edit.json) uses the range of two bars as its original condition to isolate each effect.
+
+```python
+from qmtl import choose
+
+prev, old = confirmed.update_for("previous")
+prior = confirmed.output_for("buy")
+armed = state("armed", initial=False)
+edited = (confirmed.add_update(armed, prev.value & old)
+          .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
+          .with_output("buy", choose(armed.value, prior, full())))
+```
+
+```rust
+use qmtl::choose;
+
+let (prev, old) = confirmed.update_for("previous")?;
+let prior = confirmed.output_for("buy")?;
+let armed = state("armed", false)?;
+let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
+    .replace_update(&prev, old & (q.ask() - q.bid()).ge(ticks(3)))?
+    .with_output("buy", choose(armed.value(), prior, full([])))?;
+```
+
 ### Select operations and inputs by name
 
 Choose a reference from the [built-in operations](../architecture/sdk.md). Bind the right operand of the subtraction first and take the range over 30 bars as in the previous example.

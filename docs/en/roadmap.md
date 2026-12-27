@@ -181,6 +181,12 @@ Let authors choose [within-event call sharing](architecture/sdk.md). Compare the
 
 Compare the [required close and an explicit age limit](architecture/time.md) in both SDKs. Check the [contiguous window](architecture/sdk.md) across gaps, revisions and either side of the inclusive limit. Recover the same state and simulated commands in both directions.
 
+## M24
+
+**[Editing private state and outputs in a saved strategy](https://github.com/hyophyop/qmtl/milestone/29)** · [#2201](https://github.com/hyophyop/qmtl/issues/2201)
+
+Read and edit the previous value, update expression and full buy output in [a declaration from the other language](contracts/strategy_authoring.md). Under the [composition rules](architecture/sdk.md), distinguish adding a state from replacing it. Verify the resulting inputs, earlier runs and expiry behavior.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

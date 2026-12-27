@@ -100,6 +100,32 @@ let confirmed = on(&q).update(&prev, &ok)
 - **사건 선택**과 **유효기간**을 독립 지정한다. 예를 들어 체결 때만 재판단을 추가하거나, 호가와 만료 때 판단하되 체결은 재고에만 반영할 수 있다. `on(quote, fill, timer)`는 사건별 처리식을 연결한다. 중복 사건은 도착 시각과 무관하게 한 번만 적용한다. 만료 시 호가 무효화와 철회는 해당 타이머의 처리식에 명시한다.
 - **임의 조합**은 동일한 선언 인터페이스를 쓴다. 통계 피처, 모델, 여러 시장과 슬롯, 점수·목표·개별 주문 등을 반환하는 부분 그래프를 함수로 재사용한다. 언어별 단축 문법이 없는 연산도 양쪽의 `op(ref, inputs, params)`와 타입이 있는 포트로 연결한다. 전체 선언을 내보내고 다른 SDK에서 읽어 수정·재제출할 수 있다. 손실 없는 편집이 불가능한 버전은 원본을 유지하고 위치와 이유를 알린다.
 
+### 가져온 전략의 상태와 출력 바꾸기
+
+위의 `confirmed`나 Python의 `read_strategy`, Rust의 `Strategy::read`로 읽은 같은 선언에서 [갱신식과 출력](../architecture/sdk.md)을 이름으로 가져온다. `armed`는 직전 상태와 현재 조건을 기록한다. 매수 판단에는 사건 시작 시점의 `armed`를 쓴다. 호가 차이 조건도 이번에 쓸 값만 바꾼다. 앞 예제의 기존 5틱 조건은 새로 더한 3틱보다 엄격하다. [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/state_edit.json)는 기존 조건을 두 분봉의 폭으로 바꿔 각각의 영향을 확인한다.
+
+```python
+from qmtl import choose
+
+prev, old = confirmed.update_for("previous")
+prior = confirmed.output_for("buy")
+armed = state("armed", initial=False)
+edited = (confirmed.add_update(armed, prev.value & old)
+          .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
+          .with_output("buy", choose(armed.value, prior, full())))
+```
+
+```rust
+use qmtl::choose;
+
+let (prev, old) = confirmed.update_for("previous")?;
+let prior = confirmed.output_for("buy")?;
+let armed = state("armed", false)?;
+let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
+    .replace_update(&prev, old & (q.ask() - q.bid()).ge(ticks(3)))?
+    .with_output("buy", choose(armed.value(), prior, full([])))?;
+```
+
 ### 연산과 입력을 이름으로 고르기
 
 [내장 연산 표](../architecture/sdk.md)에서 연산을 고른다. 다음은 앞 예제에서 뺄셈의 오른쪽 입력을 먼저 연결하고 30봉 폭을 계산하는 방법이다.

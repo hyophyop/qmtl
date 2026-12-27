@@ -1,0 +1,40 @@
+{
+  "concepts": ["SDK-AUTHORING","SDK-COMPOSITION"],
+  "input": {
+    "base": "bar_age.json",
+    "name": "previous", "new_slot": ["armed",false],
+    "ask": 7, "min_spread": 3, "narrow": [46,50], "narrow_ask": 6,
+    "more": [[48,66002],[49,66003],[50,66004],[51,66005]],
+    "checkpoints": [2,8,13],
+    "first_order": 8
+  },
+  "expected": {
+    "original": ["empty","bid","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","bid","bid","bid","bid","bid"],
+    "original_commands": [[2,["O8","new","X",4,1]],[7,["C9","cancel","O8"]]],
+    "replace_only": ["empty","bid","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","empty","bid","bid","bid","empty"],
+    "edited": ["empty","empty","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","empty","empty","bid","bid","empty"],
+    "previous": [true,true,true,true,true,true,false,false,false,false,true,true,true,false,true],
+    "armed": [false,true,true,true,true,true,false,false,false,false,false,true,true,true,false],
+    "version": [1,2,2,2,2,2,3,3,3,4,5,6,7,8,9],
+    "first_change": {"add_only":null,"replace_only":11,"edited":2},
+    "commands": [[13,["O8","new","X",4,1]],[15,["C9","cancel","O8"]]],
+    "ports": ["X.ask","X.bid","X.minute"],
+    "invalid": [
+      ["read_missing","foreign_state","absent"],
+      ["replace_missing","foreign_state","absent"],
+      ["add_twice","conflicting_write","previous"],
+      ["other_output","unauthorized_effect","sell"],
+      ["write_other","unauthorized_effect","sell"],
+      ["wrong_update","type_mismatch","previous"],
+      ["wrong_output","type_mismatch","buy"],
+      ["unowned","foreign_state","absent"],
+      ["other_market","unsupported_alignment","markets"],
+      ["close_output","invalid_port","buy"],
+      ["partial_output","invalid_port","buy"],
+      ["close_update","invalid_port","updates"],
+      ["partial_update","invalid_port","updates"],
+      ["handler_output","invalid_port","buy"],
+      ["handler_update","invalid_port","updates"]
+    ]
+  }
+}

@@ -267,6 +267,14 @@ Apply the fallback policy for [finalized bars](time.md) to the range over minute
 - Review preparation selects windows under each policy at the preparation cut and reports missing closes in the union of their requirements. If there is no eligible anchor, count backwards from the required close. Recompute the anchor after supplementing history visible at the cut.
 - Recheck age within the same minute. Late arrivals or revisions cannot change earlier decisions. Keep different limits and the required-close policy separate. `window` changes only the count. Interpret `op` and shorthand declarations identically.
 
+### Editing private state and buy output
+
+The [state editing example](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/state_edit.json) applies to an expanded `compose@1` declaration. The same rules apply to expressions built locally and those read from the other SDK.
+
+- `update_for(name)` returns the private state with its name and initial value, plus the expression for the next value. `add_update` requires a new name. `replace_update` requires an existing name and can change both the initial value and the expression. Missing state reports `foreign_state` and duplicate writes report `conflicting_write`, both with the name. An expression moved to another strategy may read only states declared by the recipient.
+- `output_for("buy")` and `with_output` read and replace the full buy expression. A different slot reports `unauthorized_effect`. Targets, partial changes and registered handlers report `invalid_port` with `updates` or `buy`. Keeping a partial order and withdrawing a full set have distinct meanings.
+- Each edit validates a new declaration and infers market inputs and history again. Other assignments, alignment, triggers, expiry actions and call sharing survive. A conflict with the new expression rejects the edit. Restoring an identical expression gives the original canonical request. Success and failure both preserve the source and previous runs. The wire format and [evaluation of previous values](../contracts/strategy_authoring.md) stay the same.
+
 ### Extensions and compatibility
 
 - **Composition.** Expand user functions that build declarations at authoring time. Register new primitives with input and output types, units, numerical rules, state and time dependencies, failure contract, semantic version and independent cases. Subgraphs must preserve state and delayed-label dependencies. Bind actual Python or Rust functions to reproducible code, dependencies, input and output formats, state recovery and evidence of effects. Record external observations through separate providers. Never run unverifiable code as a pure operation.
