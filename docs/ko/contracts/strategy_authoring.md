@@ -8,7 +8,7 @@ Concept ID: `SDK-AUTHORING`
 
 예제 프로젝트에는 판본이 고정된 입력 `day1`과 기록용 월드 `paper`가 있다. 아래에서는 평가만 요청한다. `day1`은 프로젝트에 등록한 자료의 이름이다. 다른 프로젝트에서는 전략 코드를 유지하고 입력 바인딩만 바꾼다.
 
-같은 언어의 코드 조각을 위에서부터 읽는다. 명령행 예제는 새 디렉터리 경로를 인자로 하나 받는다. 이미 있는 디렉터리에는 쓰지 않는다. 요약의 필드 순서와 들여쓰기는 결과 비교에서 제외한다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python의 `folder`는 `pathlib.Path`다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
+같은 언어의 코드 조각을 위에서부터 읽는다. [한 번에 실행하는 예제와 명령](../verification/authoring_guide.md)도 있다. 명령행 예제는 새 디렉터리 경로를 인자로 하나 받는다. 이미 있는 디렉터리에는 쓰지 않는다. 요약의 필드 순서와 들여쓰기는 결과 비교에서 제외한다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python의 `folder`는 `pathlib.Path`다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
 
 ```python
 from qmtl import Quotes, Session
@@ -475,6 +475,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 
 | 하고 싶은 일 | 두 설치판에서 확인한 범위 |
 | --- | --- |
+| 작성 가이드를 순서대로 실행하기 | [첫 평가와 전략 파일 15개 대조](../verification/authoring_guide.md) |
 | 첫 실행을 찾고 복구하기 | [월드 제출과 응답 유실](../verification/world_submission.md), [전략 교환과 전용 상태 복구](../verification/composition.md) |
 | 조건과 상태 바꾸기 | [완료 봉·두 시장·외부 신호](../verification/event_rules.md), [목표와 부분 변경 재사용](../verification/event_outputs.md), [시장 역할 교체](../verification/market_roles.md), [체결과 만료](../verification/reactions.md), [갱신식과 매수 출력](../verification/state_edit.md), [틱과 로트의 직전 값](../verification/amount_state.md) |
 | 입력의 시점과 누락 다루기 | [완료 봉의 나이와 정정](../verification/bar_age.md), [선택형 입력과 필수 가격](../verification/optional_input.md) |
