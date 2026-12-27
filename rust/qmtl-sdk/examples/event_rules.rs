@@ -221,6 +221,11 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     }
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
+        "markets" => {
+            let (primary, peer) = strategy.markets();
+            let changed = strategy.with_markets(tape, (key != "-").then_some(key))?;
+            return Ok(json!({"primary":primary, "peer":peer, "changed":changed.wire()}));
+        }
         "keep_target" | "cap_target" => {
             return Ok(reconnect_target(&strategy, action == "keep_target")?.wire());
         }

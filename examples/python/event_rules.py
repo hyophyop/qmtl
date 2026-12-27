@@ -205,6 +205,10 @@ def perform(profile, action, source, tape, key):
     if action == "declare":
         return {"A": goal().wire(), "M": pair().wire()}
     strategy = read_strategy(Path(source).read_bytes())
+    if action == "markets":
+        primary, *peer = strategy.markets()
+        changed = strategy.with_markets(tape, None if key == "-" else key)
+        return dict(primary=primary, peer=peer[0] if peer else None, changed=changed.wire())
     if action in ("keep_target", "cap_target"):
         return reconnect_target(strategy, preserve=action == "keep_target").wire()
     if action in ("keep_pair", "change_pair", "boundary_pair"):

@@ -197,3 +197,22 @@ fn reset_selection_is_atomic_and_cannot_outlive_its_timer() -> Result<()> {
     assert_eq!(program.wire(), *raw);
     Ok(())
 }
+
+#[test]
+fn market_roles_follow_the_source_even_without_ports() -> Result<()> {
+    let m = Strategy::cross("X", "Y", 2, 1, 100)?;
+    let (primary, peer) = m.markets();
+    assert_eq!((primary, peer), ("X", Some("Y")));
+    let swapped = m.with_markets(peer.unwrap(), Some(primary))?;
+    assert_eq!(swapped.markets(), ("Y", Some("X")));
+    assert_eq!(swapped.with_markets(primary, peer)?, m.expand()?);
+    let constant = on(&quote("X")?).emit(full([]))?;
+    assert_eq!(constant.wire()["ports"], json!([]));
+    let moved = constant.with_markets("Z", None)?;
+    assert_eq!(Strategy::read(&moved.export()?)?.markets(), ("Z", None));
+    assert_eq!(moved.with_markets("X", None)?, constant);
+    let error = Strategy::target("label", 9, 8)?.expand().unwrap_err();
+    assert_eq!(error.error, "noncausal_input");
+    assert_eq!(error.context.unwrap()["port"], "compare.lhs");
+    Ok(())
+}
