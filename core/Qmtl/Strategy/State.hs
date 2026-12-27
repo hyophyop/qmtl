@@ -85,7 +85,7 @@ barVersions = revisions . history
 historyNeeds :: C.Checked -> DecisionState -> [(Integer,Natural)]
 historyNeeds c s =
   [(required,n) | n <- S.toList (C.windows c)] ++
-  [(selectedEnd cut spec (spanAt cut (W.count spec) (history s)),W.count spec) | spec <- S.toList (C.limits c)]
+  [(selectedEnd cut spec (spanAt cut n (history s)),n) | spec <- S.toList (C.limits c), let n=W.count spec]
   where
     cut = current s
     required = minuteEnd cut

@@ -6,6 +6,7 @@ import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Parser,parseMaybe)
 import Data.Text (Text)
+import qualified Qmtl.Strategy.BarWindow as W
 import Qmtl.Strategy.Composition
 import Qmtl.Strategy.Definition (Refusal(..))
 
@@ -59,9 +60,14 @@ term depth value = do
     [String "lots",n] -> Lots <$> parseJSON n
     [String "bool",Bool b] -> pure (Boolean b)
     [String "rangeTicks@1",bars,count] -> Width <$> child bars <*> parseJSON count
-    [String "rangeTicks@2",bars,count] -> LimitedWidth <$> child bars <*> parseJSON count <*> pure Omitted
-    [String "rangeTicks@2",bars,count,age] ->
-      LimitedWidth <$> child bars <*> parseJSON count <*> pure (maybe Malformed Millis (parseMaybe parseJSON age))
+    [String "rangeTicks@2",_,_] -> pure (InvalidParameter "missing_port" "max_age_ms")
+    [String "rangeTicks@2",bars,count,age] -> do
+      port <- child bars
+      let query = do
+            n <- maybe (Left (Refusal "invalid_size" "count")) Right (parseMaybe parseJSON count)
+            ms <- maybe (Left (Refusal "invalid_size" "max_age_ms")) Right (parseMaybe parseJSON age)
+            W.query n ms
+      pure (either (\(Refusal why name) -> InvalidParameter why name) (LimitedWidth port) query)
     [String "choose",c,y,n] -> Choose <$> child c <*> child y <*> child n
     [String "bid",String k,p,n] -> Bid k <$> child p <*> child n
     [String "partial_bid",String k,p,n] -> PartialBid k <$> child p <*> child n
@@ -102,10 +108,9 @@ encodeTerm x = toJSON $ case x of
   Boolean b -> [String "bool",Bool b]
   IsFill -> [String "is_fill"]
   Width port n -> [String "rangeTicks@1",encodeTerm port,toJSON n]
-  LimitedWidth port n age -> [String "rangeTicks@2",encodeTerm port,toJSON n] ++ case age of
-    Omitted -> []
-    Malformed -> [Null]
-    Millis ms -> [toJSON ms]
+  LimitedWidth port spec ->
+    [String "rangeTicks@2",encodeTerm port,toJSON (W.count spec),toJSON (W.maxAgeMs spec)]
+  InvalidParameter why name -> [String why,String name]
   Binary op a b -> [String op,encodeTerm a,encodeTerm b]
   Choose c y n -> [String "choose",encodeTerm c,encodeTerm y,encodeTerm n]
   Bid k p n -> [String "bid",String k,encodeTerm p,encodeTerm n]

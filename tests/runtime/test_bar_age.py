@@ -195,10 +195,12 @@ def test_old_gateway_refuses_updates_dead_branches_and_handlers_without_writing(
 
 def test_institutional_history_respects_the_anchor_and_supplement_cut(engine):
     data = tape()
-    data["config"]["cut"] = 62_000
+    setup, want = DATA["preparation"], WANT["preparation"]
+    data["config"]["cut"] = setup["cut"]
     data["events"] = data["events"][1:]
-    data["history"].pop(0)
-    earlier = data["history"].pop(0)
+    history = {b["at"][0]: b for b in data["history"]}
+    data["history"] = [history[end] for end in setup["history_ends"]]
+    earlier = history[setup["earlier_end"]]
 
     def prepare(program, extra=()):
         return engine(
@@ -206,21 +208,94 @@ def test_institutional_history_respects_the_anchor_and_supplement_cut(engine):
         )
 
     p = bar_age()
-    assert prepare(p)["missing"] == [-60_000]
+    assert prepare(p)["missing"] == want["initial"]
     result = engine("campaignAssess", strategy=p.wire(), recording=data, backfill=[])
     assert result["outcome"] == "missing_history" and result["simulation"] is None
-    assert prepare(p, [dict(earlier, final=False)])["missing"] == [-60_000]
+    assert prepare(p, [dict(earlier, final=False)])["missing"] == want["initial"]
     ready = prepare(p, [earlier])
-    assert ready["supplemented"] == [[-60_000, 1]] and ready["missing"] == []
-    assert prepare(bar_age(None), [earlier])["missing"] == [60_000]
-    assert prepare(bar_age(61_999), [earlier])["missing"] == [60_000]
+    assert ready["supplemented"] == [[-60_000, 1]] and ready["missing"] == want["filled"]
+    assert prepare(bar_age(None), [earlier])["missing"] == want["strict"]
+    assert prepare(bar_age(DATA["smaller_ms"]), [earlier])["missing"] == want["expired"]
     mixed = on(quote("X")).choose(
         (width() <= ticks(8)) & (minutes("X").closed(2).range_ticks() <= ticks(8)), full(), full()
     )
-    assert prepare(mixed)["missing"] == [-60_000, 60_000]
-    assert prepare(mixed, [earlier])["missing"] == [60_000]
-    anchor = dict(earlier, at=[60_000] * 3)
+    assert prepare(mixed)["missing"] == want["mixed"]
+    assert prepare(mixed, [earlier])["missing"] == want["mixed_filled"]
+    anchor = dict(earlier, at=[setup["newer_end"]] * 3)
     # Accepting a newer close moves both requirements onto [0,60_000].
-    assert prepare(mixed, [anchor])["missing"] == []
+    assert prepare(mixed, [anchor])["missing"] == want["mixed_newer"]
     with pytest.raises(Failure, match="noncausal_input"):
         prepare(p, [dict(earlier, at=[-60_000, 60_000, 62_001])])
+
+
+@pytest.mark.parametrize("shift", [-60_000, 0, 86_340_000])
+def test_rollover_and_correction_of_an_inner_bar_invalidate_only_later_ranges(engine, shift):
+    data = tape()
+    data["config"]["cut"] += shift
+    for b in data["history"]:
+        b["at"] = [t + shift for t in b["at"]]
+    q = data["events"][0]
+
+    def price(seq, at):
+        return dict(q, seq=seq, at=[at + shift] * 3)
+
+    def correction(final, at):
+        return dict(
+            type="bar",
+            market="X",
+            at=[shift - 60_000, at + shift, at + shift],
+            revision=2,
+            final=final,
+            hlc=[17, 3, 6],
+        )
+
+    data["events"] = [
+        price(41, 59999),
+        price(42, 60000),
+        correction(False, 60000),
+        price(43, 60001),
+        correction(True, 60001),
+        price(44, 60001),
+        price(45, 62000),
+        price(46, 62001),
+    ]
+    rows = play(engine, bar_age(), data)
+    windows = [r["bar_windows"][0] for r in rows if "bar_windows" in r]
+    assert [w["required_ms"] - shift for w in windows] == [0] + [60_000] * 5
+    assert [w["width"] for w in windows] == [8, 8, 8, 14, 14, None]
+    assert [w["age_ms"] for w in windows] == [59999, 60000, 60001, 60001, 62000, 62001]
+    assert all(w["end_ms"] == shift and w["revision"] == 1 for w in windows)
+    assert [r["intent"] for r in rows] == [
+        "empty",
+        "bid",
+        "unconfirmed",
+        "bid",
+        "no_trigger",
+        "empty",
+        "empty",
+        "unavailable",
+    ]
+    assert [r["intent"] for r in play(engine, bar_age(None), data) if r["judged"]] == ["empty"] + [
+        "unavailable"
+    ] * 5
+
+
+def test_no_close_then_a_late_predecessor_repairs_the_window(engine):
+    data = tape()
+    latest = data["history"].pop()
+    previous = data["history"].pop()
+    data["history"].clear()
+
+    def arrival(b, at):
+        return dict(b, type="bar", market="X", at=[b["at"][0], at, at])
+
+    first, second, third = data["events"][:3]
+    data["events"] = [first, arrival(latest, 62000), second, arrival(previous, 62001), third]
+    rows = play(engine, bar_age(62001), data)
+    assert [r["bar_windows"][0]["status"] for r in rows if r["judged"]] == [
+        "no_close",
+        "gap",
+        "ready",
+    ]
+    assert rows[-1]["bar_windows"][0]["width"] == 8
+    assert rows[-1]["private"]["version"] == 1

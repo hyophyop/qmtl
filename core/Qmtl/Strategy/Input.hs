@@ -111,28 +111,33 @@ visible cut required limit b@(Candle s _ final _ _ _) =
     (closeAt b) (received s) (applied s<=cut) final
 
 requiredWidth :: Integer -> Span -> Either Integer Integer
-requiredWidth cut (Span b value) | closeAt b==minuteEnd cut = value
+requiredWidth cut (Span b value) | visible cut (minuteEnd cut) Nothing b = value
 requiredWidth cut _ = Left (minuteEnd cut)
 
--- A rejected anchor requests the scheduled window during preparation.
--- A live anchor with a gap must keep its end while asking for the hole.
+-- The preparation cut and each event use the same choice. Keep the
+-- width lazy until a consumer actually needs it.
+data Selection = Missing | Stale !W.Anchor | Chosen !W.Anchor (Either Integer Integer)
+
+select :: Integer -> W.Query -> Span -> Selection
+select cut spec (Span b@(Candle s _ _ _ _ _) value)
+  | applied s<=cut =
+      let end = closeAt b
+          bar = W.Anchor end (revision b) (fromInteger (cut-end))
+      in if visible cut (minuteEnd cut) (Just (W.maxAgeMs spec)) b
+         then Chosen bar value
+         else Stale bar
+select _ _ _ = Missing
+
 selectedEnd :: Integer -> W.Query -> Span -> Integer
-selectedEnd cut spec (Span b _)
-  | visible cut (minuteEnd cut) (Just (W.maxAgeMs spec)) b = closeAt b
-selectedEnd cut _ _ = minuteEnd cut
+selectedEnd cut spec window = case select cut spec window of
+  Chosen (W.Anchor end _ _) _ -> end
+  _ -> minuteEnd cut
 
 boundedWidth :: Integer -> W.Query -> Span -> W.Report
-boundedWidth cut spec window = W.Report required finding
-  where
-    required = minuteEnd cut
-    finding = case window of
-      Absent -> W.NoClose
-      Span b value ->
-        let end = closeAt b
-            bar = W.Anchor end (revision b) (fromInteger (cut-end))
-        in if visible cut required (Just (W.maxAgeMs spec)) b
-           then either (W.Gap bar) (W.Ready bar) value
-           else W.Expired bar
+boundedWidth cut spec window = W.Report (minuteEnd cut) $ case select cut spec window of
+  Missing -> W.NoClose
+  Stale bar -> W.Expired bar
+  Chosen bar value -> either (W.Gap bar) (W.Ready bar) value
 
 endingAt :: Natural -> Integer -> Integer -> Window -> Either Integer Integer
 endingAt count cut lastClose bars = do

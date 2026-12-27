@@ -2,7 +2,7 @@
 -- | The constructor of Checked and the typed expression constructors are private.
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
-  ( Term(..), RawAge(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
+  ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
   , Signature, Call(..), Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
@@ -22,14 +22,13 @@ import Qmtl.Strategy.Types
 import qualified Qmtl.Strategy.BarWindow as W
 
 -- Terms cross the protocol boundary. Only typed expressions are executed.
-data RawAge = Omitted | Malformed | Millis !Integer deriving (Eq,Ord,Show)
 data Term = Read !Text | Previous !Text | Next !Text | IsFill
           | Ticks !Integer | Lots !Integer | Boolean !Bool
-          | Width !Term !Integer | LimitedWidth !Term !Integer !RawAge
+          | Width !Term !Integer | LimitedWidth !Term !W.Query
           | Binary !Text !Term !Term
           | Choose !Term !Term !Term | Bid !Text !Term !Term | Empty | Command !Text
           | PartialBid !Text !Term !Term | Unchanged
-          | Invoke !Signature !Term | Unknown !Text
+          | Invoke !Signature !Term | Unknown !Text | InvalidParameter !Text !Text
           deriving (Eq,Ord,Show)
 type Update = (Text,Bool,Term)
 type Signature = (Text,Integer,Text,Integer)
@@ -260,9 +259,9 @@ check names events refs declaration = do
     Nothing -> pure ()
   case S.lookupMin (M.keysSet inputs S.\\ needed) of
     Just field -> deny "invalid_port" field
-    Nothing -> do
-      requests <- traverse (uncurry W.query) [(n,ms) | LimitedWidth _ n (Millis ms) <- concat terms]
-      pure (Checked market eventsToRun body other cells action ranges (S.fromList requests))
+    Nothing ->
+      let requests = S.fromList [spec | LimitedWidth _ spec <- concat terms]
+      in pure (Checked market eventsToRun body other cells action ranges requests)
   where
     addCell seen (k,v) = do
       unless (identifier k) (deny "invalid_port" k)
@@ -294,7 +293,7 @@ bind sources market other table (name,source,unit) = do
 nodes :: Term -> [Term]
 nodes term = term : case term of
   Width t _ -> nodes t
-  LimitedWidth t _ _ -> nodes t
+  LimitedWidth t _ -> nodes t
   Invoke _ arg -> nodes arg
   Binary _ a b -> nodes a ++ nodes b
   Choose c y n -> nodes c ++ nodes y ++ nodes n
@@ -346,12 +345,10 @@ lower events keys inputs sharing = go
         series port
         unless (count>=1 && count<=512) (deny "invalid_size" "count")
         pure (PriceValue (Range (fromInteger count)))
-      LimitedWidth port count raw -> do
+      LimitedWidth port spec -> do
         series port
-        case raw of
-          Omitted -> deny "missing_port" "max_age_ms"
-          Malformed -> deny "invalid_size" "max_age_ms"
-          Millis age -> PriceValue . WithLimit <$> W.query count age
+        pure (PriceValue (WithLimit spec))
+      InvalidParameter reason name -> deny reason name
       Invoke spec arg -> do
         signature "edge" "floor_div" spec
         calculation <- Apply spec <$> money "edge" arg
