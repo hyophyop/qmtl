@@ -16,6 +16,10 @@ from urllib.parse import urlsplit
 LIMIT = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 REMEDIES = {
+    "capacity_exceeded": "Check planned groups and available connection slots before resuming.",
+    "unsupported_channel": "Use the Binance Spot public bookTicker source.",
+    "unsupported_observation": "Choose latest snapshots. Update IDs alone cannot prove every change.",
+    "source_conflict_market": "Quarantine the conflicting source identity and reconcile its history.",
     "model_not_allowed": "Use the completed fit reference issued to this reader.",
     "prediction_not_allowed": "Use the completed forecast reference issued to this reader.",
     "source_conflict": "Keep the original observations. Submit corrections under a new series version.",

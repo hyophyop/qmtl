@@ -18,6 +18,7 @@ import time
 from typing import TypeVar
 import weakref
 
+from qmtl_runtime import market_plan
 from qmtl_runtime.config import MODES, validate_peer
 from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
@@ -160,10 +161,19 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
         key = "request_id" if "request_id" in request else "run"
         action = receipt["action"]
         study = action in ("fit", "forecast", "grade")
+        market = action == "receive"
+        if request["op"] == "unsubscribe" and not market:
+            raise Failure("invalid_response", stage="gateway")
+        if market:
+            identifier(receipt["artifact"])
+            if not market_plan.matches(receipt, progress, request):
+                raise Failure("invalid_response", stage="gateway")
         paper = action in ("evaluate", "simulate", "withdraw", "campaign")
         world, domain = ("paper", "recording") if paper else ("research", "research_data")
         if request["op"] == "submit":
             proposed = request["dag"]
+            if market != (proposed.get("kind") == "receive"):
+                raise Failure("invalid_response", stage="gateway")
             if (study or proposed.get("kind") in ("fit", "forecast", "grade")) and (
                 proposed.get("kind") != action or receipt["plan"]["input"] != forecast.digest(proposed)
             ):
@@ -190,7 +200,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and receipt["accepted"] is True
             and receipt[key] == request[key]
             and receipt["world"] == request.get("world", world) == grant["world"] == world
-            and (paper or study or action in ("publish", "analyze"))
+            and (paper or study or market or action in ("publish", "analyze"))
             and grant["action"] == ("lookup" if request["op"] in ("lookup", "trace") else action)
             and grant["domain"] == domain
             and grant["trade"] is False
@@ -220,6 +230,7 @@ class Session:
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
         self._has_forecast = "forecast@1" in supported
+        self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
         # Register only after validation. On failure the local factory retains ownership.
@@ -266,11 +277,11 @@ class Session:
             raise Failure("session_closed", stage="session")
         try:
             response = self._target.channel.call(body)
-            if body["op"] in ("submit", "resume", "lookup", "trace"):
+            if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):
                 return _validated_run(response, body, self.project)
             return response
         except Failure as error:
-            if error.code == "connection_failed" and body["op"] in ("submit", "resume"):
+            if error.code == "connection_failed" and body["op"] in ("submit", "resume", "unsubscribe"):
                 raise Failure("outcome_unknown", stage="gateway", context=_request_ref(body)) from None
             raise
 
@@ -292,6 +303,15 @@ class Session:
             raise Failure("invalid_input", stage="strategy")
         return self.submit_wire(trial.wire(), request_id=request_id, world="paper")
 
+    def register_market(self, market: market_plan.Market, *, request_id: str) -> dict:
+        """Record a public-data plan. Use resume to open the requested streams."""
+        if not isinstance(market, market_plan.Market):
+            raise Failure("invalid_input", stage="market")
+        return self.submit_wire(market.wire(), request_id=request_id)
+
+    def unsubscribe(self, request_id: str | None = None, *, run: str | None = None) -> dict:
+        return self._call({"op": "unsubscribe", **_key(request_id, run)})
+
     def submit_campaign(self, campaign: Campaign, *, request_id: str) -> dict:
         if not isinstance(campaign, Campaign):
             raise Failure("invalid_input", stage="campaign")
@@ -309,6 +329,8 @@ class Session:
             and not self._has_forecast
         ):
             raise Failure("unsupported_capability", stage="forecast")
+        if isinstance(dag, dict) and dag.get("kind") == "receive" and not self._has_market:
+            raise Failure("unsupported_capability", stage="market")
         if isinstance(dag, dict) and dag.get("kind") == "campaign" and not self._has_campaign:
             raise Failure("unsupported_capability", stage="campaign")
         if world == "paper" and not self._has_paper:
@@ -428,6 +450,12 @@ class AsyncSession:
 
     async def run_strategy(self, trial: Trial, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.run_strategy, trial, request_id=request_id)
+
+    async def register_market(self, market: market_plan.Market, *, request_id: str) -> dict:
+        return await asyncio.to_thread(self.session.register_market, market, request_id=request_id)
+
+    async def unsubscribe(self, request_id=None, *, run=None) -> dict:
+        return await asyncio.to_thread(self.session.unsubscribe, request_id, run=run)
 
     async def submit_campaign(self, campaign: Campaign, *, request_id: str) -> dict:
         return await asyncio.to_thread(self.session.submit_campaign, campaign, request_id=request_id)

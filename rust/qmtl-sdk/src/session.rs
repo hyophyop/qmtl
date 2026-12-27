@@ -1,4 +1,5 @@
 use crate::forecast::{self, Study};
+use crate::market::{self, Market};
 use crate::{Campaign, Dag, Trial, decode_message, wire::LIMIT};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
@@ -380,6 +381,7 @@ impl Run {
                 ("research", "research_data")
             }
             "publish" | "analyze" => ("research", "research_data"),
+            "receive" if market::valid(receipt, progress) => ("research", "research_data"),
             "evaluate" | "simulate" | "withdraw" | "campaign"
                 if progress["trading"] == false
                     && progress["allowed"].is_boolean()
@@ -437,6 +439,7 @@ pub struct AsyncSession {
     paper: bool,
     campaign: bool,
     forecast: bool,
+    market: bool,
 }
 
 impl AsyncSession {
@@ -466,6 +469,7 @@ impl AsyncSession {
             paper: false,
             campaign: false,
             forecast: false,
+            market: false,
             target,
             url,
             client,
@@ -502,6 +506,7 @@ impl AsyncSession {
             ));
         }
         session.forecast = features.iter().any(|x| x == "forecast@1");
+        session.market = features.iter().any(|x| x == "market-receive@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");
         session.paper = ["strategy@2", "recording@1"]
             .iter()
@@ -548,7 +553,10 @@ impl AsyncSession {
         &self.target.project
     }
     pub async fn message(&self, body: &Value) -> Result<Value> {
-        let write = matches!(body["op"].as_str(), Some("submit" | "resume"));
+        let write = matches!(
+            body["op"].as_str(),
+            Some("submit" | "resume" | "unsubscribe")
+        );
         let mut resp = self
             .client
             .post(self.url.clone())
@@ -584,6 +592,16 @@ impl AsyncSession {
     pub async fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.submit_wire(id, &trial.wire(), "paper").await
     }
+    pub async fn register_market(&self, id: &Id, market: &Market) -> Result<Run> {
+        self.submit_wire(id, market.wire(), "research").await
+    }
+    pub async fn unsubscribe(&self, by: Reference<'_>) -> Result<Run> {
+        let reply = self.message(&by.wire("unsubscribe")).await?;
+        if reply["receipt"]["action"] != "receive" || reply["progress"]["complete"] != true {
+            return Err(Failure::broken());
+        }
+        Run::parse(reply, by, self.project(), false)
+    }
     pub async fn submit_campaign(&self, id: &Id, campaign: &Campaign) -> Result<Run> {
         self.submit_wire(id, &campaign.wire(), "paper").await
     }
@@ -597,6 +615,14 @@ impl AsyncSession {
     }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
         let study = forecast::is_study(&dag["kind"]);
+        let market = dag["kind"] == "receive";
+        if market && !self.market {
+            return Err(Failure::at(
+                "market",
+                "unsupported_capability",
+                "Use a Gateway with market-receive@1.",
+            ));
+        }
         if study && !self.forecast {
             return Err(Failure::at(
                 "forecast",
@@ -622,6 +648,8 @@ impl AsyncSession {
             .message(&json!({"op":"submit","world":world,"request_id":id.as_str(),"dag":dag}))
             .await?;
         if value["receipt"]["world"] != world
+            || market != (value["receipt"]["action"] == "receive")
+            || (market && !market::matches(dag, &value["receipt"]))
             || ((world == "paper" || study || forecast::is_study(&value["receipt"]["action"]))
                 && value["receipt"]["action"] != dag["kind"])
             || (study && value["receipt"]["plan"]["input"] != forecast::digest(dag))
@@ -640,6 +668,20 @@ impl AsyncSession {
     }
     pub async fn trace(&self, by: Reference<'_>) -> Result<Run> {
         let reply = self.message(&by.wire("trace")).await?;
+        if reply["receipt"]["action"] == "receive" {
+            let info = &reply["progress"]["trace"];
+            if info["plan_version"] != 1
+                || info["send"] != "research_only"
+                || info["symbols"]
+                    .as_object()
+                    .map(|v| v.keys().collect::<Vec<_>>())
+                    != reply["progress"]["symbols"]
+                        .as_object()
+                        .map(|v| v.keys().collect::<Vec<_>>())
+            {
+                return Err(Failure::broken());
+            }
+        }
         if forecast::is_study(&reply["receipt"]["action"])
             && reply["progress"]["complete"] == true
             && reply["progress"].get("trace").is_none()
@@ -731,6 +773,13 @@ impl Session {
     }
     pub fn run_strategy(&self, id: &Id, trial: &Trial) -> Result<Run> {
         self.runtime.block_on(self.client.run_strategy(id, trial))
+    }
+    pub fn register_market(&self, id: &Id, market: &Market) -> Result<Run> {
+        self.runtime
+            .block_on(self.client.register_market(id, market))
+    }
+    pub fn unsubscribe(&self, by: Reference<'_>) -> Result<Run> {
+        self.runtime.block_on(self.client.unsubscribe(by))
     }
     pub fn submit_campaign(&self, id: &Id, campaign: &Campaign) -> Result<Run> {
         self.runtime

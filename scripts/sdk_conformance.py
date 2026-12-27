@@ -145,6 +145,7 @@ def install(root: Path) -> Installed:
         ("qmtl-strategies", "examples/strategies"),
         ("qmtl-campaign", "examples/campaign"),
         ("qmtl-forecast", "examples/forecast"),
+        ("qmtl-market", "examples/market_data"),
     ):
         shutil.copy2(build_cache / "debug" / path, tools / name)
     rust_ms = elapsed(start)
@@ -153,6 +154,7 @@ def install(root: Path) -> Installed:
     shutil.copy2(ROOT / "examples/python/campaign.py", root / "campaign.py")
     shutil.copy2(ROOT / "examples/python/review_form.py", root / "review_form.py")
     shutil.copy2(ROOT / "examples/python/forecast.py", root / "forecast.py")
+    shutil.copy2(ROOT / "examples/python/market_data.py", root / "market_data.py")
     installed = Installed(root, env, tools)
     info = installed.invoke(
         [
@@ -454,6 +456,29 @@ def continuous_cases(client, mode):
         stored_after=20,
     )
     return final["boundary"]
+
+
+def market_example(install: Installed, sdk: str, mode: str, target: Path):
+    from qmtl import Binance
+
+    command = (
+        [install.tools / "python", "market_data.py"]
+        if sdk == "qmtl" else [install.tools / "qmtl-market"]
+    )
+    report = install.invoke([*command, mode, target])
+    cases = json.loads((FIXTURES / "market_data.json").read_bytes())["input"]["plans"]
+    expected = []
+    for symbols, params in (
+        (cases["symbols"][0], cases["single"]),
+        (cases["symbols"], [*cases["single"][:2], cases["grouped"]]),
+    ):
+        for topology in params:
+            market = Binance.book_ticker(symbols, **topology).latest(1_000_000, 1)
+            expected.append(dict(plan=market.plan(), graph=market.graph, active=0))
+    assert report == dict(plans=expected, stopped="complete", trace=1)
+    emit(stage="typed_market", sdk=sdk, path=mode,
+         requested=[p["plan"]["requested"] for p in expected],
+         graphs=[p["graph"] for p in expected], active=0, stopped=True)
 
 
 def installed_examples(install: Installed):

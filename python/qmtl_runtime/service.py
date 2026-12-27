@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import replace
 import select
 import ssl
@@ -37,7 +37,9 @@ def application(settings: Settings, db: sqlite3.Connection, kernel: Kernel):
                 yield Gateway(settings, db, kernel, admit, confirm)
         case "dag":
             with admissions(settings.channel("world")) as admit:
-                yield Runs(settings, db, kernel, admit)
+                runs = Runs(settings, db, kernel, admit)
+                with closing(runs.markets):
+                    yield runs
         case "events":
             yield Events(settings, db, kernel)
         case "world":

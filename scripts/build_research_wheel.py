@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+from importlib.metadata import distribution
+from io import BytesIO
 from pathlib import Path
 import os
 import platform
@@ -45,12 +47,27 @@ def module_path() -> Path:
     raise RuntimeError("Install the pinned module with bash scripts/install_questdb.sh .cache/questdb")
 
 
+def public_receiver() -> tuple[bytes, bytes]:
+    """Bundle the locked pure Python transport for offline, host-only installation."""
+    package = distribution("websockets")
+    license_text = package.read_text("licenses/LICENSE")
+    if not license_text or not package.files:
+        raise RuntimeError("The public-stream transport and license must be installed")
+    payload = BytesIO()
+    with ZipFile(payload, "w") as library:
+        library.writestr(ZipInfo("websockets/LICENSE"), license_text)
+        for member in sorted(package.files):
+            if member.parts[0] == "websockets" and member.suffix == ".py":
+                library.writestr(ZipInfo(member.as_posix()), member.read_binary())
+    return payload.getvalue(), license_text.encode()
+
+
 def build(output: Path, *, client_only: bool = False) -> Path:
     package = "qmtl_client" if client_only else "qmtl_research"
     distribution = package.replace("_", "-")
     info = f"{package}-{VERSION}.dist-info"
     tag = "py3-none-any" if client_only else wheel_tag()
-    client_files = {"__init__.py", "config.py", "startup.py", "transport.py", "tls.py"}
+    client_files = {"__init__.py", "config.py", "startup.py", "transport.py", "tls.py", "market_plan.py"}
     output.mkdir(parents=True, exist_ok=True)
     dest = output / f"{package}-{VERSION}-{tag}.whl"
     record = []
@@ -77,6 +94,9 @@ def build(output: Path, *, client_only: bool = False) -> Path:
                 ).strip()
             )
             jar = module_path()
+            receiver, license_text = public_receiver()
+            add("qmtl_runtime/_bin/websockets.zip", receiver)
+            add(f"{info}/licenses/websockets.txt", license_text)
             add("qmtl_runtime/_bin/qmtl-kernel", kernel.read_bytes(), True)
             add("qmtl_runtime/_bin/questdb.jar", jar.read_bytes())
             add(

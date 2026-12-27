@@ -1,0 +1,58 @@
+//! Plan public Spot reception offline. Run with local PROJECT or connect PROFILE.
+use qmtl::{Binance, Failure, Feed, Id, Reference, Session};
+use serde_json::{Value, json};
+
+fn plans(session: &Session) -> Result<Value, Failure> {
+    let names = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+    let sources = [
+        Binance::book_ticker("BTCUSDT"),
+        Binance::book_ticker("BTCUSDT").connections(1)?,
+        Binance::book_ticker("BTCUSDT").connections(4)?,
+        Binance::book_ticker(names),
+        Binance::book_ticker(names).connections(1)?,
+        Binance::book_ticker(names).connections(4)?.shards(3)?,
+    ];
+    let mut results = vec![];
+    for (i, source) in sources.into_iter().enumerate() {
+        let request = Id::parse(&format!("market-example-{i}"))?;
+        let plan = source.latest(1_000_000, 1)?;
+        let reply = session.register_market(&request, &plan)?;
+        let receipt = &reply.value()["receipt"];
+        assert_eq!(
+            session.lookup(Reference::Run(&reply.run))?.value()["receipt"],
+            *receipt
+        );
+        results.push(json!({"plan":receipt["plan"],"graph":receipt["graph"],"active":reply.value()["progress"]["active"]}));
+    }
+    let first = Id::parse("market-example-0")?;
+    let new = Binance::book_ticker("BTCUSDT")
+        .connections(4)?
+        .latest(1_000_000, 1)?;
+    let conflict = session
+        .register_market(&first, &new)
+        .expect_err("changed topology must conflict");
+    assert_eq!(conflict.error, "request_conflict");
+    session.unsubscribe(Reference::Request(&first))?;
+    let closed = session.resume(Reference::Request(&first))?;
+    let trail = session.trace(Reference::Request(&Id::parse("market-example-5")?))?;
+    Ok(
+        json!({"plans":results,"stopped":closed.value()["progress"]["state"],
+              "trace":trail.value()["progress"]["trace"]["plan_version"]}),
+    )
+}
+
+fn main() -> Result<(), Failure> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let [mode, path] = args.as_slice() else {
+        return Err(Failure::invalid());
+    };
+    let session = match mode.as_str() {
+        "local" => Session::local(path, Feed::Guided)?,
+        "connect" => Session::connect(path)?,
+        _ => return Err(Failure::invalid()),
+    };
+    let output = plans(&session)?;
+    session.close()?;
+    println!("{output}");
+    Ok(())
+}

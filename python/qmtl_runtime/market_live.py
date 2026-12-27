@@ -1,0 +1,186 @@
+"""Lifetimes of the public sockets. The DAG service owns one private event loop."""
+
+from __future__ import annotations
+
+import asyncio
+import random
+import sqlite3
+import threading
+from dataclasses import dataclass
+
+from . import market_socket
+from .market_history import Clock
+from .market_plan import MAX_CONNECTIONS
+from .market_receiver import Group, Lane, Scope
+from .market_store import Checkpoint, Job, writer
+from .market_stream import Reason, Route
+from .transport import Failure
+
+
+@dataclass(frozen=True, slots=True)
+class View:
+    groups: list[dict]
+    symbols: dict[str, dict]
+    cuts: dict[str, Checkpoint]
+
+
+def _reserve(path: str, now: Clock) -> int:
+    with writer(path) as db:
+        return market_socket.reserve(db, now())
+
+
+def required(existing: dict[Scope, Group], requested: tuple[Scope, ...]) -> int:
+    return sum(s.replicas for s in set(existing).union(requested))
+
+
+class Network:
+    def __init__(self, path: str, now: Clock, open_stream=market_socket.stream):
+        self.path = path
+        self.now = now
+        self.open_stream = open_stream
+        self.groups: dict[Scope, Group] = {}
+        self.links: dict[Scope, list[asyncio.Task]] = {}
+        self.runs: dict[str, tuple[Scope, ...]] = {}
+        self.reader: sqlite3.Connection | None = None
+
+    async def _link(self, group: Group, connection: int):
+        # Generations are distinct across restarts as well as reconnects.
+        generation = self.now()
+        failures = 0
+        while True:
+            path = Route(connection, generation)
+            reason = "connection_failed"
+            opened = False
+            try:
+                remaining = await asyncio.to_thread(_reserve, self.path, self.now)
+                if remaining:
+                    group.shortfall[connection] = "rate_limited"
+                    await asyncio.sleep(remaining / 1_000_000)
+                    continue
+                group.shortfall[connection] = "connecting"
+                async with self.open_stream(group.scope.names) as frames:
+                    group.opened(path)
+                    opened = True
+                    async for raw in frames:
+                        received = self.now()
+                        group.frame(path, raw, received_us=received)
+                        failures = 0
+                        if group.ordinal % 32 == 0:
+                            await asyncio.sleep(0)
+                    reason = "disconnected"
+            except asyncio.CancelledError:
+                raise
+            except Failure as exc:
+                reason = exc.code
+            except TimeoutError:
+                reason = "timeout"
+            except sqlite3.Error:
+                reason = "attempt_log_unavailable"
+            except (OSError, EOFError):
+                reason = "disconnected" if opened else "connection_failed"
+            except Exception:
+                # Third-party parser, close handshake or protocol rejection.
+                # Never persist URL text or an exception from the remote host.
+                reason = "stream_error"
+            finally:
+                if opened or group.shortfall.get(connection) != "rate_limited":
+                    group.lost(path, reason)
+            generation += 1
+            backoff = min(30, 2 ** min(failures, 5))
+            failures += 1
+            await asyncio.sleep(backoff * random.uniform(0.8, 1.2))
+
+    async def check(self, job: Job, version: int):
+        scopes = Scope.for_job(job, version)
+        cost = required(self.groups, scopes)
+        if cost > MAX_CONNECTIONS:
+            raise Failure(
+                "capacity_exceeded",
+                stage="market",
+                context={"required": cost, "limit": MAX_CONNECTIONS},
+            )
+
+    async def start(self, job: Job, version: int, cuts: dict[str, Checkpoint]):
+        scopes = Scope.for_job(job, version)
+        if self.reader is None:
+            self.reader = sqlite3.connect(self.path, timeout=2)
+            self.reader.execute("pragma query_only=on")
+        lanes = {name: Lane(job, name, cut, self.path, self.now) for name, cut in cuts.items()}
+        for scope in scopes:
+            if scope not in self.groups:
+                group = Group(scope, self.reader, self.now)
+                self.groups[scope] = group
+                self.links[scope] = [
+                    asyncio.create_task(self._link(group, index))
+                    for index in range(1, scope.replicas + 1)
+                ]
+            self.groups[scope].join(job.run, lanes)
+        self.runs[job.run] = scopes
+
+    async def inspect(self, run: str) -> View:
+        groups = [self.groups[s] for s in self.runs[run]]
+        at = self.now()
+        return View(
+            [group.status() for group in groups],
+            {
+                name: group.readers[run][name].status(at, bool(group.active))
+                for group in groups
+                for name in group.scope.names
+            },
+            {name: lane.cut for name, lane in groups[0].readers[run].items()},
+        )
+
+    async def remove(self, run: str, reason: Reason | None):
+        waiting = []
+        lanes = None
+        for scope in self.runs.pop(run):
+            group = self.groups[scope]
+            lanes = group.readers.pop(run)
+            if not group.readers:
+                del self.groups[scope]
+                for task in self.links.pop(scope):
+                    task.cancel()
+                    waiting.append(task)
+        if lanes:
+            if reason:
+                for lane in lanes.values():
+                    lane.interrupt(reason)
+            await asyncio.gather(*(lane.flush() for lane in lanes.values()))
+        if waiting:
+            await asyncio.gather(*waiting, return_exceptions=True)
+
+    async def shutdown(self):
+        for run in list(self.runs):
+            await self.remove(run, Reason.RESTART)
+        if self.reader:
+            self.reader.close()
+            self.reader = None
+
+
+class Host:
+    """Bridge the synchronous command service only. Frames never cross this bridge."""
+
+    def __init__(self, network: Network):
+        self.network = network
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self._serve, name="qmtl-public-receiver")
+        self.thread.start()
+
+    def _serve(self):
+        asyncio.set_event_loop(self.loop)
+        try:
+            self.loop.run_forever()
+        finally:
+            self.loop.run_until_complete(self.loop.shutdown_asyncgens())
+            self.loop.run_until_complete(self.loop.shutdown_default_executor())
+            self.loop.close()
+
+    def call(self, message):
+        return asyncio.run_coroutine_threadsafe(message, self.loop).result()
+
+    def close(self):
+        try:
+            self.call(self.network.shutdown())
+        finally:
+            self.loop.call_soon_threadsafe(self.loop.stop)
+            self.thread.join()

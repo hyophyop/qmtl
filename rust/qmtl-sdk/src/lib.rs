@@ -1,6 +1,8 @@
 //! Independent data DAG declarations. Importing the library has no effects.
 #![forbid(unsafe_code)]
 pub mod forecast;
+mod market;
+pub use market::{Binance, BookTicker, Market, Symbols};
 mod graph;
 pub use graph::{Dag, Field, InvalidTags, Tags};
 mod session;

@@ -1,0 +1,202 @@
+"""DAG-side public data control plane. Only an explicit resume starts reception."""
+
+from __future__ import annotations
+
+import sqlite3
+
+from . import market_socket
+from .admission import Admit
+from .market_history import Interruption
+from .market_live import Host, Network, View
+from .market_plan import Market
+from .market_store import (
+    DDL,
+    Job,
+    Phase,
+    change,
+    check_job,
+    commit_pending,
+    record,
+    replay,
+)
+from .market_stream import Hold, Reason
+from .permissions import Access, admitted, require_current
+from .transport import Failure, fields
+
+
+def _offline(job: Job, cuts: dict, reason: str, now: int) -> View:
+    return View(
+        [dict(symbols=list(group), active=0, shortfall=reason) for group in job.plan.source.groups],
+        {name: cut.history.status(at_us=now, active=False) for name, cut in cuts.items()},
+        cuts,
+    )
+
+
+def _progress(
+    job: Job, phase: Phase, view: View, *, trace: bool, version: int, attached: bool
+) -> dict:
+    active = sum(g["active"] for g in view.groups)
+    if phase == Phase.COMPLETE:
+        state = "complete"
+    elif not attached:
+        state = "resume_required" if phase == Phase.STARTED else "planned"
+    elif any(
+        s["state"] in ("recovery_required", Reason.CONFLICT.value, Reason.SESSION.value)
+        for s in view.symbols.values()
+    ):
+        state = "recovery_required"
+    elif not active:
+        state = "connecting"
+    elif any(s["observable"] for s in view.symbols.values()):
+        state = "following"
+    else:
+        state = "waiting_input"
+    result = dict(
+        run=job.run,
+        graph=job.plan.graph,
+        state=state,
+        complete=phase == Phase.COMPLETE,
+        active=active,
+        requested=job.plan.source.requested,
+        groups=view.groups,
+        symbols=view.symbols,
+        trading=False,
+        new_exposure_allowed=False,
+    )
+    if trace:
+        result["trace"] = dict(
+            clock="utc_us_monotonic_anchor",
+            plan_version=1,
+            policy_version=1,
+            access_version=version,
+            observation=job.plan.logical["observation"],
+            send="research_only",
+            symbols={
+                name: dict(
+                    entries=cut.entries,
+                    digest=cut.digest,
+                    latest=cut.history.latest.wire() if cut.history.latest else None,
+                    interruption=cut.history.interruption.wire()
+                    if cut.history.interruption
+                    else None,
+                    pending=[p.quote.update for p in cut.history.pending],
+                )
+                for name, cut in view.cuts.items()
+            },
+        )
+    return result
+
+
+class Markets:
+    def __init__(
+        self, db: sqlite3.Connection, artifact: str, admit: Admit, *, network: Network | None = None
+    ):
+        self.db = db
+        db.executescript(DDL)
+        db.execute(market_socket.BUDGET)
+        self.artifact = artifact
+        self.admit = admit
+        path = db.execute("pragma database_list").fetchone()[2]
+        self.network = network or Network(path, market_socket.clock())
+        self.host: Host | None = None
+        self.attached: dict[str, tuple[str, Access]] = {}
+
+    def close(self):
+        if self.host:
+            self.host.close()
+            self.attached.clear()
+            self.host = None
+
+    def _detach(self, run: str, reason: Reason | None):
+        if run in self.attached:
+            self.host.call(self.network.remove(run, reason))
+            del self.attached[run]
+
+    def tick(self):
+        """Revoke the specific consumer, including a revoke followed by regrant."""
+        checked = {}
+        for run, (subject, grant) in list(self.attached.items()):
+            if subject not in checked:
+                try:
+                    checked[subject] = admitted(self.admit(subject, "research", "receive"))
+                except Failure:
+                    checked[subject] = None
+            if checked[subject] != grant:
+                self._detach(run, Reason.POLICY)
+
+    def _recover(self, job: Job):
+        with self.db:
+            self.db.execute("begin")
+            return {name: replay(self.db, job, name) for name in job.plan.source.symbols}
+
+    def _start(self, job: Job, phase: Phase, access: Access):
+        if job.artifact != self.artifact:
+            raise Failure("configuration_mismatch", stage="market")
+        if self.host is None:
+            self.host = Host(self.network)
+        self.host.call(self.network.check(job, access.version))
+        cuts = self._recover(job)
+        if phase == Phase.STARTED:
+            for name, cut in cuts.items():
+                cut = commit_pending(self.db, job, name, cut, self.network.now)
+                if not cut.history.interruption and cut.history.latest:
+                    start = min(cut.history.position + 1, 2**63 - 1)
+                    hold = Interruption(Hold(Reason.RESTART, start), self.network.now())
+                    cut = record(self.db, job, name, cut, (hold,))
+                cuts[name] = cut
+        require_current(access, self.admit(job.subject, "research", "receive"))
+        change(self.db, job, phase, Phase.STARTED)
+        self.host.call(self.network.start(job, access.version, cuts))
+        self.attached[job.run] = (job.subject, access)
+
+    def handle(self, request: dict) -> dict:
+        fields(
+            request, {"op", "subject", "run", "world", "operation", "artifact", "plan", "initial"}
+        )
+        op = request["operation"]
+        if (
+            op not in ("lookup", "trace", "submit", "resume", "unsubscribe")
+            or type(request["initial"]) is not bool
+        ):
+            raise Failure("invalid_input", stage="market")
+        if request["world"] != "research":
+            raise Failure("forbidden", stage="market")
+        job = Job(
+            request["run"],
+            request["subject"],
+            request["artifact"],
+            Market.from_plan(request["plan"]),
+        )
+        action = "lookup" if op in ("lookup", "trace") else "receive"
+        access = admitted(self.admit(job.subject, "research", action))
+        phase = check_job(self.db, job, initial=request["initial"])
+        if job.run in self.attached and self.attached[job.run] != (job.subject, access):
+            self._detach(job.run, Reason.POLICY)
+        try:
+            if op == "unsubscribe":
+                self._detach(job.run, None)
+                change(self.db, job, phase, Phase.COMPLETE)
+                phase = Phase.COMPLETE
+            elif op == "resume" and phase != Phase.COMPLETE and job.run not in self.attached:
+                self._start(job, phase, access)
+                phase = Phase.STARTED
+            if job.run in self.attached:
+                view = self.host.call(self.network.inspect(job.run))
+                if op == "trace":
+                    # Validate the durable prefix in a consistent read transaction.
+                    self._recover(job)
+            else:
+                reason = "resume_required" if phase == Phase.STARTED else phase.value
+                view = _offline(job, self._recover(job), reason, self.network.now())
+            require_current(access, self.admit(job.subject, "research", action))
+        except Failure:
+            self._detach(job.run, Reason.POLICY)
+            raise
+        return _progress(
+            job,
+            phase,
+            view,
+            trace=op == "trace",
+            version=access.version,
+            attached=job.run in self.attached,
+        )

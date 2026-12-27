@@ -1,0 +1,207 @@
+"""Run actual DAG receiver lifecycle with controlled public stream boundaries."""
+
+import asyncio
+import json
+from contextlib import asynccontextmanager, closing
+from pathlib import Path
+
+import pytest
+from qmtl import Binance, Failure
+from qmtl_runtime import market_live
+from qmtl_runtime.market_live import Network
+from qmtl_runtime.market_socket import clock
+from qmtl_runtime.market_store import writer
+from qmtl_runtime.markets import Markets
+from qmtl_runtime.transport import encode
+
+case = json.loads(Path("contracts/fixtures/market_data.json").read_text())
+name = "BTCUSDT"
+
+
+class Public:
+    def __init__(self):
+        self.opened = 0
+        self.closed = 0
+        self.feeds = []
+        self.owners = []
+        self.versions = {}
+        self.fail = False
+
+    def grant(self, subject, world, op):
+        assert world == "research" and op in ("lookup", "receive")
+        if self.fail:
+            raise Failure("connection_failed", stage="policy")
+        version = self.versions.get(subject, 1)
+        return {"read": bool(version % 2), "version": version}
+
+    @asynccontextmanager
+    async def stream(self, names):
+        q = asyncio.Queue()
+        self.opened += 1
+        self.feeds.append((names, q))
+        self.owners.append(asyncio.current_task())
+
+        async def frames():
+            while True:
+                frame = await q.get()
+                if not frame:
+                    return
+                yield frame
+                q.task_done()
+
+        try:
+            yield frames()
+        finally:
+            self.closed += 1
+
+    async def ready(self, count):
+        async with asyncio.timeout(5):
+            while self.opened < count:
+                await asyncio.sleep(0.001)
+
+    async def send(self, service, u, idx=0, *, symbol=name):
+        names, q = self.feeds[idx]
+        assert symbol in names
+        q.put_nowait(
+            encode(
+                dict(
+                    stream=symbol.lower() + "@bookTicker",
+                    data=dict(s=symbol, u=u, b="100", a="100.01", B="1", A="1"),
+                )
+            )
+        )
+        await asyncio.wait_for(q.join(), 3)
+        await asyncio.gather(
+            *(
+                g.readers[r][n].flush()
+                for g in service.network.groups.values()
+                for r in g.readers
+                for n in g.scope.names
+            )
+        )
+
+
+def setup(path, db, source):
+    db.execute("pragma journal_mode=wal")
+    return Markets(db, "artifact", source.grant, network=Network(path, clock(), source.stream))
+
+
+def call(
+    service, run, op, *, bps=1, ttl=10000000, connections=4, names=(name,), shards=None, **overrides
+):
+    plan = Binance.book_ticker(names, connections=connections, shards=shards).latest(ttl, bps)
+    request = dict(
+        op="market",
+        subject=run,
+        world="research",
+        run=run,
+        operation=op,
+        artifact="artifact",
+        plan=plan.plan(),
+        initial=op == "submit",
+    )
+    return service.handle({**request, **overrides})
+
+
+def test_shared_transport_independent_authorities_and_terminal_unsubscribe(tmp_path, monkeypatch):
+    path = tmp_path / "state.sqlite"
+    channels = Public()
+    want = case["expected"]["sharing"]
+    first, second = case["input"]["sharing"]["consumers"]
+    counts = []
+    monkeypatch.setattr(market_live, "MAX_CONNECTIONS", 4)
+    with writer(path) as db, closing(setup(path, db, channels)) as service:
+        assert call(service, first, "submit")["active"] == 0
+        assert not channels.feeds and service.host is None
+        call(service, first, "resume")
+        service.host.call(channels.ready(4))
+        counts.append(call(service, first, "lookup")["active"])
+        call(service, second, "submit", bps=2)
+        counts.append(call(service, second, "resume", bps=2)["active"])
+        service.host.call(channels.send(service, 41))
+        assert call(service, first, "lookup")["symbols"][name]["state"] == "wide"
+        assert call(service, second, "lookup", bps=2)["symbols"][name]["state"] == "narrow"
+        assert channels.opened == 4
+        call(service, "C", "submit", ttl=100)
+        with pytest.raises(Failure, match="capacity_exceeded"):
+            call(service, "C", "resume", ttl=100)
+        assert call(service, "C", "lookup", ttl=100)["state"] == "planned"
+        channels.versions[first] = 2
+        service.tick()
+        assert list(service.attached) == want["readers_after_revocation"]
+        assert channels.closed == 0
+        with pytest.raises(Failure, match="read_revoked"):
+            call(service, first, "trace")
+        service.host.call(channels.send(service, 42))
+        trace = call(service, second, "trace", bps=2)
+        counts.append(trace["active"])
+        assert trace["symbols"][name]["decision_count"] == 2
+        assert trace["trace"]["symbols"][name]["latest"]["update"] == 42
+        channels.versions[first] = 3
+        original = call(service, first, "lookup")
+        assert original["symbols"][name]["position"] == 41
+        assert original["active"] == 0 and original["state"] == "resume_required"
+        with pytest.raises(Failure, match="capacity_exceeded"):
+            call(service, first, "resume")
+        counts.append(call(service, second, "unsubscribe", bps=2)["active"])
+        assert channels.closed == 4
+        assert counts == want["active_connections"]
+        assert call(service, second, "resume", bps=2)["complete"]
+        assert channels.opened == 4
+
+
+def test_restart_cannot_reactivate_old_quote_or_closed_request(tmp_path):
+    path = tmp_path / "state.sqlite"
+    stream = Public()
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        call(service, "A", "submit")
+        call(service, "A", "resume")
+        service.host.call(stream.ready(4))
+        service.host.call(stream.send(service, 44))
+        assert call(service, "A", "lookup")["symbols"][name]["observable"]
+    assert stream.closed == 4
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        stored = call(service, "A", "trace")
+        assert stored["state"] == "resume_required" and not stored["symbols"][name]["observable"]
+        assert stream.opened == 4
+        call(service, "A", "resume")
+        service.host.call(stream.ready(8))
+        service.host.call(stream.send(service, 44, idx=4))
+        assert not call(service, "A", "lookup")["symbols"][name]["observable"]
+        third = next(iter(service.network.links.values()))[2]
+        service.host.call(stream.send(service, 46, idx=stream.owners.index(third)))
+        current = call(service, "A", "trace")
+        assert current["symbols"][name]["observable"]
+        assert current["symbols"][name]["decision_count"] == 2
+        assert current["trace"]["symbols"][name]["latest"]["connection"] == 3
+        assert call(service, "A", "unsubscribe")["complete"]
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        for op in ("submit", "resume", "unsubscribe", "trace"):
+            assert call(service, "A", op)["complete"]
+        assert stream.closed == stream.opened == 8
+        with pytest.raises(Failure, match="recovery_required"):
+            call(service, "missing", "resume")
+
+
+def test_shards_and_permission_outage_do_not_grant_access(tmp_path):
+    path = tmp_path / "state.sqlite"
+    stream = Public()
+    names = case["input"]["plans"]["symbols"]
+    params = dict(names=names, shards=3)
+    with writer(path) as db, closing(setup(path, db, stream)) as service:
+        assert call(service, "A", "submit", **params)["requested"] == 12
+        call(service, "A", "resume", **params)
+        service.host.call(stream.ready(12))
+        groups = call(service, "A", "lookup", **params)["groups"]
+        assert [g["active"] for g in groups] == [4, 4, 4]
+        for symbol in names:
+            assert sum(symbol in names for names, _ in stream.feeds) == 4
+        stream.fail = True
+        service.tick()
+        assert not service.attached
+        assert stream.closed == stream.opened == 12
+        with pytest.raises(Failure, match="connection_failed"):
+            call(service, "A", "trace", **params)
+        stream.fail = False
+        stream.versions["A"] = 3
+        assert call(service, "A", "trace", **params)["active"] == 0

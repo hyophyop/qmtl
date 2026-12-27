@@ -8,6 +8,7 @@ import time
 from .admission import Admit
 from .config import Settings, validate_peer
 from .kernel import Kernel
+from .markets import Markets
 from .forecast import Studies
 from .paper import Paper
 from .campaign import Campaigns
@@ -90,6 +91,7 @@ class Runs:
         self.paper = Paper(settings, db, kernel)
         self.campaigns = Campaigns(settings, db, kernel)
         self.subscriptions = Subscriptions(db, kernel)
+        self.markets = Markets(db, settings.artifact, admit)
         self.pause_ack = False
 
     def _grant(self, job: sqlite3.Row, action: str) -> dict:
@@ -321,6 +323,7 @@ class Runs:
         if now - self.last < 0.05:
             return
         self.last = now
+        self.markets.tick()
         for job in list(self.db.execute("select * from runs where active=1")):
             self._advance(job)
 
@@ -337,6 +340,8 @@ class Runs:
             self.pause_ack = request["paused"]
             return {"paused": self.pause_ack}
         op = request["op"]
+        if op == "market":
+            return self.markets.handle(request)
         if op == "study":
             self._grant(request, "lookup")
             return self.studies.handle(request)
