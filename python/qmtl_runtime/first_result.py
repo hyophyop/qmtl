@@ -1,11 +1,11 @@
 """A read-only projection over the recorded strategy and planner outcomes."""
 
-from .trace_comparison import decision, valid_row
+from .comparison_fields import project_decision, valid_row
 
 
 def _first_decision(row, index):
     event = row["event"]
-    output = decision(row)
+    output = project_decision(row)
     del output["judged"]
     return dict(
         row=index,

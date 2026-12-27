@@ -6,8 +6,6 @@ from . import comparison_fields as evidence
 from .recording import graph
 from .transport import Failure, fields, identifier
 
-_DECISION = ("judged", "intent", "market", "target", "bid", "lots", "partial", "reason", "missing")
-
 
 @dataclass(frozen=True, slots=True)
 class Lookup:
@@ -66,7 +64,7 @@ class Observation:
             or progress.get("trading") is not False
             or complete != (progress.get("stage") == "reconciled")
             or complete != (progress.get("state") == "complete")
-            or not all(valid_row(row) for row in rows)
+            or not all(evidence.valid_row(row) for row in rows)
         ):
             raise Failure("invalid_response", stage="compare")
         return cls(source, tuple(rows), complete)
@@ -79,40 +77,15 @@ def position(row):
     return dict(automatic=row["automatic"], event=row["event"]) if row is not None else None
 
 
-def decision(row):
-    return {key: row[key] for key in _DECISION if key in row}
-
-
-def private(row):
-    value = row.get("private")
-    if (
-        isinstance(value, dict)
-        and type(value.get("version")) is int
-        and value["version"] == 0
-        and len(value) == 2
-        and value.get("values") == {}
-    ):
-        return None
-    return value
-
-
 def command(row):
     return row["command"]
 
 
-AXES = {"decision": decision, "private": private, "command": command}
-
-
-def valid_row(row):
-    try:
-        return (
-            evidence.position(row)
-            and evidence.decision(decision(row))
-            and evidence.private(private(row))
-            and evidence.command(row["command"])
-        )
-    except (KeyError, TypeError):
-        return False
+AXES = {
+    "decision": evidence.project_decision,
+    "private": evidence.project_private,
+    "command": command,
+}
 
 
 def compare(left: Observation, right: Observation) -> dict:

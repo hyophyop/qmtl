@@ -158,3 +158,35 @@ def identity(receipt: dict) -> dict:
         action=action,
         commands=COMMANDS[action],
     )
+
+
+_DECISION = ("judged", "intent", "market", "target", "bid", "lots", "partial", "reason", "missing")
+
+
+def project_decision(row):
+    return {key: row[key] for key in _DECISION if key in row}
+
+
+def project_private(row):
+    value = row.get("private")
+    if (
+        isinstance(value, dict)
+        and type(value.get("version")) is int
+        and value["version"] == 0
+        and len(value) == 2
+        and value.get("values") == {}
+    ):
+        return None
+    return value
+
+
+def valid_row(row):
+    try:
+        return (
+            position(row)
+            and decision(project_decision(row))
+            and private(project_private(row))
+            and command(row["command"])
+        )
+    except (KeyError, TypeError):
+        return False
