@@ -96,3 +96,33 @@ def test_age_applies_to_the_newest_final_close_without_bridging_a_hole():
         DATA["count"],
         limit,
     ]
+
+
+def test_preparation_demands_each_window_at_its_own_anchor():
+    setup = DATA["preparation"]
+    at = setup["cut"]
+    required = at - at % PERIOD
+    known = set(setup["history_ends"])
+    filled = known | {setup["earlier_end"]}
+    newer = known | {setup["newer_end"]}
+    age = DATA["max_age_ms"]
+
+    def missing(history, *limits):
+        expected = set()
+        for limit in limits:
+            visible = [
+                t for t in history if t <= required and limit is not None and at - t <= limit
+            ]
+            anchor = max(visible, default=required)
+            expected.update(anchor - i * PERIOD for i in range(DATA["count"]))
+        return sorted(expected - history)
+
+    assert WANT["preparation"] == dict(
+        initial=missing(known, age),
+        strict=missing(filled, None),
+        expired=missing(filled, DATA["smaller_ms"]),
+        mixed=missing(known, None, age),
+        filled=missing(filled, age),
+        mixed_filled=missing(filled, age, None),
+        mixed_newer=missing(newer, age, None),
+    )

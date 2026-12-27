@@ -19,9 +19,14 @@
       ["quote",46,66000,66000],
       ["quote",47,66001,66001]
     ],
+    "preparation": {"cut": 62000, "history_ends": [0], "earlier_end": -60000, "newer_end": 60000},
     "invalid": [null,false,true,-1,9223372036854775808,"62000",[],{}]
   },
   "expected": {
+    "preparation": {
+      "initial": [-60000], "strict": [60000], "expired": [60000], "mixed": [-60000,60000],
+      "filled": [], "mixed_filled": [60000], "mixed_newer": []
+    },
     "feature": "strategy-bar-age@1",
     "term": ["rangeTicks@2",["read","X.minute"],2,62000],
     "strict": ["unavailable","unavailable","unavailable","unconfirmed","unavailable","no_trigger","empty","duplicate","no_trigger","empty","bid"],
