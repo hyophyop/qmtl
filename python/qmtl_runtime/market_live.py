@@ -14,6 +14,7 @@ from .market_plan import MAX_CONNECTIONS
 from .market_receiver import Group, Lane, Scope
 from .market_store import Checkpoint, Job, Writer, writer
 from .market_stream import Reason, Route
+from .path_policy import Capacity
 from .transport import Failure
 
 
@@ -96,12 +97,14 @@ class Network:
 
     async def check(self, job: Job, version: int) -> tuple[Scope, ...]:
         scopes = Scope.for_job(job, version)
-        cost = required(self.groups, scopes) + sum(not t.done() for t in self.closing)
-        if cost > MAX_CONNECTIONS:
+        closing = sum(not t.done() for t in self.closing)
+        slots = Capacity("slots", MAX_CONNECTIONS, closing, reserved=0)
+        cost = required(self.groups, scopes)
+        if not slots.fits(cost):
             raise Failure(
                 "capacity_exceeded",
                 stage="market",
-                context={"required": cost, "limit": MAX_CONNECTIONS},
+                context={"required": cost + closing, "limit": slots.limit},
             )
         return scopes
 

@@ -482,3 +482,111 @@ def test_attempt_and_generation_are_atomic_across_writers(tmp_path):
             market_socket.allocate(db, market_socket.WINDOW_US + 1, 1).generation
             == market_socket.WINDOW_US + 1
         )
+
+
+def test_restart_uses_chosen_generation_and_private_cursors(tmp_path, monkeypatch):
+    from qmtl_runtime.market_store import replay
+    from qmtl_runtime.market_stream import Reason, Route
+
+    scenarios = json.loads(Path("contracts/fixtures/network_paths.json").read_bytes())
+    trial = scenarios["input"]["receive"]
+    expected = scenarios["expected"]["receive"]
+    race = case["input"]["race"]
+    path = tmp_path / "state.sqlite"
+    public = Public()
+    params = dict(ttl=race["ttl_us"])
+    at = 0
+    original = market_receiver.commit_pending
+
+    def crash_after_selection(db, job, symbol, cut, clock):
+        if any(p.quote.update == 43 for p in cut.history.pending):
+            raise sqlite3.OperationalError("power off before consumer commit")
+        return original(db, job, symbol, cut, clock)
+
+    def admit_path(path, now, connection):
+        return Route(connection, 1)
+
+    async def receive(group, row):
+        nonlocal at
+        connection, generation, u, bid, ask, received, at = row
+        data = dict(s=name, u=u, b=str(bid), a=str(ask), B="1", A="1")
+        result = group.frame(
+            Route(connection, generation),
+            encode(dict(stream="btcusdt@bookTicker", data=data)),
+            received_us=received,
+            session=race["session"],
+        )
+        for lanes in group.readers.values():
+            await lanes[name].flush()
+        return result
+
+    with (
+        monkeypatch.context() as harness,
+        writer(path) as db,
+        closing(setup(path, db, public)) as service,
+    ):
+        harness.setattr(market_live, "_reserve", admit_path)
+        harness.setattr(market_receiver, "SESSION", race["session"])
+        harness.setattr(market_receiver, "commit_pending", crash_after_selection)
+        service.network.now = lambda: at
+        for run in trial["readers_last_applied"]:
+            call(service, run, "submit", **params)
+            call(service, run, "resume", **params)
+        service.host.call(public.ready(4))
+        (group,) = service.network.groups.values()
+        jobs = {run: lanes[name].job for run, lanes in group.readers.items()}
+        for index, row in enumerate(race["copies_in_owner_order"]):
+            service.host.call(receive(group, row))
+            if index == 0:
+                for run in trial["revoked"]:
+                    public.versions[run] = 2
+                service.tick()
+        assert public.closed == 0
+
+        async def replace_generation():
+            group.opened(Route(2, 2))
+            group.lost(Route(2, 1), "disconnected")
+
+        service.host.call(replace_generation())
+        assert {str(i): p.generation for i, p in group.active.items()} == trial[
+            "active_generations"
+        ]
+        actions = [
+            service.host.call(receive(group, row)) for row in trial["next_copies_in_owner_order"]
+        ]
+        assert actions.count(Reason.RETIRED) == expected["retired_copies"]
+        assert group.readers["B"][name].error.code == "recovery_required"
+
+    at = trial["replay_at_us"]
+    with writer(path) as db, closing(setup(path, db, public)) as service:
+        service.network.now = lambda: at
+        before = {k: replay(db, j, name).history for k, j in jobs.items()}
+        assert {k: v.position for k, v in before.items()} == trial["readers_last_applied"]
+        assert [p.quote.update for p in before["B"].pending] == [43]
+        with pytest.raises(Failure, match="read_revoked"):
+            call(service, "A", "resume", **params)
+        assert not service.attached
+        call(service, "B", "resume", **params)
+        result = call(service, "B", "trace", **params)
+        assert result["trace"]["plan_version"] == 1
+        assert result["symbols"][name]["decision_count"] == 3
+        page = call(service, "B", "trace", page=dict(symbol=name, cursor=None, limit=64), **params)[
+            "trace"
+        ]["page"]
+        picks = [r["value"] for r in page["rows"] if r["kind"] == "pick"]
+        decisions = [r["value"] for r in page["rows"] if r["kind"] == "apply"]
+        assert all(p["session"] == expected["session"] for p in picks)
+        assert [
+            [p["quote"]["u"], p["connection"], p["generation"], d["expires_us"]]
+            for p, d in zip(picks, decisions, strict=True)
+        ] == expected["selected_seq_path_generation_expiry_us"]
+        assert [d["update"] for d in decisions if d["expires_us"] > at] == expected[
+            "fresh_on_replay"
+        ]
+        actual = {k: replay(db, j, name).history for k, j in jobs.items()}
+        assert {
+            k: list(range(before[k].position + 1, v.position + 1)) for k, v in actual.items()
+        } == expected["deliver_after_restart"]
+        assert actual["A"] == before["A"]
+        assert actual["B"].latest.pick == before["B"].pending[0]
+        assert not actual["B"].pending
