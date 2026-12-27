@@ -297,7 +297,9 @@ class Run:
         left, right = self.receipt, other.receipt
         body = comparison_reply.request(left, right)
         if not session._has_comparison:
-            raise Failure("unsupported_capability", stage="compare", context={"port": COMPARISON})
+            raise Failure(
+                "unsupported_capability", stage="compare", context={"port": COMPARISON}
+            )
         return comparison_reply.check(session._call(body), left, right)
 
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:

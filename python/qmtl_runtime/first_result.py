@@ -1,7 +1,6 @@
 """A read-only projection over the recorded strategy and planner outcomes."""
 
 from .trace_comparison import decision, valid_row
-from .transport import encode
 
 
 def _first_decision(row, index):
@@ -83,6 +82,21 @@ def observations(rows, missing):
 _EXTENSION = {"first_decision", "valid_decisions", "first_input_hold", "first_command_hold"}
 
 
+def _matches(reference, observed):
+    # Python compares true and 1 as equal. The wire keeps flags distinct from counts.
+    if type(observed) is not type(reference):
+        return False
+    if isinstance(reference, dict):
+        return len(reference) == len(observed) and all(
+            _matches(value, observed[key]) for key, value in reference.items()
+        )
+    if isinstance(reference, list):
+        return len(reference) == len(observed) and all(
+            _matches(x, y) for x, y in zip(reference, observed, strict=True)
+        )
+    return reference == observed
+
+
 def consistent(report, progress):
     """Check all new evidence together while still reading earlier authoring@1 reports."""
     if _EXTENSION.isdisjoint(report):
@@ -103,4 +117,4 @@ def consistent(report, progress):
         point = expected[k]
         if point and point["row"] and not valid_row(rows[point["row"] - 1]):
             return False
-    return encode({k: report[k] for k in expected}) == encode(expected)
+    return all(_matches(value, report[key]) for key, value in expected.items())
