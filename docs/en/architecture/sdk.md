@@ -127,7 +127,7 @@ Submit separate runs for [training, decisions and grading](../contracts/forecast
 
 Concept ID: `SDK-COMPOSITION`
 
-**Design target beyond D2** · Use one verifier for templates and directly authored strategies in the [authoring examples](../contracts/strategy_authoring.md). The three decisions in `Qmtl.Strategy.Definition` and quote-only review in `Qmtl.Control.Assessment` describe the [existing trial scope](implementation_traceability.md). Adding a strategy should normally require changes only in the author's module. The framework supplies types and operations. Executors supply market capabilities.
+**Design target beyond D2** · Use one verifier for templates and directly authored strategies in the [authoring examples](../contracts/strategy_authoring.md). The installed SDKs verify [expressions and private state](../verification/composition.md) and [registered operations and handlers](../verification/operations.md). [World policy](../contracts/core_loop.md) separately determines eligibility for review. Adding a strategy should normally require changes only in the author's module. The framework supplies types and operations. Executors supply market capabilities.
 
 ### What the author defines
 

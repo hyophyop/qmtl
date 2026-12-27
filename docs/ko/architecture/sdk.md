@@ -127,7 +127,7 @@ M 인스턴스는 자기 트리거의 적용 순서, X·Y별 고정 위치와 �
 
 Concept ID: `SDK-COMPOSITION`
 
-**D2 이후의 설계 목표** · [작성 예제](../contracts/strategy_authoring.md)의 템플릿과 직접 작성한 전략을 하나의 검증기로 처리한다. 현재 `Qmtl.Strategy.Definition`의 세 가지 판단과 `Qmtl.Control.Assessment`의 호가 전용 심사는 [기존 시험 범위](implementation_traceability.md)다. 새 전략을 추가하는 작업은 원칙적으로 작성자 모듈에서 끝난다. 프레임워크는 타입과 연산, 실행기는 시장 기능을 제공한다.
+**D2 이후의 설계 목표** · [작성 예제](../contracts/strategy_authoring.md)의 템플릿과 직접 작성한 전략을 하나의 검증기로 처리한다. 설치판은 [표현식과 전용 상태](../verification/composition.md), [등록 연산과 사건 처리기](../verification/operations.md)를 검증한다. 심사 가능한 전략에는 [월드 정책](../contracts/core_loop.md)이 별도로 적용된다. 새 전략을 추가하는 작업은 원칙적으로 작성자 모듈에서 끝난다. 프레임워크는 타입과 연산, 실행기는 시장 기능을 제공한다.
 
 ### 작성자가 정의하는 것
 

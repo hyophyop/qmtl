@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. [조합·전용 상태 복구](../verification/composition.md)도 제공한다. 등록 연산은 [후속 구현](../architecture/implementation_traceability.md) 대상이다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다.
+**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. [조합·전용 상태 복구](../verification/composition.md)도 제공한다. 두 언어에서 [틱 내림 연산과 연속 확인 처리기](../verification/operations.md)를 등록하고 상대 언어의 빌드를 검증할 수 있다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다.
 
 ## 첫 전략과 첫 결과
 
@@ -178,7 +178,7 @@ SDK는 생략한 요청 ID를 첫 전송 전에 발급하고 복구 가능한 �
 
 ## 완료를 판단하는 사용자 시험
 
-[독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)를 기준으로 각 SDK에서 다음을 확인한다. 구현 전에는 기대값만 검산한다.
+[독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json)를 기준으로 각 SDK에서 다음을 확인한다. 일반 설계와 설치판에서 확인한 범위는 [추적표](../architecture/implementation_traceability.md)와 각 검증 기록에서 구분한다.
 
 1. 새 프로젝트에 예제 자료를 준비하고 첫 평가 결과와 첫 보류 사유를 각각 확인한다. CLI 분기, JSON, 수동 요청 키, 검증용 타이머, 운영자 자격 없이 끝내야 한다.
 2. 템플릿, 직접 조합, 다른 언어에서 읽은 선언의 그래프·판단·거부 위치를 대조한다. 창, 재판단 사건, 사용자 상태와 연산을 바꿀 때 공통 코어와 SDK 소스를 수정하지 않는다.

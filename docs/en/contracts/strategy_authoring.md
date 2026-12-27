@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. [Composition and private state recovery](../verification/composition.md) are available. Registered operations are [planned](../architecture/implementation_traceability.md). Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
+**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. [Composition and private state recovery](../verification/composition.md) are available. Both languages support [registered floor division and a confirmation handler](../verification/operations.md), including verification of builds from the other SDK. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
 
 ## First strategy and result
 
@@ -178,7 +178,7 @@ Synchronous and asynchronous calls, local and remote modes, and basic and advanc
 
 ## User acceptance tests
 
-Check each SDK against the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json). Before implementation only the expectations can be cross-checked.
+Check each SDK against the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/strategy_authoring.json). See the [traceability table](../architecture/implementation_traceability.md) and verification records for the installed subset of the design.
 
 1. Prepare the sample in a fresh project. Obtain the first evaluation result and, separately, the first blocker without CLI branching, JSON, manual request keys, test timers or operator credentials.
 2. Compare graphs, decisions and rejection locations across templates, direct composition and imports from the other language. Change windows, reevaluation events, user state and operations without editing core or SDK sources.

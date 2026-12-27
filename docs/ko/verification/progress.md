@@ -43,6 +43,7 @@ bash scripts/run_ci_local.sh
 | M14 | [#2186](https://github.com/hyophyop/qmtl/pull/2186) | [6ddc829f](https://github.com/hyophyop/qmtl/commit/6ddc829f888905c91e3137bc7d4ad040bea9a5d5) | [호가 세션과 접수 순서](dispatch_ordering.md) |
 | M15 | [#2187](https://github.com/hyophyop/qmtl/pull/2187) | [6ff6b535](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) | [기록 월드 제출과 요청 복구](world_submission.md) |
 | M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [전략 조합과 전용 상태 복구](composition.md) |
+| M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [등록 연산과 사건 처리기](operations.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -256,3 +257,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M16 · 전략 조합과 전용 상태 복구
 
 [#2182](https://github.com/hyophyop/qmtl/issues/2182)와 [#2183](https://github.com/hyophyop/qmtl/issues/2183)에서 Python·Rust의 선언 교환과 상태 전이를 검증했다. 41번 호가 확정 뒤 재개해도 매수 판단은 42·45번이다. [환경·부하와 비교 결과](composition.md)는 기록용 커널까지다. 로컬 전체 검사와 GitHub 검사 두 건을 통과했다. 등록 함수는 [M17](../roadmap.md#m17), 월드 심사 범위는 [M18](../roadmap.md#m18)에서 확인한다.
+
+## M17 · 등록 연산과 사건 처리기
+
+[#2184](https://github.com/hyophyop/qmtl/issues/2184)에서 두 설치판이 서로 등록한 연산의 의미·빌드·사례를 검증했다. 음수 내림과 연속 확인을 포함한 네 선언의 바이트와 모의 명령이 일치했다. `day1@7`에서 처리기를 다섯 번 호출하고 42·45번에서만 매수를 선택했다. 첫 호출이나 결과를 저장한 뒤 중단하고 다른 SDK에서 재개해도 다시 확정하지 않았다. [검증 범위](operations.md)는 매개변수를 가진 두 가지 계산 형태와 기록용 실행이다. 임의 코드 배포와 실전 기한 인증은 포함하지 않는다.
