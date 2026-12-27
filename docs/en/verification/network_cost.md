@@ -2,7 +2,7 @@
 
 This plan tests the [path design](../architecture/network.md). The techniques below are candidates. Numbers are test conditions unless indicated otherwise. Check [implementation evidence](../architecture/implementation_traceability.md) for support.
 
-See [M11 replay results](network_measurements.md) for first deadline crossings, path recovery and adoption decisions. See [M12 mock sending](send_paths.md) for cancellation and replacement bursts, warm-up and lost replies.
+See [M11 replay results](network_measurements.md) for first deadline crossings, path recovery and adoption decisions. See [M12 mock sending](send_paths.md) for cancellation and replacement bursts, warm-up and lost replies. See [M13 channel and path comparisons](path_experiments.md) for synthetic decisions and unmeasured scope.
 
 ## Isolate three costs
 
