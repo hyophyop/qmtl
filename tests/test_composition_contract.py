@@ -75,3 +75,28 @@ def test_first_refusal_sites_extend_the_shared_contract():
     assert len(DATA["invalid_at"]) == len(WANT["invalid_at"]) == 12
     assert [row[1][1][2] for row in DATA["invalid_at"][6:8]] == [0, 513]
     assert [row[1] for row in WANT["invalid_at"][-2:]] == ["sell", "choose.no"]
+
+
+def test_an_idle_clock_expires_only_the_current_quote():
+    ttl = AUTHOR["input"]["variants"]["timer"]["ttl_ms"]
+    clock = DATA["clock"]
+    assert clock == {"type": "advance", "at": [ttl, ttl, ttl]}
+    assert DATA["limits"] == {"depth": 32, "nodes": 8192, "updates": 32}
+    for index, events in enumerate(DATA["ties"]):
+        expiry = None
+        version = 0
+        judgments, versions = [], []
+        for i, event in enumerate(events):
+            now = ttl if i else 0
+            if event == "quote":
+                judgments.append("bid" if version else "empty")
+                version += 1
+                expiry = now + ttl
+            elif expiry == now:
+                judgments.append("withdraw")
+                expiry = None
+            else:
+                judgments.append("no_trigger")
+            versions.append(version)
+        assert judgments == WANT["ties"][index]
+        assert versions == WANT["tie_versions"][index]

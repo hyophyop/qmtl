@@ -20,6 +20,9 @@
     },
     "events": "strategy_authoring.json#quotes",
     "previous": "previous",
+    "limits": {"depth":32,"nodes":8192,"updates":32},
+    "clock": {"type":"advance","at":[100,100,100]},
+    "ties": [["quote","advance","quote","advance"],["quote","quote","advance","advance"]],
     "windows": [1, 29, 30, 31, 59, 60],
     "selection": {
       "when": ["ge@1",["read","X.ask"],["ticks",9]],
@@ -49,6 +52,8 @@
   },
   "expected": {
     "feature": "strategy@3",
+    "ties": [["empty","withdraw","bid","no_trigger"],["empty","bid","no_trigger","no_trigger"]],
+    "tie_versions": [[1,1,2,2],[1,2,2,2]],
     "widths": [12,12,12,13,13,13],
     "coverage": ["ready","ready","unavailable","unavailable","unavailable","unavailable"],
     "selected_gap": [5,"unavailable"],
