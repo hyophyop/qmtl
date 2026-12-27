@@ -67,6 +67,7 @@ nav:
       - verification/run_reference.md
       - verification/portable_authoring.md
       - verification/amount_state.md
+      - verification/wait_deadline.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md
