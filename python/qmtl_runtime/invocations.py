@@ -32,6 +32,8 @@ class Pending:
     key: str
     request: bytes
     expected: bytes
+    operation: Spec
+    arguments: tuple[int | bool, ...]
     opened: int
     deadline: int
 
@@ -68,15 +70,36 @@ class Pending:
         object.__setattr__(self, "key", raw["key"])
         object.__setattr__(self, "request", encode(raw))
         object.__setattr__(self, "expected", encode(expected))
+        object.__setattr__(self, "operation", operation)
+        object.__setattr__(self, "arguments", tuple(raw["arguments"]))
         object.__setattr__(self, "opened", opened)
         object.__setattr__(self, "deadline", deadline)
+
+    def _timely(self, when):
+        return type(when) is int and self.opened <= when <= self.deadline
+
+    def _evidence(self, when):
+        return dict(
+            key=self.key,
+            operation=self.operation.wire(),
+            arguments=list(self.arguments),
+            result=decode(self.expected),
+            received=when,
+        )
+
+    def verifies(self, record):
+        """Check stored evidence against this independently reconstructed request."""
+        if not isinstance(record, dict):
+            return False
+        when = record.get("received")
+        return self._timely(when) and encode(record) == encode(self._evidence(when))
 
     def receive(self, reply):
         try:
             fields(reply, FIELDS | {"received", "result"})
-            when = signed(reply["received"], "received")
+            when = reply["received"]
             if (
-                self.opened <= when <= self.deadline
+                self._timely(when)
                 and encode({k: reply[k] for k in FIELDS}) == self.request
                 and encode(reply["result"]) == self.expected
             ):
@@ -92,12 +115,7 @@ class Accepted:
     received: int
 
     def evidence(self):
-        request = decode(self.pending.request)
-        return {
-            **{k: request[k] for k in ("key", "operation", "arguments")},
-            "result": decode(self.pending.expected),
-            "received": self.received,
-        }
+        return self.pending._evidence(self.received)
 
     def receive(self, reply):
         return self

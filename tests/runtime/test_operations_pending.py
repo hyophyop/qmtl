@@ -113,6 +113,41 @@ def test_transition_prefix_matches_complete_document_at_every_restart_cut():
             assert current.append(encode(rows[n])) == prefix("job", rows[: n + 1])
 
 
+def test_committed_receipts_match_the_original_transition_at_both_boundaries():
+    from qmtl_runtime.operation_journal import match, replies
+
+    pending = Pending.read(REQ)
+    for when in (REQ["opened"], REQ["deadline"]):
+        accepted = pending.receive(dict(REQ, result=WANT["matched"], received=when))
+        evidence = accepted.evidence()
+        assert pending.verifies(evidence)
+        for changed in [
+            None,
+            [],
+            {},
+            dict(evidence, key="other"),
+            dict(evidence, extra=1),
+            dict(evidence, arguments=[True, True, 9]),
+            dict(evidence, operation=["desk.confirm_bid", 2, "confirm_bid", 1]),
+            dict(evidence, received=True),
+            dict(evidence, received=REQ["opened"] - 1),
+            dict(evidence, received=REQ["deadline"] + 1),
+            dict(evidence, result=[1, WANT["matched"][1]]),
+            dict(evidence, result=[True, ["bid", "sell", 4, 1]]),
+            *[{k: v for k, v in evidence.items() if k != missing} for missing in evidence],
+        ]:
+            assert not pending.verifies(changed)
+            if isinstance(changed, dict):
+                try:
+                    rebuilt = match((pending,), replies((pending,), [changed]))
+                except Failure:
+                    continue
+                assert encode([changed]) != encode(rebuilt)
+        evidence["arguments"].clear()
+        evidence["operation"].clear()
+        assert pending.verifies(accepted.evidence())
+
+
 def test_partial_matching_cannot_emit_another_invocations_state():
     from qmtl_runtime.operation_journal import match
 

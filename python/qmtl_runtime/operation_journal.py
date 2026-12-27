@@ -158,8 +158,12 @@ class Journal:
             for n, row in enumerate(rows, 1):
                 pending = self.job.requests(n, previous, row)
                 if pending:
-                    actual = row["calls"]
-                    if encode(actual) != encode(match(pending, replies(pending, actual))):
+                    # The committed list is in first-demand order. Rebuild
+                    # each key from the prior cut instead of inventing a full
+                    # network response from the very data being verified.
+                    if len({p.key for p in pending}) != len(pending) or not all(
+                        p.verifies(c) for p, c in zip(pending, row["calls"], strict=True)
+                    ):
                         raise broken()
                 previous = row
             marker = self.db.execute(

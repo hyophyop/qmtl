@@ -183,7 +183,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kernel", type=Path)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--before", type=Path)
+    parser.add_argument("--before", type=Path, help="Trusted predecessor qmtl_runtime directory")
     mode.add_argument(
         "--sharing", action="store_true", help="Same kernel, separate vs shared calls"
     )
@@ -193,6 +193,9 @@ def main():
     args = parser.parse_args()
     if args.pairs < 1 or not 1 <= args.events <= 1024:
         parser.error("positive pairs, 1..1024 events")
+    if args.sharing and args.before:
+        parser.error("compare sharing with one owner")
+    previous = baseline(args.before)
     with Kernel(args.kernel) as k:
         if args.sharing or args.previous_kernel:
             original = repeated()
@@ -202,11 +205,11 @@ def main():
                 result = compare(current, other, args.pairs, sharing=True)
             else:
                 with Kernel(args.previous_kernel) as old:
-                    prior = (Paper, old, request(old, args.events, original))
+                    prior = (previous, old, request(old, args.events, original))
                     assert prior[2] == current[2]
                     result = compare(prior, current, args.pairs)
         else:
-            result = measure((baseline(args.before), Paper), k, args.events, args.pairs)
+            result = measure((previous, Paper), k, args.events, args.pairs)
     print(json.dumps(dict(result, host=platform.platform(), python=platform.python_version())))
 
 
