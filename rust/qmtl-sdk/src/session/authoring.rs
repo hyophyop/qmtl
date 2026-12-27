@@ -101,7 +101,11 @@ pub enum Stage {
 
 impl Stage {
     fn from_wire(s: &Value) -> Option<Self> {
-        match s.as_str()? {
+        Self::parse(s.as_str()?)
+    }
+
+    pub(super) fn parse(s: &str) -> Option<Self> {
+        match s {
             "accepted" => Some(Self::Accepted),
             "committed" => Some(Self::Committed),
             "propagated" => Some(Self::Propagated),

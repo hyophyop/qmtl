@@ -18,6 +18,7 @@ mod first_result;
 #[cfg(unix)]
 mod handshake;
 mod references;
+mod run_progress;
 mod run_reference;
 pub use run_reference::RunReference;
 mod strategy_features;
@@ -329,61 +330,6 @@ pub struct Run {
     data: Value,
 }
 
-fn campaign_status(progress: &Value, receipt: &Value) -> Result<State> {
-    let decision = &progress["decision"];
-    let binding = &progress["binding"];
-    let active = progress["allowed"].as_bool().ok_or_else(Failure::broken)?;
-    let complete = progress["complete"].as_bool().ok_or_else(Failure::broken)?;
-    let status = progress["state"]
-        .as_str()
-        .filter(|s| identifier(s))
-        .ok_or_else(Failure::broken)?;
-    if decision.is_null() {
-        if active
-            || complete
-            || progress["orders"]
-                .as_array()
-                .is_none_or(|xs| !xs.is_empty())
-        {
-            return Err(Failure::broken());
-        }
-    } else if progress["trade"] != false
-        || !progress["orders"].is_array()
-        || decision["trade"] != false
-        || !progress["proof"].as_str().is_some_and(identifier)
-        || !decision["active"].is_boolean()
-        || decision["revision"].as_u64().is_none_or(|v| v == 0)
-        || ["run", "graph", "world", "project", "artifact"]
-            .iter()
-            .any(|k| binding[*k] != receipt[*k] || !binding[*k].is_string())
-        || [
-            "account",
-            "slot",
-            "policy",
-            "placement",
-            "execution",
-            "load",
-        ]
-        .iter()
-        .any(|k| binding[*k] != receipt["plan"][*k] || binding[*k].is_null())
-        || (active
-            && (decision["active"] != true
-                || status != "reconciled"
-                || !decision["reason"].is_null()
-                || decision["goal"] != "record"
-                || decision["phase"] != "reconciled"
-                || binding["execution"] != "paper"))
-        || (complete && decision["phase"] != "reconciled")
-    {
-        return Err(Failure::broken());
-    }
-    Ok(State::Campaign {
-        status: status.to_owned(),
-        active,
-        complete,
-    })
-}
-
 impl Run {
     fn parse(data: Value, reference: Reference<'_>, project: &str, lookup: bool) -> Result<Self> {
         let receipt = &data["receipt"];
@@ -404,9 +350,7 @@ impl Run {
             "receive" if market::valid(receipt, progress) => ("research", "research_data"),
             "evaluate" | "simulate" | "withdraw" | "campaign"
                 if progress["trading"] == false
-                    && progress["allowed"].is_boolean()
-                    && receipt["artifact"].as_str().is_some_and(identifier)
-                    && (progress["complete"] != true || progress["stage"] == "reconciled") =>
+                    && receipt["artifact"].as_str().is_some_and(identifier) =>
             {
                 ("paper", "recording")
             }
@@ -426,7 +370,7 @@ impl Run {
             return Err(Failure::broken());
         }
         let state = match (progress["complete"].as_bool(), progress["state"].as_str()) {
-            _ if action == "campaign" => campaign_status(progress, receipt)?,
+            _ if world == "paper" => run_progress::check(progress, receipt)?,
             (Some(true), Some("complete" | "history_ready")) => State::Complete,
             (Some(false), Some("history_ready")) => State::Publishing,
             (Some(false), Some("following")) => State::Following,

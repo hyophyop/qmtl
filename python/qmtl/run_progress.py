@@ -1,0 +1,76 @@
+"""Admissible observations of finite paper runs and recording campaigns."""
+
+from __future__ import annotations
+
+STAGES = ("accepted", "committed", "propagated", "reconciled")
+_IN_FLIGHT = STAGES[:-1]
+_REVIEW = ("candidate", "approved", "held")
+_RESERVED = frozenset((*STAGES, *_REVIEW, "complete", "evaluation", "history_ready", "following"))
+
+
+def _reviewed(decision: dict, state: str, stage: str, done: bool, allowed: bool) -> bool:
+    phase, goal, reason = decision["phase"], decision["goal"], decision["reason"]
+    if stage != ("evaluation" if phase == "held" else phase):
+        return False
+    if reason is None:
+        expected = phase
+    elif reason == "missing_approval":
+        if phase != "candidate":
+            return False
+        expected = "candidate"
+    else:
+        if reason in _RESERVED:
+            return False
+        expected = reason
+    if state != expected or decision["active"] is not allowed:
+        return False
+    if phase in _REVIEW:
+        return (
+            goal is None
+            and not done
+            and not allowed
+            and (phase == "approved" or reason is not None)
+        )
+    if phase not in ("committed", "propagated", "reconciled"):
+        return False
+    reconciled = phase == "reconciled"
+    if goal == "stop":
+        return reason == "withdrawn" and not allowed and done is reconciled
+    return (
+        goal == "record"
+        and reason != "withdrawn"
+        and (not done or reconciled)
+        and allowed is (reconciled and reason is None)
+    )
+
+
+def consistent(action: str, progress: dict) -> bool:
+    """The caller checks the receipt and parses the state identifier at the boundary."""
+    state, stage = progress["state"], progress["stage"]
+    done, allowed = progress["complete"], progress["allowed"]
+    if type(done) is not bool or type(allowed) is not bool or type(stage) is not str or not stage:
+        return False
+    campaign = action == "campaign"
+    decision = progress.get("decision")
+    if decision is not None:
+        return (
+            campaign
+            and "phase" not in progress
+            and _reviewed(decision, state, stage, done, allowed)
+        )
+    if "phase" in progress:
+        # Gateway failures carry their diagnostic site in stage.
+        return (
+            progress["phase"] == "accepted"
+            and (stage == "accepted" or stage not in _RESERVED)
+            and state not in _RESERVED
+            and not done
+            and not allowed
+        )
+    if done:
+        return not campaign and state == "complete" and stage == "reconciled"
+    if stage not in _IN_FLIGHT or (campaign and stage != "accepted"):
+        return False
+    if state == stage:
+        return not allowed or stage == "propagated"
+    return state not in _RESERVED and not allowed
