@@ -13,6 +13,7 @@ import tempfile
 from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
+from installed_run_progress import check_progress
 from installed_run_reference import Readers
 from installed_wait_deadline import check_waits
 from qmtl import AsyncSession, Failure, Quotes, Session, simulate, worker
@@ -152,6 +153,13 @@ def restart(owner, path, rust, expected):
         folder = path.parent / "waits"
         folder.mkdir(mode=0o700)
         check_waits(folder, rust, owner.client(), originals[:2], paused)
+        check_progress(
+            folder,
+            rust,
+            owner.client(),
+            session.world("paper"),
+            Path(__file__).with_name("run_progress.json"),
+        )
 
 
 def assert_unchanged(owner, handle, before, expected):
