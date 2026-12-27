@@ -127,10 +127,13 @@ let page = &history.value()["progress"]["trace"]["page"];
 - Python과 Rust 각각에서 로컬과 접속으로 실행한다. 재생에 적용한 X 42번과 계정 평가에 사용한 X 60번을 구분한다. 평가 출처·잔고와 [평가 독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/campaign_consistency.json)를 대조한다.
 - 네 조합에 서버 모듈이 없는 Python 클라이언트 접속을 더한다. 각각 여섯 계획의 요청 수는 1·1·4·1·1·12다. 논리 그래프·활성 수·종료 결과를 대조하고 접속 세션 종료 후 기존 서비스 상태가 유지되는지 확인한다. 이 시험은 공개 시세를 구독하지 않는다.
 
+[3e83e22f](https://github.com/hyophyop/qmtl/commit/3e83e22f99e8408ed749f298aee25e6395198119)의 [설치 기록](https://github.com/hyophyop/qmtl/tree/next/verification/m10-receiver/installation)에는 단계별 기록 80개와 최초 실행 두 건이 있다. 설치판 네 조합과 캠페인 여덟 조합을 검산했다. 회복과 소유권 이전을 포함하며 실제 주문은 없다.
+
 깨끗한 커밋에서 별도 경로에 새 기록을 만든다. 앞서 보존한 형식 1의 측정값은 갱신하지 않는다. 서로 다른 판본의 지연을 합치지 않는다.
 
 ```sh
 uv run --locked python -m scripts.product_trial verify verification/m7-product
+uv run --locked python -m scripts.product_trial verify verification/m10-receiver/installation
 trial="$(mktemp -d)"
 uv run --locked python -m scripts.product_trial capture "$trial/current"
 uv run --locked python -m scripts.product_trial verify "$trial/current"

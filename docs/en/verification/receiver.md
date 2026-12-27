@@ -127,10 +127,13 @@ From 05:30:57 to 05:39:22 UTC on 2026-12-27, 22 conditions ran 66 times. `matrix
 - Run Python and Rust locally and over a connection. Distinguish the replay position X 42 from the valuation position X 60. Compare the valuation source and balances with the [independent valuation case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/campaign_consistency.json).
 - Add a connection from the portable Python client without service modules to those four combinations. Each exercises six plans with 1, 1, 4, 1, 1 and 12 requested paths. Check the logical graphs, active counts, stop results and ownership of the existing services after the session closes. This test never subscribes to a public feed.
 
+The [installation archive](https://github.com/hyophyop/qmtl/tree/next/verification/m10-receiver/installation) for [3e83e22f](https://github.com/hyophyop/qmtl/commit/3e83e22f99e8408ed749f298aee25e6395198119) contains 80 stage records and two first runs. Verification covered four installation combinations and eight campaign combinations, including recovery and transfer of ownership, with no external orders.
+
 Capture a separate archive from a clean commit. Keep the format 1 observations unchanged and the timings from different versions separate.
 
 ```sh
 uv run --locked python -m scripts.product_trial verify verification/m7-product
+uv run --locked python -m scripts.product_trial verify verification/m10-receiver/installation
 trial="$(mktemp -d)"
 uv run --locked python -m scripts.product_trial capture "$trial/current"
 uv run --locked python -m scripts.product_trial verify "$trial/current"
