@@ -1,0 +1,82 @@
+{
+  "concepts": ["SDK-AUTHORING", "SDK-COMPOSITION", "SDK-STRATEGY-IR", "DEC-POSITION-TARGET", "DEC-QUOTE-INTENT"],
+  "input": {
+    "source": "strategy.json",
+    "forms": {
+      "A": {
+        "ir":3, "markets":["X"], "triggers":["bar"],
+        "ports":[["X.close","bar.close","ticks"]],
+        "decision":{"op":"on_close@1",
+          "output":["choose",["ge@1",["read","X.close"],["ticks",9]],["lots",8],["lots",0]]}
+      },
+      "M": {
+        "ir":3, "markets":["X","Y"], "triggers":["quote"],
+        "ports":[["X.ask","quote.ask","ticks"],["X.bid","quote.bid","ticks"],
+                 ["Y.ask","quote.ask","ticks"],["Y.bid","quote.bid","ticks"]],
+        "decision":{"op":"on_either@1","ttl_ms":100,"slot":"buy",
+          "output":["choose",["ge@1",
+            ["subtractTicks@1",
+              ["subtractTicks@1",["read","X.ask"],["read","X.bid"]],
+              ["subtractTicks@1",["read","Y.ask"],["read","Y.bid"]]],["ticks",2]],
+            ["partial_bid","buy",["read","X.bid"],["lots",1]],["unchanged"]]}
+      }
+    },
+    "edits":{"threshold":10,"otherwise_lots":1,"minimum":3,"ttl_ms":50,"improve_ticks":1},
+    "target_order":{"quote":["X",41,0,4,9],"inventory":1,"capacity":8,"through_bar":4},
+    "filter":{"declaration":"B1","port":["signal","observed.signal","ticks"],"registration":"registered",
+              "edit":["subtract",["spread"],["min",["signal"],["constant",0]]]},
+    "signal_columns":["kind","ms","sequence_or_version","ticks","expiry_ms"],
+    "signal":[["quote",0,41],["signal",1,1,1,10],["quote",2,42],
+              ["signal",3,2,-1,10],["quote",4,43],["quote",10,44]],
+    "quote_sources":[["quote.ask","quote.bid"],["quote.bid","quote.ask"],["quote.bid","quote.bid"]],
+    "signal_extremes":[-9223372036854775808,9223372036854775807],
+    "overflow":["subtract",["add",["constant",9223372036854775807],["signal"]],["spread"]],
+    "max_depth":8,
+    "stop_after":{"A":2,"M":3,"registered":3}
+  },
+  "expected": {
+    "features":["strategy@3","strategy-events@1"],
+    "canonical":{"A":"target@1","M":"cross@1","registered":"quotes@1"},
+    "history":{"A":0,"M":0,"registered":60},
+    "unary_scopes":["X.target","X.buy"],
+    "A":{
+      "base":["unconfirmed",8,"duplicate",0,8],
+      "threshold":["unconfirmed",0,"duplicate",0,8],
+      "otherwise":["unconfirmed",8,"duplicate",1,8],
+      "first_difference":[2,4],
+      "commands":[["O8","new","X",4,7],["C9","cancel","O8"]],
+      "held_after_cancel":7,
+      "review":["unsupported_capability","review.policy"]
+    },
+    "M":{
+      "base":["unavailable","unchanged","bid","unchanged","unavailable"],
+      "reverse":["unavailable","unchanged","unchanged","unchanged","unavailable"],
+      "minimum":["unavailable","unchanged","unchanged","unchanged","unavailable"],
+      "short":["unavailable","unchanged","unavailable","unchanged","unavailable"],
+      "first_difference":[3,3],
+      "improved_orders":[["O8","new","X",5,1]],
+      "review":"candidate"
+    },
+    "registered":{
+      "base":["unavailable","no_trigger","empty","no_trigger","bid","unavailable"],
+      "edge":[null,null,4,null,5,null],
+      "changed":["unavailable","no_trigger","bid","no_trigger","bid","unavailable"],
+      "changed_edge":[null,null,5,null,6,null],
+      "first_difference":3,
+      "command_rows":[5,3],
+      "commands":[["O8","new","X",4,1]],
+      "source_edge":[5,-5,0],
+      "boundary_edge":[5,-9223372036854775802],
+      "overflow":"overflow"
+    },
+    "graph_changes":["otherwise_lots","improve_ticks","filter","quote_sources"],
+    "invalid":[["wrong_revision","no_artifact","filter"],["unknown_atom","unsupported_operation","filter"],
+               ["deep","unsupported_operation","filter"],["foreign_signal","invalid_port","signal"],
+               ["signal_unit","type_mismatch","signal"],["missing_signal","missing_port","signal"],
+               ["repeated_port","duplicate_port","signal"],["outsized","overflow","ticks"],
+               ["future","noncausal_input","signal"],["target_ticks","type_mismatch","target"],
+               ["full_in_partial","type_mismatch","choose.no"],["zero_ttl","invalid_size","ttl_ms"],
+               ["unknown_trigger","unsupported_trigger","triggers"],["inactive_sell","unauthorized_effect","sell"]],
+    "duplicate_attempts":0,"live_orders":0
+  }
+}

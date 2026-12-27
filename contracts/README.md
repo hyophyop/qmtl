@@ -22,6 +22,7 @@
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
+| [완료 봉과 두 시장의 식](../docs/ko/architecture/sdk.md) | [템플릿과 등록 식](fixtures/event_rules.json) | A·M의 확장·수정, 원래 전략 복구, 신호 유효 시각·관측 원천·개정과 수치 범위 |
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
 | [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
@@ -88,6 +89,8 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 - `trigger_case`는 고가 교체 없이 시작한다. 첫 매수 의도로 만든 모의 주문에 같은 체결을 두 번 통지한 뒤 100ms까지 진행한다. 마지막 열은 만료 판단 유무다. `review`는 모의 월드별로 심사를 시작할 수 있는지만 판정한다.
 - `pending`은 나머지 조건과 기한이 유효한 독립 대기 한 건에 대한 응답 순서다. 호출과 상태가 같아도 허용된 매수 슬롯을 벗어나면 격리한다. 최초로 일치한 행(1부터 시작)에서만 전이를 확정한다.
 - `recovery`는 같은 프로젝트·주체·요청 ID로 처음에만 접수를 확정하고 응답을 잃는다. 마지막 조회 직전에 읽기 권한을 회수한다. `invalid`는 정상 선언에 위반을 하나씩 넣었을 때의 사유와 최초 위치다. 검산은 설치판의 컴파일·전송·실제 복구 증거와 구분한다.
+
+[템플릿과 등록 식](fixtures/event_rules.json)은 `strategy.json`의 `bar`·`cross`·`standing`·`registered`와 같은 입력을 쓴다. `forms`가 공개 식의 전송 형태다. 각 편집은 하나씩 적용한다. 판단 차이와 중단 위치는 1부터 센다. 목표 주문은 호가를 먼저 적용한 뒤 지정한 봉까지 확인한다. 신호 시험의 호가는 `replay`의 가격이고 이력·재고는 동일하다. 두 극값과 오버플로는 최초 유효 신호를 각각 바꿔 따로 확인한다. `invalid`는 첫 거부 사유와 위치다. `duplicate_attempts`는 같은 요청에서 추가로 확정한 명령 수다.
 
 ## 전략과 부하
 

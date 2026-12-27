@@ -151,6 +151,12 @@ Distinguish [registered operations](contracts/strategy_authoring.md) and their a
 
 Connect a multi-market strategy to [world review](contracts/core_loop.md) and identify the first use of a missing capability. Compare evaluation, recording simulation, review, recovery and [workload checks](verification/replay.md) end to end in both installed SDKs. No live authority is granted.
 
+## M19
+
+**[Template expansion and lossless editing of existing strategies](https://github.com/hyophyop/qmtl/milestone/24)** · [#2190](https://github.com/hyophyop/qmtl/issues/2190) · [#2191](https://github.com/hyophyop/qmtl/issues/2191)
+
+Expand [target and two-market partial quote templates](architecture/sdk.md) in both SDKs and compare with directly authored rules. Preserve the inputs, order and operation versions of [existing expressions that read a signal](contracts/strategy_authoring.md). After editing in the other language, check recovery of the original, the first difference for a change, refusal locations and cost.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

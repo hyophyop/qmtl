@@ -151,6 +151,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 여러 시장을 다루는 전략을 [월드 심사](contracts/core_loop.md)에 연결한다. 허용 기능이 빠지면 첫 사용 위치와 이유를 밝힌다. 설치한 양 SDK로 평가·기록 모사·심사·복구와 [부하별 검증](verification/replay.md)을 끝까지 대조한다. 실전 권한을 부여하지 않는다.
 
+## M19
+
+**[템플릿 확장과 기존 전략의 무손실 편집](https://github.com/hyophyop/qmtl/milestone/24)** · [#2190](https://github.com/hyophyop/qmtl/issues/2190) · [#2191](https://github.com/hyophyop/qmtl/issues/2191)
+
+두 SDK에서 [목표 수량과 두 시장 부분 호가](architecture/sdk.md)를 펼쳐 직접 작성한 규칙과 비교한다. [신호를 사용하는 기존 식](contracts/strategy_authoring.md)의 입력·순서와 연산 판본을 보존한다. 다른 언어에서 수정한 뒤 같은 선언의 복구, 변경한 선언의 첫 차이, 지원하지 않는 입력의 거부 위치와 비용을 확인한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.
