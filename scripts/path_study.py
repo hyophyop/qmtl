@@ -33,6 +33,7 @@ from qmtl_runtime.path_transition import (
     shrink,
     switch,
 )
+from qmtl_runtime.path_trial import TECHNIQUES, Load
 
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts" / "fixtures" / "path_experiments.json"
 COSTS = (("slots", 1), ("attempts", 1), ("control", 1))
@@ -254,6 +255,24 @@ def study():
         result=result,
         seed=SEED,
         scope="synthetic_fixed_recording",
+        techniques={
+            name: dict(cause=item.bottleneck, guard=item.guard, evidence="unmeasured")
+            for name, item in TECHNIQUES.items()
+        },
+        physical=[
+            dict(
+                paths=width,
+                target_region="Tokyo" if width == 6 else None,
+                load=load.value,
+                evidence="unmeasured",
+                consumers=None,
+                peer=None,
+                resources=None,
+                rollback=None,
+            )
+            for width in data["targets"]
+            for load in Load
+        ],
         uniform=uniform_controls(data, frozen, reduced, required),
         replacements=replacement_controls(data, reduced),
         subsets=subsets(data, frozen, required),
