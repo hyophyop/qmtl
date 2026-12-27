@@ -1,0 +1,3131 @@
+{
+  "artifact": "595146941aedc424feb501bcdf96aa41681a90a20b8c87df3d5ea3e6aae2d43f",
+  "cells": {
+    "burst-4": {
+      "control_p99_delta_us": 567,
+      "pairs": [
+        {
+          "control_p99_delta_us": -784,
+          "record_p99_delta_us": 761,
+          "total_delta": {
+            "cpu_ns": 29386000,
+            "late": 7,
+            "late_decision": 10,
+            "peak_bytes": 1277952,
+            "whole_ns": 39141167
+          }
+        },
+        {
+          "control_p99_delta_us": -2281,
+          "record_p99_delta_us": 202,
+          "total_delta": {
+            "cpu_ns": 9726000,
+            "late": 1,
+            "late_decision": 9,
+            "peak_bytes": 81920,
+            "whole_ns": -37415292
+          }
+        },
+        {
+          "control_p99_delta_us": 1967,
+          "record_p99_delta_us": 887,
+          "total_delta": {
+            "cpu_ns": 26690000,
+            "late": -2,
+            "late_decision": 3,
+            "peak_bytes": -2146304,
+            "whole_ns": 73505876
+          }
+        }
+      ],
+      "plain": {
+        "application_bytes": 245772,
+        "capacity_misses": 100,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 33146,
+            "n": 21,
+            "p50": 13828,
+            "p95": 32537,
+            "p99": 33146,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1601769000,
+        "decision_bytes": 16584,
+        "drain_us": {
+          "max": 2292,
+          "n": 3,
+          "p50": 1987,
+          "p95": 2292,
+          "p99": 2292,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 10,
+          "commit": 3,
+          "journal": 8
+        },
+        "frames": 1680,
+        "journal_body_bytes": 92109,
+        "late": 286,
+        "late_decision": 253,
+        "omitted": 0,
+        "peak_bytes": 229998592,
+        "queue_end": 0,
+        "queue_peak": 27,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 420,
+        "scheduled": 420,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 13780,
+            "n": 420,
+            "p50": 6156,
+            "p95": 13486,
+            "p99": 13771,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 9392,
+            "n": 21,
+            "p50": 6180,
+            "p95": 9053,
+            "p99": 9392,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 12648,
+            "n": 21,
+            "p50": 67,
+            "p95": 11007,
+            "p99": 12648,
+            "p999": null
+          },
+          "decision": {
+            "max": 13780,
+            "n": 420,
+            "p50": 6156,
+            "p95": 13487,
+            "p99": 13771,
+            "p999": null
+          },
+          "record": {
+            "max": 15303,
+            "n": 420,
+            "p50": 7622,
+            "p95": 15197,
+            "p99": 15281,
+            "p999": null
+          }
+        },
+        "whole_ns": 11124666750
+      },
+      "readers": {
+        "A": {
+          "command_earlier": 9,
+          "command_gain_us": {
+            "max": 3396,
+            "n": 21,
+            "p50": -25,
+            "p95": 2809,
+            "p99": 3396,
+            "p999": null
+          },
+          "earlier": 191,
+          "first_later": {
+            "candidate_us": [
+              2821,
+              2888,
+              5335,
+              5345,
+              6536,
+              6612
+            ],
+            "first_later": "apply",
+            "index": 0,
+            "reference_us": [
+              2832,
+              2896,
+              4924,
+              4933,
+              6503,
+              6584
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              3694,
+              3865,
+              5190,
+              5205,
+              5911,
+              5955
+            ],
+            "first_later": "apply",
+            "index": 89,
+            "reference_us": [
+              3983,
+              4048,
+              4521,
+              4526,
+              4658,
+              4681
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 229,
+          "record_gain_us": {
+            "max": 5573,
+            "n": 420,
+            "p50": -45,
+            "p95": 1911,
+            "p99": 4307,
+            "p999": null
+          }
+        }
+      },
+      "record_p99_delta_us": 887,
+      "timed": {
+        "application_bytes": 245772,
+        "capacity_misses": 71,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 33713,
+            "n": 21,
+            "p50": 13609,
+            "p95": 31753,
+            "p99": 33713,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1667571000,
+        "decision_bytes": 16584,
+        "drain_us": {
+          "max": 2752,
+          "n": 3,
+          "p50": 2466,
+          "p95": 2752,
+          "p99": 2752,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 12,
+          "executor": 1,
+          "journal": 8
+        },
+        "frames": 1680,
+        "journal_body_bytes": 92109,
+        "late": 292,
+        "late_decision": 275,
+        "omitted": 0,
+        "peak_bytes": 228524032,
+        "queue_end": 0,
+        "queue_peak": 27,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 420,
+        "scheduled": 420,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 14422,
+            "n": 420,
+            "p50": 6162,
+            "p95": 13764,
+            "p99": 14413,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 9528,
+            "n": 21,
+            "p50": 6536,
+            "p95": 9089,
+            "p99": 9528,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 11923,
+            "n": 21,
+            "p50": 69,
+            "p95": 11478,
+            "p99": 11923,
+            "p999": null
+          },
+          "decision": {
+            "max": 14423,
+            "n": 420,
+            "p50": 6163,
+            "p95": 13765,
+            "p99": 14414,
+            "p999": null
+          },
+          "record": {
+            "max": 16189,
+            "n": 420,
+            "p50": 7610,
+            "p95": 15780,
+            "p99": 16168,
+            "p999": null
+          }
+        },
+        "whole_ns": 11199898501
+      },
+      "total_delta": {
+        "cpu_ns": 65802000,
+        "late": 6,
+        "late_decision": 22,
+        "peak_bytes": -1474560,
+        "whole_ns": 75231751
+      },
+      "workers": {
+        "counts": {
+          "apply": 198,
+          "control": 21,
+          "late_changes": 1,
+          "late_commit": 5,
+          "late_kernel": 2,
+          "requested_bytes": 12138,
+          "returned_bytes": 15603,
+          "select": 198
+        },
+        "ns": {
+          "apply_after": {
+            "max": 36417,
+            "n": 198,
+            "p50": 8708,
+            "p95": 17542,
+            "p99": 31583,
+            "p999": null
+          },
+          "apply_commit": {
+            "max": 772875,
+            "n": 198,
+            "p50": 233500,
+            "p95": 432833,
+            "p99": 633084,
+            "p999": null
+          },
+          "apply_commit_cpu": {
+            "max": 571167,
+            "n": 198,
+            "p50": 178209,
+            "p95": 344375,
+            "p99": 523625,
+            "p999": null
+          },
+          "apply_insert": {
+            "max": 965541,
+            "n": 198,
+            "p50": 57292,
+            "p95": 235125,
+            "p99": 697000,
+            "p999": null
+          },
+          "apply_owner": {
+            "max": 5512584,
+            "n": 198,
+            "p50": 4625,
+            "p95": 792666,
+            "p99": 5362917,
+            "p999": null
+          },
+          "apply_owner_cpu": {
+            "max": 40667,
+            "n": 198,
+            "p50": 4083,
+            "p95": 10250,
+            "p99": 30500,
+            "p999": null
+          },
+          "apply_prepare": {
+            "max": 927792,
+            "n": 198,
+            "p50": 62709,
+            "p95": 162167,
+            "p99": 586583,
+            "p999": null
+          },
+          "apply_total": {
+            "max": 5825292,
+            "n": 198,
+            "p50": 394125,
+            "p95": 1475084,
+            "p99": 5770958,
+            "p999": null
+          },
+          "apply_worker_cpu": {
+            "max": 1095042,
+            "n": 198,
+            "p50": 319916,
+            "p95": 554666,
+            "p99": 1007916,
+            "p999": null
+          },
+          "control_after": {
+            "max": 972542,
+            "n": 21,
+            "p50": 387166,
+            "p95": 880916,
+            "p99": 972542,
+            "p999": null
+          },
+          "control_changes": {
+            "max": 441958,
+            "n": 21,
+            "p50": 117208,
+            "p95": 286458,
+            "p99": 441958,
+            "p999": null
+          },
+          "control_check": {
+            "max": 7666,
+            "n": 21,
+            "p50": 2834,
+            "p95": 7166,
+            "p99": 7666,
+            "p999": null
+          },
+          "control_commit": {
+            "max": 7520667,
+            "n": 21,
+            "p50": 5408333,
+            "p95": 6998417,
+            "p99": 7520667,
+            "p999": null
+          },
+          "control_commit_cpu": {
+            "max": 478667,
+            "n": 21,
+            "p50": 183500,
+            "p95": 382333,
+            "p99": 478667,
+            "p999": null
+          },
+          "control_kernel": {
+            "max": 1445625,
+            "n": 21,
+            "p50": 239250,
+            "p95": 1246125,
+            "p99": 1445625,
+            "p999": null
+          },
+          "control_kernel_cpu": {
+            "max": 392833,
+            "n": 21,
+            "p50": 71209,
+            "p95": 387250,
+            "p99": 392833,
+            "p999": null
+          },
+          "control_open": {
+            "max": 366875,
+            "n": 21,
+            "p50": 50875,
+            "p95": 164542,
+            "p99": 366875,
+            "p999": null
+          },
+          "control_recheck": {
+            "max": 389750,
+            "n": 21,
+            "p50": 32625,
+            "p95": 137083,
+            "p99": 389750,
+            "p999": null
+          },
+          "control_recheck_cpu": {
+            "max": 124917,
+            "n": 21,
+            "p50": 31333,
+            "p95": 82167,
+            "p99": 124917,
+            "p999": null
+          },
+          "control_snapshot": {
+            "max": 774167,
+            "n": 21,
+            "p50": 119625,
+            "p95": 521291,
+            "p99": 774167,
+            "p999": null
+          },
+          "control_snapshot_cpu": {
+            "max": 199250,
+            "n": 21,
+            "p50": 75167,
+            "p95": 185792,
+            "p99": 199250,
+            "p999": null
+          },
+          "control_total": {
+            "max": 9871792,
+            "n": 21,
+            "p50": 6961959,
+            "p95": 9552416,
+            "p99": 9871792,
+            "p999": null
+          },
+          "control_validate": {
+            "max": 344167,
+            "n": 21,
+            "p50": 69292,
+            "p95": 253000,
+            "p99": 344167,
+            "p999": null
+          },
+          "control_worker_cpu": {
+            "max": 2054458,
+            "n": 21,
+            "p50": 735500,
+            "p95": 2027750,
+            "p99": 2054458,
+            "p999": null
+          },
+          "queue_until_dispatch": {
+            "max": 4035333,
+            "n": 420,
+            "p50": 573875,
+            "p95": 3390708,
+            "p99": 3906333,
+            "p999": null
+          },
+          "select_after": {
+            "max": 87375,
+            "n": 198,
+            "p50": 19917,
+            "p95": 28750,
+            "p99": 73500,
+            "p999": null
+          },
+          "select_commit": {
+            "max": 4914250,
+            "n": 198,
+            "p50": 745125,
+            "p95": 1265916,
+            "p99": 4273750,
+            "p999": null
+          },
+          "select_commit_cpu": {
+            "max": 1179042,
+            "n": 198,
+            "p50": 632709,
+            "p95": 993042,
+            "p99": 1138041,
+            "p999": null
+          },
+          "select_insert": {
+            "max": 892791,
+            "n": 198,
+            "p50": 171250,
+            "p95": 357708,
+            "p99": 733041,
+            "p999": null
+          },
+          "select_owner": {
+            "max": 2069125,
+            "n": 198,
+            "p50": 7125,
+            "p95": 1027375,
+            "p99": 1901208,
+            "p999": null
+          },
+          "select_owner_cpu": {
+            "max": 101000,
+            "n": 198,
+            "p50": 6541,
+            "p95": 11500,
+            "p99": 38542,
+            "p999": null
+          },
+          "select_prepare": {
+            "max": 364667,
+            "n": 198,
+            "p50": 148875,
+            "p95": 256583,
+            "p99": 284875,
+            "p999": null
+          },
+          "select_total": {
+            "max": 6341417,
+            "n": 198,
+            "p50": 1149292,
+            "p95": 2010041,
+            "p99": 5668084,
+            "p999": null
+          },
+          "select_worker_cpu": {
+            "max": 1756291,
+            "n": 198,
+            "p50": 987666,
+            "p95": 1369209,
+            "p99": 1603375,
+            "p999": null
+          },
+          "worker_wait": {
+            "max": 998375,
+            "n": 198,
+            "p50": 149500,
+            "p95": 255208,
+            "p99": 367375,
+            "p999": null
+          }
+        }
+      }
+    },
+    "burst-shared": {
+      "control_p99_delta_us": 901,
+      "pairs": [
+        {
+          "control_p99_delta_us": -3089,
+          "record_p99_delta_us": 2938,
+          "total_delta": {
+            "cpu_ns": -31876000,
+            "late": -4,
+            "late_decision": -5,
+            "peak_bytes": 278528,
+            "whole_ns": -71425667
+          }
+        },
+        {
+          "control_p99_delta_us": 1455,
+          "record_p99_delta_us": 3000,
+          "total_delta": {
+            "cpu_ns": 54441000,
+            "late": 25,
+            "late_decision": 14,
+            "peak_bytes": -540672,
+            "whole_ns": -9154292
+          }
+        },
+        {
+          "control_p99_delta_us": -3068,
+          "record_p99_delta_us": -292,
+          "total_delta": {
+            "cpu_ns": 74053000,
+            "late": 21,
+            "late_decision": 13,
+            "peak_bytes": -1671168,
+            "whole_ns": 23399084
+          }
+        }
+      ],
+      "plain": {
+        "application_bytes": 245772,
+        "capacity_misses": 387,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 37860,
+            "n": 21,
+            "p50": 15696,
+            "p95": 37306,
+            "p99": 37860,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1737730000,
+        "decision_bytes": 33168,
+        "drain_us": {
+          "max": 2849,
+          "n": 3,
+          "p50": 1930,
+          "p95": 2849,
+          "p99": 2849,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 6,
+          "commit": 1,
+          "decision": 1,
+          "executor": 1,
+          "journal": 6,
+          "receive": 5,
+          "record": 1
+        },
+        "frames": 1680,
+        "journal_body_bytes": 184218,
+        "late": 606,
+        "late_decision": 549,
+        "omitted": 0,
+        "peak_bytes": 231718912,
+        "queue_end": 0,
+        "queue_peak": 27,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 840,
+        "scheduled": 840,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 16924,
+            "n": 840,
+            "p50": 7374,
+            "p95": 16828,
+            "p99": 16906,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 11420,
+            "n": 21,
+            "p50": 6437,
+            "p95": 9871,
+            "p99": 11420,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 12335,
+            "n": 21,
+            "p50": 90,
+            "p95": 11390,
+            "p99": 12335,
+            "p999": null
+          },
+          "decision": {
+            "max": 16924,
+            "n": 840,
+            "p50": 7375,
+            "p95": 16829,
+            "p99": 16907,
+            "p999": null
+          },
+          "record": {
+            "max": 24343,
+            "n": 840,
+            "p50": 10043,
+            "p95": 20089,
+            "p99": 24300,
+            "p999": null
+          }
+        },
+        "whole_ns": 11212122167
+      },
+      "readers": {
+        "A": {
+          "command_earlier": 11,
+          "command_gain_us": {
+            "max": 3956,
+            "n": 21,
+            "p50": 182,
+            "p95": 3412,
+            "p99": 3956,
+            "p999": null
+          },
+          "earlier": 190,
+          "first_later": {
+            "candidate_us": [
+              3734,
+              3758,
+              15237,
+              15238,
+              18490,
+              18508
+            ],
+            "first_later": "receive",
+            "index": 8,
+            "reference_us": [
+              3208,
+              3217,
+              7338,
+              7339,
+              9619,
+              10317
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              4815,
+              5106,
+              7345,
+              7369,
+              8636,
+              8758
+            ],
+            "first_later": "receive",
+            "index": 84,
+            "reference_us": [
+              393,
+              527,
+              2048,
+              2059,
+              3050,
+              3108
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 230,
+          "record_gain_us": {
+            "max": 10264,
+            "n": 420,
+            "p50": -359,
+            "p95": 1385,
+            "p99": 2608,
+            "p999": null
+          }
+        },
+        "B": {
+          "command_earlier": 0,
+          "command_gain_us": {
+            "max": null,
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "p999": null
+          },
+          "earlier": 195,
+          "first_later": {
+            "candidate_us": [
+              3734,
+              3758,
+              15594,
+              15598,
+              22521,
+              22661
+            ],
+            "first_later": "receive",
+            "index": 8,
+            "reference_us": [
+              3208,
+              3217,
+              7488,
+              7489,
+              10575,
+              10626
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              4815,
+              5106,
+              8077,
+              8085,
+              9121,
+              9165
+            ],
+            "first_later": "receive",
+            "index": 84,
+            "reference_us": [
+              393,
+              527,
+              2519,
+              2525,
+              3402,
+              3439
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 225,
+          "record_gain_us": {
+            "max": 11889,
+            "n": 420,
+            "p50": -389,
+            "p95": 1367,
+            "p99": 2602,
+            "p999": null
+          }
+        }
+      },
+      "record_p99_delta_us": 2386,
+      "timed": {
+        "application_bytes": 245772,
+        "capacity_misses": 409,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 38761,
+            "n": 21,
+            "p50": 15740,
+            "p95": 34792,
+            "p99": 38761,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1834348000,
+        "decision_bytes": 33168,
+        "drain_us": {
+          "max": 3312,
+          "n": 3,
+          "p50": 2821,
+          "p95": 3312,
+          "p99": 3312,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 8,
+          "commit": 3,
+          "decision": 1,
+          "journal": 6,
+          "receive": 3
+        },
+        "frames": 1680,
+        "journal_body_bytes": 184218,
+        "late": 648,
+        "late_decision": 571,
+        "omitted": 0,
+        "peak_bytes": 230047744,
+        "queue_end": 0,
+        "queue_peak": 27,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 840,
+        "scheduled": 840,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 17653,
+            "n": 840,
+            "p50": 8557,
+            "p95": 17219,
+            "p99": 17635,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 10455,
+            "n": 21,
+            "p50": 6740,
+            "p95": 9511,
+            "p99": 10455,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 11627,
+            "n": 21,
+            "p50": 89,
+            "p95": 6123,
+            "p99": 11627,
+            "p999": null
+          },
+          "decision": {
+            "max": 17654,
+            "n": 840,
+            "p50": 8571,
+            "p95": 17220,
+            "p99": 17636,
+            "p999": null
+          },
+          "record": {
+            "max": 26730,
+            "n": 840,
+            "p50": 10313,
+            "p95": 24030,
+            "p99": 26686,
+            "p999": null
+          }
+        },
+        "whole_ns": 11154941292
+      },
+      "total_delta": {
+        "cpu_ns": 96618000,
+        "late": 42,
+        "late_decision": 22,
+        "peak_bytes": -1671168,
+        "whole_ns": -57180875
+      },
+      "workers": {
+        "counts": {
+          "apply": 396,
+          "control": 21,
+          "late_commit": 3,
+          "late_kernel": 2,
+          "late_open": 1,
+          "requested_bytes": 12138,
+          "returned_bytes": 15603,
+          "select": 396
+        },
+        "ns": {
+          "apply_after": {
+            "max": 61042,
+            "n": 396,
+            "p50": 8667,
+            "p95": 20666,
+            "p99": 33958,
+            "p999": null
+          },
+          "apply_commit": {
+            "max": 4794000,
+            "n": 396,
+            "p50": 172959,
+            "p95": 476250,
+            "p99": 1525792,
+            "p999": null
+          },
+          "apply_commit_cpu": {
+            "max": 1298709,
+            "n": 396,
+            "p50": 123250,
+            "p95": 276792,
+            "p99": 393834,
+            "p999": null
+          },
+          "apply_insert": {
+            "max": 885708,
+            "n": 396,
+            "p50": 55208,
+            "p95": 194250,
+            "p99": 716083,
+            "p999": null
+          },
+          "apply_owner": {
+            "max": 6332208,
+            "n": 396,
+            "p50": 349042,
+            "p95": 1998708,
+            "p99": 3380542,
+            "p999": null
+          },
+          "apply_owner_cpu": {
+            "max": 69375,
+            "n": 396,
+            "p50": 21083,
+            "p95": 40917,
+            "p99": 60666,
+            "p999": null
+          },
+          "apply_prepare": {
+            "max": 709500,
+            "n": 396,
+            "p50": 38833,
+            "p95": 120959,
+            "p99": 426041,
+            "p999": null
+          },
+          "apply_total": {
+            "max": 8530542,
+            "n": 396,
+            "p50": 686208,
+            "p95": 2575375,
+            "p99": 6769375,
+            "p999": null
+          },
+          "apply_worker_cpu": {
+            "max": 1438375,
+            "n": 396,
+            "p50": 251084,
+            "p95": 490042,
+            "p99": 846208,
+            "p999": null
+          },
+          "control_after": {
+            "max": 2384917,
+            "n": 21,
+            "p50": 122458,
+            "p95": 826333,
+            "p99": 2384917,
+            "p999": null
+          },
+          "control_changes": {
+            "max": 369167,
+            "n": 21,
+            "p50": 194625,
+            "p95": 361458,
+            "p99": 369167,
+            "p999": null
+          },
+          "control_check": {
+            "max": 11917,
+            "n": 21,
+            "p50": 3166,
+            "p95": 10292,
+            "p99": 11917,
+            "p999": null
+          },
+          "control_commit": {
+            "max": 7673042,
+            "n": 21,
+            "p50": 5610833,
+            "p95": 7042209,
+            "p99": 7673042,
+            "p999": null
+          },
+          "control_commit_cpu": {
+            "max": 570375,
+            "n": 21,
+            "p50": 188041,
+            "p95": 569958,
+            "p99": 570375,
+            "p999": null
+          },
+          "control_kernel": {
+            "max": 1294958,
+            "n": 21,
+            "p50": 316459,
+            "p95": 1231042,
+            "p99": 1294958,
+            "p999": null
+          },
+          "control_kernel_cpu": {
+            "max": 328625,
+            "n": 21,
+            "p50": 106709,
+            "p95": 321417,
+            "p99": 328625,
+            "p999": null
+          },
+          "control_open": {
+            "max": 313500,
+            "n": 21,
+            "p50": 60459,
+            "p95": 251167,
+            "p99": 313500,
+            "p999": null
+          },
+          "control_recheck": {
+            "max": 484542,
+            "n": 21,
+            "p50": 44292,
+            "p95": 179958,
+            "p99": 484542,
+            "p999": null
+          },
+          "control_recheck_cpu": {
+            "max": 120375,
+            "n": 21,
+            "p50": 34958,
+            "p95": 107041,
+            "p99": 120375,
+            "p999": null
+          },
+          "control_snapshot": {
+            "max": 778250,
+            "n": 21,
+            "p50": 111042,
+            "p95": 371041,
+            "p99": 778250,
+            "p999": null
+          },
+          "control_snapshot_cpu": {
+            "max": 189917,
+            "n": 21,
+            "p50": 74041,
+            "p95": 189125,
+            "p99": 189917,
+            "p999": null
+          },
+          "control_total": {
+            "max": 11008417,
+            "n": 21,
+            "p50": 6859292,
+            "p95": 10123792,
+            "p99": 11008417,
+            "p999": null
+          },
+          "control_validate": {
+            "max": 824834,
+            "n": 21,
+            "p50": 77958,
+            "p95": 456542,
+            "p99": 824834,
+            "p999": null
+          },
+          "control_worker_cpu": {
+            "max": 2491083,
+            "n": 21,
+            "p50": 780916,
+            "p95": 2444375,
+            "p99": 2491083,
+            "p999": null
+          },
+          "queue_until_dispatch": {
+            "max": 6349333,
+            "n": 840,
+            "p50": 1579791,
+            "p95": 5399333,
+            "p99": 5970333,
+            "p999": null
+          },
+          "select_after": {
+            "max": 370666,
+            "n": 396,
+            "p50": 16375,
+            "p95": 30541,
+            "p99": 117959,
+            "p999": null
+          },
+          "select_commit": {
+            "max": 5093959,
+            "n": 396,
+            "p50": 366042,
+            "p95": 970667,
+            "p99": 1704042,
+            "p999": null
+          },
+          "select_commit_cpu": {
+            "max": 1238541,
+            "n": 396,
+            "p50": 289166,
+            "p95": 776041,
+            "p99": 1037500,
+            "p999": null
+          },
+          "select_insert": {
+            "max": 1053917,
+            "n": 396,
+            "p50": 106542,
+            "p95": 487125,
+            "p99": 750708,
+            "p999": null
+          },
+          "select_owner": {
+            "max": 7534917,
+            "n": 396,
+            "p50": 419833,
+            "p95": 2497459,
+            "p99": 6952958,
+            "p999": null
+          },
+          "select_owner_cpu": {
+            "max": 81375,
+            "n": 396,
+            "p50": 8833,
+            "p95": 41167,
+            "p99": 55375,
+            "p999": null
+          },
+          "select_prepare": {
+            "max": 915750,
+            "n": 396,
+            "p50": 104166,
+            "p95": 241458,
+            "p99": 643459,
+            "p999": null
+          },
+          "select_total": {
+            "max": 7906041,
+            "n": 396,
+            "p50": 1330917,
+            "p95": 3250375,
+            "p99": 7355000,
+            "p999": null
+          },
+          "select_worker_cpu": {
+            "max": 1736250,
+            "n": 396,
+            "p50": 524666,
+            "p95": 1194958,
+            "p99": 1445958,
+            "p999": null
+          },
+          "worker_wait": {
+            "max": 7245125,
+            "n": 396,
+            "p50": 213625,
+            "p95": 746416,
+            "p99": 1877000,
+            "p999": null
+          }
+        }
+      }
+    },
+    "disconnect-1": {
+      "control_p99_delta_us": -2673,
+      "pairs": [
+        {
+          "control_p99_delta_us": 913,
+          "record_p99_delta_us": 873,
+          "total_delta": {
+            "cpu_ns": 69589000,
+            "late": 19,
+            "late_decision": 8,
+            "peak_bytes": -753664,
+            "whole_ns": 41060334
+          }
+        },
+        {
+          "control_p99_delta_us": -4329,
+          "record_p99_delta_us": -1753,
+          "total_delta": {
+            "cpu_ns": -14575000,
+            "late": 8,
+            "late_decision": 10,
+            "peak_bytes": -1441792,
+            "whole_ns": -15138209
+          }
+        },
+        {
+          "control_p99_delta_us": -153,
+          "record_p99_delta_us": -982,
+          "total_delta": {
+            "cpu_ns": -29797000,
+            "late": -2,
+            "late_decision": -2,
+            "peak_bytes": -507904,
+            "whole_ns": -45146208
+          }
+        }
+      ],
+      "plain": {
+        "application_bytes": 76749,
+        "capacity_misses": 1,
+        "control": {
+          "bytes": 7944,
+          "emitted": 24,
+          "late": 24,
+          "record_us": {
+            "max": 21413,
+            "n": 24,
+            "p50": 14687,
+            "p95": 18676,
+            "p99": 21413,
+            "p999": null
+          },
+          "required": 24,
+          "scheduled": 30,
+          "unavailable": 6
+        },
+        "cpu_ns": 2763431000,
+        "decision_bytes": 20748,
+        "drain_us": {
+          "max": 2742,
+          "n": 3,
+          "p50": 2482,
+          "p95": 2742,
+          "p99": 2742,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 7,
+          "commit": 2,
+          "executor": 1,
+          "journal": 10,
+          "receive": 2,
+          "select": 2
+        },
+        "frames": 525,
+        "journal_body_bytes": 116685,
+        "late": 149,
+        "late_decision": 111,
+        "omitted": 0,
+        "peak_bytes": 231391232,
+        "queue_end": 0,
+        "queue_peak": 1,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 525,
+        "scheduled": 600,
+        "unavailable": 75,
+        "us": {
+          "apply": {
+            "max": 16921,
+            "n": 525,
+            "p50": 3729,
+            "p95": 6479,
+            "p99": 9512,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 13631,
+            "n": 24,
+            "p50": 8802,
+            "p95": 11264,
+            "p99": 13631,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 136,
+            "n": 24,
+            "p50": 90,
+            "p95": 136,
+            "p99": 136,
+            "p999": null
+          },
+          "decision": {
+            "max": 16938,
+            "n": 525,
+            "p50": 3753,
+            "p95": 6498,
+            "p99": 9522,
+            "p999": null
+          },
+          "record": {
+            "max": 17400,
+            "n": 525,
+            "p50": 4169,
+            "p95": 7061,
+            "p99": 9869,
+            "p999": null
+          }
+        },
+        "whole_ns": 32924217083
+      },
+      "readers": {
+        "A": {
+          "command_earlier": 14,
+          "command_gain_us": {
+            "max": 6035,
+            "n": 24,
+            "p50": 915,
+            "p95": 4540,
+            "p99": 6035,
+            "p999": null
+          },
+          "earlier": 227,
+          "first_later": {
+            "candidate_us": [
+              2892,
+              2965,
+              3991,
+              4003,
+              4201,
+              4289
+            ],
+            "first_later": "apply",
+            "index": 0,
+            "reference_us": [
+              2893,
+              2967,
+              3905,
+              3912,
+              4081,
+              4169
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              3088,
+              3290,
+              5298,
+              5319,
+              6314,
+              6483
+            ],
+            "first_later": "receive",
+            "index": 4,
+            "reference_us": [
+              2888,
+              2965,
+              3670,
+              3680,
+              3999,
+              4047
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 298,
+          "record_gain_us": {
+            "max": 14482,
+            "n": 525,
+            "p50": -212,
+            "p95": 2107,
+            "p99": 3249,
+            "p999": null
+          }
+        }
+      },
+      "record_p99_delta_us": 331,
+      "timed": {
+        "application_bytes": 76749,
+        "capacity_misses": 1,
+        "control": {
+          "bytes": 7944,
+          "emitted": 24,
+          "late": 24,
+          "record_us": {
+            "max": 18740,
+            "n": 24,
+            "p50": 13811,
+            "p95": 18523,
+            "p99": 18740,
+            "p999": null
+          },
+          "required": 24,
+          "scheduled": 30,
+          "unavailable": 6
+        },
+        "cpu_ns": 2788648000,
+        "decision_bytes": 20748,
+        "drain_us": {
+          "max": 2341,
+          "n": 3,
+          "p50": 2316,
+          "p95": 2341,
+          "p99": 2341,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 8,
+          "journal": 14,
+          "receive": 1,
+          "record": 1
+        },
+        "frames": 525,
+        "journal_body_bytes": 116685,
+        "late": 174,
+        "late_decision": 127,
+        "omitted": 0,
+        "peak_bytes": 229949440,
+        "queue_end": 0,
+        "queue_peak": 1,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 525,
+        "scheduled": 600,
+        "unavailable": 75,
+        "us": {
+          "apply": {
+            "max": 14044,
+            "n": 525,
+            "p50": 3866,
+            "p95": 6627,
+            "p99": 9582,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 11570,
+            "n": 24,
+            "p50": 8146,
+            "p95": 11258,
+            "p99": 11570,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 492,
+            "n": 24,
+            "p50": 92,
+            "p95": 243,
+            "p99": 492,
+            "p999": null
+          },
+          "decision": {
+            "max": 14059,
+            "n": 525,
+            "p50": 3881,
+            "p95": 6641,
+            "p99": 9597,
+            "p999": null
+          },
+          "record": {
+            "max": 14670,
+            "n": 525,
+            "p50": 4374,
+            "p95": 7301,
+            "p99": 10200,
+            "p999": null
+          }
+        },
+        "whole_ns": 32904993000
+      },
+      "total_delta": {
+        "cpu_ns": 25217000,
+        "late": 25,
+        "late_decision": 16,
+        "peak_bytes": -1441792,
+        "whole_ns": -19224083
+      },
+      "workers": {
+        "counts": {
+          "apply": 525,
+          "control": 24,
+          "hold": 18,
+          "late_changes": 2,
+          "late_commit": 7,
+          "late_open": 2,
+          "late_snapshot": 2,
+          "late_validate": 1,
+          "requested_bytes": 13872,
+          "returned_bytes": 17832,
+          "select": 525
+        },
+        "ns": {
+          "apply_after": {
+            "max": 448250,
+            "n": 525,
+            "p50": 10291,
+            "p95": 18958,
+            "p99": 27042,
+            "p999": null
+          },
+          "apply_commit": {
+            "max": 2203416,
+            "n": 525,
+            "p50": 216042,
+            "p95": 469167,
+            "p99": 1003333,
+            "p999": null
+          },
+          "apply_commit_cpu": {
+            "max": 2034000,
+            "n": 525,
+            "p50": 165084,
+            "p95": 324875,
+            "p99": 530458,
+            "p999": null
+          },
+          "apply_insert": {
+            "max": 471834,
+            "n": 525,
+            "p50": 52500,
+            "p95": 89042,
+            "p99": 161958,
+            "p999": null
+          },
+          "apply_owner": {
+            "max": 348167,
+            "n": 525,
+            "p50": 4416,
+            "p95": 5625,
+            "p99": 103792,
+            "p999": null
+          },
+          "apply_owner_cpu": {
+            "max": 310000,
+            "n": 525,
+            "p50": 3875,
+            "p95": 5000,
+            "p99": 103709,
+            "p999": null
+          },
+          "apply_prepare": {
+            "max": 662000,
+            "n": 525,
+            "p50": 60875,
+            "p95": 101292,
+            "p99": 483458,
+            "p999": null
+          },
+          "apply_total": {
+            "max": 2554041,
+            "n": 525,
+            "p50": 353750,
+            "p95": 697959,
+            "p99": 1191084,
+            "p999": null
+          },
+          "apply_worker_cpu": {
+            "max": 2287208,
+            "n": 525,
+            "p50": 304709,
+            "p95": 535583,
+            "p99": 824416,
+            "p999": null
+          },
+          "control_after": {
+            "max": 1206625,
+            "n": 24,
+            "p50": 395375,
+            "p95": 1047292,
+            "p99": 1206625,
+            "p999": null
+          },
+          "control_changes": {
+            "max": 2447584,
+            "n": 24,
+            "p50": 259291,
+            "p95": 467833,
+            "p99": 2447584,
+            "p999": null
+          },
+          "control_check": {
+            "max": 12250,
+            "n": 24,
+            "p50": 6417,
+            "p95": 11000,
+            "p99": 12250,
+            "p999": null
+          },
+          "control_commit": {
+            "max": 8139500,
+            "n": 24,
+            "p50": 6071375,
+            "p95": 8111542,
+            "p99": 8139500,
+            "p999": null
+          },
+          "control_commit_cpu": {
+            "max": 1042125,
+            "n": 24,
+            "p50": 388750,
+            "p95": 776542,
+            "p99": 1042125,
+            "p999": null
+          },
+          "control_kernel": {
+            "max": 4065709,
+            "n": 24,
+            "p50": 747500,
+            "p95": 2226167,
+            "p99": 4065709,
+            "p999": null
+          },
+          "control_kernel_cpu": {
+            "max": 469791,
+            "n": 24,
+            "p50": 164333,
+            "p95": 420417,
+            "p99": 469791,
+            "p999": null
+          },
+          "control_open": {
+            "max": 1445750,
+            "n": 24,
+            "p50": 191625,
+            "p95": 456959,
+            "p99": 1445750,
+            "p999": null
+          },
+          "control_recheck": {
+            "max": 53417,
+            "n": 24,
+            "p50": 35917,
+            "p95": 50709,
+            "p99": 53417,
+            "p999": null
+          },
+          "control_recheck_cpu": {
+            "max": 51875,
+            "n": 24,
+            "p50": 34834,
+            "p95": 48000,
+            "p99": 51875,
+            "p999": null
+          },
+          "control_snapshot": {
+            "max": 382125,
+            "n": 24,
+            "p50": 91875,
+            "p95": 215917,
+            "p99": 382125,
+            "p999": null
+          },
+          "control_snapshot_cpu": {
+            "max": 207916,
+            "n": 24,
+            "p50": 78708,
+            "p95": 183208,
+            "p99": 207916,
+            "p999": null
+          },
+          "control_total": {
+            "max": 12316541,
+            "n": 24,
+            "p50": 8917750,
+            "p95": 12015667,
+            "p99": 12316541,
+            "p999": null
+          },
+          "control_validate": {
+            "max": 487250,
+            "n": 24,
+            "p50": 194458,
+            "p95": 401666,
+            "p99": 487250,
+            "p999": null
+          },
+          "control_worker_cpu": {
+            "max": 3309125,
+            "n": 24,
+            "p50": 1740208,
+            "p95": 2843750,
+            "p99": 3309125,
+            "p999": null
+          },
+          "hold_after": {
+            "max": 87666,
+            "n": 18,
+            "p50": 10959,
+            "p95": 87666,
+            "p99": 87666,
+            "p999": null
+          },
+          "hold_commit": {
+            "max": 874166,
+            "n": 18,
+            "p50": 268042,
+            "p95": 874166,
+            "p99": 874166,
+            "p999": null
+          },
+          "hold_commit_cpu": {
+            "max": 774334,
+            "n": 18,
+            "p50": 221917,
+            "p95": 774334,
+            "p99": 774334,
+            "p999": null
+          },
+          "hold_insert": {
+            "max": 578958,
+            "n": 18,
+            "p50": 123208,
+            "p95": 578958,
+            "p99": 578958,
+            "p999": null
+          },
+          "hold_owner": {
+            "max": 1428292,
+            "n": 18,
+            "p50": 8334,
+            "p95": 1428292,
+            "p99": 1428292,
+            "p999": null
+          },
+          "hold_owner_cpu": {
+            "max": 47916,
+            "n": 18,
+            "p50": 7875,
+            "p95": 47916,
+            "p99": 47916,
+            "p999": null
+          },
+          "hold_prepare": {
+            "max": 318042,
+            "n": 18,
+            "p50": 82708,
+            "p95": 318042,
+            "p99": 318042,
+            "p999": null
+          },
+          "hold_total": {
+            "max": 1968583,
+            "n": 18,
+            "p50": 1179666,
+            "p95": 1968583,
+            "p99": 1968583,
+            "p999": null
+          },
+          "hold_worker_cpu": {
+            "max": 1433916,
+            "n": 18,
+            "p50": 439750,
+            "p95": 1433916,
+            "p99": 1433916,
+            "p999": null
+          },
+          "queue_until_dispatch": {
+            "max": 3535458,
+            "n": 525,
+            "p50": 167958,
+            "p95": 290875,
+            "p99": 501958,
+            "p999": null
+          },
+          "select_after": {
+            "max": 434250,
+            "n": 525,
+            "p50": 20250,
+            "p95": 28583,
+            "p99": 59959,
+            "p999": null
+          },
+          "select_commit": {
+            "max": 5363292,
+            "n": 525,
+            "p50": 650667,
+            "p95": 1137625,
+            "p99": 1504584,
+            "p999": null
+          },
+          "select_commit_cpu": {
+            "max": 1227458,
+            "n": 525,
+            "p50": 560291,
+            "p95": 814667,
+            "p99": 1045375,
+            "p999": null
+          },
+          "select_insert": {
+            "max": 2265458,
+            "n": 525,
+            "p50": 155166,
+            "p95": 267333,
+            "p99": 375083,
+            "p999": null
+          },
+          "select_owner": {
+            "max": 186916,
+            "n": 525,
+            "p50": 6792,
+            "p95": 9333,
+            "p99": 12458,
+            "p999": null
+          },
+          "select_owner_cpu": {
+            "max": 59916,
+            "n": 525,
+            "p50": 6166,
+            "p95": 8750,
+            "p99": 11833,
+            "p999": null
+          },
+          "select_prepare": {
+            "max": 920916,
+            "n": 525,
+            "p50": 142916,
+            "p95": 228375,
+            "p99": 343334,
+            "p999": null
+          },
+          "select_total": {
+            "max": 5711083,
+            "n": 525,
+            "p50": 1005208,
+            "p95": 1576250,
+            "p99": 2317833,
+            "p999": null
+          },
+          "select_worker_cpu": {
+            "max": 1632750,
+            "n": 525,
+            "p50": 884542,
+            "p95": 1275041,
+            "p99": 1464917,
+            "p999": null
+          },
+          "worker_wait": {
+            "max": 2677125,
+            "n": 543,
+            "p50": 143792,
+            "p95": 286208,
+            "p99": 837583,
+            "p999": null
+          }
+        }
+      }
+    },
+    "hotspot-4": {
+      "control_p99_delta_us": 917,
+      "pairs": [
+        {
+          "control_p99_delta_us": 1026,
+          "record_p99_delta_us": 972,
+          "total_delta": {
+            "cpu_ns": -15889000,
+            "late": 1,
+            "late_decision": -3,
+            "peak_bytes": 32768,
+            "whole_ns": 2321625
+          }
+        },
+        {
+          "control_p99_delta_us": -121,
+          "record_p99_delta_us": 4,
+          "total_delta": {
+            "cpu_ns": -59386000,
+            "late": -6,
+            "late_decision": 5,
+            "peak_bytes": -491520,
+            "whole_ns": -83641375
+          }
+        },
+        {
+          "control_p99_delta_us": 4,
+          "record_p99_delta_us": 560,
+          "total_delta": {
+            "cpu_ns": -9861000,
+            "late": 4,
+            "late_decision": 10,
+            "peak_bytes": 1294336,
+            "whole_ns": -2145791
+          }
+        }
+      ],
+      "plain": {
+        "application_bytes": 247092,
+        "capacity_misses": 46,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 31906,
+            "n": 21,
+            "p50": 14507,
+            "p95": 31797,
+            "p99": 31906,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1658647000,
+        "decision_bytes": 16887,
+        "drain_us": {
+          "max": 2587,
+          "n": 3,
+          "p50": 2495,
+          "p95": 2587,
+          "p99": 2587,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 10,
+          "commit": 2,
+          "journal": 7,
+          "receive": 1,
+          "record": 1
+        },
+        "frames": 1680,
+        "journal_body_bytes": 93165,
+        "late": 302,
+        "late_decision": 272,
+        "omitted": 0,
+        "peak_bytes": 229097472,
+        "queue_end": 0,
+        "queue_peak": 78,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 420,
+        "scheduled": 420,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 14935,
+            "n": 420,
+            "p50": 6770,
+            "p95": 9184,
+            "p99": 14681,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 9630,
+            "n": 21,
+            "p50": 6259,
+            "p95": 9561,
+            "p99": 9630,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 12442,
+            "n": 21,
+            "p50": 99,
+            "p95": 11985,
+            "p99": 12442,
+            "p999": null
+          },
+          "decision": {
+            "max": 14936,
+            "n": 420,
+            "p50": 6773,
+            "p95": 9185,
+            "p99": 14682,
+            "p999": null
+          },
+          "record": {
+            "max": 15135,
+            "n": 420,
+            "p50": 8057,
+            "p95": 13784,
+            "p99": 14904,
+            "p999": null
+          }
+        },
+        "whole_ns": 11245044208
+      },
+      "readers": {
+        "A": {
+          "command_earlier": 4,
+          "command_gain_us": {
+            "max": 2225,
+            "n": 21,
+            "p50": -450,
+            "p95": 522,
+            "p99": 2225,
+            "p999": null
+          },
+          "earlier": 119,
+          "first_later": {
+            "candidate_us": [
+              3686,
+              3717,
+              8728,
+              8734,
+              13968,
+              13982
+            ],
+            "first_later": "commit",
+            "index": 10,
+            "reference_us": [
+              3698,
+              3724,
+              9048,
+              9050,
+              9812,
+              9824
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              2338,
+              2515,
+              4402,
+              4418,
+              4885,
+              5049
+            ],
+            "first_later": "receive",
+            "index": 99,
+            "reference_us": [
+              2183,
+              2358,
+              4080,
+              4092,
+              4359,
+              4419
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 301,
+          "record_gain_us": {
+            "max": 8827,
+            "n": 420,
+            "p50": -303,
+            "p95": 1639,
+            "p99": 3198,
+            "p999": null
+          }
+        }
+      },
+      "record_p99_delta_us": 254,
+      "timed": {
+        "application_bytes": 247092,
+        "capacity_misses": 16,
+        "control": {
+          "bytes": 6951,
+          "emitted": 21,
+          "late": 21,
+          "record_us": {
+            "max": 32823,
+            "n": 21,
+            "p50": 17191,
+            "p95": 31785,
+            "p99": 32823,
+            "p999": null
+          },
+          "required": 21,
+          "scheduled": 21,
+          "unavailable": 0
+        },
+        "cpu_ns": 1573511000,
+        "decision_bytes": 16887,
+        "drain_us": {
+          "max": 2336,
+          "n": 3,
+          "p50": 2276,
+          "p95": 2336,
+          "p99": 2336,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 13,
+          "commit": 2,
+          "journal": 5,
+          "receive": 1
+        },
+        "frames": 1680,
+        "journal_body_bytes": 93165,
+        "late": 301,
+        "late_decision": 284,
+        "omitted": 0,
+        "peak_bytes": 229883904,
+        "queue_end": 0,
+        "queue_peak": 78,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 420,
+        "scheduled": 420,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 15661,
+            "n": 420,
+            "p50": 6818,
+            "p95": 9009,
+            "p99": 14962,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 13390,
+            "n": 21,
+            "p50": 6372,
+            "p95": 11248,
+            "p99": 13390,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 12329,
+            "n": 21,
+            "p50": 71,
+            "p95": 11725,
+            "p99": 12329,
+            "p999": null
+          },
+          "decision": {
+            "max": 15662,
+            "n": 420,
+            "p50": 6820,
+            "p95": 9010,
+            "p99": 14963,
+            "p999": null
+          },
+          "record": {
+            "max": 15875,
+            "n": 420,
+            "p50": 7561,
+            "p95": 14565,
+            "p99": 15158,
+            "p999": null
+          }
+        },
+        "whole_ns": 11161578667
+      },
+      "total_delta": {
+        "cpu_ns": -85136000,
+        "late": -1,
+        "late_decision": 12,
+        "peak_bytes": 786432,
+        "whole_ns": -83465541
+      },
+      "workers": {
+        "counts": {
+          "apply": 195,
+          "control": 21,
+          "late_commit": 4,
+          "late_kernel": 1,
+          "requested_bytes": 12138,
+          "returned_bytes": 15603,
+          "select": 195
+        },
+        "ns": {
+          "apply_after": {
+            "max": 119292,
+            "n": 195,
+            "p50": 7541,
+            "p95": 16500,
+            "p99": 23458,
+            "p999": null
+          },
+          "apply_commit": {
+            "max": 4541334,
+            "n": 195,
+            "p50": 173500,
+            "p95": 546542,
+            "p99": 4362834,
+            "p999": null
+          },
+          "apply_commit_cpu": {
+            "max": 667000,
+            "n": 195,
+            "p50": 137083,
+            "p95": 385042,
+            "p99": 553667,
+            "p999": null
+          },
+          "apply_insert": {
+            "max": 681291,
+            "n": 195,
+            "p50": 39125,
+            "p95": 172875,
+            "p99": 587750,
+            "p999": null
+          },
+          "apply_owner": {
+            "max": 898792,
+            "n": 195,
+            "p50": 2750,
+            "p95": 109917,
+            "p99": 867959,
+            "p999": null
+          },
+          "apply_owner_cpu": {
+            "max": 24208,
+            "n": 195,
+            "p50": 2458,
+            "p95": 7167,
+            "p99": 17750,
+            "p999": null
+          },
+          "apply_prepare": {
+            "max": 573792,
+            "n": 195,
+            "p50": 44708,
+            "p95": 158333,
+            "p99": 452542,
+            "p999": null
+          },
+          "apply_total": {
+            "max": 5090625,
+            "n": 195,
+            "p50": 302292,
+            "p95": 1026667,
+            "p99": 4928375,
+            "p999": null
+          },
+          "apply_worker_cpu": {
+            "max": 1061167,
+            "n": 195,
+            "p50": 248208,
+            "p95": 601833,
+            "p99": 897500,
+            "p999": null
+          },
+          "control_after": {
+            "max": 1561583,
+            "n": 21,
+            "p50": 130459,
+            "p95": 877875,
+            "p99": 1561583,
+            "p999": null
+          },
+          "control_changes": {
+            "max": 689083,
+            "n": 21,
+            "p50": 102125,
+            "p95": 408333,
+            "p99": 689083,
+            "p999": null
+          },
+          "control_check": {
+            "max": 57709,
+            "n": 21,
+            "p50": 2833,
+            "p95": 14041,
+            "p99": 57709,
+            "p999": null
+          },
+          "control_commit": {
+            "max": 11462375,
+            "n": 21,
+            "p50": 5603583,
+            "p95": 8439125,
+            "p99": 11462375,
+            "p999": null
+          },
+          "control_commit_cpu": {
+            "max": 614042,
+            "n": 21,
+            "p50": 182334,
+            "p95": 568958,
+            "p99": 614042,
+            "p999": null
+          },
+          "control_kernel": {
+            "max": 1646125,
+            "n": 21,
+            "p50": 256000,
+            "p95": 1479333,
+            "p99": 1646125,
+            "p999": null
+          },
+          "control_kernel_cpu": {
+            "max": 364250,
+            "n": 21,
+            "p50": 68209,
+            "p95": 336666,
+            "p99": 364250,
+            "p999": null
+          },
+          "control_open": {
+            "max": 352584,
+            "n": 21,
+            "p50": 39916,
+            "p95": 209792,
+            "p99": 352584,
+            "p999": null
+          },
+          "control_recheck": {
+            "max": 648334,
+            "n": 21,
+            "p50": 32000,
+            "p95": 249959,
+            "p99": 648334,
+            "p999": null
+          },
+          "control_recheck_cpu": {
+            "max": 68541,
+            "n": 21,
+            "p50": 29666,
+            "p95": 59708,
+            "p99": 68541,
+            "p999": null
+          },
+          "control_snapshot": {
+            "max": 308208,
+            "n": 21,
+            "p50": 36750,
+            "p95": 172709,
+            "p99": 308208,
+            "p999": null
+          },
+          "control_snapshot_cpu": {
+            "max": 190500,
+            "n": 21,
+            "p50": 27167,
+            "p95": 148292,
+            "p99": 190500,
+            "p999": null
+          },
+          "control_total": {
+            "max": 14910500,
+            "n": 21,
+            "p50": 6467208,
+            "p95": 11859792,
+            "p99": 14910500,
+            "p999": null
+          },
+          "control_validate": {
+            "max": 355417,
+            "n": 21,
+            "p50": 65250,
+            "p95": 338084,
+            "p99": 355417,
+            "p999": null
+          },
+          "control_worker_cpu": {
+            "max": 2443959,
+            "n": 21,
+            "p50": 612458,
+            "p95": 2321666,
+            "p99": 2443959,
+            "p999": null
+          },
+          "queue_until_dispatch": {
+            "max": 9348041,
+            "n": 420,
+            "p50": 570125,
+            "p95": 3238625,
+            "p99": 8961125,
+            "p999": null
+          },
+          "select_after": {
+            "max": 127041,
+            "n": 195,
+            "p50": 17042,
+            "p95": 33375,
+            "p99": 98709,
+            "p999": null
+          },
+          "select_commit": {
+            "max": 3904458,
+            "n": 195,
+            "p50": 657458,
+            "p95": 1170500,
+            "p99": 1763000,
+            "p999": null
+          },
+          "select_commit_cpu": {
+            "max": 1202750,
+            "n": 195,
+            "p50": 510000,
+            "p95": 940958,
+            "p99": 1154666,
+            "p999": null
+          },
+          "select_insert": {
+            "max": 995791,
+            "n": 195,
+            "p50": 154792,
+            "p95": 360791,
+            "p99": 795458,
+            "p999": null
+          },
+          "select_owner": {
+            "max": 1114083,
+            "n": 195,
+            "p50": 6209,
+            "p95": 34458,
+            "p99": 1034667,
+            "p999": null
+          },
+          "select_owner_cpu": {
+            "max": 20375,
+            "n": 195,
+            "p50": 5750,
+            "p95": 9875,
+            "p99": 16333,
+            "p999": null
+          },
+          "select_prepare": {
+            "max": 665542,
+            "n": 195,
+            "p50": 141000,
+            "p95": 335416,
+            "p99": 613041,
+            "p999": null
+          },
+          "select_total": {
+            "max": 4080791,
+            "n": 195,
+            "p50": 1032416,
+            "p95": 1777541,
+            "p99": 2149000,
+            "p999": null
+          },
+          "select_worker_cpu": {
+            "max": 1692333,
+            "n": 195,
+            "p50": 845000,
+            "p95": 1367334,
+            "p99": 1692125,
+            "p999": null
+          },
+          "worker_wait": {
+            "max": 824250,
+            "n": 195,
+            "p50": 132750,
+            "p95": 228000,
+            "p99": 789292,
+            "p999": null
+          }
+        }
+      }
+    },
+    "normal-4": {
+      "control_p99_delta_us": -2071,
+      "pairs": [
+        {
+          "control_p99_delta_us": -432,
+          "record_p99_delta_us": 263,
+          "total_delta": {
+            "cpu_ns": -100734000,
+            "late": -3,
+            "late_decision": -4,
+            "peak_bytes": 802816,
+            "whole_ns": -30834875
+          }
+        },
+        {
+          "control_p99_delta_us": 2605,
+          "record_p99_delta_us": -637,
+          "total_delta": {
+            "cpu_ns": -33237000,
+            "late": -5,
+            "late_decision": 0,
+            "peak_bytes": 2490368,
+            "whole_ns": -17935917
+          }
+        },
+        {
+          "control_p99_delta_us": -2102,
+          "record_p99_delta_us": -173,
+          "total_delta": {
+            "cpu_ns": -66113000,
+            "late": -13,
+            "late_decision": -18,
+            "peak_bytes": -163840,
+            "whole_ns": -52160625
+          }
+        }
+      ],
+      "plain": {
+        "application_bytes": 350856,
+        "capacity_misses": 1,
+        "control": {
+          "bytes": 9930,
+          "emitted": 30,
+          "late": 30,
+          "record_us": {
+            "max": 19983,
+            "n": 30,
+            "p50": 13437,
+            "p95": 18236,
+            "p99": 19983,
+            "p999": null
+          },
+          "required": 30,
+          "scheduled": 30,
+          "unavailable": 0
+        },
+        "cpu_ns": 3145680000,
+        "decision_bytes": 23724,
+        "drain_us": {
+          "max": 1970,
+          "n": 3,
+          "p50": 985,
+          "p95": 1970,
+          "p99": 1970,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 4,
+          "commit": 3,
+          "journal": 21,
+          "select": 2
+        },
+        "frames": 2400,
+        "journal_body_bytes": 131679,
+        "late": 167,
+        "late_decision": 122,
+        "omitted": 0,
+        "peak_bytes": 228835328,
+        "queue_end": 0,
+        "queue_peak": 1,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 600,
+        "scheduled": 600,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 13245,
+            "n": 600,
+            "p50": 3544,
+            "p95": 6337,
+            "p99": 7790,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 11156,
+            "n": 30,
+            "p50": 8313,
+            "p95": 10757,
+            "p99": 11156,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 502,
+            "n": 30,
+            "p50": 77,
+            "p95": 476,
+            "p99": 502,
+            "p999": null
+          },
+          "decision": {
+            "max": 13260,
+            "n": 600,
+            "p50": 3558,
+            "p95": 6349,
+            "p99": 7803,
+            "p999": null
+          },
+          "record": {
+            "max": 13524,
+            "n": 600,
+            "p50": 4089,
+            "p95": 6818,
+            "p99": 8422,
+            "p999": null
+          }
+        },
+        "whole_ns": 33054440583
+      },
+      "readers": {
+        "A": {
+          "command_earlier": 20,
+          "command_gain_us": {
+            "max": 8871,
+            "n": 30,
+            "p50": 1139,
+            "p95": 6886,
+            "p99": 8871,
+            "p999": null
+          },
+          "earlier": 335,
+          "first_later": {
+            "candidate_us": [
+              2830,
+              2908,
+              5455,
+              5467,
+              5961,
+              6051
+            ],
+            "first_later": "receive",
+            "index": 0,
+            "reference_us": [
+              2350,
+              2424,
+              3129,
+              3138,
+              3699,
+              3781
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "first_new_late": {
+            "candidate_us": [
+              2830,
+              2908,
+              5455,
+              5467,
+              5961,
+              6051
+            ],
+            "first_later": "receive",
+            "index": 0,
+            "reference_us": [
+              2350,
+              2424,
+              3129,
+              3138,
+              3699,
+              3781
+            ],
+            "repeat": 0,
+            "trial": 0
+          },
+          "later": 265,
+          "record_gain_us": {
+            "max": 9722,
+            "n": 600,
+            "p50": 170,
+            "p95": 2393,
+            "p99": 3555,
+            "p999": null
+          }
+        }
+      },
+      "record_p99_delta_us": -309,
+      "timed": {
+        "application_bytes": 350856,
+        "capacity_misses": 1,
+        "control": {
+          "bytes": 9930,
+          "emitted": 30,
+          "late": 30,
+          "record_us": {
+            "max": 17912,
+            "n": 30,
+            "p50": 12046,
+            "p95": 17881,
+            "p99": 17912,
+            "p999": null
+          },
+          "required": 30,
+          "scheduled": 30,
+          "unavailable": 0
+        },
+        "cpu_ns": 2945596000,
+        "decision_bytes": 23724,
+        "drain_us": {
+          "max": 2243,
+          "n": 3,
+          "p50": 1432,
+          "p95": 2243,
+          "p99": 2243,
+          "p999": null
+        },
+        "expired": 0,
+        "first": {
+          "apply": 5,
+          "commit": 1,
+          "journal": 24
+        },
+        "frames": 2400,
+        "journal_body_bytes": 131679,
+        "late": 146,
+        "late_decision": 100,
+        "omitted": 0,
+        "peak_bytes": 229801984,
+        "queue_end": 0,
+        "queue_peak": 1,
+        "recovery_misses": 0,
+        "repeated": 0,
+        "required": 600,
+        "scheduled": 600,
+        "unavailable": 0,
+        "us": {
+          "apply": {
+            "max": 11959,
+            "n": 600,
+            "p50": 3566,
+            "p95": 6291,
+            "p99": 7750,
+            "p999": null
+          },
+          "control_journal": {
+            "max": 10674,
+            "n": 30,
+            "p50": 7921,
+            "p95": 10623,
+            "p99": 10674,
+            "p999": null
+          },
+          "control_wait": {
+            "max": 411,
+            "n": 30,
+            "p50": 82,
+            "p95": 361,
+            "p99": 411,
+            "p999": null
+          },
+          "decision": {
+            "max": 11983,
+            "n": 600,
+            "p50": 3575,
+            "p95": 6308,
+            "p99": 7769,
+            "p999": null
+          },
+          "record": {
+            "max": 12684,
+            "n": 600,
+            "p50": 3988,
+            "p95": 6855,
+            "p99": 8113,
+            "p999": null
+          }
+        },
+        "whole_ns": 32953509166
+      },
+      "total_delta": {
+        "cpu_ns": -200084000,
+        "late": -21,
+        "late_decision": -22,
+        "peak_bytes": 966656,
+        "whole_ns": -100931417
+      },
+      "workers": {
+        "counts": {
+          "apply": 600,
+          "control": 30,
+          "late_changes": 2,
+          "late_commit": 12,
+          "late_kernel": 7,
+          "late_open": 1,
+          "late_snapshot": 1,
+          "late_validate": 1,
+          "requested_bytes": 17340,
+          "returned_bytes": 22290,
+          "select": 600
+        },
+        "ns": {
+          "apply_after": {
+            "max": 180917,
+            "n": 600,
+            "p50": 9209,
+            "p95": 18208,
+            "p99": 40709,
+            "p999": null
+          },
+          "apply_commit": {
+            "max": 1846834,
+            "n": 600,
+            "p50": 200083,
+            "p95": 386042,
+            "p99": 731792,
+            "p999": null
+          },
+          "apply_commit_cpu": {
+            "max": 1583875,
+            "n": 600,
+            "p50": 151334,
+            "p95": 295208,
+            "p99": 478375,
+            "p999": null
+          },
+          "apply_insert": {
+            "max": 422875,
+            "n": 600,
+            "p50": 52250,
+            "p95": 152750,
+            "p99": 210500,
+            "p999": null
+          },
+          "apply_owner": {
+            "max": 362541,
+            "n": 600,
+            "p50": 4416,
+            "p95": 6125,
+            "p99": 10042,
+            "p999": null
+          },
+          "apply_owner_cpu": {
+            "max": 362250,
+            "n": 600,
+            "p50": 3959,
+            "p95": 5458,
+            "p99": 7541,
+            "p999": null
+          },
+          "apply_prepare": {
+            "max": 1272583,
+            "n": 600,
+            "p50": 60375,
+            "p95": 98958,
+            "p99": 442250,
+            "p999": null
+          },
+          "apply_total": {
+            "max": 1989209,
+            "n": 600,
+            "p50": 343708,
+            "p95": 652834,
+            "p99": 982291,
+            "p999": null
+          },
+          "apply_worker_cpu": {
+            "max": 1726583,
+            "n": 600,
+            "p50": 293583,
+            "p95": 499666,
+            "p99": 834125,
+            "p999": null
+          },
+          "control_after": {
+            "max": 1316000,
+            "n": 30,
+            "p50": 514958,
+            "p95": 1012209,
+            "p99": 1316000,
+            "p999": null
+          },
+          "control_changes": {
+            "max": 473750,
+            "n": 30,
+            "p50": 271083,
+            "p95": 406792,
+            "p99": 473750,
+            "p999": null
+          },
+          "control_check": {
+            "max": 9333,
+            "n": 30,
+            "p50": 5917,
+            "p95": 8833,
+            "p99": 9333,
+            "p999": null
+          },
+          "control_commit": {
+            "max": 8339625,
+            "n": 30,
+            "p50": 6258916,
+            "p95": 8334542,
+            "p99": 8339625,
+            "p999": null
+          },
+          "control_commit_cpu": {
+            "max": 815500,
+            "n": 30,
+            "p50": 380041,
+            "p95": 736958,
+            "p99": 815500,
+            "p999": null
+          },
+          "control_kernel": {
+            "max": 1575042,
+            "n": 30,
+            "p50": 608834,
+            "p95": 1502792,
+            "p99": 1575042,
+            "p999": null
+          },
+          "control_kernel_cpu": {
+            "max": 344750,
+            "n": 30,
+            "p50": 186166,
+            "p95": 341292,
+            "p99": 344750,
+            "p999": null
+          },
+          "control_open": {
+            "max": 734834,
+            "n": 30,
+            "p50": 182042,
+            "p95": 332833,
+            "p99": 734834,
+            "p999": null
+          },
+          "control_recheck": {
+            "max": 189000,
+            "n": 30,
+            "p50": 36750,
+            "p95": 96916,
+            "p99": 189000,
+            "p999": null
+          },
+          "control_recheck_cpu": {
+            "max": 74000,
+            "n": 30,
+            "p50": 35542,
+            "p95": 58666,
+            "p99": 74000,
+            "p999": null
+          },
+          "control_snapshot": {
+            "max": 228459,
+            "n": 30,
+            "p50": 109042,
+            "p95": 223083,
+            "p99": 228459,
+            "p999": null
+          },
+          "control_snapshot_cpu": {
+            "max": 198916,
+            "n": 30,
+            "p50": 94875,
+            "p95": 160083,
+            "p99": 198916,
+            "p999": null
+          },
+          "control_total": {
+            "max": 11634167,
+            "n": 30,
+            "p50": 8459958,
+            "p95": 11240584,
+            "p99": 11634167,
+            "p999": null
+          },
+          "control_validate": {
+            "max": 454667,
+            "n": 30,
+            "p50": 193708,
+            "p95": 407375,
+            "p99": 454667,
+            "p999": null
+          },
+          "control_worker_cpu": {
+            "max": 2967375,
+            "n": 30,
+            "p50": 1608625,
+            "p95": 2606625,
+            "p99": 2967375,
+            "p999": null
+          },
+          "queue_until_dispatch": {
+            "max": 1019250,
+            "n": 600,
+            "p50": 230125,
+            "p95": 410500,
+            "p99": 730708,
+            "p999": null
+          },
+          "select_after": {
+            "max": 148375,
+            "n": 600,
+            "p50": 19084,
+            "p95": 27250,
+            "p99": 62542,
+            "p999": null
+          },
+          "select_commit": {
+            "max": 5954708,
+            "n": 600,
+            "p50": 571708,
+            "p95": 1034625,
+            "p99": 2062708,
+            "p999": null
+          },
+          "select_commit_cpu": {
+            "max": 1068208,
+            "n": 600,
+            "p50": 465792,
+            "p95": 767500,
+            "p99": 907292,
+            "p999": null
+          },
+          "select_insert": {
+            "max": 1416625,
+            "n": 600,
+            "p50": 145125,
+            "p95": 314500,
+            "p99": 400875,
+            "p999": null
+          },
+          "select_owner": {
+            "max": 548625,
+            "n": 600,
+            "p50": 6667,
+            "p95": 9792,
+            "p99": 27667,
+            "p999": null
+          },
+          "select_owner_cpu": {
+            "max": 53084,
+            "n": 600,
+            "p50": 6042,
+            "p95": 9375,
+            "p99": 15166,
+            "p999": null
+          },
+          "select_prepare": {
+            "max": 941833,
+            "n": 600,
+            "p50": 136459,
+            "p95": 212125,
+            "p99": 313708,
+            "p999": null
+          },
+          "select_total": {
+            "max": 6527375,
+            "n": 600,
+            "p50": 894917,
+            "p95": 1503583,
+            "p99": 2453083,
+            "p999": null
+          },
+          "select_worker_cpu": {
+            "max": 1648250,
+            "n": 600,
+            "p50": 776792,
+            "p95": 1208167,
+            "p99": 1364250,
+            "p999": null
+          },
+          "worker_wait": {
+            "max": 2109667,
+            "n": 600,
+            "p50": 134458,
+            "p95": 231208,
+            "p99": 583375,
+            "p999": null
+          }
+        }
+      }
+    }
+  },
+  "finished": "2026-12-27T06:53:03.202264+00:00",
+  "host": {
+    "affinity": null,
+    "cpus": 10,
+    "machine": "arm64",
+    "python": "3.11.18",
+    "release": "25.5.0",
+    "sqlite": "3.55.0",
+    "system": "Darwin"
+  },
+  "protocol": "0dc88927ee3c9a6e11b2234d923d2cb4f8d7a1da7c09017330c601201ba0c440",
+  "sha256": "5afc728c6125e14a295b9a3574375628b42142e5b87320a29476ac103a22f46b",
+  "started": "2026-12-27T06:48:58.774914+00:00",
+  "study": "a6b0263b23f82ea008fac0600da61fbcf160e1d6d42e9b90aab1792b59900dab",
+  "version": "0885775924b19f41d152e46a83e44a65b464a0c4"
+}
