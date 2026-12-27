@@ -52,6 +52,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [Selecting finalized bars within an explicit age limit](bar_age.md) |
 | M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [Editing private state and outputs in a saved strategy](state_edit.md) |
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [Required strategy features and their first use](feature_sites.md) |
+| M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [First differences between two runs of one recording](trace_comparison.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -317,3 +318,11 @@ Both edit directions and four resumptions passed. The clients rejected six confl
 [Issue #2202](https://github.com/hyophyop/qmtl/issues/2202) checked [features and first use](feature_sites.md) in both SDKs. `explain` located the required features of nine declarations. Replacing two state updates with constants and disabling call sharing on `mixed` reduced the history from two bars to zero and moved the first registered operation to the output.
 
 The four installed paths rejected 32 attempts after the handshake. They submitted no unsupported declaration and created no reference. Both examples initially added empty consumer details to review refusals, failing the installed check. They preserve review replies and show the preflight stage even when a campaign feature has no strategy location. The local suite (1,618 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. In the last 8,192 iterations p99 went from 452.3 to 408.6µs in Python and from 86.5 to 57.6µs in Rust. I/O stayed the same. Each language showed one p99 increase in intermediate runs.
+
+## M26 · First differences between two runs of one recording
+
+[Issue #2204](https://github.com/hyophyop/qmtl/issues/2204) checked [first differences](trace_comparison.md) 48 times over four installed paths. Editing only the state update first changed state on row 10 and decisions on row 11, with no command change over 15 rows. The event timelines with 100ms and 102ms expiry diverged at row 7. Reads and restart did not advance a run stopped after its first decision. An explicit resume completed all 15 rows.
+
+The local suite (1,640 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Across 96 rows two full SDK reads transferred 136,588B and one comparison transferred 1,262B. Final p99 over 512 pairs on 96 rows went from 27.608 to 13.625ms. In one round the 15-row comparison p99 increased between builds.
+
+The first client-only wheel lacked the comparison validators. Both modules now ship in it. An isolated import test explains the first strategy from just the wheel without loading server recording code.

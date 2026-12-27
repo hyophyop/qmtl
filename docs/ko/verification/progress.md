@@ -52,6 +52,7 @@ bash scripts/run_ci_local.sh
 | M23 | [#2203](https://github.com/hyophyop/qmtl/pull/2203) | [768196c8](https://github.com/hyophyop/qmtl/commit/768196c822ea13a85ba8eb7966a35941ecd94c20) | [허용한 나이 안에서 완료 봉 선택](bar_age.md) |
 | M24 | [#2205](https://github.com/hyophyop/qmtl/pull/2205) | [ecc67cd7](https://github.com/hyophyop/qmtl/commit/ecc67cd751337a132ab3f779f57d6f5e65ea2500) | [저장한 전략의 전용 상태와 출력 편집](state_edit.md) |
 | M25 | [#2207](https://github.com/hyophyop/qmtl/pull/2207) | [d823396b](https://github.com/hyophyop/qmtl/commit/d823396bcdb7db57367915adf30634ef2536878d) | [전략에 필요한 기능과 최초 사용 위치](feature_sites.md) |
+| M26 | [#2210](https://github.com/hyophyop/qmtl/pull/2210) | [f489f3cf](https://github.com/hyophyop/qmtl/commit/f489f3cf441bb5e91f85d6fb44926ac598bac491) | [같은 기록에서 두 실행의 최초 차이 확인](trace_comparison.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -317,3 +318,11 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 [#2202](https://github.com/hyophyop/qmtl/issues/2202)의 [전략 기능과 최초 사용 위치](feature_sites.md)를 두 SDK에서 대조했다. `explain`은 제출할 선언 9개의 요구 기능을 소스 위치와 함께 보여 준다. `mixed`에서 상태 갱신 둘을 상수로 바꾸고 공유를 끄자 이력은 2봉에서 0봉으로 줄고 첫 등록 연산이 출력으로 이동했다.
 
 네 설치 경로의 거절 32건은 연결 확인만 남겼다. 미지원 전략이 제출되거나 참조가 생성된 적은 없다. 처음에는 사용 위치가 없는 심사 거절까지 형식이 바뀌어 설치 검사가 실패했다. 양쪽 예제에서 일반 심사 응답은 유지하고 사전 진단에서 사용 위치가 없어도 거절 단계를 알린다. 로컬 전체 검사(Python 1,618건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 마지막 8,192회에서 p99는 Python 452.3→408.6µs, Rust 86.5→57.6µs였다. 입출력은 같았고 중간 회차에서 각 언어의 p99가 한 번씩 늘었다.
+
+## M26 · 같은 기록에서 두 실행의 최초 차이 확인
+
+[#2204](https://github.com/hyophyop/qmtl/issues/2204)의 [첫 차이 비교](trace_comparison.md)를 설치한 네 경로에서 48회 확인했다. 상태 갱신식만 바꾸면 15행 중 상태는 10행, 판단은 11행부터 달랐고 명령 차이는 없었다. 만료 100ms와 102ms의 사건열은 7행에서 갈렸다. 첫 판단 직후 중단한 실행은 조회와 재시작으로 진행되지 않았고 명시적으로 재개하자 15행까지 완료됐다.
+
+로컬 전체 검사(Python 1,640건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사를 통과했다. 96행 전체 조회 두 번과 비교 한 번의 SDK 왕복은 각각 136,588B와 1,262B였다. 최종 512쌍의 96행 p99는 27.608→13.625ms였고 중간 판본 간 15행 비교 p99는 한 회차 악화됐다.
+
+첫 검사의 클라이언트 전용 휠에는 비교 검증 모듈이 빠져 있었다. 두 모듈을 포함하고 서버 기록 코드 없이 휠 하나로 최초 전략을 불러오는 시험을 추가했다.
