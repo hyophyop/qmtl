@@ -534,8 +534,11 @@ def portable_market(root: Path, profile: Path):
             "-I",
             "-c",
             "import importlib.util as u,json;"
+            "from qmtl import DataRef, Quotes, explain;"
+            "assert str(DataRef.parse('day1@7')) == 'day1@7';"
+            "assert explain(Quotes('X',5,12,2,1))['history'] == 60;"
             "print(json.dumps(all(u.find_spec('qmtl_runtime.' + name) is None "
-            "for name in ('owner', 'market_store', 'market_live'))))",
+            "for name in ('owner', 'market_store', 'market_live', 'catalog', 'paper'))))",
         ]
     )
     assert absent is True
