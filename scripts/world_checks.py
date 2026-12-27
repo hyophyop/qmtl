@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 
+from .first_result_cases import check_summary
 from .sdk_conformance import (
     FIXTURES,
     ROOT,
@@ -21,6 +22,7 @@ WANT = CONTRACT["expected"]
 
 
 def observed(label, result):
+    check_summary("day" if label == "first" else label, result)
     expected = WANT[label]
     assert {k: result[k] for k in expected} == expected
     assert result["request_id"] and result["run"] and result["complete"]
@@ -69,6 +71,7 @@ def world_checks(install: Installed):
         return data["graph"]
 
     graphs = {example(py, "async-py", "local"), example(rs, "async-rs", "local")}
+    existing = set(base.glob(".qmtl-requests-*"))
     with external(install, "world-author") as (profile, path):
         graphs.update((example(py, profile, "connect"), example(rs, profile, "connect")))
         assert len(graphs) == 1
@@ -97,7 +100,7 @@ def world_checks(install: Installed):
             )
             stop = answer["withdraw"]
             assert stop["action"] == "withdraw" and stop["complete"] and stop["request_id"] != key
-        (directory,) = base.glob(".qmtl-requests-*")
+        (directory,) = set(base.glob(".qmtl-requests-*")) - existing
         directory.chmod(0o755)
         try:
             assert install.invoke([*rs, profile, "blocked", "blocked"]) == {"blocked": True}

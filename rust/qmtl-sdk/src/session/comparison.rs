@@ -90,7 +90,7 @@ fn positive(value: &Value) -> bool {
     value.as_u64().is_some_and(|n| n > 0)
 }
 
-fn position(value: &Value) -> bool {
+pub(super) fn position(value: &Value) -> bool {
     let e = &value["event"];
     let Ok([at, received, applied]) = <[i64; 3]>::deserialize(&e["at"]) else {
         return false;
@@ -153,7 +153,7 @@ fn position(value: &Value) -> bool {
     }
 }
 
-fn decision(value: &Value) -> bool {
+pub(super) fn decision(value: &Value) -> bool {
     let Some(obj) = value.as_object() else {
         return false;
     };

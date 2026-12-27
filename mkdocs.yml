@@ -61,6 +61,7 @@ nav:
       - verification/feature_sites.md
       - verification/trace_comparison.md
       - verification/optional_input.md
+      - verification/first_result.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md
