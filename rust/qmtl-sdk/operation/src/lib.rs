@@ -92,8 +92,8 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
             quote!(::qmtl::Unary<::qmtl::Ticks,::qmtl::Ticks>),
             quote!(::qmtl::Unary::__floor),
         ),
-        [prev, ok, px] => {
-            let Some(Stmt::Local(binding)) = f.block.stmts.first() else {
+        [prev, arg, px] => {
+            let [prefix @ .., Stmt::Local(binding), _] = f.block.stmts.as_slice() else {
                 return Err(fail());
             };
             let Pat::Ident(p) = &binding.pat else {
@@ -103,14 +103,40 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
             if names.contains(&result) {
                 return Err(fail());
             }
-            (
-                parse_quote!(#vis fn #id(#prev:bool,#ok:bool,#px:Ticks)->Result<(bool,Full)>{
-                    let #result=if #prev && #ok {Full::bid("buy",#px,#n)?}else{Full::empty()};
-                    Ok((#ok,#result))
-                }),
-                quote!(::qmtl::Handler),
-                quote!(::qmtl::Handler::__confirm),
-            )
+            match prefix {
+                [] => (
+                    parse_quote!(#vis fn #id(#prev:bool,#arg:bool,#px:Ticks)->Result<(bool,Full)>{
+                        let #result=if #prev && #arg {Full::bid("buy",#px,#n)?}else{Full::empty()};
+                        Ok((#arg,#result))
+                    }),
+                    quote!(::qmtl::Handler),
+                    quote!(::qmtl::Handler::__confirm),
+                ),
+                [Stmt::Local(init)] => {
+                    let Pat::TupleStruct(pattern) = &init.pat else {
+                        return Err(fail());
+                    };
+                    let Some(Pat::Ident(local)) = pattern.elems.first() else {
+                        return Err(fail());
+                    };
+                    let ok = &local.ident;
+                    if names.contains(&ok) || ok == result {
+                        return Err(fail());
+                    }
+                    (
+                        parse_quote!(#vis fn #id(#prev:bool,#arg:Observed<bool>,#px:Ticks)->Result<(bool,Full)>{
+                            let Observed::Ready(#ok) = #arg else {
+                                return Ok((false,Full::empty()));
+                            };
+                            let #result=if #prev && #ok {Full::bid("buy",#px,#n)?}else{Full::empty()};
+                            Ok((#ok,#result))
+                        }),
+                        quote!(::qmtl::Handler<::qmtl::Observed<bool>>),
+                        quote!(::qmtl::Handler::<::qmtl::Observed<bool>>::__observed),
+                    )
+                }
+                _ => return Err(fail()),
+            }
         }
         _ => return Err(fail()),
     };

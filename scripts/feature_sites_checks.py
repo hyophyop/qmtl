@@ -13,7 +13,7 @@ from .sdk_conformance import Installed, emit, external
 
 
 @contextmanager
-def limited_peer(folder, absent):
+def limited_peer(folder, absent, *, handshakes=4):
     """Only the connection handshake is expected to cross this boundary."""
     folder.mkdir(mode=0o700)
     messages = []
@@ -62,7 +62,7 @@ def limited_peer(folder, absent):
         finally:
             server.shutdown()
             thread.join()
-        assert [op for op, _, _ in messages] == ["health"] * 4, messages
+        assert [op for op, _, _ in messages] == ["health"] * handshakes, messages
         assert list(folder.iterdir()) == [profile] and profile.read_bytes() == original
 
 

@@ -27,22 +27,61 @@ impl Full {
     }
 }
 
+/// A required bool has no representation for an absent bar. Handlers
+/// receiving this type explicitly choose what to return in that case.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shape {
+pub enum Observed<T> {
+    Ready(T),
+    Missing(Missing),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    ClosedMinute(i64),
+}
+impl Observed<bool> {
+    fn wire(self) -> Value {
+        match self {
+            Self::Ready(value) => json!(["ready", value]),
+            Self::Missing(Missing::ClosedMinute(end)) => json!(["missing", "closed.minute", end]),
+        }
+    }
+    fn qualifies(self) -> bool {
+        self == Self::Ready(true)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Port {
+    Edge,
+    Handler,
+}
+impl Port {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Edge => "edge",
+            Self::Handler => "handler",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
     Floor,
     Confirm,
+    Observed,
 }
 impl Shape {
     fn label(self) -> &'static str {
         match self {
             Self::Floor => "floor_div",
             Self::Confirm => "confirm_bid",
+            Self::Observed => "confirm_observed",
         }
     }
-    fn port(self) -> &'static str {
+    fn port(self) -> Port {
         match self {
-            Self::Floor => "edge",
-            Self::Confirm => "handler",
+            Self::Floor => Port::Edge,
+            Self::Confirm | Self::Observed => Port::Handler,
         }
     }
 }
@@ -73,6 +112,7 @@ impl Operation {
         let shape = match kind.as_str() {
             "floor_div" => Shape::Floor,
             "confirm_bid" => Shape::Confirm,
+            "confirm_observed" => Shape::Observed,
             _ => return Err(refusal("unsupported_operation", "shape")),
         };
         Ok(Self {
@@ -82,12 +122,15 @@ impl Operation {
             parameter: positive(n, "parameter")?,
         })
     }
-    pub(super) fn check(raw: &Value, want: Shape) -> Result<Self> {
+    pub(super) fn check(raw: &Value, want: Port) -> Result<Self> {
         let op = Self::parse(raw)?;
-        if op.shape != want {
-            return Err(refusal("type_mismatch", want.port()));
+        if op.shape.port() != want {
+            return Err(refusal("type_mismatch", want.name()));
         }
         Ok(op)
+    }
+    pub(crate) fn observes(&self) -> bool {
+        self.shape == Shape::Observed
     }
     pub(super) fn wire(&self) -> Value {
         json!([self.name, self.version, self.shape.label(), self.parameter])
@@ -98,6 +141,19 @@ impl Operation {
             Shape::Floor => {
                 for x in [i64::MIN, -3, -1, 0, 1, 3, i64::MAX] {
                     cases.push(json!([[x], x.div_euclid(self.parameter)]));
+                }
+            }
+            Shape::Observed => {
+                for previous in [false, true] {
+                    for arg in [
+                        Observed::Ready(false),
+                        Observed::Ready(true),
+                        Observed::Missing(Missing::ClosedMinute(-60_000)),
+                    ] {
+                        let (next, order) =
+                            confirm(previous, arg.qualifies(), Ticks(4), self.parameter);
+                        cases.push(json!([[previous, arg.wire(), 4], [next, order.wire()]]));
+                    }
                 }
             }
             Shape::Confirm => {
@@ -159,24 +215,47 @@ fn confirm(prev: bool, ok: bool, price: Ticks, n: i64) -> (bool, Full) {
     (ok, Full((prev && ok).then_some((price, n))))
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Handler(pub(super) Operation);
+pub struct Handler<A = bool>(pub(super) Operation, PhantomData<fn(A)>);
+
+impl<A> Handler<A> {
+    const fn new(name: &'static str, version: i64, parameter: i64, shape: Shape) -> Self {
+        assert!(version > 0 && parameter > 0);
+        Self(
+            Operation {
+                name: Cow::Borrowed(name),
+                version,
+                parameter,
+                shape,
+            },
+            PhantomData,
+        )
+    }
+}
 impl Handler {
     #[doc(hidden)]
     pub const fn __confirm(name: &'static str, version: i64, parameter: i64) -> Self {
-        assert!(version > 0 && parameter > 0);
-        Self(Operation {
-            name: Cow::Borrowed(name),
-            version,
-            parameter,
-            shape: Shape::Confirm,
-        })
+        Self::new(name, version, parameter, Shape::Confirm)
     }
     pub fn calculate(&self, previous: bool, eligible: bool, price: Ticks) -> (bool, Full) {
         confirm(previous, eligible, price, self.0.parameter)
     }
 }
-impl From<Handler> for Operation {
-    fn from(h: Handler) -> Self {
+impl Handler<Observed<bool>> {
+    #[doc(hidden)]
+    pub const fn __observed(name: &'static str, version: i64, parameter: i64) -> Self {
+        Self::new(name, version, parameter, Shape::Observed)
+    }
+    pub fn calculate(
+        &self,
+        previous: bool,
+        eligible: Observed<bool>,
+        price: Ticks,
+    ) -> (bool, Full) {
+        confirm(previous, eligible.qualifies(), price, self.0.parameter)
+    }
+}
+impl<A> From<Handler<A>> for Operation {
+    fn from(h: Handler<A>) -> Self {
         h.0
     }
 }
@@ -201,9 +280,9 @@ impl Registry {
             .0
             .iter()
             .find(|op| op.name == name && op.version == version)
-            .ok_or_else(|| refusal("no_artifact", want.port()))?;
+            .ok_or_else(|| refusal("no_artifact", want.port().name()))?;
         if op.shape != want {
-            return Err(refusal("type_mismatch", want.port()));
+            return Err(refusal("type_mismatch", want.port().name()));
         }
         Ok(op.clone())
     }
@@ -214,7 +293,16 @@ impl Registry {
         Ok(Unary(self.find(name, version, Shape::Floor)?, PhantomData))
     }
     pub fn handler(&self, name: &str, version: i64) -> Result<Handler> {
-        Ok(Handler(self.find(name, version, Shape::Confirm)?))
+        Ok(Handler(
+            self.find(name, version, Shape::Confirm)?,
+            PhantomData,
+        ))
+    }
+    pub fn observed_handler(&self, name: &str, version: i64) -> Result<Handler<Observed<bool>>> {
+        Ok(Handler(
+            self.find(name, version, Shape::Observed)?,
+            PhantomData,
+        ))
     }
 }
 
@@ -222,7 +310,7 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     fn visit(node: &Value, ops: &mut Vec<Operation>) -> Result<()> {
         if let Some(items) = node.as_array() {
             if items.first().is_some_and(|v| v == "op") {
-                let spec = Operation::check(&node[1], Shape::Floor)?;
+                let spec = Operation::check(&node[1], Port::Edge)?;
                 if !ops.contains(&spec) {
                     ops.push(spec)
                 }
@@ -238,7 +326,7 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     let mut ops = vec![];
     if d["op"] == "handle@1" {
         visit(&d["inputs"], &mut ops)?;
-        ops.push(Operation::check(&d["handler"], Shape::Confirm)?);
+        ops.push(Operation::check(&d["handler"], Port::Handler)?);
     } else if plan["strategy"]["ir"] == 3 {
         if d["op"] == "compose@1" {
             for row in d["updates"].as_array().ok_or_else(Failure::broken)? {

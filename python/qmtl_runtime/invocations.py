@@ -28,12 +28,11 @@ FIELDS = frozenset(
 
 
 @dataclass(frozen=True, slots=True, init=False)
-class Pending:
+class Expected:
+    """Validated invocation and the only committed value it may produce."""
+
     key: str
-    request: bytes
-    expected: bytes
-    operation: Spec
-    arguments: tuple[int | bool, ...]
+    receipt: bytes
     opened: int
     deadline: int
 
@@ -66,33 +65,37 @@ class Pending:
             fail("invalid_time", "deadline")
         if not isinstance(raw["arguments"], list):
             fail("type_mismatch", operation.port)
-        expected = operation.calculate(raw["arguments"])
+        receipt = dict(
+            key=raw["key"],
+            operation=operation.wire(),
+            arguments=raw["arguments"],
+            result=operation.calculate(raw["arguments"]),
+        )
         object.__setattr__(self, "key", raw["key"])
-        object.__setattr__(self, "request", encode(raw))
-        object.__setattr__(self, "expected", encode(expected))
-        object.__setattr__(self, "operation", operation)
-        object.__setattr__(self, "arguments", tuple(raw["arguments"]))
+        object.__setattr__(self, "receipt", encode(receipt))
         object.__setattr__(self, "opened", opened)
         object.__setattr__(self, "deadline", deadline)
 
     def _timely(self, when):
         return type(when) is int and self.opened <= when <= self.deadline
 
-    def _evidence(self, when):
-        return dict(
-            key=self.key,
-            operation=self.operation.wire(),
-            arguments=list(self.arguments),
-            result=decode(self.expected),
-            received=when,
-        )
-
     def verifies(self, record):
-        """Check stored evidence against this independently reconstructed request."""
+        """Compare the pinned call and result. Only the response time can vary."""
         if not isinstance(record, dict):
             return False
-        when = record.get("received")
-        return self._timely(when) and encode(record) == encode(self._evidence(when))
+        receipt = record.copy()
+        return self._timely(receipt.pop("received", None)) and encode(receipt) == self.receipt
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class Pending(Expected):
+    """Only outstanding calls need the full canonical request for an echoed reply."""
+
+    request: bytes
+
+    def __init__(self, raw):
+        Expected.__init__(self, raw)
+        object.__setattr__(self, "request", encode(raw))
 
     def receive(self, reply):
         try:
@@ -101,7 +104,8 @@ class Pending:
             if (
                 self._timely(when)
                 and encode({k: reply[k] for k in FIELDS}) == self.request
-                and encode(reply["result"]) == self.expected
+                and encode({k: reply[k] for k in ("key", "operation", "arguments", "result")})
+                == self.receipt
             ):
                 return Accepted(self, when)
         except Failure:
@@ -115,7 +119,7 @@ class Accepted:
     received: int
 
     def evidence(self):
-        return self.pending._evidence(self.received)
+        return dict(decode(self.pending.receipt), received=self.received)
 
     def receive(self, reply):
         return self

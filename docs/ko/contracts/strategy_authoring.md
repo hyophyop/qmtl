@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**구현 범위** · 설치판의 [첫 실행](first_run.md)에 이어 기존 전략의 [월드 제출과 복구](../verification/world_submission.md)를 사용할 수 있다. [조합·전용 상태 복구](../verification/composition.md)도 제공한다. 두 언어에서 [틱 내림 연산과 연속 확인 처리기](../verification/operations.md)를 등록하고 상대 언어의 빌드를 검증할 수 있다. 작성자는 거래 규칙을 정하고 월드와 입력을 선택한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 변환하고, 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다. [두 시장의 심사와 기록](../verification/market_review.md)은 필요한 기능과 적용한 계정 한도를 보여 준다. [완료 봉·두 시장·외부 신호의 편집](../verification/event_rules.md)에서 다른 언어로 조건을 바꾸고 중단한 실행을 복구한다. [체결과 만료](../verification/reactions.md)에서는 `is_fill()`로 체결을 구분하고 `reset_on_expiry`로 초기화할 상태를 선택한다. [이름으로 입력 연결하기](../verification/named_inputs.md)에서 두 SDK의 명명된 연산과 단축 문법을 대조한다. [등록 계산 공유](../verification/call_sharing.md)에서는 한 사건에 첫 호출만 남기고 다음 사건의 요청과 구분한다. [완료 봉 선택](../verification/bar_age.md)은 최신 봉의 지연·정정과 나이 상한을 대조한다. [전용 상태 편집](../verification/state_edit.md)은 갱신식과 출력의 변경이 처음 판단을 바꾸는 행을 대조한다. [전략 기능과 최초 사용 위치](../verification/feature_sites.md)에서는 연결 전 설명, 미지원 거절과 기존 요청 보존을 검증한다. [실행 간 첫 차이](../verification/trace_comparison.md)에서 공통 구간의 판단·전용 상태와 명령을 대조했다.
+[첫 실행](first_run.md)을 마쳤다면 아래 예제로 시작한다. 작성자는 규칙과 입력, 월드를 정한다. SDK가 선언을 [공통 전략 IR](../architecture/sdk.md)로 바꾸고 월드가 [평가부터 성과 확인까지](core_loop.md) 진행한다. 지원 범위와 재현 방법은 [SDK 검증 근거](#sdk-evidence)에서 작업별로 찾을 수 있다.
 
 ## 첫 전략과 첫 결과
 
@@ -277,6 +277,18 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 - 응답의 `left`와 `right`는 원래 실행·요청 ID, 동작, 그래프, 고정한 입력, 행 수와 완료 여부를 담는다. 명령의 성격은 평가의 `hypothetical`과 모사의 `simulated`다. 입력 지문이 다르면 `different_input`으로 행을 비교하지 않는다. 같은 입력에서는 중복까지 포함해 `automatic`과 원래 `event` 전체가 같은 앞부분만 `aligned`에 센다.
 - 첫 사건 차이 또는 완료한 쪽의 끝을 넘어선 상대의 행은 `misaligned`로 멈추고 `timeline`에 1부터 센 행 번호와 양쪽 사건을 남긴다. 미완료 구간의 끝을 넘겨 비교하지 않는다. 두 쪽이 모두 끝나고 행이 정렬됐으면 `complete`, 더 관측해야 하면 `prefix`다. 이 표시는 비교 범위를 설명한다.
 - `first`의 `decision`·`private`·`command`는 각각 처음 달라진 행 번호, 사건, 좌우 값을 보여 준다. 해당 구간에서 차이를 관측하지 못했으면 `null`이다. 판단은 `judged`, `intent`와 해당하는 시장·목표량·매수가·수량·부분 여부·미준비 사유와 누락 위치를 비교한다. 전용 상태는 판본과 값이며 판본 0의 빈 상태는 상태가 없는 경우와 같다. 명령은 행의 명령 본문 전체를 비교한다. 원인, 체결이나 성과를 추정하지 않는다. 더 자세한 입력과 계산은 해당 행의 `trace()`에서 확인한다.
+
+<a id="sdk-evidence"></a>
+
+## SDK 검증 근거
+
+| 하고 싶은 일 | 두 설치판에서 확인한 범위 |
+| --- | --- |
+| 첫 실행을 찾고 복구하기 | [월드 제출과 응답 유실](../verification/world_submission.md), [전략 교환과 전용 상태 복구](../verification/composition.md) |
+| 조건과 상태 바꾸기 | [완료 봉·두 시장·외부 신호](../verification/event_rules.md), [체결과 만료](../verification/reactions.md), [갱신식과 매수 출력](../verification/state_edit.md) |
+| 입력의 시점과 누락 다루기 | [완료 봉의 나이와 정정](../verification/bar_age.md), [선택형 입력과 필수 가격](../verification/optional_input.md) |
+| 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
+| 제출 전후 대조하기 | [필요한 기능과 첫 위치](../verification/feature_sites.md), [공통 구간의 첫 차이](../verification/trace_comparison.md), [두 시장의 심사와 계정 한도](../verification/market_review.md) |
 
 ## 완료를 판단하는 사용자 시험
 

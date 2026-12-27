@@ -16,7 +16,7 @@ pub use named::{
     AddV1, AndV1, GeV1, LeV1, NamedOperation, RangeTicksV1, RangeTicksV2, SubtractTicksV1, op,
 };
 pub(crate) mod operations;
-pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary};
+pub use operations::{Full, Handler, Missing, Observed, Operation, Registry, TickOperator, Unary};
 
 pub(super) fn refusal(code: &str, port: &str) -> Failure {
     Failure::at(
@@ -268,9 +268,9 @@ impl Rule {
         self.peer = Some(peer.0.clone());
         Ok(self)
     }
-    pub fn handle(
+    pub fn handle<A>(
         self,
-        f: Handler,
+        f: Handler<A>,
         state: &Previous,
         inputs: (&Expr<bool>, Expr<Ticks>),
         slots: [&str; 1],

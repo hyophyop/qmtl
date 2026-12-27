@@ -1,6 +1,6 @@
 //! Rebuild a checked declaration at the import boundary. All branches are checked,
 //! even those that will not be demanded for a particular recording.
-use super::operations::{Operation, Shape};
+use super::operations::{Operation, Port};
 use super::{Decision, Id, Program, Result, Strategy, fill, refusal, set_events, timer};
 use crate::strategy::legacy;
 use serde_json::{Value, json};
@@ -112,7 +112,7 @@ impl Scope<'_> {
         let mut child = |v: &Value, site: &str| self.infer(v, site, depth + 1);
         match (tag, &items[1..]) {
             ("op", [spec, arg]) => {
-                Operation::check(spec, Shape::Floor)?;
+                Operation::check(spec, Port::Edge)?;
                 child(arg, "edge")?.require(Ticks, "edge")?;
                 self.has_call = true;
                 Ok(Ticks)
@@ -310,7 +310,7 @@ pub(super) fn declared(
         if triggers != json!(["quote"]) || peer.is_some() {
             return Err(refusal("unsupported_trigger", "triggers"));
         }
-        Operation::check(&d["handler"], Shape::Confirm)?;
+        Operation::check(&d["handler"], Port::Handler)?;
         let invalid = || refusal("invalid_input", "handler");
         let [Value::String(key), Value::Bool(_)] =
             d["state"].as_array().ok_or_else(invalid)?.as_slice()

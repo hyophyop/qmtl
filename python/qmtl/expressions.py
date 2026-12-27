@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import NoReturn
 
-from qmtl_runtime.operation_rules import Shape, Spec
+from qmtl_runtime.operation_rules import Port, Spec
 from qmtl_runtime.transport import Failure, identifier
 
 from .graph import Field
@@ -86,7 +86,7 @@ def check_quantity(value, minimum, site):
 def unit(tag, args):
     match (tag, *args):
         case ("op", Spec() as op, arg):
-            op.require(Shape.FLOOR)
+            op.require(Port.EDGE)
             require(arg, "ticks", "edge")
             return "ticks"
         case ("read", name):

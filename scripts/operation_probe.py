@@ -40,12 +40,16 @@ def baseline(folder):
 
 
 def request(kernel, count, program=None):
-    strategy = (handler() if program is None else program).wire()
     tape = example(gap=False)
     q = tape["events"][0]
     tape["events"] = [
         dict(q, seq=n + 41, ask=8 if n % 5 == 2 else 9, at=[n] * 3) for n in range(count)
     ]
+    return prepare(kernel, tape, handler() if program is None else program)
+
+
+def prepare(kernel, tape, program):
+    strategy = program.wire()
     dag = dict(
         kind="simulate",
         strategy=strategy,
@@ -109,7 +113,7 @@ def execute(owner, kernel, query):
         )
 
 
-def compare(left, right, pairs, *, sharing=False):
+def compare(left, right, pairs, *, sharing=False, check=None, reverse=False):
     refs = [execute(*arm) for arm in (left, right)]
     if sharing:
         (a, (_, commands_a)), (b, (_, commands_b)) = (value for value, _ in refs)
@@ -128,14 +132,19 @@ def compare(left, right, pairs, *, sharing=False):
         assert refs[0] == refs[1]
     count = len(left[2]["dag"]["recording"]["events"])
     for (answer, _), _ in refs:
-        assert len(answer["rows"]) == count and answer["snapshot"]["private"]["version"] == count
+        assert len(answer["rows"]) == count
+        if check is None:
+            assert answer["snapshot"]["private"]["version"] == count
+        else:
+            check(answer["rows"])
     for _ in range(3):
         for arm, expected in zip((left, right), refs, strict=True):
             assert execute(*arm) == expected
     timings = [[], []]
     with tempfile.TemporaryFile(mode="w+") as log:
         for n in range(pairs):
-            for i in (n % 2, 1 - n % 2):
+            first = (n + reverse) % 2
+            for i in (first, 1 - first):
                 start = now()
                 trial = execute(*(left, right)[i])
                 if trial != refs[i]:
@@ -188,16 +197,41 @@ def main():
         "--sharing", action="store_true", help="Same kernel, separate vs shared calls"
     )
     mode.add_argument("--previous-kernel", type=Path, help="Separate calls on both kernels")
+    mode.add_argument(
+        "--eligibility",
+        choices=("required", "observed"),
+        help="Fixed eleven-row recording with two absent observations",
+    )
+    parser.add_argument(
+        "--reverse", action="store_true", help="Start the alternating run with the candidate"
+    )
     parser.add_argument("--pairs", type=int, default=128)
     parser.add_argument("--events", type=int, default=96)
     args = parser.parse_args()
     if args.pairs < 1 or not 1 <= args.events <= 1024:
         parser.error("positive pairs, 1..1024 events")
+    if args.reverse and not args.eligibility:
+        parser.error("--reverse requires --eligibility")
     if args.sharing and args.before:
         parser.error("compare sharing with one owner")
     previous = baseline(args.before)
     with Kernel(args.kernel) as k:
-        if args.sharing or args.previous_kernel:
+        if args.eligibility:
+            from examples.python.operations import confirm_bid
+            from examples.python.optional_input import guarded, watch
+            from scripts.optional_input_cases import bars, verify
+
+            program = guarded(watch if args.eligibility == "observed" else confirm_bid)
+            query = prepare(k, bars.tape(), program)
+            result = compare(
+                (previous, k, query),
+                (Paper, k, query),
+                args.pairs,
+                check=lambda rows: verify(rows, args.eligibility),
+                reverse=args.reverse,
+            )
+            result.update(eligibility=args.eligibility, reverse=args.reverse)
+        elif args.sharing or args.previous_kernel:
             original = repeated()
             current = (Paper, k, request(k, args.events, original))
             if args.sharing:

@@ -15,10 +15,19 @@ enum Feature {
     Operations,
     Sharing,
     BarAge,
+    ObservedInput,
 }
 use Feature::*;
 
-const OPTIONAL: [Feature; 6] = [Composition, Events, Reactions, Operations, Sharing, BarAge];
+const OPTIONAL: [Feature; 7] = [
+    Composition,
+    Events,
+    Reactions,
+    Operations,
+    Sharing,
+    BarAge,
+    ObservedInput,
+];
 
 impl Feature {
     fn tag(self) -> &'static str {
@@ -30,12 +39,13 @@ impl Feature {
             Operations => "operations@1",
             Sharing => "strategy-call-sharing@1",
             BarAge => "strategy-bar-age@1",
+            ObservedInput => "operation-observed@1",
         }
     }
 
     fn missing(self, site: Option<&str>) -> Failure {
         let tag = self.tag();
-        let stage = if self == Operations {
+        let stage = if matches!(self, Operations | ObservedInput) {
             "operation"
         } else {
             "strategy"
@@ -125,6 +135,9 @@ fn required(strategy: &Value) -> Result<Sites> {
     let mut indices = Vec::new();
     if d["op"] == "handle@1" {
         sites.insert(Operations, "/decision/handler".to_owned());
+        if d["handler"][2] == "confirm_observed" {
+            sites.insert(ObservedInput, "/decision/inputs/0".to_owned());
+        }
         if let Some(inputs) = d["inputs"].as_array() {
             for (i, expr) in inputs.iter().enumerate() {
                 indices.push(i);
@@ -180,6 +193,14 @@ impl StrategyFeatures {
         } else {
             Err(Operations.missing(None))
         }
+    }
+
+    pub(super) fn registration(&self, op: &crate::Operation) -> Result<()> {
+        self.require_operations()?;
+        if op.observes() && !self.supported.contains(&ObservedInput) {
+            return Err(ObservedInput.missing(Some("/package/semantic/2")));
+        }
+        Ok(())
     }
 
     pub(super) fn check(&self, strategy: &Value) -> Result<()> {

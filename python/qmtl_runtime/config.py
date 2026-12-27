@@ -7,6 +7,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from .requirements import OBSERVED
 from .review_capabilities import ReviewCapabilities
 from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
@@ -25,6 +26,7 @@ FEATURES = (
     "strategy-call-sharing@1",
     "strategy-bar-age@1",
     "operations@1",
+    OBSERVED,
     "authoring@1",
     "recording@1",
     "campaign@1",
@@ -35,7 +37,12 @@ FEATURES = (
 SERVICES = ("world", "events", "dag", "gateway")
 COMPONENTS = ("questdb", *SERVICES)
 MODES = ("pseudo-distributed", "distributed")
-NEEDS = {"gateway": ("dag", "world"), "dag": ("events", "world"), "events": ("questdb",), "world": ()}
+NEEDS = {
+    "gateway": ("dag", "world"),
+    "dag": ("events", "world"),
+    "events": ("questdb",),
+    "world": (),
+}
 ACTIONS = {
     "publish",
     "analyze",
@@ -114,7 +121,9 @@ class Settings:
             review = ReviewCapabilities.read(raw["review_capabilities"])
         if role not in SERVICES or raw["feed"] not in ("guided", "continuous"):
             raise Failure("invalid_configuration", stage="service")
-        deps = {k: Address.parse(v) for k, v in fields(raw["dependencies"], set(NEEDS[role])).items()}
+        deps = {
+            k: Address.parse(v) for k, v in fields(raw["dependencies"], set(NEEDS[role])).items()
+        }
         keys = {k: credential(v) for k, v in fields(raw["keys"], set(deps) - {"questdb"}).items()}
         incoming = raw["incoming"]
         if not isinstance(incoming, dict) or not incoming:
@@ -129,7 +138,9 @@ class Settings:
             raise Failure("invalid_configuration", stage="tls")
         if not tls and (addr.scheme != "http" or addr.host != "127.0.0.1"):
             raise Failure("invalid_configuration", stage="bind")
-        if not all(isinstance(raw[k], str) and Path(raw[k]).is_absolute() for k in ("kernel", "root")):
+        if not all(
+            isinstance(raw[k], str) and Path(raw[k]).is_absolute() for k in ("kernel", "root")
+        ):
             raise Failure("invalid_configuration", stage="path")
         return cls(
             role,
@@ -151,7 +162,11 @@ class Settings:
 
     def channel(self, role: str) -> Channel:
         return Channel(
-            self.dependencies[role], self.keys[role], self.project, timeout=5, artifact=self.artifact
+            self.dependencies[role],
+            self.keys[role],
+            self.project,
+            timeout=5,
+            artifact=self.artifact,
         )
 
     def authenticate(self, project: str, auth: str, admin: bool) -> str:
@@ -182,7 +197,11 @@ class Settings:
 
 def validate_peer(req: Channel, target: str, mode: str) -> dict:
     reply = req.call({"op": "health"})
-    if (reply.get("project"), reply.get("mode"), reply.get("service")) != (req.project, mode, target):
+    if (reply.get("project"), reply.get("mode"), reply.get("service")) != (
+        req.project,
+        mode,
+        target,
+    ):
         raise Failure("configuration_mismatch", stage=target)
     if reply.get("protocol") != PROTOCOL:
         raise Failure("unsupported_protocol", stage=target)

@@ -3,7 +3,7 @@
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
   ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
-  , Signature, Call(..), Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
+  , Signature, Call(..), Eligibility(..), eligibleValue, Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
 import Control.Monad (unless, when)
@@ -42,12 +42,20 @@ data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text) !CallPolicy
 -- The event source determines the output and the input scope.
 data Cause = QuoteArrival | AppliedFill deriving (Eq,Show)
 data Validity = Indefinite | Timed !Natural !(M.Map Text Bool) deriving (Eq,Show)
+data Presence = Required | Observed deriving (Eq,Show)
+data Eligibility = Plain !Bool | Ready !Bool | MissingMinute !Integer deriving (Eq,Show)
+
+eligibleValue :: Eligibility -> Bool
+eligibleValue (Plain ok) = ok
+eligibleValue (Ready ok) = ok
+eligibleValue (MissingMinute _) = False
+
 data Method = Graph !Validity !(M.Map Text (Expr Bool)) !(Expr Request)
-            | Handler !Signature !Text !(Expr Bool) !(Expr (Amount Tick))
+            | Handler !Signature !Presence !Text !(Expr Bool) !(Expr (Amount Tick))
             | Closing !(Expr (Amount Lot)) | Paired !Natural !(Expr Patch)
             deriving (Eq,Show)
 data Call = Unary !Signature !Integer !Integer
-          | Confirm !Signature !Bool !Bool !Integer !Request deriving (Eq,Show)
+          | Confirm !Signature !Bool !Eligibility !Integer !Request deriving (Eq,Show)
 
 data Tick
 data Lot
@@ -144,14 +152,15 @@ deny code = Left . Refusal code
 identifier :: Text -> Bool
 identifier key = validName key && T.take 1 key `notElem` ["_","-"]
 
-signature :: Text -> Text -> Signature -> Either Refusal ()
-signature at kind (name,version,shape,n) = do
+signature :: Text -> [(Text,a)] -> Signature -> Either Refusal a
+signature at kinds (name,version,shape,n) = do
   case T.splitOn "." name of
     [a,b] | identifier a && identifier b -> pure ()
     _ -> deny "invalid_port" "operation"
-  unless (shape==kind) (deny "type_mismatch" at)
+  kind <- maybe (deny "type_mismatch" at) pure (lookup shape kinds)
   mapM_ (\(value,key) -> unless (value>0 && bounded value==Right value) (deny "invalid_size" key))
     [(version,"version"),(n,"parameter")]
+  pure kind
 
 data Sources = Quotes | SameTime | LatestPair | FinalBar deriving (Eq, Show)
 
@@ -241,10 +250,10 @@ check names events refs declaration = do
       choice <- infer slot result >>= desire slot
       pure (Body slot ordered result schedule paired policy,Graph life' setters choice)
     Handle _ spec (key,_) ok px -> do
-      signature "handler" "confirm_bid" spec
+      presence <- signature "handler" [("confirm_bid",Required),("confirm_observed",Observed)] spec
       eligible <- infer "eligible" ok >>= truth "eligible"
       value <- infer "price" px >>= price "price"
-      pure (declaration,Handler spec key eligible value)
+      pure (declaration,Handler spec presence key eligible value)
     OnClose target -> do
       quantity <- infer "target" target >>= size "target"
       checkSize 0 "target" target
@@ -350,7 +359,7 @@ lower events keys inputs sharing = go
         pure (PriceValue (WithLimit spec))
       InvalidParameter reason name -> deny reason name
       Invoke spec arg -> do
-        signature "edge" "floor_div" spec
+        signature "edge" [("floor_div",())] spec
         calculation <- Apply spec <$> money "edge" arg
         pure (PriceValue (maybe calculation (\i -> Once i calculation) (M.lookup term sharing)))
       Binary op a b -> case op of
@@ -459,6 +468,17 @@ instance Applicative Eval where
     (firstPass,e,fn) <- f answers
     (later,e',arg) <- x firstPass
     pure (later,e<>e',fn <*> arg)
+
+-- Lift only an absent closed bar, preserving the window report and
+-- prior calls. Failures and missing required ports still stop the handler.
+eligibility :: Presence -> Eval Bool -> Eval Eligibility
+eligibility Required input = Plain <$> input
+eligibility Observed (Eval input) = Eval $ \answers -> do
+  (later,notes,value) <- input answers
+  let argument = case value of
+        Left ("closed.minute",Just end) -> Right (MissingMinute end)
+        other -> Ready <$> other
+  pure (later,notes,argument)
 
 once :: Int -> Eval (Amount Tick) -> Eval (Amount Tick)
 once key (Eval demand) = Eval $ \answers ->
@@ -575,14 +595,15 @@ evaluateMethod obs (Graph _ writes output) = do
             Left _ -> applied
             Right value -> M.insert key value applied
       pure (later,changed,invoked:calls)
-evaluateMethod obs (Handler spec@(_,_,_,quantity) key checkInput quote) = do
-  let inputs = (,,) <$> execute obs (Prior key) <*> execute obs checkInput <*> execute obs quote
+evaluateMethod obs (Handler spec@(_,_,_,quantity) presence key checkInput quote) = do
+  let inputs = (,,) <$> execute obs (Prior key) <*> eligibility presence (execute obs checkInput) <*> execute obs quote
   (evidence,metrics,ready) <- runEval inputs
   case ready of
     Left missing -> pure (M.empty,evidence,metrics,Left missing)
-    Right (prev,ok,Amount px) ->
-      let request = if prev && ok then Want px (fromInteger quantity) else Clear
-          call = Confirm spec prev ok px request
+    Right (prev,argument,Amount px) ->
+      let ok = eligibleValue argument
+          request = if prev && ok then Want px (fromInteger quantity) else Clear
+          call = Confirm spec prev argument px request
       in pure (M.singleton key ok,evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
 evaluateMethod obs (Paired _ output) = do
   (evidence,metrics,result) <- runEval (execute obs output)

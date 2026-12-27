@@ -29,10 +29,10 @@ from .expressions import (
     Expr,
     bid,
     boolean,
-    is_fill,
     choose,
     full,
     inventory,
+    is_fill,
     lots,
     minutes,
     partial_bid,
@@ -42,7 +42,17 @@ from .expressions import (
     unchanged,
 )
 from .graph import DataDag, Field, ObserveThree, PublishDemo, Tags
-from .operations import Full, Operation, Registry, Ticks, op, operation
+from .operations import (
+    Full,
+    Missing,
+    Observed,
+    Operation,
+    Ready,
+    Registry,
+    Ticks,
+    op,
+    operation,
+)
 from .session import AsyncSession, Session
 from .strategy import (
     Cross,
@@ -62,6 +72,9 @@ from .world import AsyncRun, AsyncWorld, Plan, Request, Run, World
 __all__ = [
     "forecast",
     "Full",
+    "Missing",
+    "Observed",
+    "Ready",
     "Ticks",
     "Operation",
     "Registry",
