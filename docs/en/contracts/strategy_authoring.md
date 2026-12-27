@@ -66,6 +66,15 @@ As in the [two-run example](https://github.com/hyophyop/qmtl/blob/next/contracts
 - A lost resume reply preserves `outcome_unknown` and the original request ID. Inspect status through the original handle or read the current receipt to check progress and run identity without retransmission. Withdrawal remains a separate request targeting the original simulation.
 - This guarantee applies to an existing handle with a receipt. Private references for uncertain requests may lack a run ID. If all server acceptance and ledger records and the received receipt are lost, an ID and plan alone cannot identify a past run.
 
+### Deadline for waiting on a run handle
+
+Python `run.wait(timeout=seconds, stage=stage)` and Rust `run.wait_until(stage, duration)` follow the same [clock cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/wait_deadline.json) for synchronous and asynchronous clients. The default is ten seconds with an optional target stage. These rules apply to accepted recording runs.
+
+- A positive interval starts on the monotonic clock when waiting begins and excludes its endpoint. Dispatch, transport, response checks and time between reads all count. Start no new read at or after the deadline. Discard results and errors that have yet to pass validation when the interval ends.
+- Zero requests one fresh read with current authorization under the ordinary transport limit. Never retry or substitute a saved summary.
+- Return an observation checked in time on completion, a hold or reaching or passing the requested stage. Preserve an earlier lookup error. On expiry or an unmet single sample, return `timeout` at stage `wait` with the original `request_id` and `run`.
+- Expiry and cancellation of the wait leave the run and orders unchanged. Read again with the same handle. An in-flight read can finish later. Scheduling or an ongoing system call may delay return of control to the caller.
+
 ### Reopening the original run after closing a session
 
 As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_reference.json), save `str(run.reference())` after acceptance. In Rust use `run.reference().to_string()`. Reopen later with `world.reopen(saved)` in Python or `world.reopen(&saved.parse::<RunReference>()?)?` in Rust. Await network calls as for `lookup` in async code. Creating and parsing the reference works offline.

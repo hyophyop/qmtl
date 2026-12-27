@@ -1,0 +1,54 @@
+{
+  "concepts": ["SDK-AUTHORING", "CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input": {
+    "source": "accepted_run.json#input",
+    "clock": "monotonic_ms",
+    "poll_gap": 50,
+    "cached": "complete",
+    "cases": {
+      "sample_pending": [0, null, 0, [[80, "accepted"], [1, "complete"]]],
+      "sample_reached": [0, "accepted", 0, [[80, "accepted"]]],
+      "sample_complete": [0, null, 0, [[80, "complete"]]],
+      "sample_revoked": [0, null, 0, [[80, "read_revoked"]]],
+      "ready_before": [20, null, 0, [[19, "complete"]]],
+      "ready_on": [20, null, 0, [[20, "complete"]]],
+      "ready_after": [20, null, 0, [[90, "complete"]]],
+      "retry_on": [20, null, 0, [[1, "accepted"], [0, "complete"]]],
+      "second_before": [70, "propagated", 0, [[10, "committed"], [9, "propagated"]]],
+      "second_on": [70, "propagated", 0, [[10, "committed"], [10, "propagated"]]],
+      "later_stage": [50, "committed", 0, [[1, "propagated"]]],
+      "held": [50, "reconciled", 0, [[49, "recovery_required"]]],
+      "held_late": [50, null, 0, [[51, "recovery_required"]]],
+      "earlier_refusal": [20, null, 0, [[1, "read_revoked"]]],
+      "early_transport": [20, null, 0, [[18, "connection_failed"]]],
+      "late_failure": [20, null, 0, [[21, "connection_failed"]]],
+      "queued": [20, null, 20, [[0, "complete"]]],
+      "queue_and_lookup": [20, null, 15, [[6, "complete"]]]
+    }
+  },
+  "expected": {
+    "cases": {
+      "sample_pending": ["timeout", [0]],
+      "sample_reached": ["accepted", [0]],
+      "sample_complete": ["complete", [0]],
+      "sample_revoked": ["read_revoked", [0]],
+      "ready_before": ["complete", [0]],
+      "ready_on": ["timeout", [0]],
+      "ready_after": ["timeout", [0]],
+      "retry_on": ["timeout", [0]],
+      "second_before": ["propagated", [0, 60]],
+      "second_on": ["timeout", [0, 60]],
+      "later_stage": ["propagated", [0]],
+      "held": ["recovery_required", [0]],
+      "held_late": ["timeout", [0]],
+      "earlier_refusal": ["read_revoked", [0]],
+      "early_transport": ["connection_failed", [0]],
+      "late_failure": ["timeout", [0]],
+      "queued": ["timeout", []],
+      "queue_and_lookup": ["timeout", [15]]
+    },
+    "timeout": {"stage":"wait","context":{"request_id":"q7","run":"R7"}},
+    "next": {"op":"lookup","run":"R7"},
+    "effects": {"submits":0,"resumes":0,"withdrawals":0,"commands":0,"local_writes":0}
+  }
+}

@@ -241,6 +241,12 @@ Check the [authoring scenarios](contracts/strategy_authoring.md) for the first r
 
 Store and exchange previous prices and quantities with [both SDKs](contracts/strategy_authoring.md). Preserve [private state units](architecture/sdk.md) across edits and recovery. Check writes and output on the same event, missing inputs, expiry resets and commands.
 
+## M34
+
+**[Deadlines for waiting on an accepted run](https://github.com/hyophyop/qmtl/milestone/39)** · [#2217](https://github.com/hyophyop/qmtl/issues/2217)
+
+Count lookup and validation in [both SDK waits](contracts/strategy_authoring.md). Separate late completion, reaching a stage, sampling once and expiry. Check that a read after cancellation still selects the same run.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

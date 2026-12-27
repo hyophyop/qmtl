@@ -241,6 +241,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 [두 SDK](contracts/strategy_authoring.md)에서 직전 가격과 수량을 저장·교환한다. [상태의 단위](architecture/sdk.md)를 편집·복구할 때 유지하고, 같은 사건의 갱신과 출력, 입력 누락, 만료 시 초기화와 명령을 검산한다.
 
+## M34
+
+**[실행 대기의 기한과 조회 범위](https://github.com/hyophyop/qmtl/milestone/39)** · [#2217](https://github.com/hyophyop/qmtl/issues/2217)
+
+[두 SDK의 대기](contracts/strategy_authoring.md)에 조회와 응답 검증을 포함한다. 늦은 완료와 단계 도달, 한 번 확인과 기한 만료를 구분하고 취소 후에도 같은 실행만 읽는지 확인한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.
