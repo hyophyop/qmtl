@@ -23,6 +23,16 @@ let markets = Binance::book_ticker(["BTCUSDT", "ETHUSDT", "SOLUSDT"])
 - Both settings take positive integers. Reject booleans and floats. Before opening connections, explain and reject requests for more groups than distinct symbols, unsupported combinations of channel and observation requirements, and plans exceeding venue or host limits. Never silently reduce a requested count.
 - Both SDKs submit the same logical source and a separate request for its reception plan. Source, channel, symbols and observation policy belong to the graph. Connection count and group placement belong to the execution plan. Reusing a request ID with changed settings is a conflict. Expose the plan version, group membership, requested and active counts and reasons for shortfalls. Changing only the count preserves graph identity. Recheck actual input lineage and timing.
 
+### Research reception plans and status
+
+`Binance.book_ticker` and `Binance::book_ticker` only declare a source. Specify latest snapshot observation with `latest(ttl_us, minimum_bps)`. The lifetime must be a positive integer and the threshold a nonnegative integer. Symbols use uppercase Latin letters and digits. For a valid quote the first research rule `spreadBps@1` reports `wide` when `10000 × (ask − bid) ≥ minimum_bps × bid` and `narrow` otherwise. Compare prices and quantities as positive decimals. Hold with `expired` starting at receipt plus lifetime. A market data decision grants no order authority.
+
+In both SDKs `register_market` accepts a `receive` plan in the `research` world. Review does not open a socket. `resume` rechecks read access and capacity before requesting public connections. `lookup` returns status and the latest decision. `trace` returns the evidence behind it. `unsubscribe` ends this consumer. Repeating a stopped request cannot revive it. Use a new request ID for a new subscription. Submitting another plan under the same request ID yields `request_conflict`. After uncertain acceptance or resume, check the same ID first.
+
+Plan version 1 sorts distinct symbols lexically and distributes them round-robin. The default research host budget is 64 symbols per connection and 32 concurrent connections per project. Automatic placement uses the fewest groups within the limit. Account for sharing when no extra connection is needed. The requested replication count and any explicit group count must be honored. Follow [public stream limits](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md) as well. Other processes using the same IP require separate accounting.
+
+In the [status comparison](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_receiver.json), active counts are subscribed public connections in the current generation. A socket alone cannot make an observation ready. Distinguish connection shortfalls, waiting for the first valid copy per symbol, expiry and recovery holds. After service restart reconcile saved selections and applications and stay disconnected until explicit resume. After total disconnection, latest snapshot recovery requires a verified update newer than the last applied one. Retired copies and older IDs cannot extend validity.
+
 ## First valid copy and application order
 
 ```text

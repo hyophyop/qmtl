@@ -1141,3 +1141,27 @@ def test_recording_prefix_preserves_command_and_deadline_denominators():
         assert grant == (rows == 0) == (reserved == 0)
         if rows:
             assert rows == len(data["account"]) and reserved == actions["initial"][2]
+
+
+def test_public_snapshot_limits_and_expiry():
+    from decimal import Decimal
+
+    sample, expected = case("market_receiver")
+    symbols = sorted(set(sample["symbols"]))
+    assert len(symbols) == expected["logical_inputs"]
+    assert expected["groups"] == [symbols[i::2] for i in range(2)]
+    assert expected["automatic_groups"] == [symbols]
+    assert sample["connections"] * len(expected["groups"]) == expected["requested"]
+    assert len(sample["events"]) == len(expected["active"]) == len(expected["observable"])
+    assert len(sample["rejections"]) == len(expected["rejections"])
+    first, duplicate, fresh = sample["quotes"]
+    for field in ("b", "B", "a", "A"):
+        assert Decimal(first[field]) == Decimal(duplicate[field])
+    assert expected["selected"] == [first["u"], fresh["u"]]
+    assert expected["expires_us"] == [t + sample["ttl_us"] for t in sample["received_us"][::2]]
+    for quote, result in zip((first, fresh), expected["decisions"], strict=True):
+        bid, ask = Decimal(quote["b"]), Decimal(quote["a"])
+        assert (ask - bid) * 10000 >= 0
+        assert ((ask - bid) * 10000 >= bid * sample["minimum_bps"]) == (result == "wide")
+    assert sample["read_at_us"][1::2] == expected["expires_us"]
+    assert expected["read_at"][1::2] == ["expired", "expired"]

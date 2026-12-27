@@ -1,0 +1,38 @@
+{
+  "concepts": ["CONTRACT-MARKET-DATA", "SDK-STRATEGY-IR", "TIME-OBSERVATION", "PLAN-COMPUTE-PLACEMENT"],
+  "input": {
+    "symbols": ["SOLUSDT", "BTCUSDT", "ETHUSDT", "BTCUSDT"],
+    "connections": 4, "shards": 2, "ttl_us": 50, "minimum_bps": 1,
+    "capacities": {"per_connection": 64, "project": 32},
+    "events": ["register", "resume", "open_1", "open_2", "first_44", "duplicate_44", "lose_1", "lose_2", "open_new_1", "old_44", "fresh_46", "unsubscribe", "resume"],
+    "rejections": [
+      {"connections": 0}, {"connections": true}, {"connections": 4.0},
+      {"shards": 4}, {"shards": 1.5}, {"connections": 17},
+      {"ttl_us": 0}, {"minimum_bps": -1}, {"policy": "each_event"}, {"channel": "trade"}
+    ],
+    "quotes": [
+      {"u":44,"s":"BTCUSDT","b":"100.00","B":"2.00","a":"100.010","A":"4.0"},
+      {"u":44,"s":"BTCUSDT","b":"100","B":"2","a":"100.01","A":"4"},
+      {"u":46,"s":"BTCUSDT","b":"100.00","B":"2","a":"100.00999","A":"4"}
+    ],
+    "received_us": [100, 125, 180],
+    "checked_us": [110, 126, 181],
+    "read_at_us": [149, 150, 181, 230],
+    "duplicate_conflict": {"u":46,"s":"BTCUSDT","b":"100.00","B":"2","a":"100.00999","A":"3"}
+  },
+  "expected": {
+    "groups": [["BTCUSDT", "SOLUSDT"], ["ETHUSDT"]],
+    "automatic_groups": [["BTCUSDT", "ETHUSDT", "SOLUSDT"]],
+    "requested": 8,
+    "logical_inputs": 3,
+    "rejections": ["invalid_input","invalid_input","invalid_input","invalid_input","invalid_input","capacity_exceeded","invalid_input","invalid_input","unsupported_observation","unsupported_channel"],
+    "active": [0,0,1,2,2,2,1,0,1,1,1,0,0],
+    "observable": [false,false,false,false,true,true,true,false,false,false,true,false,false],
+    "selected": [44,46],
+    "expires_us": [150,230],
+    "decisions": ["wide","narrow"],
+    "read_at": ["wide","expired","narrow","expired"],
+    "after_conflict": {"position":46,"decision_count":2,"new_exposure_allowed":false},
+    "after_restart": {"active":0,"new_exposure_allowed":false,"expired_at_us":230}
+  }
+}
