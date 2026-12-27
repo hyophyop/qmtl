@@ -1,5 +1,7 @@
 """Exercise unit boundaries, simultaneous writes and persistent paper commitments."""
 
+import sqlite3
+from contextlib import closing
 from copy import deepcopy
 
 import pytest
@@ -18,9 +20,9 @@ from qmtl import (
     ticks,
     worker,
 )
-from qmtl_runtime.checkpoint import checkpoint, restore
+from qmtl_runtime.checkpoint import checkpoint, prefix, restore
 from qmtl_runtime.comparison_reply import check
-from qmtl_runtime.transport import encode
+from qmtl_runtime.transport import decode, encode
 
 from examples.python.event_rules import amount_state, edit_amount, reactions
 from scripts.amount_state_cases import WANT, declaration, invalid, tape, verify
@@ -155,3 +157,49 @@ def test_cross_cut_preserves_the_prior_bid_and_one_command_per_effect(world, sto
     assert prefix == result["rows"][:n]
     assert result["orders"] == expected.result()["hypothetical"]
     verify(result["rows"])
+
+
+def test_intermediate_state_must_fit_the_plan_before_a_read_or_resume(world):
+    owner, w = world
+    damage = (
+        lambda values: values["values"].update(clip=["ticks", 2]),
+        lambda values: values["values"].update(armed=1),
+        lambda values: values.update(version=4),
+        lambda values: values.update(version=0),
+        lambda values: values["values"].pop("last"),
+    )
+    runs = []
+    for _ in damage:
+        owner.operate("dag", dict(op="hold_stage", stage="first_expiry"))
+        run = w.submit(amount_state(), data=Recording(tape()), action=simulate)
+        assert len(run.result()["rows"]) == 7
+        runs.append(run)
+    owner.stop("dag", crash=True)
+    path = owner.data / "dag/state.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        for run, mutate in zip(runs, damage, strict=True):
+            key = run.run
+            (digest,) = db.execute("select digest from paper_jobs where run=?", (key,)).fetchone()
+            rows = [
+                decode(x)
+                for (x,) in db.execute(
+                    "select frame from paper_frames where run=? order by n", (key,)
+                )
+            ]
+            mutate(rows[0]["private"])
+            # A consistent prefix can still describe an impossible state.
+            db.execute(
+                "update paper_frames set frame=? where run=? and n=1", (encode(rows[0]), key)
+            )
+            db.execute("update paper_jobs set prefix=? where run=?", (prefix(digest, rows), key))
+        commands = list(db.execute("select * from paper_commands order by run,n"))
+
+    owner.start("dag")
+    for run in runs:
+        seen = w.lookup(run.request_id)
+        assert seen.summary()["state"] == "recovery_required"
+        assert seen.resume().summary()["state"] == "recovery_required"
+        assert seen.result()["orders"] == []
+    with closing(sqlite3.connect(path)) as db:
+        assert commands == list(db.execute("select * from paper_commands order by run,n"))
+        assert db.execute("select count(*) from paper_frames").fetchone()[0] == len(runs) * 7

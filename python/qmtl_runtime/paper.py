@@ -10,7 +10,7 @@ import sqlite3
 import time
 
 from . import operation_journal as calls, trace_comparison
-from .checkpoint import Transitions, checkpoint, prefix, restore
+from .checkpoint import Transitions, checkpoint, prefix, restore, verify_history
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -341,6 +341,7 @@ class Paper:
         phase = commitments(decision, job["decision"] if job else None, final is not None)
         try:
             rows = self._frames(run, kind == "simulate")
+            verify_history(plan.get("strategy", {}), rows)
             if job and plan.get("operations"):
                 journal = calls.Journal(self.db, calls.Dispatch.for_job(run, job["digest"], plan))
                 waiting = journal.verify(rows, final is not None)
