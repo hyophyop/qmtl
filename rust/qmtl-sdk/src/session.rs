@@ -53,7 +53,7 @@ impl Failure {
             "Check the private deployment profile.",
         )
     }
-    fn broken() -> Self {
+    pub(crate) fn broken() -> Self {
         Self::at(
             "transport",
             "invalid_response",
@@ -448,6 +448,7 @@ pub struct AsyncSession {
     paper: bool,
     authoring: bool,
     composition: bool,
+    operations: bool,
     references: std::path::PathBuf,
     campaign: bool,
     forecast: bool,
@@ -486,6 +487,7 @@ impl AsyncSession {
             paper: false,
             authoring: false,
             composition: false,
+            operations: false,
             references,
             campaign: false,
             forecast: false,
@@ -526,6 +528,7 @@ impl AsyncSession {
             ));
         }
         session.composition = features.iter().any(|v| v == "strategy@3");
+        session.operations = features.iter().any(|v| v == "operations@1");
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
@@ -643,6 +646,17 @@ impl AsyncSession {
         )
         .await
     }
+    fn require_operations(&self) -> Result<()> {
+        if self.operations {
+            return Ok(());
+        }
+        Err(Failure::at(
+            "operation",
+            "unsupported_capability",
+            "Use a Gateway with operations@1.",
+        )
+        .with(json!({"port":"operations@1"})))
+    }
     fn check_strategy(&self, dag: &Value) -> Result<()> {
         if dag["strategy"]["ir"] == 3 && !self.composition {
             return Err(Failure::at(
@@ -651,6 +665,13 @@ impl AsyncSession {
                 "Use a Gateway with strategy@3.",
             )
             .with(json!({"port":"strategy@3"})));
+        }
+        if !self.operations
+            && crate::strategy::composition::operations::needs_operations(
+                &dag["strategy"]["decision"],
+            )
+        {
+            self.require_operations()?;
         }
         Ok(())
     }

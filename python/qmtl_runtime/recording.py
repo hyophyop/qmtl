@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
+from dataclasses import dataclass
 from typing import Literal
 
 from .kernel import Kernel
+from .operation_rules import used
 from .transport import Failure, encode, fields, identifier, natural
 
 PAPER_ACTIONS = ("evaluate", "simulate", "withdraw")
-STOPS = ("accepted", "committed", "propagated", "first_record", "first_transition", "reconciled")
+STOPS = (
+    "accepted",
+    "committed",
+    "propagated",
+    "first_record",
+    "first_transition",
+    "first_call",
+    "first_result",
+    "reconciled",
+)
 
 
 def fingerprint(value) -> str:
@@ -35,7 +45,9 @@ class Trial:
     artifact: str
 
     def plan(self) -> dict:
+        operations = [item.binding() for item in used(self.strategy)]
         return {
+            **({"operations": operations} if operations else {}),
             "kind": self.kind,
             "strategy": self.strategy,
             "input": fingerprint(self.recording),
@@ -106,7 +118,13 @@ def _campaign(raw: dict, kernel: Kernel, inspect: bool) -> tuple[Campaign, dict 
     ):
         raise Failure("buffer_limit", stage="campaign")
     return Campaign(
-        trial, raw["backfill"], identifier(raw["account"]), slot, raw["execution"], raw["policy"], load
+        trial,
+        raw["backfill"],
+        identifier(raw["account"]),
+        slot,
+        raw["execution"],
+        raw["policy"],
+        load,
     ), inputs
 
 
@@ -122,7 +140,9 @@ def parse(raw: dict, kernel: Kernel) -> Trial | Withdrawal | Campaign:
     return read(raw, kernel, inspect=False)[0]
 
 
-def read(raw: dict, kernel: Kernel, *, inspect: bool) -> tuple[Trial | Withdrawal | Campaign, dict | None]:
+def read(
+    raw: dict, kernel: Kernel, *, inspect: bool
+) -> tuple[Trial | Withdrawal | Campaign, dict | None]:
     """During preflight validate the recording and the graph in one kernel call."""
     if not isinstance(raw, dict):
         raise Failure("invalid_input", stage="plan")
@@ -156,7 +176,9 @@ def read(raw: dict, kernel: Kernel, *, inspect: bool) -> tuple[Trial | Withdrawa
     )
     if "rejected" in checked:
         raise Failure(checked["rejected"], stage="strategy", context={"port": checked["port"]})
-    trial = Trial(kind, checked["logical"], recording, placement, latency, identifier(raw["artifact"]))
+    trial = Trial(
+        kind, checked["logical"], recording, placement, latency, identifier(raw["artifact"])
+    )
     return trial, checked["inputs"] if inspect else None
 
 
@@ -167,7 +189,11 @@ def eligibility(body: Trial, current: str) -> None:
         raise Failure(
             "unqualified",
             stage="placement",
-            context={"requested": "required", "support": "exploratory", "placement": body.placement},
+            context={
+                "requested": "required",
+                "support": "exploratory",
+                "placement": body.placement,
+            },
         )
 
 
@@ -234,6 +260,13 @@ def remaining_prefix(
 def placement_plan(program: dict, plan: dict, build: str, run: str, version: int) -> dict:
     markets = program["markets"]
     operation = program["decision"]["op"]
+    cells = (
+        ["private." + k for k, _, _ in program["decision"]["updates"]]
+        if operation == "compose@1"
+        else ["private." + program["decision"]["state"][0]]
+        if operation == "handle@1"
+        else []
+    )
     return {
         "schema": 1,
         "build": build,
@@ -272,11 +305,11 @@ def placement_plan(program: dict, plan: dict, build: str, run: str, version: int
                 "triggers": program["triggers"],
                 "update": "recompute" if plan["kind"] == "evaluate" else "incremental",
                 "operation": operation,
-                "slots": ["quotes", "signal", "timer", "positions", "bar_versions"]
-                + (
-                    ["private." + k for k, _, _ in program["decision"]["updates"]]
-                    if operation == "compose@1"
-                    else []
+                "slots": ["quotes", "signal", "timer", "positions", "bar_versions"] + cells,
+                **(
+                    {"operations": plan["operations"], "virtual_budget_ms": 5}
+                    if "operations" in plan
+                    else {}
                 ),
             },
             {

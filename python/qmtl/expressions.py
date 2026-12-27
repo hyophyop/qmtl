@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import NoReturn
 
+from qmtl_runtime.operation_rules import Shape, Spec
 from qmtl_runtime.transport import Failure, identifier
 
 PORTS = {
@@ -49,6 +50,10 @@ def require(value, unit, at):
 
 def unit(tag, args):
     match (tag, *args):
+        case ("op", Spec() as op, arg):
+            op.require(Shape.FLOOR)
+            require(arg, "ticks", "edge")
+            return "ticks"
         case ("read", name):
             return port(name)[2]
         case ("ticks" | "lots", n):
@@ -153,7 +158,7 @@ class Expr:
                 yield from x.walk()
 
     def wire(self):
-        return [self.tag, *(a.wire() if isinstance(a, Expr) else a for a in self.args)]
+        return [self.tag, *(a.wire() if isinstance(a, (Expr, Spec)) else a for a in self.args)]
 
     def window(self, bars):
         if self.tag == "rangeTicks@1":
@@ -167,6 +172,10 @@ def parse_expr(value, at, depth=0):
     if not isinstance(value, list) or not value or not isinstance(value[0], str):
         refuse("invalid_input", at)
     tag, *args = value
+    if tag == "op":
+        if len(args) != 2:
+            refuse("invalid_port", "edge")
+        return Expr("op", Spec.read(args[0]), parse_expr(args[1], "edge", depth + 1))
     if tag == "read" and len(args) == 1 and isinstance(args[0], str):
         if args[0].startswith("label."):
             refuse("noncausal_input", at)

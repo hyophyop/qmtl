@@ -30,6 +30,7 @@ from .expressions import (
     ticks,
 )
 from .graph import DataDag, Field, ObserveThree, PublishDemo, Tags
+from .operations import Full, Operation, Registry, Ticks, op, operation
 from .session import AsyncSession, Session
 from .strategy import (
     Cross,
@@ -48,6 +49,12 @@ from .world import AsyncRun, AsyncWorld, Plan, Request, Run, World
 
 __all__ = [
     "forecast",
+    "Full",
+    "Ticks",
+    "Operation",
+    "Registry",
+    "op",
+    "operation",
     "Program",
     "read_strategy",
     "fill",

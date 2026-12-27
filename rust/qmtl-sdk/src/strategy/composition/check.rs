@@ -1,5 +1,6 @@
 //! Rebuild a checked declaration at the import boundary. All branches are checked,
 //! even those that will not be demanded for a particular recording.
+use super::operations::{Operation, Shape};
 use super::{Decision, Id, Program, Result, Strategy, fill, refusal, set_events, timer};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,6 +38,7 @@ fn port(name: &str) -> Result<(&str, &str, Unit)> {
 
 struct Scope<'a> {
     market: &'a str,
+    peer: Option<&'a str>,
     keys: BTreeSet<String>,
     inputs: BTreeMap<String, Value>,
     history: usize,
@@ -48,7 +50,9 @@ impl Scope<'_> {
             return Err(refusal("noncausal_input", at));
         }
         let (source, measure, unit) = port(key)?;
-        if !key.starts_with(&format!("{}.", self.market)) {
+        let other =
+            unit == Unit::Ticks && self.peer.is_some_and(|m| key.starts_with(&format!("{m}.")));
+        if !key.starts_with(&format!("{}.", self.market)) && !other {
             return Err(if unit == Unit::Lots {
                 refusal("foreign_state", "inventory")
             } else {
@@ -75,6 +79,11 @@ impl Scope<'_> {
             .ok_or_else(|| refusal("invalid_input", at))?;
         let mut child = |v: &Value, site: &str| self.infer(v, site, depth + 1);
         match (tag, &items[1..]) {
+            ("op", [spec, arg]) => {
+                Operation::check(spec, Shape::Floor)?;
+                child(arg, "edge")?.require(Ticks, "edge")?;
+                Ok(Ticks)
+            }
             ("read", [Value::String(key)]) => self.read(key, at),
             ("previous", [Value::String(key)]) => {
                 if !self.keys.contains(key) {
@@ -187,48 +196,89 @@ impl Scope<'_> {
 
 pub(super) fn declared(
     market: Id,
+    peer: Option<Id>,
     mut d: Value,
     triggers: Value,
     ports: Option<&Value>,
 ) -> Result<Strategy> {
     let mut scope = Scope {
         market: market.as_str(),
+        peer: peer.as_ref().map(Id::as_str),
         keys: BTreeSet::new(),
         inputs: BTreeMap::new(),
         history: 0,
         nodes: 0,
     };
-    let updates = d["updates"]
-        .as_array_mut()
-        .filter(|v| v.len() <= 32)
-        .ok_or_else(|| refusal("buffer_limit", "updates"))?;
-    for row in updates.iter() {
-        let invalid = || refusal("invalid_input", "updates");
-        let [Value::String(k), Value::Bool(_), _] = row.as_array().ok_or_else(invalid)?.as_slice()
+    if d["op"] == "handle@1" {
+        if triggers != json!(["quote"]) || peer.is_some() {
+            return Err(refusal("unsupported_trigger", "triggers"));
+        }
+        Operation::check(&d["handler"], Shape::Confirm)?;
+        let invalid = || refusal("invalid_input", "handler");
+        let [Value::String(key), Value::Bool(_)] =
+            d["state"].as_array().ok_or_else(invalid)?.as_slice()
         else {
             return Err(invalid());
         };
-        Id::parse(k)?;
-        if !scope.keys.insert(k.clone()) {
-            return Err(refusal("conflicting_write", k));
+        Id::parse(key)?;
+        scope.keys.insert(key.clone());
+        let [ok, price] = d["inputs"].as_array().ok_or_else(invalid)?.as_slice() else {
+            return Err(invalid());
+        };
+        scope
+            .infer(ok, "eligible", 0)?
+            .require(Unit::Bool, "eligible")?;
+        scope
+            .infer(price, "price", 0)?
+            .require(Unit::Ticks, "price")?;
+    } else {
+        let updates = d["updates"]
+            .as_array_mut()
+            .filter(|v| v.len() <= 32)
+            .ok_or_else(|| refusal("buffer_limit", "updates"))?;
+        for row in updates.iter() {
+            let invalid = || refusal("invalid_input", "updates");
+            let [Value::String(k), Value::Bool(_), _] =
+                row.as_array().ok_or_else(invalid)?.as_slice()
+            else {
+                return Err(invalid());
+            };
+            Id::parse(k)?;
+            if !scope.keys.insert(k.clone()) {
+                return Err(refusal("conflicting_write", k));
+            }
         }
+        for row in updates.iter() {
+            let key = row[0]
+                .as_str()
+                .ok_or_else(|| refusal("invalid_input", "updates"))?;
+            scope.infer(&row[2], key, 0)?.require(Unit::Bool, key)?;
+        }
+        updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
+        scope
+            .infer(&d["output"], "buy", 0)?
+            .require(Unit::Full, "buy")?;
     }
-    for row in updates.iter() {
-        let key = row[0]
-            .as_str()
-            .ok_or_else(|| refusal("invalid_input", "updates"))?;
-        scope.infer(&row[2], key, 0)?.require(Unit::Bool, key)?;
+    let mut markets = vec![market.as_str()];
+    if let Some(other) = &peer {
+        let prefix = format!("{}.", other.as_str());
+        if other == &market
+            || d["alignment"] != "same_time"
+            || scope.history != 0
+            || !scope.inputs.keys().any(|k| k.starts_with(&prefix))
+            || triggers != json!(["quote"])
+        {
+            return Err(refusal("unsupported_alignment", "markets"));
+        }
+        markets.push(other.as_str());
+    } else if d.get("alignment").is_some() {
+        return Err(refusal("unsupported_alignment", "markets"));
     }
-    updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
-    scope
-        .infer(&d["output"], "buy", 0)?
-        .require(Unit::Full, "buy")?;
     if let Some(inputs) = ports {
         scope.verify(inputs)?
     }
     let ports: Vec<_> = scope.inputs.into_values().collect();
-    let wire =
-        json!({"ir":3,"markets":[market.as_str()],"triggers":triggers,"ports":ports,"decision":d});
+    let wire = json!({"ir":3,"markets":markets,"triggers":triggers,"ports":ports,"decision":d});
     let p = Program {
         wire,
         history: scope.history,
@@ -250,25 +300,42 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
     }
     let markets = raw["markets"]
         .as_array()
-        .filter(|v| v.len() == 1)
+        .filter(|v| matches!(v.len(), 1 | 2))
         .ok_or_else(|| refusal("unsupported_alignment", "markets"))?;
     let market = Id::parse(
         markets[0]
             .as_str()
             .ok_or_else(|| refusal("invalid_input", "markets"))?,
     )?;
-    let mut d = raw["decision"].take();
-    if d["op"] != "compose@1" {
-        return Err(refusal("unsupported_operation", "decision"));
-    }
-    if d.as_object().is_none_or(|o| {
-        o.keys().any(|k| {
-            !matches!(
-                k.as_str(),
-                "op" | "slot" | "updates" | "output" | "expiry" | "ttl_ms"
+    let peer = markets
+        .get(1)
+        .map(|v| {
+            Id::parse(
+                v.as_str()
+                    .ok_or_else(|| refusal("invalid_input", "markets"))?,
             )
         })
-    }) {
+        .transpose()?;
+    let mut d = raw["decision"].take();
+    let allowed: &[&str] = match d["op"].as_str() {
+        Some("compose@1") => &[
+            "op",
+            "slot",
+            "updates",
+            "output",
+            "expiry",
+            "ttl_ms",
+            "alignment",
+        ],
+        Some("handle@1") => &["op", "slot", "handler", "state", "inputs"],
+        Some("target@1" | "quotes@1" | "cross@1") => {
+            return Err(refusal("unsupported_schema", "ir"));
+        }
+        _ => return Err(refusal("unsupported_operation", "decision")),
+    };
+    if d.as_object()
+        .is_none_or(|o| o.keys().any(|k| !allowed.contains(&k.as_str())))
+    {
         return Err(refusal("invalid_input", "decision"));
     }
     if d["slot"] != "buy" {
@@ -301,7 +368,7 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
     if Value::Array(ts) != triggers {
         return Err(refusal("unsupported_trigger", "triggers"));
     }
-    declared(market, d, triggers, Some(&raw["ports"]))
+    declared(market, peer, d, triggers, Some(&raw["ports"]))
 }
 
 fn legacy(mut raw: Value) -> Result<Strategy> {

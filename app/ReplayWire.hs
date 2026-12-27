@@ -14,6 +14,7 @@ import Qmtl.Strategy.State
 import Qmtl.Strategy.Replay
 import qualified Qmtl.Stream as Q
 import StrategyWire
+import CompositionWire (invocation)
 
 readStamp :: Object -> Parser Stamp
 readStamp o = do
@@ -153,6 +154,7 @@ frame r = object $
    "timer" .= alarm r,"ledger" .= ledgerVersion r,"used" .= using r,
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
   ++ privateFields (privateState r)
+  ++ ["calls" .= map invocation (operationCalls r) | not (null (operationCalls r))]
   ++ intentFields (result r) ++ receipt (report r)
   ++ ["markets_state" .= marketsState r | not (null (marketsState r))]
 

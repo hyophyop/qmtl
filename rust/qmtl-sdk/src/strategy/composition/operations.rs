@@ -1,0 +1,275 @@
+//! Typed portable recipes. Only the descriptor and deterministic checks go over the wire.
+use super::{Expr, Id, Result, Ticks, refusal};
+use crate::{Failure, forecast::digest};
+use serde_json::{Value, json};
+use std::{borrow::Cow, collections::BTreeSet, marker::PhantomData};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Full(Option<(Ticks, i64)>);
+impl Full {
+    pub fn bid(slot: &str, px: Ticks, size: i64) -> Result<Self> {
+        if slot != "buy" {
+            return Err(refusal("unauthorized_effect", "buy"));
+        }
+        if size <= 0 {
+            return Err(refusal("invalid_size", "buy.lots"));
+        }
+        Ok(Self(Some((px, size))))
+    }
+    pub fn empty() -> Self {
+        Self(None)
+    }
+    fn wire(self) -> Value {
+        match self.0 {
+            Some((Ticks(p), n)) => json!(["bid", "buy", p, n]),
+            None => json!(["empty"]),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shape {
+    Floor,
+    Confirm,
+}
+impl Shape {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Floor => "floor_div",
+            Self::Confirm => "confirm_bid",
+        }
+    }
+    fn port(self) -> &'static str {
+        match self {
+            Self::Floor => "edge",
+            Self::Confirm => "handler",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Operation {
+    name: Cow<'static, str>,
+    version: i64,
+    shape: Shape,
+    parameter: i64,
+}
+impl Operation {
+    fn parse(raw: &Value) -> Result<Self> {
+        let invalid = || refusal("invalid_input", "operation");
+        let [Value::String(name), version, Value::String(kind), n] =
+            raw.as_array().ok_or_else(invalid)?.as_slice()
+        else {
+            return Err(invalid());
+        };
+        let (namespace, key) = name.split_once('.').ok_or_else(invalid)?;
+        Id::parse(namespace)?;
+        Id::parse(key)?;
+        let positive = |v: &Value, k: &str| {
+            v.as_i64()
+                .filter(|n| *n > 0)
+                .ok_or_else(|| refusal("invalid_size", k))
+        };
+        let shape = match kind.as_str() {
+            "floor_div" => Shape::Floor,
+            "confirm_bid" => Shape::Confirm,
+            _ => return Err(refusal("unsupported_operation", "shape")),
+        };
+        Ok(Self {
+            name: Cow::Owned(name.clone()),
+            version: positive(version, "version")?,
+            shape,
+            parameter: positive(n, "parameter")?,
+        })
+    }
+    pub(super) fn check(raw: &Value, want: Shape) -> Result<Self> {
+        let op = Self::parse(raw)?;
+        if op.shape != want {
+            return Err(refusal("type_mismatch", want.port()));
+        }
+        Ok(op)
+    }
+    pub(super) fn wire(&self) -> Value {
+        json!([self.name, self.version, self.shape.label(), self.parameter])
+    }
+    fn vectors(&self) -> Value {
+        let mut cases = vec![];
+        match self.shape {
+            Shape::Floor => {
+                for x in [i64::MIN, -3, -1, 0, 1, 3, i64::MAX] {
+                    cases.push(json!([[x], x.div_euclid(self.parameter)]));
+                }
+            }
+            Shape::Confirm => {
+                for previous in [false, true] {
+                    for eligible in [false, true] {
+                        let order = confirm(previous, eligible, Ticks(4), self.parameter).1;
+                        cases.push(json!([[previous, eligible, 4], [eligible, order.wire()]]));
+                    }
+                }
+            }
+        }
+        Value::Array(cases)
+    }
+    pub(crate) fn package(&self) -> Value {
+        json!({"semantic":self.wire(),"checks":self.vectors()})
+    }
+    pub fn binding(&self) -> Value {
+        let build = digest(&json!([
+            "portable@1",
+            self.shape.label(),
+            self.parameter,
+            self.vectors()
+        ]));
+        json!({"semantic":self.wire(),"build":build})
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unary<A, B>(Operation, PhantomData<fn(A) -> B>);
+pub trait TickOperator {}
+impl TickOperator for Unary<Ticks, Ticks> {}
+impl Unary<Ticks, Ticks> {
+    #[doc(hidden)]
+    pub const fn __floor(name: &'static str, version: i64, parameter: i64) -> Self {
+        assert!(version > 0 && parameter > 0);
+        Self(
+            Operation {
+                name: Cow::Borrowed(name),
+                version,
+                parameter,
+                shape: Shape::Floor,
+            },
+            PhantomData,
+        )
+    }
+    pub fn apply(&self, arg: Expr<Ticks>) -> Expr<Ticks> {
+        Expr::new(json!(["op", self.0.wire(), arg.0]))
+    }
+    pub fn calculate(&self, arg: Ticks) -> Ticks {
+        Ticks(arg.0.div_euclid(self.0.parameter))
+    }
+}
+impl From<Unary<Ticks, Ticks>> for Operation {
+    fn from(v: Unary<Ticks, Ticks>) -> Self {
+        v.0
+    }
+}
+pub fn op(
+    f: &Unary<Ticks, Ticks>,
+    inputs: [(&str, Expr<Ticks>); 1],
+    _params: [(); 0],
+) -> Result<Expr<Ticks>> {
+    let [("delta", arg)] = inputs else {
+        return Err(refusal("invalid_port", "edge"));
+    };
+    Ok(f.apply(arg))
+}
+
+fn confirm(prev: bool, ok: bool, price: Ticks, n: i64) -> (bool, Full) {
+    (ok, Full((prev && ok).then_some((price, n))))
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handler(pub(super) Operation);
+impl Handler {
+    #[doc(hidden)]
+    pub const fn __confirm(name: &'static str, version: i64, parameter: i64) -> Self {
+        assert!(version > 0 && parameter > 0);
+        Self(Operation {
+            name: Cow::Borrowed(name),
+            version,
+            parameter,
+            shape: Shape::Confirm,
+        })
+    }
+    pub fn calculate(&self, previous: bool, eligible: bool, price: Ticks) -> (bool, Full) {
+        confirm(previous, eligible, price, self.0.parameter)
+    }
+}
+impl From<Handler> for Operation {
+    fn from(h: Handler) -> Self {
+        h.0
+    }
+}
+#[derive(Clone, Debug)]
+pub struct Registry(Vec<Operation>);
+impl Registry {
+    pub(crate) fn read(reply: &Value) -> Result<Self> {
+        let rows = reply["operations"].as_array().ok_or_else(Failure::broken)?;
+        let mut keys = BTreeSet::new();
+        let mut items = Vec::with_capacity(rows.len());
+        for row in rows {
+            let item = Operation::parse(&row["semantic"])?;
+            if item.binding() != *row || !keys.insert((item.name.clone(), item.version)) {
+                return Err(Failure::broken());
+            }
+            items.push(item);
+        }
+        Ok(Self(items))
+    }
+    fn find(&self, name: &str, version: i64, want: Shape) -> Result<Operation> {
+        let op = self
+            .0
+            .iter()
+            .find(|op| op.name == name && op.version == version)
+            .ok_or_else(|| refusal("no_artifact", want.port()))?;
+        if op.shape != want {
+            return Err(refusal("type_mismatch", want.port()));
+        }
+        Ok(op.clone())
+    }
+    pub fn unary<I, O>(&self, name: &str, version: i64) -> Result<Unary<I, O>>
+    where
+        Unary<I, O>: TickOperator,
+    {
+        Ok(Unary(self.find(name, version, Shape::Floor)?, PhantomData))
+    }
+    pub fn handler(&self, name: &str, version: i64) -> Result<Handler> {
+        Ok(Handler(self.find(name, version, Shape::Confirm)?))
+    }
+}
+
+pub(crate) fn needs_operations(d: &Value) -> bool {
+    match d {
+        Value::Object(map) => map.values().any(needs_operations),
+        Value::Array(a) => a.first().is_some_and(|v| v == "op") || a.iter().any(needs_operations),
+        _ => d == "handle@1",
+    }
+}
+pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
+    fn visit(node: &Value, ops: &mut Vec<Operation>) -> Result<()> {
+        if let Some(items) = node.as_array() {
+            if items.first().is_some_and(|v| v == "op") {
+                let spec = Operation::check(&node[1], Shape::Floor)?;
+                if !ops.contains(&spec) {
+                    ops.push(spec)
+                }
+                return visit(&node[2], ops);
+            }
+            for item in items {
+                visit(item, ops)?
+            }
+        }
+        Ok(())
+    }
+    let d = &plan["strategy"]["decision"];
+    let mut ops = vec![];
+    if d["op"] == "handle@1" {
+        visit(&d["inputs"], &mut ops)?;
+        ops.push(Operation::check(&d["handler"], Shape::Confirm)?);
+    } else if d["op"] == "compose@1" {
+        for row in d["updates"].as_array().ok_or_else(Failure::broken)? {
+            visit(&row[2], &mut ops)?
+        }
+        visit(&d["output"], &mut ops)?;
+    }
+    let expected = if ops.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(ops.iter().map(Operation::binding).collect())
+    };
+    if plan["operations"] != expected {
+        return Err(Failure::broken());
+    }
+    Ok(())
+}

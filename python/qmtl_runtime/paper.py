@@ -9,7 +9,8 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from .checkpoint import checkpoint, prefix, restore
+from . import operation_journal as calls
+from .checkpoint import Transitions, checkpoint, prefix, restore
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -64,7 +65,7 @@ class Paper:
         self.settings, self.db, self.kernel = settings, db, kernel
         self.world = settings.channel("world")
         self.pause: str | None = None
-        db.executescript(DDL)
+        db.executescript(DDL + calls.DDL)
 
     def handle(self, request: dict) -> dict:
         common = {"op", "operation", "world", "subject", "run", "plan", "artifact"}
@@ -125,6 +126,10 @@ class Paper:
                         fingerprint([]),
                     ),
                 )
+                if plan.get("operations"):
+                    calls.Journal(self.db, calls.Dispatch.for_job(run, digest, plan)).mark(
+                        0, initial=True
+                    )
             job = self._job(run, digest)
         if self.pause == "propagated":
             return self._status(job, plan, grant, run, build)
@@ -182,28 +187,68 @@ class Paper:
         recording = body.kind == "simulate"
         old = self._frames(run, recording)
         rows = result["rows"]
-        cut = self.pause if recording or self.pause == "first_transition" else None
-        suffix, paused = remaining_prefix(old, rows, cut)
-        # All command effects here are local recording entries. The service
-        # serializes this run with all withdrawal deliveries to this executor.
-        current = self.world.call({"op": "inspect_paper", **key})
-        if current != grant:
-            raise Failure("recovery_required", stage="activation")
-        with self.db:
+        cut = self.pause if recording or self.pause != "first_record" else None
+        plan = body.plan()
+        if plan.get("operations"):
+            journal = calls.Journal(self.db, calls.Dispatch.for_job(run, digest, plan))
+            waiting = journal.verify(old, False)
+            prior = [calls.recorded(row) for row in old]
+        else:
+            journal = None
+            prior = old
+        suffix, paused = remaining_prefix(prior, rows, cut)
+
+        # A recording is serialized with all withdrawals delivered to this executor.
+        def active():
+            if self.world.call({"op": "inspect_paper", **key}) != grant:
+                raise Failure("recovery_required", stage="activation")
+
+        if journal:
+            if waiting != b"[]" and not suffix:
+                raise Failure("recovery_required", stage="operation")
+            transitions = Transitions(digest, old)
             for n, row in enumerate(suffix, len(old) + 1):
-                self.db.execute("insert into paper_frames values(?,?,?)", (run, n, encode(row)))
-                if recording and row["command"]:
-                    self.db.execute(
-                        "insert into paper_commands values(?,?,?,?,?,?)", command_entry(run, n, row)
-                    )
-            self.db.execute(
-                "update paper_jobs set prefix=? where run=?", (prefix(digest, old + suffix), run)
-            )
+                pending = journal.propose(n, old[-1] if old else None, row, waiting)
+                if pending:
+                    if cut == "first_call":
+                        return
+                    accepted = calls.match(pending, calls.replies(pending, row["calls"]))
+                    row = dict(row, calls=accepted)
+                active()
+                with self.db:
+                    marker = transitions.append(self._append(run, n, row, recording))
+                    old.append(row)
+                    self.db.execute("update paper_jobs set prefix=? where run=?", (marker, run))
+                    journal.mark(n)
+                waiting = b"[]"
+                if pending and cut == "first_result":
+                    return
+        else:
+            active()
+            with self.db:
+                for n, row in enumerate(suffix, len(old) + 1):
+                    self._append(run, n, row, recording)
+                self.db.execute(
+                    "update paper_jobs set prefix=? where run=?",
+                    (prefix(digest, old + suffix), run),
+                )
         if not paused:
             verified = self._frames(run, recording)
-            if rows != verified or result["state"]["applied"] != len(body.recording["events"]):
+            if journal:
+                journal.verify(verified, True)
+            replayed = [calls.recorded(row) for row in verified] if journal else verified
+            if rows != replayed or result["state"]["applied"] != len(body.recording["events"]):
                 raise Failure("recovery_required", stage="reconciliation")
             self._finish(run, digest, result["state"], verified)
+
+    def _append(self, run, n, row, recording) -> bytes:
+        raw = encode(row)
+        self.db.execute("insert into paper_frames values(?,?,?)", (run, n, raw))
+        if recording and row["command"]:
+            self.db.execute(
+                "insert into paper_commands values(?,?,?,?,?,?)", command_entry(run, n, row)
+            )
+        return raw
 
     def _finish(self, run: str, digest: str, final: dict, rows: list[dict]):
         with self.db:
@@ -271,6 +316,10 @@ class Paper:
         phase = commitments(decision, job["decision"] if job else None, final is not None)
         try:
             rows = self._frames(run, kind == "simulate")
+            if job and plan.get("operations"):
+                journal = calls.Journal(self.db, calls.Dispatch.for_job(run, job["digest"], plan))
+                waiting = journal.verify(rows, final is not None)
+                trace["pending"] = [item["key"] for item in decode(waiting)]
             private = plan.get("strategy", {}).get("ir") == 3
             state = (
                 restore(final, job["digest"], rows, expect_private=private)

@@ -8,6 +8,8 @@ use std::{
 };
 
 mod check;
+pub(crate) mod operations;
+pub use operations::{Full, Handler, Operation, Registry, TickOperator, Unary, op};
 
 fn refusal(code: &str, port: &str) -> Failure {
     Failure::at(
@@ -213,17 +215,45 @@ pub fn timer(ttl_ms: u64) -> Result<Event> {
 #[derive(Clone, Debug)]
 pub struct Rule {
     market: Id,
+    peer: Option<Id>,
     updates: Vec<Value>,
     events: Vec<Event>,
 }
 pub fn on(source: &Quote) -> Rule {
     Rule {
         market: source.0.clone(),
+        peer: None,
         updates: vec![],
         events: vec![],
     }
 }
 impl Rule {
+    pub fn aligned(mut self, peer: &Quote) -> Result<Self> {
+        if self.peer.is_some() || self.market == peer.0 {
+            return Err(refusal("unsupported_alignment", "markets"));
+        }
+        self.peer = Some(peer.0.clone());
+        Ok(self)
+    }
+    pub fn handle(
+        self,
+        f: Handler,
+        state: &Previous,
+        inputs: (&Expr<bool>, Expr<Ticks>),
+        slots: [&str; 1],
+    ) -> Result<Strategy> {
+        if slots != ["buy"] {
+            return Err(refusal("unauthorized_effect", "buy"));
+        }
+        if !self.updates.is_empty() {
+            return Err(refusal("conflicting_write", state.0.as_str()));
+        }
+        if !self.events.is_empty() || self.peer.is_some() {
+            return Err(refusal("unsupported_trigger", "triggers"));
+        }
+        let d = json!({"op":"handle@1","slot":"buy","handler":f.0.wire(),"state":[state.0.as_str(),state.1],"inputs":[inputs.0.0,inputs.1.0]});
+        check::declared(self.market, None, d, json!(["quote"]), None)
+    }
     pub fn update(mut self, slot: &Previous, value: &Expr<bool>) -> Self {
         self.updates.push(json!([slot.0.as_str(), slot.1, value.0]));
         self
@@ -244,7 +274,10 @@ impl Rule {
         let mut rule =
             json!({"op":"compose@1","slot":"buy","updates":self.updates,"output":value.0});
         let triggers = set_events(&self.market, &mut rule, self.events)?;
-        check::declared(self.market, rule, triggers, None)
+        if self.peer.is_some() {
+            rule["alignment"] = json!("same_time")
+        }
+        check::declared(self.market, self.peer, rule, triggers, None)
     }
 }
 fn set_events(
@@ -345,13 +378,22 @@ impl Strategy {
         }
         let n = count(bars)?;
         let mut wire = self.expand()?.wire();
-        for row in wire["decision"]["updates"]
-            .as_array_mut()
-            .ok_or_else(Failure::invalid)?
-        {
-            replace_ranges(&mut row[2], n);
+        if wire["decision"]["op"] == "handle@1" {
+            for expr in wire["decision"]["inputs"]
+                .as_array_mut()
+                .ok_or_else(Failure::invalid)?
+            {
+                replace_ranges(expr, n);
+            }
+        } else {
+            for row in wire["decision"]["updates"]
+                .as_array_mut()
+                .ok_or_else(Failure::invalid)?
+            {
+                replace_ranges(&mut row[2], n);
+            }
+            replace_ranges(&mut wire["decision"]["output"], n);
         }
-        replace_ranges(&mut wire["decision"]["output"], n);
         check::read(wire)
     }
     pub fn with_events(&self, events: impl IntoIterator<Item = Event>) -> Result<Self> {

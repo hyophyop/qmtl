@@ -50,6 +50,7 @@ nav:
       - verification/dispatch_ordering.md
       - verification/world_submission.md
       - verification/composition.md
+      - verification/operations.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md
