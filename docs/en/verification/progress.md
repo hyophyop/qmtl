@@ -42,6 +42,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [Channels and path selection](path_experiments.md) |
 | M14 | [#2186](https://github.com/hyophyop/qmtl/pull/2186) | [6ddc829f](https://github.com/hyophyop/qmtl/commit/6ddc829f888905c91e3137bc7d4ad040bea9a5d5) | [Quote sessions and acceptance order](dispatch_ordering.md) |
 | M15 | [#2187](https://github.com/hyophyop/qmtl/pull/2187) | [6ff6b535](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) | [Recording-world submission and recovery](world_submission.md) |
+| M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [Composition and private state recovery](composition.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -251,3 +252,7 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M15 · Recording-world submission and recovery
 
 [Both installed SDKs](world_submission.md) distinguish an empty intention at quote 41 on `day1@7` from an unavailable input on `gap@7`. Four accepted requests with lost responses were recovered across languages and ID modes without resubmission. After fixing the missing recording reference in the remote package, 1,267 Python tests and the Haskell, Rust, documentation and installation checks passed. Across 512 paired planning runs kernel round trips halved. No p99 improvement was established.
+
+## M16 · Composition and private state recovery
+
+[#2182](https://github.com/hyophyop/qmtl/issues/2182) and [#2183](https://github.com/hyophyop/qmtl/issues/2183) verified exchange of declarations and state transitions in Python and Rust. Resumption after quote 41 retains buy decisions at 42 and 45. [Environment, load and comparison](composition.md) cover the recording kernel. The full local suite and both GitHub checks passed. [M17](../roadmap.md#m17) covers registered functions and [M18](../roadmap.md#m18) covers world review.

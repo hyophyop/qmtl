@@ -42,6 +42,7 @@ bash scripts/run_ci_local.sh
 | M13 | [#2177](https://github.com/hyophyop/qmtl/pull/2177) | [7fb35944](https://github.com/hyophyop/qmtl/commit/7fb3594425408b70ede064b24d3bcffbc2976755) | [채널과 경로 선택](path_experiments.md) |
 | M14 | [#2186](https://github.com/hyophyop/qmtl/pull/2186) | [6ddc829f](https://github.com/hyophyop/qmtl/commit/6ddc829f888905c91e3137bc7d4ad040bea9a5d5) | [호가 세션과 접수 순서](dispatch_ordering.md) |
 | M15 | [#2187](https://github.com/hyophyop/qmtl/pull/2187) | [6ff6b535](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) | [기록 월드 제출과 요청 복구](world_submission.md) |
+| M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [전략 조합과 전용 상태 복구](composition.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -251,3 +252,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M15 · 기록 월드 제출과 요청 복구
 
 [설치한 두 SDK](world_submission.md)에서 `day1@7`의 41번 빈 의도와 `gap@7`의 입력 미준비를 구별했다. 자동·명시 ID와 양방향 언어 전환을 조합해 접수 후 응답을 잃은 네 건을 재전송 없이 복구했다. 원격 전용 패키지의 입력 참조 누락을 고친 뒤 Python 1,267개, Haskell과 Rust, 문서·설치 검사를 통과했다. 사전 확인 512쌍에서 커널 왕복은 절반으로 줄었지만 p99 개선은 확인되지 않았다.
+
+## M16 · 전략 조합과 전용 상태 복구
+
+[#2182](https://github.com/hyophyop/qmtl/issues/2182)와 [#2183](https://github.com/hyophyop/qmtl/issues/2183)에서 Python·Rust의 선언 교환과 상태 전이를 검증했다. 41번 호가 확정 뒤 재개해도 매수 판단은 42·45번이다. [환경·부하와 비교 결과](composition.md)는 기록용 커널까지다. 로컬 전체 검사와 GitHub 검사 두 건을 통과했다. 등록 함수는 [M17](../roadmap.md#m17), 월드 심사 범위는 [M18](../roadmap.md#m18)에서 확인한다.
