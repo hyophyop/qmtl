@@ -36,6 +36,12 @@ Cap sample counts, memory, update frequency, CPU time and extra requests per pla
 | E6 Address selection | Preserve official hostnames and TLS validation. Respect DNS and score expiry. Evaluate only on reconnect and separate quote and order statistics. | Compare default resolution. Keep defaults when only connection setup improves and the first valid copy or body receipt sees no gain. |
 | E7 Host tuning | Vary core placement, power saving, interrupts and polling independently. Price dedicated cores and idle CPU. | Repeat on other hosts and time periods. Compare effective settings, packet loss, jitter and cost. Restore prior settings and remeasure. |
 
+### Independent M13 decision examples
+
+The prefix must contain only subscribed, validated observations available at decision time in the [path inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/path_experiments.json). For each subset containing every required path sum the earliest delays across events. Break ties in path number order. The increase after removing one path is its contribution. Freeze the selection before charging misses, preparation and overlap once in the separate suffix. This calculation cannot establish the effect of changing physical connection counts.
+
+Usage and remaining budgets in the replacement example precede the candidate charge. Allocate this headroom once under the same plan and generations. Stop for pending required recovery or expired evidence. The incumbent must remain available until subscription and the first valid copy are confirmed. Address candidates require the same host and role, TLS verification, current DNS and scores, attempt headroom and improvement in first valid arrival. [This scope](../roadmap.md#m13) ends at functional verification. Unmeasured path counts, hosts and techniques must remain ineligible for automatic application.
+
 ## Candidates after locating a bottleneck
 
 Each row is an independent experiment. Skip unsupported environments. Isolate host packet-processing delay before considering kernel bypass or dedicated hardware. Require the same authentication, ordering and recovery as the ordinary socket control.
