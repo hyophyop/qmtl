@@ -68,11 +68,13 @@ class Campaign:
         }
 
 
-def _campaign(raw: dict, kernel: Kernel) -> Campaign:
+def _campaign(raw: dict, kernel: Kernel, inspect: bool) -> tuple[Campaign, dict | None]:
     extra = {"account", "slot", "execution", "policy", "load", "backfill"}
     trial_fields = {"kind", "strategy", "recording", "placement", "latency", "artifact"}
     fields(raw, extra | trial_fields)
-    trial = parse({**{k: raw[k] for k in trial_fields}, "kind": "simulate"}, kernel)
+    trial, inputs = read(
+        {**{k: raw[k] for k in trial_fields}, "kind": "simulate"}, kernel, inspect=inspect
+    )
     if not isinstance(trial, Trial):
         raise Failure("invalid_input", stage="campaign")
     if raw["execution"] not in ("paper", "replay") or raw["policy"] != "institutional@1":
@@ -105,7 +107,7 @@ def _campaign(raw: dict, kernel: Kernel) -> Campaign:
         raise Failure("buffer_limit", stage="campaign")
     return Campaign(
         trial, raw["backfill"], identifier(raw["account"]), slot, raw["execution"], raw["policy"], load
-    )
+    ), inputs
 
 
 def paper_body(raw: dict) -> bool:
@@ -117,14 +119,19 @@ def paper_body(raw: dict) -> bool:
 
 
 def parse(raw: dict, kernel: Kernel) -> Trial | Withdrawal | Campaign:
+    return read(raw, kernel, inspect=False)[0]
+
+
+def read(raw: dict, kernel: Kernel, *, inspect: bool) -> tuple[Trial | Withdrawal | Campaign, dict | None]:
+    """During preflight validate the recording and the graph in one kernel call."""
     if not isinstance(raw, dict):
         raise Failure("invalid_input", stage="plan")
     kind = identifier(raw.get("kind"))
     if kind == "campaign":
-        return _campaign(raw, kernel)
+        return _campaign(raw, kernel, inspect)
     if kind == "withdraw":
         fields(raw, {"kind", "target"})
-        return Withdrawal(identifier(raw["target"]))
+        return Withdrawal(identifier(raw["target"])), None
     if kind not in ("evaluate", "simulate"):
         raise Failure("forbidden", stage="plan")
     fields(raw, {"kind", "strategy", "recording", "placement", "latency", "artifact"})
@@ -142,10 +149,15 @@ def parse(raw: dict, kernel: Kernel) -> Trial | Withdrawal | Campaign:
         or len(encode(recording)) > 512 * 1024
     ):
         raise Failure("buffer_limit", stage="plan")
-    checked = kernel("strategyPlan", strategy=raw["strategy"])
+    checked = (
+        kernel("recordingInputs", strategy=raw["strategy"], recording=recording)
+        if inspect
+        else kernel("strategyPlan", strategy=raw["strategy"])
+    )
     if "rejected" in checked:
         raise Failure(checked["rejected"], stage="strategy", context={"port": checked["port"]})
-    return Trial(kind, checked["logical"], recording, placement, latency, identifier(raw["artifact"]))
+    trial = Trial(kind, checked["logical"], recording, placement, latency, identifier(raw["artifact"]))
+    return trial, checked["inputs"] if inspect else None
 
 
 def eligibility(body: Trial, current: str) -> None:

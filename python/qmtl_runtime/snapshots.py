@@ -11,6 +11,7 @@ import hashlib
 from pathlib import Path
 import sqlite3
 
+from .catalog import manifest as recording_manifest
 from .config import SERVICES
 from .deployment import Project
 from .journal import SCHEMA, exclusive
@@ -57,6 +58,12 @@ def checkpoint(source: Path, project: str, destination: Path | None = None) -> d
                         db.backup(output)
         except sqlite3.Error:
             raise Failure("invalid_checkpoint", stage=role) from None
+    # Preserve reader restrictions together with the journals that refer to them.
+    catalog = recording_manifest(source / "gateway")
+    if catalog is not None:
+        result["recordings"] = hashlib.sha256(encode(catalog)).hexdigest()
+        if destination is not None:
+            persist(destination / "gateway" / "recordings.json", catalog)
     return {"project": project, "schema": SCHEMA, "journals": result}
 
 

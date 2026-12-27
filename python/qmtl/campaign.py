@@ -103,23 +103,36 @@ class Campaign:
         )
         return {
             **trial.wire(),
-            "kind": "campaign",
-            "slot": self.slot,
-            "account": self.account,
-            "execution": self.execution.value,
-            "policy": "institutional@1",
-            "backfill": self.backfill.wire(),
-            "load": {
-                "feed": "recorded",
-                "market": self.strategy.market,
-                "sharing": "account",
-                "rules": 1,
-                "interval_ms": self.load.interval_ms,
-                "burst": self.load.burst,
-                "failure": self.load.recovery.value,
-                "budget_us": self.load.budget_us,
-            },
+            **review_fields(
+                self.strategy.market,
+                self.account,
+                self.slot,
+                self.backfill,
+                self.execution,
+                self.load,
+            ),
         }
+
+
+def review_fields(market, account, slot, backfill, execution, load):
+    return {
+        "kind": "campaign",
+        "slot": slot,
+        "account": account,
+        "execution": execution.value,
+        "policy": "institutional@1",
+        "backfill": backfill.wire(),
+        "load": {
+            "feed": "recorded",
+            "market": market,
+            "sharing": "account",
+            "rules": 1,
+            "interval_ms": load.interval_ms,
+            "burst": load.burst,
+            "failure": load.recovery.value,
+            "budget_us": load.budget_us,
+        },
+    }
 
 
 def response_matches(progress: dict, receipt: dict) -> bool:
@@ -127,7 +140,9 @@ def response_matches(progress: dict, receipt: dict) -> bool:
     decision = progress.get("decision")
     if decision is None:
         return (
-            progress["allowed"] is False and progress["complete"] is False and progress["orders"] == []
+            progress["allowed"] is False
+            and progress["complete"] is False
+            and progress["orders"] == []
         )
     binding = progress["binding"]
     return (

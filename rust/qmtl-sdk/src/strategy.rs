@@ -236,6 +236,9 @@ impl Strategy {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Recording(Value);
 impl Recording {
+    pub(crate) fn wire(&self) -> Value {
+        self.0.clone()
+    }
     /// Validate the input envelope. The kernel verifies causal and market semantics.
     pub fn read(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > 512 * 1024 {
@@ -307,6 +310,15 @@ pub struct Trial {
     required: bool,
     artifact: Option<Id>,
 }
+impl Placement {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Worker => "worker",
+        }
+    }
+}
+
 impl Trial {
     pub fn new(
         strategy: Strategy,
@@ -332,10 +344,7 @@ impl Trial {
         self
     }
     pub fn wire(&self) -> Value {
-        let placement = match self.placement {
-            Placement::Local => "local",
-            Placement::Worker => "worker",
-        };
+        let placement = self.placement.name();
         let kind = match self.kind {
             TrialKind::Evaluate => "evaluate",
             TrialKind::Simulate => "simulate",

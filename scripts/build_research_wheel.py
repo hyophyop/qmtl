@@ -69,7 +69,7 @@ def build(output: Path, *, client_only: bool = False) -> Path:
     tag = "py3-none-any" if client_only else wheel_tag()
     client_files = {
         "__init__.py", "config.py", "startup.py", "transport.py", "tls.py",
-        "market_plan.py", "market_stream.py", "market_history.py",
+        "market_plan.py", "market_stream.py", "market_history.py", "data_ref.py",
     }
     output.mkdir(parents=True, exist_ok=True)
     dest = output / f"{package}-{VERSION}-{tag}.whl"

@@ -21,6 +21,8 @@ unset QMTL_KERNEL QMTL_QUESTDB_JAR
 
 완성된 휠에는 Python SDK, 로컬 서비스, Haskell 커널과 검증한 QuestDB 모듈이 있다. 설치 후 필요한 외부 실행 환경은 Python 3.11 이상과 Java 두 개다. Rust 예제는 Rust 클라이언트와 같은 서비스 기동 도구를 사용한다. 사용자가 운영할 서버, 입력할 포트·토큰은 각각 0개다. 로컬 패키지를 공개 레지스트리에 게시하지 않는다.
 
+전략 판단부터 확인하려면 [월드 제출 예제](verification/world_submission.md)에서 시작한다. 예제의 `paper` 월드는 기록만 다룬다.
+
 ## 첫 두 제출
 
 ```sh

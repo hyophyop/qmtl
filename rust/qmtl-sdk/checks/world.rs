@@ -1,0 +1,152 @@
+//! Package verification driver. It has no operator credential or access to service state.
+use qmtl::{AsyncSession, Data, DataRef, Failure, Feed, Id, Placement, Session, Stage, Strategy};
+use serde_json::{Value, json};
+use std::{env, time::Duration};
+
+fn check_unknown<T>(result: Result<T, Failure>, id: &Id) -> Result<Value, Failure> {
+    match result {
+        Err(e)
+            if e.error == "outcome_unknown"
+                && e.context.as_deref() == Some(&json!({"request_id":id.as_str()})) =>
+        {
+            Ok(json!({"lost":id.as_str()}))
+        }
+        Err(e) => Err(e),
+        Ok(_) => Err(Failure::invalid()),
+    }
+}
+
+fn sync(path: &str, action: &str, id: Id, strategy: &Strategy) -> Result<Value, Failure> {
+    let session = Session::connect(path)?;
+    let world = session.world("paper")?;
+    let value = match action {
+        "lose" => {
+            use std::io::{Write, stdin, stdout};
+            let request = world
+                .request(strategy, "day1")?
+                .simulate()
+                .placement(Placement::Worker);
+            let request = if id.as_str() == "auto" {
+                request
+            } else {
+                request.request_id(id)
+            };
+            let key = request.id()?.clone();
+            println!("{}", json!({"key":key.as_str()}));
+            stdout().flush().map_err(|_| Failure::invalid())?;
+            let mut signal = String::new();
+            stdin()
+                .read_line(&mut signal)
+                .map_err(|_| Failure::invalid())?;
+            if signal.trim() != "armed" {
+                return Err(Failure::invalid());
+            }
+            check_unknown(request.submit(), &key)?
+        }
+        "recover" => {
+            assert!(world.requests()?.contains(&id));
+            let original = world.lookup(&id)?;
+            let same = world
+                .request(strategy, &DataRef::new("day1", 7)?)?
+                .request_id(id.clone())
+                .simulate()
+                .placement(Placement::Worker)
+                .submit()?;
+            assert_eq!(same.receipt(), original.receipt());
+            assert_eq!(same.status()?["state"], "accepted");
+            for request in [
+                world
+                    .request(strategy, "day1@8")?
+                    .simulate()
+                    .placement(Placement::Worker),
+                world.request(strategy, "day1")?.simulate(),
+                world
+                    .request(strategy, "day1")?
+                    .placement(Placement::Worker),
+            ] {
+                assert!(
+                    matches!(request.request_id(id.clone()).submit(),Err(e) if e.error=="request_conflict")
+                );
+            }
+            assert!(matches!(same.wait_until(None,Duration::ZERO),Err(e) if e.error=="timeout"));
+            assert_eq!(
+                same.wait_until(Some(Stage::Accepted), Duration::ZERO)?
+                    .summary()["state"],
+                "accepted"
+            );
+            assert_eq!(same.result()?["orders"], json!([]));
+            assert_eq!(same.trace()?["stage"], "accepted");
+            let resumed = same.resume()?.wait()?;
+            assert_eq!(resumed.summary()["placement"], "worker");
+            let stop = resumed.withdraw()?;
+            assert_eq!(stop.receipt()["plan"]["target"], resumed.run().as_str());
+            json!({"receipt":resumed.receipt(),"withdraw":stop.summary()})
+        }
+        "denied" => {
+            assert!(matches!(world.requests(),Err(e) if e.error=="read_revoked"));
+            assert!(matches!(world.lookup(&id),Err(e) if e.error=="read_revoked"));
+            json!({"denied":true})
+        }
+        "blocked" => {
+            assert!(
+                matches!(world.submit(strategy,"day1"),Err(e) if e.error=="request_id_required")
+            );
+            assert!(
+                matches!(world.request(strategy,"day1")?.request_id(id).submit(),Err(e) if e.error=="reference_unavailable")
+            );
+            json!({"blocked":true})
+        }
+        _ => return Err(Failure::invalid()),
+    };
+    session.close()?;
+    Ok(value)
+}
+
+async fn run_async(path: &str, local: bool, strategy: &Strategy) -> Result<Value, Failure> {
+    let session = if local {
+        AsyncSession::local(path, Feed::Guided).await?
+    } else {
+        AsyncSession::connect(path).await?
+    };
+    let world = session.world("paper")?;
+    let request = world.request(strategy, Data::Default)?;
+    let plan = request.explain().await?;
+    assert_eq!(plan.details()["binding"]["data"], "day1@7");
+    assert!(!world.requests().await?.contains(plan.request_id()));
+    let run = plan.submit().await?.wait().await?;
+    let gap = world.submit(strategy, "gap").await?.wait().await?;
+    let review = world
+        .request(strategy, "day1")?
+        .campaign(Id::parse("demo")?, Id::parse("A")?)
+        .submit()
+        .await?
+        .wait()
+        .await?;
+    assert_eq!(review.status().await?["state"], "candidate");
+    assert_eq!(
+        world.lookup(run.request_id()).await?.receipt(),
+        run.receipt()
+    );
+    assert_eq!(run.trace().await?["rows"], run.result().await?["rows"]);
+    let result = json!({"first":run.summary(),"gap":gap.summary(),"graph":run.receipt()["graph"]});
+    session.close().await?;
+    Ok(result)
+}
+
+fn main() -> Result<(), Failure> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [path, action, id] = args.as_slice() else {
+        return Err(Failure::invalid());
+    };
+    let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
+    let report = match action.as_str() {
+        "local" | "connect" => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| Failure::invalid())?
+            .block_on(run_async(path, action == "local", &strategy))?,
+        _ => sync(path, action, Id::parse(id)?, &strategy)?,
+    };
+    println!("{report}");
+    Ok(())
+}

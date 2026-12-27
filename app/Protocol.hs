@@ -19,7 +19,7 @@ import qualified ForecastWire as FW
 import qualified SubscriptionWire as Sub
 import qualified PlacementWire as PW
 import DispatchWire (dispatchRequest)
-import ReplayWire (replayRequest)
+import ReplayWire (replayRequest,checkInputs)
 import PolicyWire (policy)
 import qualified BookWire
 import qualified RebalanceWire
@@ -251,6 +251,7 @@ request o = do
     "selectPlan" -> PW.selectPlan o
     "accountReplay" -> dispatchRequest o
     "strategyReplay" -> replayRequest o
+    "recordingInputs" -> checkInputs o
     "policyCheck" -> policy o
     "book" -> BookWire.replay o
     "campaignBook" -> BookWire.chargedBook o

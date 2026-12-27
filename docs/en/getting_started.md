@@ -21,6 +21,8 @@ unset QMTL_KERNEL QMTL_QUESTDB_JAR
 
 The wheel contains the Python SDK, local services, Haskell kernel and verified QuestDB module. There are two runtime prerequisites after installation, Python 3.11 or later and Java. The Rust example uses the Rust client and the same service launcher. The local example requires zero manually managed servers, ports or tokens. These local packages are not published to a registry.
 
+For a first strategy decision, start with [the world example](verification/world_submission.md). Its `paper` world only uses recordings.
+
 ## First two submissions
 
 ```sh

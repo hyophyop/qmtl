@@ -175,25 +175,48 @@ impl Campaign {
             self.placement,
         );
         trial.artifact = self.artifact.clone();
-        trial.required = self.load.budget_us.is_some();
         let mut payload = trial.wire();
-        payload["kind"] = json!("campaign");
-        payload["account"] = json!(self.account.as_str());
-        payload["slot"] = json!(self.slot.as_str());
-        payload["backfill"] = json!(self.backfill.0);
-        payload["execution"] = json!(match self.execution {
-            Execution::Paper => "paper",
-            Execution::Replay => "replay",
-        });
-        payload["policy"] = json!("institutional@1");
-        payload["load"] = json!({
-            "feed":"recorded","market":self.strategy.market.as_str(),"sharing":"account","rules":1,
-            "interval_ms":self.load.interval_ms,"burst":self.load.burst,
-            "failure":match self.load.recovery {Recovery::Process=>"process",Recovery::Host=>"host"},
-            "budget_us":self.load.budget_us
-        });
+        review_fields(
+            &mut payload,
+            &self.account,
+            &self.slot,
+            &self.backfill,
+            self.execution,
+            self.load,
+        );
         payload
     }
+}
+
+pub(crate) fn review_fields(
+    payload: &mut Value,
+    account: &Id,
+    slot: &Id,
+    backfill: &Backfill,
+    execution: Execution,
+    load: Load,
+) {
+    let market = payload["strategy"]["markets"][0].clone();
+    payload["kind"] = json!("campaign");
+    payload["account"] = json!(account.as_str());
+    payload["slot"] = json!(slot.as_str());
+    payload["backfill"] = json!(backfill.0);
+    payload["execution"] = json!(match execution {
+        Execution::Paper => "paper",
+        Execution::Replay => "replay",
+    });
+    payload["policy"] = json!("institutional@1");
+    payload["load"] = json!({
+        "feed":"recorded","market":market,"sharing":"account","rules":1,
+        "interval_ms":load.interval_ms,"burst":load.burst,
+        "failure":match load.recovery {Recovery::Process=>"process",Recovery::Host=>"host"},
+        "budget_us":load.budget_us
+    });
+    payload["latency"] = json!(if load.budget_us.is_some() {
+        "required"
+    } else {
+        "exploratory"
+    });
 }
 
 #[cfg(test)]

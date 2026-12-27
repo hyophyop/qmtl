@@ -2,7 +2,7 @@
 
 Concept ID: `SDK-AUTHORING`
 
-**Design target** · The Python and Rust examples propose an interface. See [first run](first_run.md) and [implementation coverage](../architecture/implementation_traceability.md) for the installed version. Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
+**Coverage** · After the [first run](first_run.md) the installed SDKs support [world submission and recovery](../verification/world_submission.md) for existing strategies. Composition, private state and registered operations are [planned](../architecture/implementation_traceability.md). Authors define trading rules and choose a world and inputs. The SDK lowers the declaration to the [common strategy IR](../architecture/sdk.md). The world manages [evaluation through performance reporting](core_loop.md).
 
 ## First strategy and result
 
