@@ -16,6 +16,8 @@ pub mod authoring;
 #[cfg(unix)]
 mod handshake;
 mod references;
+mod strategy_features;
+use strategy_features::StrategyFeatures;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Failure {
@@ -106,10 +108,15 @@ fn identifier(value: &str) -> bool {
 pub struct Id(String);
 
 impl Id {
-    pub fn parse(value: &str) -> Result<Self> {
-        if !identifier(value) {
-            return Err(Failure::invalid());
+    pub(crate) fn validate(value: &str) -> Result<()> {
+        if identifier(value) {
+            Ok(())
+        } else {
+            Err(Failure::invalid())
         }
+    }
+    pub fn parse(value: &str) -> Result<Self> {
+        Self::validate(value)?;
         Ok(Self(value.to_owned()))
     }
     pub fn as_str(&self) -> &str {
@@ -447,9 +454,7 @@ pub struct AsyncSession {
     owner: Option<Owner>,
     paper: bool,
     authoring: bool,
-    composition: bool,
-    strategy_events: bool,
-    operations: bool,
+    strategies: StrategyFeatures,
     references: std::path::PathBuf,
     campaign: bool,
     forecast: bool,
@@ -487,9 +492,7 @@ impl AsyncSession {
         let mut session = Self {
             paper: false,
             authoring: false,
-            composition: false,
-            strategy_events: false,
-            operations: false,
+            strategies: StrategyFeatures::default(),
             references,
             campaign: false,
             forecast: false,
@@ -529,9 +532,7 @@ impl AsyncSession {
                 "Verify required features and deployment.",
             ));
         }
-        session.composition = features.iter().any(|v| v == "strategy@3");
-        session.strategy_events = features.iter().any(|v| v == "strategy-events@1");
-        session.operations = features.iter().any(|v| v == "operations@1");
+        session.strategies = StrategyFeatures::advertised(features);
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
@@ -649,50 +650,8 @@ impl AsyncSession {
         )
         .await
     }
-    fn require_operations(&self) -> Result<()> {
-        if self.operations {
-            return Ok(());
-        }
-        Err(Failure::at(
-            "operation",
-            "unsupported_capability",
-            "Use a Gateway with operations@1.",
-        )
-        .with(json!({"port":"operations@1"})))
-    }
-    fn check_strategy(&self, dag: &Value) -> Result<()> {
-        if dag["strategy"]["ir"] == 3 && !self.composition {
-            return Err(Failure::at(
-                "strategy",
-                "unsupported_capability",
-                "Use a Gateway with strategy@3.",
-            )
-            .with(json!({"port":"strategy@3"})));
-        }
-        if !self.strategy_events
-            && matches!(
-                dag["strategy"]["decision"]["op"].as_str(),
-                Some("on_close@1" | "on_either@1")
-            )
-        {
-            return Err(Failure::at(
-                "strategy",
-                "unsupported_capability",
-                "Use a Gateway with strategy-events@1.",
-            )
-            .with(json!({"port":"strategy-events@1"})));
-        }
-        if !self.operations
-            && crate::strategy::composition::operations::needs_operations(
-                &dag["strategy"]["decision"],
-            )
-        {
-            self.require_operations()?;
-        }
-        Ok(())
-    }
     pub async fn submit_wire(&self, id: &Id, dag: &Value, world: &str) -> Result<Run> {
-        self.check_strategy(dag)?;
+        self.strategies.check(&dag["strategy"])?;
         let study = forecast::is_study(&dag["kind"]);
         let market = dag["kind"] == "receive";
         if market && !self.market {

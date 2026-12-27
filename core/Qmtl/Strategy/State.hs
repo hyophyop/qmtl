@@ -136,8 +136,8 @@ range values s = case hot (current s) s of
     let bucket = current s `div` 60000
     pure (s {cached=Just (bucket,M.singleton 60 x),computations=computations s<>work},x)
 
-judge :: F.Values -> Natural -> DecisionState -> Either Text (DecisionState,Step)
-judge values owned s = case decision (program s) of
+judge :: F.Values -> Natural -> C.Cause -> DecisionState -> Either Text (DecisionState,Step)
+judge values owned cause s = case decision (program s) of
   Composed c -> do
     earlier <- maybe (Left "recovery_required") Right (private s)
     let observed = occurred . fst <$> latest (C.primary c) s
@@ -148,7 +148,7 @@ judge values owned s = case decision (program s) of
           in if use then Just (Q.bid q,Q.ask q) else Nothing
         quotes = M.mapMaybe aligned (books s)
         (next,bars) = ranges c s
-    (later,outcome,edge,width,calls) <- C.step c earlier quotes owned bars
+    (later,outcome,edge,width,calls) <- C.step c cause earlier quotes owned bars
     let result = case outcome of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
@@ -203,16 +203,16 @@ advanceWith values owned event original = freeze event original >>= decide value
 
 -- Only the observation boundary produces a frozen input. In particular, a
 -- subsequently applied quote or fill cannot enter a delayed decision.
-data Frozen = Needs !DecisionState | AtClose !DecisionState !C.Checked !Integer
+data Frozen = Needs !C.Cause !DecisionState | AtClose !DecisionState !C.Checked !Integer
             | Known !DecisionState !Step deriving (Eq,Show)
 
 frozen :: Frozen -> DecisionState
-frozen (Needs s) = s
+frozen (Needs _ s) = s
 frozen (AtClose s _ _) = s
 frozen (Known s _) = s
 
 decide :: F.Values -> Natural -> Frozen -> Either Text (DecisionState,Step)
-decide values owned (Needs s) = judge values owned s
+decide values owned (Needs cause s) = judge values owned cause s
 decide _ _ (AtClose s c close) = do
   (size,calls) <- C.closeStep c close
   pure (s {invocations=calls}, Judged (Desired (C.primary c) size) Nothing Nothing)
@@ -257,14 +257,14 @@ freeze event original = do
                 -- order still requires its own withdrawal at expiry.
                 then pure (Known next {books=M.delete market (books next)} (
                            Judged (Unavailable "stale_quote" Nothing) Nothing Nothing))
-                else pure (Needs next {timer=Just (seqNo,end)})
-            _ -> pure (Needs next)
+                else pure (Needs C.QuoteArrival next {timer=Just (seqNo,end)})
+            _ -> pure (Needs C.QuoteArrival next)
     -- The account owner must restore the opening balance before the
     -- strategy can observe any subsequent fills.
     Standing {} -> Left "invalid_checkpoint"
     Trade market _ _ _ _ -> do
       inScope market
-      if OnFill `elem` triggers p then pure (Needs s) else skip "no_trigger"
+      if OnFill `elem` triggers p then pure (Needs C.AppliedFill s) else skip "no_trigger"
     CancelledAt _ _ -> skip "no_trigger"
     -- Advancing an idle recording at a cut is not a delivery of an old
     -- timer key. Only a timer due at that cut can fire here.
@@ -274,8 +274,12 @@ freeze event original = do
         freeze notice original
       _ -> skip "no_trigger"
     Alarm ident -> case (timer s,decision p) of
-      (Just (n,end),rule) | ident==n && at>=end, Just (x,_) <- expiration rule ->
-        pure (Known s {timer=Nothing,books=M.delete x (books s)} (Judged (Withdraw x) Nothing Nothing))
+      (Just (n,end),rule) | ident==n && at>=end, Just (x,_) <- expiration rule -> do
+        slots <- case rule of
+          Composed c -> maybe (Left "recovery_required") (pure . Just . C.expire c) (private s)
+          _ -> pure (private s)
+        let next = s {timer=Nothing,books=M.delete x (books s),private=slots}
+        pure (Known next (Judged (Withdraw x) Nothing Nothing))
       (Just (n,_),_) | ident==n -> Left "early_timer"
       _ -> skip "superseded"
     Bar market b -> do

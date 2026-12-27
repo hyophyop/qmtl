@@ -229,13 +229,6 @@ impl Registry {
     }
 }
 
-pub(crate) fn needs_operations(d: &Value) -> bool {
-    match d {
-        Value::Object(map) => map.values().any(needs_operations),
-        Value::Array(a) => a.first().is_some_and(|v| v == "op") || a.iter().any(needs_operations),
-        _ => d == "handle@1",
-    }
-}
 pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
     fn visit(node: &Value, ops: &mut Vec<Operation>) -> Result<()> {
         if let Some(items) = node.as_array() {

@@ -216,7 +216,7 @@ A v2 `filter` preserves the registration name, `revision=1` and the integer tree
 
 ### Applied fills and state reset at expiry
 
-The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json) adds two choices to `compose@1`. Either requires both `strategy@3` and `strategy-reactions@1` before submission. Omitting them preserves the previous graph, state and wire format.
+The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json) adds two choices to `compose@1`. Either requires both `strategy@3` and `strategy-reactions@1` before submission. The [installed SDK checks](../verification/reactions.md) cover each choice. Omitting them preserves the previous graph, state and wire format.
 
 - Boolean `["is_fill"]` is true only for a decision on a newly applied fill of this strategy’s order. It is false on a quote. A fill decision reads inventory after one posting and the previous private state. Unmatched conditional liquidity and duplicate notices cause no decision. A rule without a `fill` trigger rejects this expression even in an unselected branch with `unsupported_trigger` at `fill`. A quote or fill choice reads only the inputs required by its selected branch.
 - `decision.reset_on_expiry` is a nonempty list of private state names to reset. It requires an explicit expiry timer with `["invalidate","withdraw"]`. Declare each name once and store them sorted. A repeated name yields `conflicting_write`, an unowned name yields `foreign_state` and missing expiry yields `unsupported_trigger`. The reset is separate from quote and fill updates.

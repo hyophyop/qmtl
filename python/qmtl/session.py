@@ -22,13 +22,12 @@ from qmtl_runtime import market_plan
 from qmtl_runtime.config import MODES, validate_peer
 from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
-from qmtl_runtime.operation_rules import needs_operations
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
 
 from .graph import DataDag, ObserveThree, PublishDemo
 from .world import AsyncWorld, World
 from .strategy import Trial
-from . import forecast, market_response
+from . import forecast, market_response, strategy_features
 from .campaign import Campaign, response_matches
 
 
@@ -232,9 +231,7 @@ class Session:
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
         self._references = references
-        self._has_composition = "strategy@3" in supported
-        self._has_events = "strategy-events@1" in supported
-        self._has_operations = "operations@1" in supported
+        self._missing = frozenset(f for f in strategy_features.FEATURES if f not in supported)
         self._has_authoring = "authoring@1" in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported
@@ -289,19 +286,9 @@ class Session:
     def _call(self, body: dict) -> dict:
         if self._closed:
             raise Failure("session_closed", stage="session")
-        if not (self._has_composition and self._has_events and self._has_operations):
-            dag = body.get("dag")
-            strategy = dag.get("strategy") if isinstance(dag, dict) else None
-            composed = isinstance(strategy, dict) and strategy.get("ir") == 3
-            if composed and not self._has_composition:
-                raise Failure("unsupported_capability", stage="strategy", context={"port": "strategy@3"})
-            if composed and not self._has_events and strategy["decision"]["op"] in ("on_close@1", "on_either@1"):
-                raise Failure("unsupported_capability", stage="strategy", context={"port": "strategy-events@1"})
-            if not self._has_operations and (
-                body["op"] in ("operations", "register_operation")
-                or (composed and needs_operations(strategy))
-            ):
-                raise Failure("unsupported_capability", stage="operation", context={"port": "operations@1"})
+        if self._missing and (refusal := strategy_features.unsupported(self._missing, body)):
+            stage, port = refusal
+            raise Failure("unsupported_capability", stage=stage, context={"port": port})
         try:
             response = self._target.channel.call(body)
             if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):

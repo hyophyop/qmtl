@@ -19,6 +19,7 @@ FEATURES = (
     "strategy@2",
     "strategy@3",
     "strategy-events@1",
+    "strategy-reactions@1",
     "operations@1",
     "authoring@1",
     "recording@1",

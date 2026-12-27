@@ -53,6 +53,7 @@ nav:
       - verification/operations.md
       - verification/market_review.md
       - verification/event_rules.md
+      - verification/reactions.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

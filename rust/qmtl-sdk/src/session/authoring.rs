@@ -479,7 +479,7 @@ impl AsyncSession {
     }
 
     async fn register_recipe(&self, op: Operation) -> Result<Value> {
-        self.require_operations()?;
+        self.strategies.require_operations()?;
         let reply = self
             .message(&json!({"op":"register_operation","world":"paper","package":op.package()}))
             .await?;
@@ -489,7 +489,7 @@ impl AsyncSession {
         Ok(reply)
     }
     async fn operation_registry(&self) -> Result<Registry> {
-        self.require_operations()?;
+        self.strategies.require_operations()?;
         let reply = self
             .message(&json!({"op":"operations","world":"paper"}))
             .await?;
@@ -507,7 +507,7 @@ impl AsyncSession {
             .map_err(|_| Failure::broken())?
     }
     async fn inspect(&self, draft: Draft) -> Result<Prepared> {
-        self.check_strategy(&draft.dag)?;
+        self.strategies.check(&draft.dag["strategy"])?;
         if draft.dag["kind"] == "campaign" && !self.campaign {
             return Err(Failure::at(
                 "campaign",

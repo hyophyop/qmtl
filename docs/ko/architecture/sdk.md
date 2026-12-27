@@ -216,7 +216,7 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 
 ### 적용된 체결과 만료 시 초기화
 
-[호가·체결·만료 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json)는 `compose@1`에 두 가지 선택을 더한다. 어느 쪽이든 사용하면 `strategy@3`과 `strategy-reactions@1`을 모두 확인한 뒤 전송한다. 생략하면 기존 그래프·상태·전송 형식을 유지한다.
+[호가·체결·만료 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json)는 `compose@1`에 두 가지 선택을 더한다. 어느 쪽이든 사용하면 `strategy@3`과 `strategy-reactions@1`을 모두 확인한 뒤 전송한다. [설치판 시험](../verification/reactions.md)에서 각 선택을 확인한다. 생략하면 기존 그래프·상태·전송 형식을 유지한다.
 
 - 불리언 식 `["is_fill"]`은 이 전략의 주문에 새로 적용한 체결로 판단할 때만 참이다. 호가에서는 거짓이다. 체결은 한 번 반영한 재고와 직전 전용 상태를 함께 읽는다. 주문 근거가 없는 조건부 유동성과 중복 통지는 판단하지 않는다. `fill`을 구독하지 않는 식은 선택하지 않는 가지에 이 항목이 있어도 `unsupported_trigger`와 `fill`로 거부한다. 상위 호가·체결 선택에 따라 필요한 입력만 읽는다.
 - `decision.reset_on_expiry`는 초기화할 전용 상태 이름의 비어 있지 않은 목록이다. 명시한 만료 타이머와 `["invalidate","withdraw"]`가 있어야 한다. 이름마다 한 번만 선언하고 정렬해 저장한다. 중복은 `conflicting_write`, 소유하지 않은 이름은 `foreign_state`, 만료가 없으면 `unsupported_trigger`로 거부한다. 이 초기화는 일반 호가·체결 갱신과 별개다.

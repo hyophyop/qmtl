@@ -1,5 +1,7 @@
 //! A stand-alone consumer compiled against either SDK revision.
-use qmtl::{Expression, Primitive, Result, Strategy, lots, ticks};
+use qmtl::Result;
+mod edit_cases;
+use edit_cases::{NAMES, revise};
 use std::{
     env, fs,
     io::{self, Write},
@@ -7,27 +9,11 @@ use std::{
     time::Instant,
 };
 
-fn revise(input: &[u8], index: usize) -> Result<Vec<u8>> {
-    let s = Strategy::read(input)?;
-    match index {
-        0 => s.with_target_fallback(lots(1)),
-        1 => s.offset_bids(ticks(1)),
-        _ => {
-            use Expression::{Constant, Signal, Spread};
-            s.with_filter(Spread.combine(
-                Primitive::Subtract,
-                Signal.combine(Primitive::Min, Constant(0)),
-            ))
-        }
-    }?
-    .export()
-}
-
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().collect();
     let dir = Path::new(&args[1]);
     let n = args[2].parse::<usize>().unwrap();
-    let cases = ["A", "M", "registered"].map(|name| {
+    let cases = NAMES.map(|name| {
         (
             fs::read(dir.join(name)).unwrap(),
             fs::read(dir.join(format!("{name}.edited"))).unwrap(),

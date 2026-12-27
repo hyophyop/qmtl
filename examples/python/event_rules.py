@@ -10,17 +10,26 @@ from qmtl import (
     Recording,
     Session,
     Target,
+    bid,
+    boolean,
     campaign,
     choose,
     closed_bar,
     evaluate,
+    fill,
+    full,
+    inventory,
+    is_fill,
     lots,
+    on,
     on_either,
     partial_bid,
     quote,
     read_strategy,
     simulate,
+    state,
     ticks,
+    timer,
     unchanged,
     worker,
 )
@@ -41,6 +50,26 @@ def pair():
     )
     assert rule == Cross("X", "Y", 2, 1, 100).expand()
     return rule
+
+
+def reactions():
+    """Keep confirmation across fills, but forget it when its quote expires."""
+    x = quote("X")
+    armed = state("armed", False)
+    cold = state("cold", True)
+    filled = state("filled", False)
+    held = inventory("X") >= lots(1)
+    signal = x.ask - x.bid >= ticks(5)
+    on_trade = choose(held, full(), full(bid("buy", ticks(1), lots(1))))
+    on_quote = choose(armed.value, full(bid("buy", x.bid, lots(2))), full())
+    return (
+        on(x, fill("X"), timer(100))
+        .update(armed, choose(is_fill(), armed.value, signal))
+        .update(cold, boolean(False))
+        .update(filled, choose(is_fill(), held, filled.value))
+        .choose(is_fill(), on_trade, on_quote)
+        .reset_on_expiry("cold", "armed")
+    )
 
 
 def edit(strategy):
@@ -72,11 +101,15 @@ def stricter(strategy):
 def perform(profile, action, source, tape, key):
     from pathlib import Path
 
+    if action == "reactions":
+        return reactions().wire()
     if action == "declare":
         return {"A": goal().wire(), "M": pair().wire()}
     strategy = read_strategy(Path(source).read_bytes())
     if action == "read":
         return strategy.wire()
+    if action == "keep_confirmation":
+        return strategy.reset_on_expiry("cold").wire()
     if action == "stricter":
         return stricter(strategy).wire()
     if action == "edit":

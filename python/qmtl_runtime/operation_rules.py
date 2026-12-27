@@ -103,17 +103,6 @@ class Spec:
         return [[args, self.calculate(args)] for args in arguments]
 
 
-def needs_operations(strategy):
-    def contains(value):
-        if isinstance(value, dict):
-            return any(map(contains, value.values()))
-        if isinstance(value, list):
-            return bool(value) and (value[0] == "op" or any(map(contains, value)))
-        return value == "handle@1"
-
-    return contains(strategy.get("decision"))
-
-
 def used(strategy: dict):
     """Return the ordered consumers from the checked logical expression."""
     if strategy.get("ir") != 3:

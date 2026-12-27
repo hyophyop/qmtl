@@ -1,0 +1,127 @@
+use super::{Failure, Result};
+use serde_json::{Value, json};
+
+/// Validate capabilities before keeping a request reference or contacting a worker.
+#[derive(Default)]
+pub(super) struct StrategyFeatures {
+    composition: bool,
+    events: bool,
+    reactions: bool,
+    operations: bool,
+}
+
+impl StrategyFeatures {
+    pub(super) fn advertised(features: &[Value]) -> Self {
+        let has = |tag: &str| features.iter().any(|v| v == tag);
+        Self {
+            composition: has("strategy@3"),
+            events: has("strategy-events@1"),
+            reactions: has("strategy-reactions@1"),
+            operations: has("operations@1"),
+        }
+    }
+
+    pub(super) fn require_operations(&self) -> Result<()> {
+        if self.operations {
+            return Ok(());
+        }
+        Err(Failure::at(
+            "operation",
+            "unsupported_capability",
+            "Use a Gateway with operations@1.",
+        )
+        .with(json!({"port":"operations@1"})))
+    }
+
+    pub(super) fn check(&self, strategy: &Value) -> Result<()> {
+        if strategy["ir"] != 3 {
+            return Ok(());
+        }
+        let decision = &strategy["decision"];
+        let missing = |tag: &str| {
+            Failure::at(
+                "strategy",
+                "unsupported_capability",
+                &format!("Use a Gateway with {tag}."),
+            )
+            .with(json!({"port":tag}))
+        };
+        if !self.composition {
+            return Err(missing("strategy@3"));
+        }
+        if !self.events && matches!(decision["op"].as_str(), Some("on_close@1" | "on_either@1")) {
+            return Err(missing("strategy-events@1"));
+        }
+        if !self.reactions
+            && (decision.get("reset_on_expiry").is_some() || contains_term(decision, "is_fill"))
+        {
+            return Err(missing("strategy-reactions@1"));
+        }
+        if !self.operations && (decision["op"] == "handle@1" || contains_term(decision, "op")) {
+            self.require_operations()?;
+        }
+        Ok(())
+    }
+}
+
+/// Inspect every expression, including unselected branches, without
+/// interpreting slot names and operation metadata as expression tags.
+fn contains_term(d: &Value, tag: &str) -> bool {
+    fn visit(expr: &Value, tag: &str) -> bool {
+        let Some((head, children)) = expr.as_array().and_then(|a| a.split_first()) else {
+            return false;
+        };
+        if head == "op" {
+            return tag == "op" || visit(&expr[2], tag);
+        }
+        head == tag || children.iter().any(|x| visit(x, tag))
+    }
+    visit(&d["output"], tag)
+        || d["updates"]
+            .as_array()
+            .is_some_and(|updates| updates.iter().any(|row| visit(&row[2], tag)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn capability_checks_look_at_expression_tags_including_updates_and_dead_arms() {
+        let features = StrategyFeatures::advertised(&[json!("strategy@3")]);
+        let base = json!({"ir":3,"decision":{
+            "op":"compose@1", "output":["empty"],
+            "updates":[["is_fill",false,["bool",true]],["op",true,["previous","is_fill"]]]
+        }});
+        assert!(features.check(&base).is_ok());
+        let mut reset = base.clone();
+        reset["decision"]["reset_on_expiry"] = json!(["is_fill"]);
+        let mut update = base.clone();
+        update["decision"]["updates"][0][2] = json!(["is_fill"]);
+        let mut inactive = base.clone();
+        inactive["decision"]["output"] = json!([
+            "choose",
+            ["bool", false],
+            ["choose", ["is_fill"], ["empty"], ["empty"]],
+            ["empty"]
+        ]);
+        let with_reactions =
+            StrategyFeatures::advertised(&[json!("strategy@3"), json!("strategy-reactions@1")]);
+        for rule in [reset, update, inactive] {
+            let err = features.check(&rule).unwrap_err();
+            assert_eq!(err.error, "unsupported_capability");
+            assert_eq!(err.context.unwrap()["port"], "strategy-reactions@1");
+            assert!(with_reactions.check(&rule).is_ok());
+        }
+        let mut registered = base;
+        registered["decision"]["output"] = json!([
+            "bid",
+            "buy",
+            ["op", ["desk.half_edge", 1, "floor_div", 2], ["ticks", 4]],
+            ["lots", 1]
+        ]);
+        assert_eq!(
+            features.check(&registered).unwrap_err().context.unwrap()["port"],
+            "operations@1"
+        );
+    }
+}

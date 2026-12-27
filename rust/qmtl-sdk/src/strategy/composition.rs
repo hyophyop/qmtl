@@ -96,6 +96,10 @@ pub fn ticks(n: i64) -> Expr<Ticks> {
 pub fn lots(n: i64) -> Expr<Lots> {
     Expr::new(json!(["lots", n]))
 }
+/// True only when a newly posted fill triggered the decision.
+pub fn is_fill() -> Expr<bool> {
+    Expr::new(json!(["is_fill"]))
+}
 pub fn boolean(b: bool) -> Expr<bool> {
     Expr::new(json!(["bool", b]))
 }
@@ -431,6 +435,19 @@ impl Strategy {
             replace_ranges(&mut wire["decision"]["output"], n);
         }
         check::read(wire)
+    }
+    /// Replace the subset of private slots restored on an active expiry.
+    pub fn reset_on_expiry<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> Result<Self> {
+        let mut updated = self.expand()?;
+        let Decision::Composed(program) = &mut updated.decision else {
+            return Err(refusal("unsupported_trigger", "expiry"));
+        };
+        // Only the reset subset changes. Expressions, triggers, ports and
+        // history are still those of the checked immutable program.
+        let decision = &mut program.wire["decision"];
+        decision["reset_on_expiry"] = Value::Array(names.into_iter().map(Value::from).collect());
+        check::check_resets(decision)?;
+        Ok(updated)
     }
     pub fn with_events(&self, events: impl IntoIterator<Item = Event>) -> Result<Self> {
         let mut wire = self.expanded_wire()?;
