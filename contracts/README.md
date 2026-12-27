@@ -19,6 +19,7 @@
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
 | [위임과 회수](../docs/ko/verification/replay.md) | [delegation.json](fixtures/delegation.json) | 중앙 경합, 추가 위임, 유휴량, 기한·소유 세대와 두 계정의 상위 한도 |
 | [전략 작성과 제출](../docs/ko/contracts/strategy_authoring.md) · [공통 IR](../docs/ko/architecture/sdk.md) | [전략 조합](fixtures/strategy_authoring.json) | 선언과 정규 요청의 동일성, 창·트리거·상태, 심사 적격성, 응답 유실과 교차 언어 복구 |
+| [전략 작성 가이드](../docs/ko/contracts/strategy_authoring.md) | [처음부터 실행](fixtures/authoring_guide.json) | 첫 결과는 월드 제출의 첫 평가와 함께 읽는다. 공개 예제의 시장·초깃값·완료 봉별 목표와 등록 연산, 제출 횟수를 두 언어에서 확인한다. |
 | [등록 연산](../docs/ko/architecture/sdk.md) | [등록과 응답](fixtures/operations.json) | 정수 내림, 같은 시각의 두 시장, 중복·잘못된 연결·기한과 최초 확정 |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [행별 명령 대조](../docs/ko/contracts/strategy_authoring.md) | [평가·모사 응답](fixtures/run_commands.json) | 명령이 나타난 행과 순서, 구간별 개수, 명령 목록과 행에 서로 다른 값이나 같은 형식 오류를 넣었을 때의 첫 차이 |

@@ -1,0 +1,52 @@
+{
+  "concepts": ["SDK-AUTHORING", "SDK-COMPOSITION"],
+  "input": {
+    "world": "paper",
+    "data": "day1",
+    "source": "world_submission",
+    "quotes": ["X", 5, 12, 2, 1],
+    "target": ["X", 7, 8],
+    "cap": [10, 3],
+    "cross": ["X", "Y", 4, 1, 100],
+    "alternative": [2, 51],
+    "closing_ticks": [6, 7, 9, 10, 11],
+    "clock_minutes": 30,
+    "roles": ["Y", "X"],
+    "local_operations": ["desk.half_edge", "desk.confirm_bid"],
+    "register": "lab.watch"
+  },
+  "expected": {
+    "first": {
+      "state": "complete", "stage": "reconciled", "complete": true,
+      "first_valid": ["X", 41, 1], "valid_decisions": 5, "hypothetical": 0
+    },
+    "effects": {"receipts": 1, "jobs": 1, "rows": 6, "commands": 0},
+    "columns": ["decision", "markets", "state_names"],
+    "plans": {
+      "window": ["compose@1", ["X"], []],
+      "confirmed": ["compose@1", ["X"], ["previous"]],
+      "armed": ["compose@1", ["X"], ["armed", "previous"]],
+      "target": ["on_close@1", ["X"], []],
+      "capped": ["on_close@1", ["X"], []],
+      "cross": ["on_either@1", ["X","Y"], []],
+      "revised": ["on_either@1", ["X","Y"], []],
+      "swapped": ["on_either@1", ["Y","X"], []],
+      "moved": ["compose@1", ["Z"], ["previous"]],
+      "prices": ["compose@1", ["X"], ["clip","last"]],
+      "changed": ["compose@1", ["X"], ["clip","last"]],
+      "named": ["compose@1", ["X"], []],
+      "edge": ["compose@1", ["X","Y"], []],
+      "native": ["handle@1", ["X"], ["previous"]],
+      "observed": ["handle@1", ["X"], ["previous"]]
+    },
+    "target_lots": [0, 8, 8, 8, 8],
+    "capped_lots": [0, 8, 8, 3, 3],
+    "ttl_ms": {"cross": 100, "revised": 51, "swapped": 51},
+    "state": {"last": ["ticks", 0], "clip": ["lots", 1]},
+    "operations": {
+      "edge": ["desk.half_edge", 1, "floor_div", 2],
+      "native": ["desk.confirm_bid", 1, "confirm_bid", 1],
+      "observed": ["lab.watch", 1, "confirm_observed", 1]
+    }
+  }
+}

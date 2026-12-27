@@ -8,19 +8,23 @@ Concept ID: `SDK-AUTHORING`
 
 예제 프로젝트에는 판본이 고정된 입력 `day1`과 기록용 월드 `paper`가 있다. 아래에서는 평가만 요청한다. `day1`은 프로젝트에 등록한 자료의 이름이다. 다른 프로젝트에서는 전략 코드를 유지하고 입력 바인딩만 바꾼다.
 
-```python
-from qmtl import Session, Quotes
+같은 언어의 코드 조각을 위에서부터 읽는다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python은 `pathlib.Path`와 `json`을 사용한다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
 
+```python
+from qmtl import Quotes, Session
+
+project = folder / "paper"
 maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(run.wait().summary())
+    print(json.dumps(run.wait().summary()))
 ```
 
 ```rust
-use qmtl::{Feed, Session, Strategy};
+use qmtl::{Feed, Session};
 
+let project = folder.join("paper");
 let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
 let session = Session::local(project, Feed::Guided)?;
 let world = session.world("paper")?;
@@ -121,18 +125,19 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 
 다음은 같은 B 전략의 완료 분봉 수만 60에서 30으로 바꾼다. `q`의 호가마다 판단하며, `lots`와 `ticks`는 단위를 부여한다. `full`의 관리 범위는 X의 매수 슬롯 하나다. 빈 집합의 범위는 같은 출력의 선언에서 정한다. 유일하게 정할 수 없으면 시장과 관리 슬롯을 명시하도록 요구한다.
 
+나머지 조각은 같은 함수 안에서 순서대로 선언한다. Python의 연산 검사기는 모듈에 등록된 생성자를 확인하므로 파일 맨 위에서 `from qmtl import Full, Missing, Observed, Ticks, operation`을 실행한다. Rust는 모듈에서 `use qmtl::{Observed, Result, Strategy};`를 가져오고 `world.registry()?`로 얻은 `registry`를 함수에 넘긴다. 예제 월드에는 `desk.half_edge`와 `desk.confirm_bid`가 있다. 두 언어 모두 마지막 조각의 `watch`를 같은 세션에서 Python은 `world.register(watch)`, Rust는 `world.register(watch)?`로 등록한다. 이 단계에서는 전략 15개를 내보내고 평가를 더 요청하지 않는다.
+
 ```python
-from qmtl import quote, minutes, inventory, ticks, lots, on, full, bid
+from qmtl import bid, full, inventory, lots, minutes, on, quote, ticks
 
 q = quote("X")
 width = minutes("X").closed(30).range_ticks()
-ok = ((q.ask - q.bid >= ticks(5)) & (width <= ticks(12))
-      & (inventory("X") + lots(1) <= lots(2)))
+ok = (q.ask - q.bid >= ticks(5)) & (width <= ticks(12)) & (inventory("X") + lots(1) <= lots(2))
 maker30 = on(q).choose(ok, full(bid("buy", q.bid, lots(1))), full())
 ```
 
 ```rust
-use qmtl::{quote, minutes, inventory, ticks, lots, on, full, bid};
+use qmtl::{bid, full, inventory, lots, minutes, on, quote, ticks};
 
 let q = quote("X")?;
 let width = minutes("X")?.closed(30)?.range_ticks();
@@ -154,8 +159,8 @@ let maker30 = on(&q).choose(ok.clone(), full([bid("buy", q.bid(), lots(1))?]), f
 from qmtl import state
 
 prev = state("previous", initial=False)
-confirmed = on(q).update(prev, ok).choose(
-    prev.value & ok, full(bid("buy", q.bid, lots(1))), full()
+confirmed = (
+    on(q).update(prev, ok).choose(prev.value & ok, full(bid("buy", q.bid, lots(1))), full())
 )
 ```
 
@@ -163,8 +168,11 @@ confirmed = on(q).update(prev, ok).choose(
 use qmtl::state;
 
 let prev = state("previous", false)?;
-let confirmed = on(&q).update(&prev, &ok)
-    .choose(prev.value() & ok, full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+let confirmed = on(&q).update(&prev, &ok).choose(
+    prev.value() & ok.clone(),
+    full([bid("buy", q.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 - **사건 선택**과 **유효기간**을 독립 지정한다. 예를 들어 체결 때만 재판단을 추가하거나, 호가와 만료 때 판단하되 체결은 재고에만 반영할 수 있다. `on(quote, fill, timer)`는 사건별 처리식을 연결한다. 중복 사건은 도착 시각과 무관하게 한 번만 적용한다. 만료 시 호가 무효화와 철회는 해당 타이머의 처리식에 명시한다.
@@ -180,9 +188,11 @@ from qmtl import choose
 prev, old = confirmed.update_for("previous")
 prior = confirmed.output_for("buy")
 armed = state("armed", initial=False)
-edited = (confirmed.add_update(armed, prev.value & old)
-          .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
-          .with_output("buy", choose(armed.value, prior, full())))
+edited = (
+    confirmed.add_update(armed, prev.value & old)
+    .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
+    .with_output("buy", choose(armed.value, prior, full()))
+)
 ```
 
 ```rust
@@ -191,18 +201,21 @@ use qmtl::choose;
 let (prev, old) = confirmed.update_for("previous")?;
 let prior = confirmed.output_for("buy")?;
 let armed = state("armed", false)?;
-let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
+let edited = confirmed
+    .add_update(&armed, prev.value() & old.clone())?
     .replace_update(&prev, old & (q.ask() - q.bid()).ge(ticks(3)))?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
 ### 완료 봉과 두 시장의 출력을 다시 연결하기
 
-[사건별 출력 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json)의 두 선언을 읽어 기존 출력을 새 조건의 한 가지로 사용한다. 템플릿이면 먼저 `expand()`로 펼친다. 직접 작성한 선언에도 같은 호출을 쓴다.
+`Target`과 `Cross`를 먼저 `expand()`로 펼친다. [사건별 출력 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json)처럼 직접 작성한 선언에서도 기존 출력을 새 조건의 한 가지로 쓸 수 있다. 여기서는 완료 봉이 7틱 이상일 때 8로트를 목표로 하고, 두 시장의 스프레드 차이는 4틱, 이전 호가의 기한은 100ms로 시작한다.
 
 ```python
-from qmtl import choose, lots, on_either, partial_bid, ticks
+from qmtl import Cross, Target, on_either, partial_bid
 
+target = Target("X", 7, 8).expand()
+cross = Cross("X", "Y", 4, 1, 100).expand()
 bar, prior = target.closed_target()
 capped = bar.target(choose(bar.close >= ticks(10), lots(3), prior))
 
@@ -210,12 +223,14 @@ pair, previous = cross.either_change()
 x, y = pair.primary, pair.peer
 rule = on_either(x, y, ttl_ms=51)
 offer = partial_bid("buy", x.bid, lots(1))
-edited = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
+revised = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
 ```
 
 ```rust
-use qmtl::{choose, lots, on_either, partial_bid, ticks};
+use qmtl::{on_either, partial_bid};
 
+let target = Strategy::target("X", 7, 8)?.expand()?;
+let cross = Strategy::cross("X", "Y", 4, 1, 100)?.expand()?;
 let (bar, prior) = target.closed_target()?;
 let capped = bar.target(choose(bar.close().ge(ticks(10)), lots(3), prior))?;
 
@@ -223,7 +238,7 @@ let (pair, previous) = cross.either_change()?;
 let (x, y) = (pair.primary(), pair.peer());
 let rule = on_either(x, y, 51)?;
 let offer = partial_bid("buy", x.bid(), lots(1))?;
-let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
+let revised = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
 ```
 
 - `closed_target()`은 `on_close@1`의 완료 봉과 목표 수량 식을, `either_change()`는 `on_either@1`의 두 시장 규칙과 부분 변경 식을 반환한다. 두 시장 규칙은 선언의 주시장·상대시장 순서와 원래 유효기간(Python `pair.ttl_ms`, Rust `pair.ttl_ms()`)을 보존한다. 다른 형태에 요청하면 각각 `invalid_port`와 위치 `target` 또는 `buy`를 반환한다.
@@ -234,18 +249,18 @@ let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous)
 
 펼친 선언의 `markets()`는 주시장, 상대시장 순으로 역할을 알려 준다. 주시장은 사건과 주문의 귀속을 정한다. 상대시장이 없는 경우 Python의 튜플은 원소가 하나이고 Rust의 두 번째 값은 `None`이다. 읽기 포트가 없는 상수 출력도 역할은 유지한다.
 
+여기서 `pair`는 규칙이며 `revised`는 그 출력까지 정한 전략이다. 새 전략 `revised`의 역할을 읽고 바꾼다.
+
 ```python
-primary, peer = pair.markets()
-swapped = pair.with_markets(peer, primary)
+primary, peer = revised.markets()
+swapped = revised.with_markets(peer, primary)
 moved = confirmed.with_markets("Z")
 ```
 
 ```rust
-let (primary, peer) = pair.markets();
-if let Some(peer) = peer {
-    let swapped = pair.with_markets(peer, Some(primary))?;
-    assert_eq!(swapped.markets(), (peer, Some(primary)));
-}
+let (primary, peer) = revised.markets();
+let peer = peer.ok_or_else(qmtl::Failure::invalid)?;
+let swapped = revised.with_markets(peer, Some(primary))?;
 let moved = confirmed.with_markets("Z", None)?;
 ```
 
@@ -258,29 +273,37 @@ let moved = confirmed.with_markets("Z", None)?;
 직전 매수 호가와 다음에 쓸 수량을 따로 기억한다. 처음에는 주문하지 않는다. 4틱, 5틱 순으로 호가가 오면 원래 규칙은 두 번째 판단에서 4틱에 2로트를 원한다. 수정한 규칙은 5틱을 원한다. 두 선언의 상태는 각 실행에 속한다.
 
 ```python
-from qmtl import quote, state, ticks, lots, on, full, bid
-
 x = quote("X")
 last = state("last", ticks(0))
 clip = state("clip", lots(1))
 ready = last.value >= ticks(1)
-rule = (on(x).update(last, x.bid).update(clip, lots(2))
-        .choose(ready, full(bid("buy", last.value, clip.value)), full()))
-slot, old = rule.update_for("last")
-changed = rule.replace_update(slot, old + ticks(1))
+prices = (
+    on(x)
+    .update(last, x.bid)
+    .update(clip, lots(2))
+    .choose(ready, full(bid("buy", last.value, clip.value)), full())
+)
+slot, old = prices.update_for("last")
+changed = prices.replace_update(slot, old + ticks(1))
 ```
 
 ```rust
-use qmtl::{quote, state, ticks, lots, on, full, bid, Ticks, Lots};
+use qmtl::{Lots, Ticks};
 
 let x = quote("X")?;
 let last = state("last", Ticks(0))?;
 let clip = state("clip", Lots(1))?;
 let ready = last.value().ge(ticks(1));
-let rule = on(&x).update(&last, &x.bid()).update(&clip, &lots(2))
-    .choose(ready, full([bid("buy", last.value(), clip.value())?]), full([]))?;
-let (slot, old) = rule.update_as::<Ticks>("last")?;
-let changed = rule.replace_update(&slot, old + ticks(1))?;
+let prices = on(&x)
+    .update(&last, &x.bid())
+    .update(&clip, &lots(2))
+    .choose(
+        ready,
+        full([bid("buy", last.value(), clip.value())?]),
+        full([]),
+    )?;
+let (slot, old) = prices.update_as::<Ticks>("last")?;
+let changed = prices.replace_update(&slot, old + ticks(1))?;
 ```
 
 [상태 단위와 복구](../architecture/sdk.md)를 따른다. Python은 초기값으로 틱·로트 상수식을 받고 Rust는 구체적인 값을 받는다. Rust에서 편집하려는 상태의 타입을 알고 있으면 `update_as::<Ticks>`, `update_as::<Lots>` 또는 `update_as::<bool>`로 읽는다. 기존 `update_for`는 불리언용이다.
@@ -290,19 +313,25 @@ let changed = rule.replace_update(&slot, old + ticks(1))?;
 [내장 연산 표](../architecture/sdk.md)에서 연산을 고른다. 다음은 앞 예제에서 뺄셈의 오른쪽 입력을 먼저 연결하고 30봉 폭을 계산하는 방법이다.
 
 ```python
-from qmtl import minutes, op, quote
+from qmtl import op
 
-q = quote("X")
 spread = op("subtractTicks@1", {"rhs": q.bid, "lhs": q.ask}, {})
 width = op("rangeTicks@1", {"bars": minutes("X")}, {"count": 30})
+named = on(q).choose(
+    (spread >= ticks(5)) & (width <= ticks(12)), full(bid("buy", q.bid, lots(1))), full()
+)
 ```
 
 ```rust
-use qmtl::{RangeTicksV1, SubtractTicksV1, minutes, op, quote};
+use qmtl::{RangeTicksV1, SubtractTicksV1, op};
 
-let q = quote("X")?;
 let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
 let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
+let named = on(&q).choose(
+    spread.ge(ticks(5)) & width.le(ticks(12)),
+    full([bid("buy", q.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 ### 도착이 늦은 완료 봉 다루기
@@ -314,18 +343,26 @@ let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
 Python과 Rust의 일반 함수가 위의 식을 반환하면 그 자리에서 그래프로 펼친다. 사건마다 실행할 새 알고리즘에는 별도 [등록 연산](../architecture/sdk.md)을 쓴다. 예를 들어 두 시장의 스프레드 차이를 반으로 나누고 음의 무한대 방향으로 내리는 규칙을 Python에서 한 번 정의한다.
 
 ```python
-from qmtl import operation, Ticks
-
 @operation("desk.half_edge", version=1)
 def half_edge(delta: Ticks) -> Ticks:
     return Ticks(delta.value // 2)
 
+x, y = quote("X"), quote("Y")
+x_spread, y_spread = x.ask - x.bid, y.ask - y.bid
 edge = half_edge(x_spread - y_spread)
+edge_rule = on(x).aligned(y).choose(edge >= ticks(0), full(bid("buy", x.bid, lots(1))), full())
 ```
 
 ```rust
+let (x, y) = (quote("X")?, quote("Y")?);
+let (x_spread, y_spread) = (x.ask() - x.bid(), y.ask() - y.bid());
 let half_edge = registry.unary::<Ticks, Ticks>("desk.half_edge", 1)?;
 let edge = half_edge.apply(x_spread - y_spread);
+let edge_rule = on(&x).aligned(&y)?.choose(
+    edge.ge(ticks(0)),
+    full([bid("buy", x.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 두 시장을 같은 틱 단위와 관측 기준에 맞춘 뒤 `edge >= ticks(0)`을 판단한다. 차이가 −1틱일 때 예상값은 −1틱이다. 0 방향으로 잘라 매수 조건이 참이 되는 구현은 거부한다. Rust 예제는 이미 등록한 동일 빌드를 참조한다. 반대로 Rust에서 등록해 Python에서 참조할 수도 있다.
@@ -341,8 +378,6 @@ let edge = half_edge.apply(x_spread - y_spread);
 앞의 연속 확인 규칙을 사건마다 실행하는 일반 함수로도 쓸 수 있다. 두 예 중 한 언어만 선택한다. 등록과 빌드 확인은 위와 같다. `handle`은 전용 상태의 이전 값과 지정한 식의 **계산된 값**을 전달한다. 함수 안에서 평소처럼 `if`를 쓸 수 있다.
 
 ```python
-from qmtl import Full
-
 @operation("desk.confirm_bid", version=1)
 def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
     desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
@@ -352,7 +387,7 @@ native = on(q).handle(confirm_bid, state=prev, inputs=(ok, q.bid), slots=("buy",
 ```
 
 ```rust
-use qmtl::{operation, Full, Result, Ticks};
+use qmtl::{Full, operation};
 
 #[operation("desk.confirm_bid", version = 1)]
 fn confirm_bid(previous: bool, eligible: bool, price: Ticks) -> Result<(bool, Full)> {
@@ -376,8 +411,6 @@ let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
 이전 예제의 적합 여부 `ok`에 필요한 완료 봉이 없다면 확인을 끊고 싶을 수 있다. [선택형 입력](../architecture/sdk.md)을 받는 처리기를 등록한다. 등록소에서 Python은 `handler("lab.watch", 1)`, Rust는 `observed_handler("lab.watch", 1)`로 조회한다. Rust의 `handler`는 `bool`을 받고 `observed_handler`는 `Observed<bool>`을 받는다.
 
 ```python
-from qmtl import Missing, Observed
-
 @operation("lab.watch", version=1)
 def watch(previous: bool, eligible: Observed[bool], price: Ticks) -> tuple[bool, Full]:
     if isinstance(eligible, Missing):
@@ -390,8 +423,6 @@ observed = on(q).handle(watch, state=prev, inputs=(ok, q.bid), slots=("buy",))
 ```
 
 ```rust
-use qmtl::Observed;
-
 #[operation("lab.watch", version = 1)]
 fn watch(previous: bool, eligible: Observed<bool>, price: Ticks) -> Result<(bool, Full)> {
     let Observed::Ready(ok) = eligible else {

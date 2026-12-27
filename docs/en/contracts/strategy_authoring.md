@@ -8,19 +8,23 @@ After the [first run](first_run.md), start with the example below. The author ch
 
 The example project has a pinned input called `day1` and a recording world called `paper`. These examples request evaluation only. The project resolves `day1`. In another project change the input binding and keep the strategy code.
 
-```python
-from qmtl import Session, Quotes
+Read the blocks of one language in order. The first creates a local project under a fresh output directory `folder`. Python uses `pathlib.Path` and `json`. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
 
+```python
+from qmtl import Quotes, Session
+
+project = folder / "paper"
 maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(run.wait().summary())
+    print(json.dumps(run.wait().summary()))
 ```
 
 ```rust
-use qmtl::{Feed, Session, Strategy};
+use qmtl::{Feed, Session};
 
+let project = folder.join("paper");
 let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
 let session = Session::local(project, Feed::Guided)?;
 let world = session.world("paper")?;
@@ -121,18 +125,19 @@ For a window change alone use `maker.window(30)` in Python or `maker.window(30)?
 
 Change just the count of closed minute bars in B from 60 to 30. Each quote on `q` triggers evaluation. `lots` and `ticks` supply units. The managed scope of `full` is a single buy slot on X. Infer the scope of the empty set from the same output declaration. If ambiguous, require explicit markets and managed slots.
 
+Put the remaining blocks in order in one declaration function. Python checks constructors in module scope, so put `from qmtl import Full, Missing, Observed, Ticks, operation` at the top of the file. In Rust import `use qmtl::{Observed, Result, Strategy};` at module scope and pass the `registry` from `world.registry()?` to that function. The example world already has `desk.half_edge` and `desk.confirm_bid`. Register the last block’s `watch` in the same session using `world.register(watch)` in Python or `world.register(watch)?` in Rust. Export the 15 declarations without requesting more evaluations.
+
 ```python
-from qmtl import quote, minutes, inventory, ticks, lots, on, full, bid
+from qmtl import bid, full, inventory, lots, minutes, on, quote, ticks
 
 q = quote("X")
 width = minutes("X").closed(30).range_ticks()
-ok = ((q.ask - q.bid >= ticks(5)) & (width <= ticks(12))
-      & (inventory("X") + lots(1) <= lots(2)))
+ok = (q.ask - q.bid >= ticks(5)) & (width <= ticks(12)) & (inventory("X") + lots(1) <= lots(2))
 maker30 = on(q).choose(ok, full(bid("buy", q.bid, lots(1))), full())
 ```
 
 ```rust
-use qmtl::{quote, minutes, inventory, ticks, lots, on, full, bid};
+use qmtl::{bid, full, inventory, lots, minutes, on, quote, ticks};
 
 let q = quote("X")?;
 let width = minutes("X")?.closed(30)?.range_ticks();
@@ -154,8 +159,8 @@ A template's `expand()` returns the same public declaration. Refer to subexpress
 from qmtl import state
 
 prev = state("previous", initial=False)
-confirmed = on(q).update(prev, ok).choose(
-    prev.value & ok, full(bid("buy", q.bid, lots(1))), full()
+confirmed = (
+    on(q).update(prev, ok).choose(prev.value & ok, full(bid("buy", q.bid, lots(1))), full())
 )
 ```
 
@@ -163,8 +168,11 @@ confirmed = on(q).update(prev, ok).choose(
 use qmtl::state;
 
 let prev = state("previous", false)?;
-let confirmed = on(&q).update(&prev, &ok)
-    .choose(prev.value() & ok, full([bid("buy", q.bid(), lots(1))?]), full([]))?;
+let confirmed = on(&q).update(&prev, &ok).choose(
+    prev.value() & ok.clone(),
+    full([bid("buy", q.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 - Choose **events** and **lifetimes** independently. Add reevaluation on fills alone, or decide on quotes and expiry while fills update inventory only. `on(quote, fill, timer)` connects event-specific handlers. Apply a duplicate event once regardless of arrival time. Specify invalidation and withdrawal in the expiry handler.
@@ -180,9 +188,11 @@ from qmtl import choose
 prev, old = confirmed.update_for("previous")
 prior = confirmed.output_for("buy")
 armed = state("armed", initial=False)
-edited = (confirmed.add_update(armed, prev.value & old)
-          .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
-          .with_output("buy", choose(armed.value, prior, full())))
+edited = (
+    confirmed.add_update(armed, prev.value & old)
+    .replace_update(prev, old & (q.ask - q.bid >= ticks(3)))
+    .with_output("buy", choose(armed.value, prior, full()))
+)
 ```
 
 ```rust
@@ -191,18 +201,21 @@ use qmtl::choose;
 let (prev, old) = confirmed.update_for("previous")?;
 let prior = confirmed.output_for("buy")?;
 let armed = state("armed", false)?;
-let edited = confirmed.add_update(&armed, prev.value() & old.clone())?
+let edited = confirmed
+    .add_update(&armed, prev.value() & old.clone())?
     .replace_update(&prev, old & (q.ask() - q.bid()).ge(ticks(3)))?
     .with_output("buy", choose(armed.value(), prior, full([])))?;
 ```
 
 ### Reconnecting closed-bar targets and two-market changes
 
-Read the two declarations in the [event output cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json) and use the earlier output as a branch of a new condition. Call `expand()` on templates first. The same calls apply to custom declarations.
+First expand `Target` and `Cross` with `expand()`. Custom declarations in the [event output cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/event_outputs.json) can also reuse the earlier output as a branch. Here the original target is 8 lots at a close of at least 7 ticks. Start with a spread difference threshold of 4 ticks and a quote lifetime of 100 ms.
 
 ```python
-from qmtl import choose, lots, on_either, partial_bid, ticks
+from qmtl import Cross, Target, on_either, partial_bid
 
+target = Target("X", 7, 8).expand()
+cross = Cross("X", "Y", 4, 1, 100).expand()
 bar, prior = target.closed_target()
 capped = bar.target(choose(bar.close >= ticks(10), lots(3), prior))
 
@@ -210,12 +223,14 @@ pair, previous = cross.either_change()
 x, y = pair.primary, pair.peer
 rule = on_either(x, y, ttl_ms=51)
 offer = partial_bid("buy", x.bid, lots(1))
-edited = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
+revised = rule.emit(choose(x.ask - y.ask >= ticks(2), offer, previous))
 ```
 
 ```rust
-use qmtl::{choose, lots, on_either, partial_bid, ticks};
+use qmtl::{on_either, partial_bid};
 
+let target = Strategy::target("X", 7, 8)?.expand()?;
+let cross = Strategy::cross("X", "Y", 4, 1, 100)?.expand()?;
 let (bar, prior) = target.closed_target()?;
 let capped = bar.target(choose(bar.close().ge(ticks(10)), lots(3), prior))?;
 
@@ -223,7 +238,7 @@ let (pair, previous) = cross.either_change()?;
 let (x, y) = (pair.primary(), pair.peer());
 let rule = on_either(x, y, 51)?;
 let offer = partial_bid("buy", x.bid(), lots(1))?;
-let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
+let revised = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous))?;
 ```
 
 - `closed_target()` returns the closed bar and target quantity expression for `on_close@1`. `either_change()` returns the two-market rule and partial change expression for `on_either@1`. It preserves the primary and peer in declared order and the original lifetime (Python `pair.ttl_ms`, Rust `pair.ttl_ms()`). Requesting another form returns `invalid_port` at `target` or `buy`, respectively.
@@ -234,18 +249,18 @@ let edited = rule.emit(choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous)
 
 On an expanded declaration, `markets()` reports the primary market followed by the peer. The primary determines event and order attribution. Without a peer, Python returns a one-element tuple and the second Rust value is `None`. A constant output with no read ports retains its roles.
 
+Here `pair` is a rule and `revised` is a strategy with an output. Read and change roles on the new strategy `revised`.
+
 ```python
-primary, peer = pair.markets()
-swapped = pair.with_markets(peer, primary)
+primary, peer = revised.markets()
+swapped = revised.with_markets(peer, primary)
 moved = confirmed.with_markets("Z")
 ```
 
 ```rust
-let (primary, peer) = pair.markets();
-if let Some(peer) = peer {
-    let swapped = pair.with_markets(peer, Some(primary))?;
-    assert_eq!(swapped.markets(), (peer, Some(primary)));
-}
+let (primary, peer) = revised.markets();
+let peer = peer.ok_or_else(qmtl::Failure::invalid)?;
+let swapped = revised.with_markets(peer, Some(primary))?;
 let moved = confirmed.with_markets("Z", None)?;
 ```
 
@@ -258,29 +273,37 @@ In the [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/
 Remember the previous bid and the quantity to use next. The first quote produces no order. Given bids of four then five ticks, the original rule wants two lots at four ticks on its second decision. The edited rule wants five ticks. Each run owns its own state.
 
 ```python
-from qmtl import quote, state, ticks, lots, on, full, bid
-
 x = quote("X")
 last = state("last", ticks(0))
 clip = state("clip", lots(1))
 ready = last.value >= ticks(1)
-rule = (on(x).update(last, x.bid).update(clip, lots(2))
-        .choose(ready, full(bid("buy", last.value, clip.value)), full()))
-slot, old = rule.update_for("last")
-changed = rule.replace_update(slot, old + ticks(1))
+prices = (
+    on(x)
+    .update(last, x.bid)
+    .update(clip, lots(2))
+    .choose(ready, full(bid("buy", last.value, clip.value)), full())
+)
+slot, old = prices.update_for("last")
+changed = prices.replace_update(slot, old + ticks(1))
 ```
 
 ```rust
-use qmtl::{quote, state, ticks, lots, on, full, bid, Ticks, Lots};
+use qmtl::{Lots, Ticks};
 
 let x = quote("X")?;
 let last = state("last", Ticks(0))?;
 let clip = state("clip", Lots(1))?;
 let ready = last.value().ge(ticks(1));
-let rule = on(&x).update(&last, &x.bid()).update(&clip, &lots(2))
-    .choose(ready, full([bid("buy", last.value(), clip.value())?]), full([]))?;
-let (slot, old) = rule.update_as::<Ticks>("last")?;
-let changed = rule.replace_update(&slot, old + ticks(1))?;
+let prices = on(&x)
+    .update(&last, &x.bid())
+    .update(&clip, &lots(2))
+    .choose(
+        ready,
+        full([bid("buy", last.value(), clip.value())?]),
+        full([]),
+    )?;
+let (slot, old) = prices.update_as::<Ticks>("last")?;
+let changed = prices.replace_update(&slot, old + ticks(1))?;
 ```
 
 Follow the [state units and recovery rules](../architecture/sdk.md). Python takes literal tick or lot expressions as initial values. Rust takes concrete values. When editing a known state type in Rust, read it with `update_as::<Ticks>`, `update_as::<Lots>` or `update_as::<bool>`. The existing `update_for` reads booleans.
@@ -290,19 +313,25 @@ Follow the [state units and recovery rules](../architecture/sdk.md). Python take
 Choose a reference from the [built-in operations](../architecture/sdk.md). Bind the right operand of the subtraction first and take the range over 30 bars as in the previous example.
 
 ```python
-from qmtl import minutes, op, quote
+from qmtl import op
 
-q = quote("X")
 spread = op("subtractTicks@1", {"rhs": q.bid, "lhs": q.ask}, {})
 width = op("rangeTicks@1", {"bars": minutes("X")}, {"count": 30})
+named = on(q).choose(
+    (spread >= ticks(5)) & (width <= ticks(12)), full(bid("buy", q.bid, lots(1))), full()
+)
 ```
 
 ```rust
-use qmtl::{RangeTicksV1, SubtractTicksV1, minutes, op, quote};
+use qmtl::{RangeTicksV1, SubtractTicksV1, op};
 
-let q = quote("X")?;
 let spread = op(SubtractTicksV1, [("rhs", q.bid()), ("lhs", q.ask())], [])?;
 let width = op(RangeTicksV1, [("bars", minutes("X")?)], [("count", 30)])?;
+let named = on(&q).choose(
+    spread.ge(ticks(5)) & width.le(ticks(12)),
+    full([bid("buy", q.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 ### Handling late finalized bars
@@ -314,18 +343,26 @@ Keep `closed(2).range_ticks()` to wait for the latest scheduled minute bar. To [
 Ordinary Python and Rust functions returning expressions expand into the graph during authoring. A new algorithm evaluated per event uses a [registered operation](../architecture/sdk.md). For example, define a rule once in Python that halves the spread difference between two markets and rounds down toward negative infinity.
 
 ```python
-from qmtl import operation, Ticks
-
 @operation("desk.half_edge", version=1)
 def half_edge(delta: Ticks) -> Ticks:
     return Ticks(delta.value // 2)
 
+x, y = quote("X"), quote("Y")
+x_spread, y_spread = x.ask - x.bid, y.ask - y.bid
 edge = half_edge(x_spread - y_spread)
+edge_rule = on(x).aligned(y).choose(edge >= ticks(0), full(bid("buy", x.bid, lots(1))), full())
 ```
 
 ```rust
+let (x, y) = (quote("X")?, quote("Y")?);
+let (x_spread, y_spread) = (x.ask() - x.bid(), y.ask() - y.bid());
 let half_edge = registry.unary::<Ticks, Ticks>("desk.half_edge", 1)?;
 let edge = half_edge.apply(x_spread - y_spread);
+let edge_rule = on(&x).aligned(&y)?.choose(
+    edge.ge(ticks(0)),
+    full([bid("buy", x.bid(), lots(1))?]),
+    full([]),
+)?;
 ```
 
 Align both markets to the same tick unit and observation policy, then check `edge >= ticks(0)`. A difference of −1 tick must yield −1 tick. Reject truncation toward zero, which would enable the bid. The Rust example refers to the same registered build. A Rust registration is also usable from Python.
@@ -341,8 +378,6 @@ When the same registered calculation feeds state and decisions, select [within-e
 The confirmation rule above can also run as an ordinary function on each event. Choose either language. Registration and build checks work as above. `handle` passes the prior private state and **evaluated values** of the specified expressions. Ordinary `if` works inside the function.
 
 ```python
-from qmtl import Full
-
 @operation("desk.confirm_bid", version=1)
 def confirm_bid(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
     desired = Full.bid("buy", price, 1) if previous and eligible else Full.empty()
@@ -352,7 +387,7 @@ native = on(q).handle(confirm_bid, state=prev, inputs=(ok, q.bid), slots=("buy",
 ```
 
 ```rust
-use qmtl::{operation, Full, Result, Ticks};
+use qmtl::{Full, operation};
 
 #[operation("desk.confirm_bid", version = 1)]
 fn confirm_bid(previous: bool, eligible: bool, price: Ticks) -> Result<(bool, Full)> {
@@ -376,8 +411,6 @@ let native = on(&q).handle(confirm_bid, &prev, (&ok, q.bid()), ["buy"])?;
 A missing closed bar for the previous example's `ok` condition can break a streak of confirmations. Register a handler taking an [optional input](../architecture/sdk.md). Look it up with `handler("lab.watch", 1)` on the Python registry and `observed_handler("lab.watch", 1)` on the Rust registry. Rust distinguishes `handler` for `bool` from `observed_handler` for `Observed<bool>`.
 
 ```python
-from qmtl import Missing, Observed
-
 @operation("lab.watch", version=1)
 def watch(previous: bool, eligible: Observed[bool], price: Ticks) -> tuple[bool, Full]:
     if isinstance(eligible, Missing):
@@ -390,8 +423,6 @@ observed = on(q).handle(watch, state=prev, inputs=(ok, q.bid), slots=("buy",))
 ```
 
 ```rust
-use qmtl::Observed;
-
 #[operation("lab.watch", version = 1)]
 fn watch(previous: bool, eligible: Observed<bool>, price: Ticks) -> Result<(bool, Full)> {
     let Observed::Ready(ok) = eligible else {

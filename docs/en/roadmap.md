@@ -271,6 +271,12 @@ Rebind [strategy market inputs](contracts/strategy_authoring.md) in the other la
 
 Check hypothetical and simulated commands against the original row order of their [run results](contracts/strategy_authoring.md). Both SDKs reject inconsistent contents or types and can read the same run again.
 
+## M39
+
+**[Running the strategy authoring guide from the beginning](https://github.com/hyophyop/qmtl/milestone/44)** · [#2223](https://github.com/hyophyop/qmtl/issues/2223)
+
+Follow the [strategy authoring guide](contracts/strategy_authoring.md) from the first evaluation in a fresh project through input edits, state and registered operations. Compare both exports with independent expectations and detect drift between the examples and the guide.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
