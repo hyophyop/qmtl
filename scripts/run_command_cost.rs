@@ -16,6 +16,14 @@ fn main() {
     println!("{}", accepted.summary());
     for line in commands {
         let index = line.unwrap();
+        if index == "altered" {
+            let outcome = accepted.wait_until(Some(Stage::Accepted), Duration::ZERO);
+            match outcome {
+                Ok(_) => println!("accepted"),
+                Err(err) => println!("{}", err.error),
+            }
+            continue;
+        }
         let start = Instant::now();
         let observed = accepted
             .wait_until(Some(Stage::Accepted), Duration::ZERO)
