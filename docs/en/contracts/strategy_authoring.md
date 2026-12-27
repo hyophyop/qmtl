@@ -8,7 +8,7 @@ After the [first run](first_run.md), start with the example below. The author ch
 
 The example project has a pinned input called `day1` and a recording world called `paper`. These examples request evaluation only. The project resolves `day1`. In another project change the input binding and keep the strategy code.
 
-Read the blocks of one language in order. The command-line examples take one fresh directory path and decline an existing directory. Ignore field order and whitespace when comparing summaries. The first creates a local project under a fresh output directory `folder`. Python uses `pathlib.Path` and `json`. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
+Read the blocks of one language in order. The command-line examples take one fresh directory path and decline an existing directory. Ignore field order and whitespace when comparing summaries. The first creates a local project under a fresh output directory `folder`. Use a `pathlib.Path` for `folder` in Python. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
 
 ```python
 from qmtl import Quotes, Session
@@ -18,7 +18,7 @@ maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(json.dumps(run.wait().summary(), separators=(",", ":")))
+    result = run.wait().summary()
 ```
 
 ```rust
@@ -29,8 +29,11 @@ let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
 let session = Session::local(project, Feed::Guided)?;
 let world = session.world("paper")?;
 let run = world.submit(&maker, "day1")?;
-println!("{}", run.wait()?.summary());
+let completed = run.wait()?;
+let result = completed.summary();
 ```
+
+Inspect the result with `print(result)` in Python or `println!("{result}");` in Rust. The first decision is `empty` on quote 41 of X. Of six rows one is a duplicate, leaving five decisions and zero orders. Writing files is optional for a first evaluation.
 
 The first result shows the request ID, run reference, evaluation interval and input coverage, first decision or blocker, kind of result and next action. For ambiguous names show only permitted candidates. For missing data identify what to prepare. Authors need no manual file parsing, wire objects, placement, backfill orchestration, timing or resume sequence. The same argument also accepts a prepared `Recording` or versioned input reference.
 

@@ -8,7 +8,7 @@ Concept ID: `SDK-AUTHORING`
 
 예제 프로젝트에는 판본이 고정된 입력 `day1`과 기록용 월드 `paper`가 있다. 아래에서는 평가만 요청한다. `day1`은 프로젝트에 등록한 자료의 이름이다. 다른 프로젝트에서는 전략 코드를 유지하고 입력 바인딩만 바꾼다.
 
-같은 언어의 코드 조각을 위에서부터 읽는다. 명령행 예제는 새 디렉터리 경로를 인자로 하나 받는다. 이미 있는 디렉터리에는 쓰지 않는다. 요약의 필드 순서와 들여쓰기는 결과 비교에서 제외한다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python은 `pathlib.Path`와 `json`을 사용한다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
+같은 언어의 코드 조각을 위에서부터 읽는다. 명령행 예제는 새 디렉터리 경로를 인자로 하나 받는다. 이미 있는 디렉터리에는 쓰지 않는다. 요약의 필드 순서와 들여쓰기는 결과 비교에서 제외한다. 첫 조각에서 새 출력 디렉터리 `folder` 아래에 로컬 프로젝트를 만든다. Python의 `folder`는 `pathlib.Path`다. Rust는 `PathBuf`와 `use qmtl::Strategy;`를 준비하고 `?`를 쓸 수 있는 함수 안에서 실행한다. [첫 평가와 내보내기 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json)은 두 언어에 같다.
 
 ```python
 from qmtl import Quotes, Session
@@ -18,7 +18,7 @@ maker = Quotes("X", minimum=5, maximum=12, ceiling=2, lots=1)
 with Session.local(project) as session:
     world = session.world("paper")
     run = world.submit(maker, data="day1")
-    print(json.dumps(run.wait().summary(), separators=(",", ":")))
+    result = run.wait().summary()
 ```
 
 ```rust
@@ -29,8 +29,11 @@ let maker = Strategy::quotes("X", 5, 12, 2, 1, None)?;
 let session = Session::local(project, Feed::Guided)?;
 let world = session.world("paper")?;
 let run = world.submit(&maker, "day1")?;
-println!("{}", run.wait()?.summary());
+let completed = run.wait()?;
+let result = completed.summary();
 ```
+
+먼저 Python에서 `print(result)`, Rust에서 `println!("{result}");`로 확인한다. 예제의 첫 판단은 X의 41번 호가에서 `empty`다. 6행 중 중복 1행을 빼고 5번 판단했으며 주문은 0건이다. 기록을 파일에 쓰는 절차는 첫 평가에 필요하지 않다.
 
 첫 결과에서 요청 ID, 실행 참조, 평가 구간과 입력 충족 여부, 첫 판단 또는 보류 지점, 결과의 성격과 다음 조치를 읽는다. 입력 이름이 모호하면 허용된 후보만 보여 준다. 자료가 없으면 준비할 항목을 알린다. 사용자가 직접 파일을 읽어 전송 객체를 조립하거나 배치, 백필, 계측, 재개 순서를 제어할 필요가 없다. 이미 준비한 `Recording`이나 버전이 있는 입력 참조도 같은 자리에 전달할 수 있다.
 

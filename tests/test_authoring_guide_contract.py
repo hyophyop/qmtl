@@ -57,4 +57,6 @@ def test_both_guides_use_the_same_ordered_blocks_and_show_setup():
 
     examples = blocks("ko")
     assert examples == blocks("en")
+    for _, first in examples[:2]:
+        assert "result = " in first and "json" not in first.lower()
     assert [language for language, _ in examples] == ["python", "rust"] * 11
