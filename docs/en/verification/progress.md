@@ -44,6 +44,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M15 | [#2187](https://github.com/hyophyop/qmtl/pull/2187) | [6ff6b535](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) | [Recording-world submission and recovery](world_submission.md) |
 | M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [Composition and private state recovery](composition.md) |
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [Registered operations and event handlers](operations.md) |
+| M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [World capabilities and two-market review](market_review.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -261,3 +262,9 @@ The [product review and rerun](product.md) connects the installation at [2a6bd65
 ## M17 · Registered operations and event handlers
 
 In [#2184](https://github.com/hyophyop/qmtl/issues/2184), each installed SDK checked the semantics, builds and examples registered by the other. Four declarations including negative floor division and consecutive confirmation produced identical bytes and simulated commands. The five handler calls on `day1@7` chose bids only at 42 and 45. Resuming in the other SDK after storing the first call or its result did not commit it twice. [Verification](operations.md) covers two parameterized forms in recording runs. Arbitrary code deployment and live timing qualification remain outside the evidence.
+
+## M18 · World capabilities and two-market review
+
+For [#2185](https://github.com/hyophyop/qmtl/issues/2185), both installed SDKs agreed on review capabilities, preparation, shared limits, amendments, fills and reconciliation. Ten rows produced two new orders, one amendment and one fill. One lot remained open, so confirmed attribution was withheld. A separate seven-row recording reconciled at 90. The other language recovered after separate DAG Manager and world interruptions.
+
+A delayed optional read exposed a fault injection even when the read was skipped. The reproducer and fix passed all 1,402 Python tests, Haskell, Rust, docs and installation checks. [Two runs including instrumentation and logging](market_review.md) agreed on 8,000 inputs and 3,840 required sends without losses or duplicates. In bursts 33/560 and 91/560 commands missed 5 ms. Neither real-time qualification nor live order authority was granted.

@@ -44,6 +44,7 @@ bash scripts/run_ci_local.sh
 | M15 | [#2187](https://github.com/hyophyop/qmtl/pull/2187) | [6ff6b535](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) | [기록 월드 제출과 요청 복구](world_submission.md) |
 | M16 | [#2188](https://github.com/hyophyop/qmtl/pull/2188) | [69334190](https://github.com/hyophyop/qmtl/commit/69334190d5dae832f3308d1514ffbd5d42d87d63) | [전략 조합과 전용 상태 복구](composition.md) |
 | M17 | [#2189](https://github.com/hyophyop/qmtl/pull/2189) | [cc2e4cfc](https://github.com/hyophyop/qmtl/commit/cc2e4cfc361c64acf78009bdcd18f13781e856e9) | [등록 연산과 사건 처리기](operations.md) |
+| M18 | [#2192](https://github.com/hyophyop/qmtl/pull/2192) | [fca746e3](https://github.com/hyophyop/qmtl/commit/fca746e3c6a37e994a99bab67218aaf6d1948ac4) | [월드 기능과 두 시장의 심사](market_review.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -261,3 +262,9 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 ## M17 · 등록 연산과 사건 처리기
 
 [#2184](https://github.com/hyophyop/qmtl/issues/2184)에서 두 설치판이 서로 등록한 연산의 의미·빌드·사례를 검증했다. 음수 내림과 연속 확인을 포함한 네 선언의 바이트와 모의 명령이 일치했다. `day1@7`에서 처리기를 다섯 번 호출하고 42·45번에서만 매수를 선택했다. 첫 호출이나 결과를 저장한 뒤 중단하고 다른 SDK에서 재개해도 다시 확정하지 않았다. [검증 범위](operations.md)는 매개변수를 가진 두 가지 계산 형태와 기록용 실행이다. 임의 코드 배포와 실전 기한 인증은 포함하지 않는다.
+
+## M18 · 월드 기능과 두 시장의 심사
+
+[#2185](https://github.com/hyophyop/qmtl/issues/2185)의 심사 기능, 준비 구간, 공동 한도, 정정·체결과 대사를 설치한 두 SDK로 확인했다. 10행에서 신규·정정·신규 3건과 체결 1건이 일치했다. 미결 1랏이 남아 확정 귀속은 보류했다. 7행에서 끝내고 대사한 별도 기록의 확정 귀속은 90이다. DAG Manager와 월드를 각각 중단한 뒤 다른 언어에서 복구했다.
+
+공통 CI의 선택 읽기 모의 장애가 실행 지연으로 생략되는 반례를 재현하고 고쳤다. 전체 재실행은 Python 1,402건과 Haskell·Rust, 문서, 설치판 확인까지 통과했다. [계측·로그를 포함한 두 회차](market_review.md)에서 총 입력 8,000개와 필수 전송 3,840건은 일치했고 누락·중복은 없었다. 집중 유입에서 5ms 기한을 넘긴 명령은 각각 33/560, 91/560이었다. 실시간 적격성과 실제 주문 권한은 부여하지 않았다.
