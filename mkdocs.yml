@@ -41,6 +41,7 @@ nav:
       - verification/product.md
       - verification/consistency.md
       - verification/dispatch.md
+      - verification/receiver.md
       - verification/progress.md
       - verification/services.md
       - verification/assurance.md

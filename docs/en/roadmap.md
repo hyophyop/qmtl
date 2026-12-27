@@ -102,3 +102,5 @@ Locate the first deadline miss for [required actions](verification/latency.md) i
 Declare [multiple WebSocket connections](contracts/market_data.md) with equivalent settings in Python and Rust. Start with the public Binance Spot best bid and offer. Check first valid copies and channel order. Replay decisions after connection replacement and restart. Compare each consumer’s observations before and after sharding and sharing.
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
+
+See [public reception and recorded replay](verification/receiver.md) for deadline and workload results.

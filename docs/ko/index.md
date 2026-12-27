@@ -16,6 +16,8 @@
 
 [M9 전송 지연](verification/dispatch.md)에서 첫 기한 초과와 기록 전용 개선의 효과를 확인한다.
 
+[M10 공개 시세](verification/receiver.md)에서 두 SDK의 수신·복구 절차와 연결 수에 따른 시간·비용을 확인한다.
+
 ## 처음에는 두 DAG를 제출한다
 
 [첫 실행 설계](contracts/first_run.md)에서 호가를 발행해 QuestDB에 저장한 뒤 TagQuery로 찾아 이력과 새 호가를 이어 계산한다. [두 실행 모드](architecture/architecture.md)는 같은 서비스 경로를 쓴다. 명시한 구독을 제공하는 일과 중복 연산을 자동으로 줄이는 일은 구분한다. 이 데이터 예제 다음에 전략의 판단과 계정 책임을 살펴본다.
