@@ -20,6 +20,7 @@ import weakref
 
 from qmtl_runtime import market_plan
 from qmtl_runtime.config import MODES, validate_peer
+from qmtl_runtime.requirements import FEATURES as STRATEGY_FEATURES
 from qmtl_runtime.startup import Observation, Startup
 from qmtl_runtime.tls import client_context
 from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fields, identifier
@@ -231,7 +232,7 @@ class Session:
         if not isinstance(supported, list) or not all(f in supported for f in target.requires):
             raise Failure("unsupported_capability", stage="gateway")
         self._references = references
-        self._missing = frozenset(f for f in strategy_features.FEATURES if f not in supported)
+        self._missing = frozenset(f for f in STRATEGY_FEATURES if f not in supported)
         self._has_authoring = "authoring@1" in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported

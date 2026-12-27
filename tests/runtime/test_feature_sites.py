@@ -4,7 +4,8 @@ from copy import deepcopy
 
 import pytest
 from qmtl import Failure, boolean, campaign, explain, full, read_strategy
-from qmtl.strategy_features import FEATURES, unsupported
+from qmtl.strategy_features import unsupported
+from qmtl_runtime.requirements import FEATURES, requirements
 from qmtl_runtime.transport import encode
 
 from scripts.feature_sites_cases import INPUT, WANT, declarations
@@ -94,6 +95,24 @@ def test_feature_and_campaign_rejections_do_not_replace_a_prior_run(world, monke
         assert err.value.stage == "campaign"
     assert w.requests() == existing and w.lookup("original").receipt == saved.receipt
     assert w.submit(source, data="day1", request_id="original").receipt == saved.receipt
+
+
+@pytest.mark.parametrize("bad", [None, {}, [], [None], ["rangeTicks@2"]])
+def test_raw_negotiation_rejects_an_unreadable_expression(bad):
+    raw = read("mixed").wire()
+    raw["decision"]["output"] = bad
+    with pytest.raises(Failure, match="invalid_input"):
+        unsupported(frozenset({"operations@1"}), {"op": "submit", "dag": dict(strategy=raw)})
+
+
+def test_requirement_depth_is_bounded_and_an_unknown_ir_is_not_treated_as_current():
+    raw = read("mixed").wire()
+    for _ in range(33):
+        raw["decision"]["output"] = ["choose", ["bool", True], raw["decision"]["output"], ["empty"]]
+    with pytest.raises(Failure, match="buffer_limit"):
+        requirements(raw)
+    with pytest.raises(Failure, match="unsupported_schema"):
+        requirements(dict(raw, ir=4))
 
 
 def test_registration_without_a_strategy_has_no_expression_location():

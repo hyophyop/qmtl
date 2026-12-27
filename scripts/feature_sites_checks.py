@@ -104,7 +104,7 @@ def feature_sites_checks(install: Installed):
         stage="feature_sites",
         declarations=len(files),
         refusals=rejected,
-        sends=0,
+        blocked_submissions=0,
         supported=len(receipts),
         receipts=1,
         trade=False,

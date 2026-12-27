@@ -55,13 +55,33 @@ impl Feature {
 
 type Sites = BTreeMap<Feature, String>;
 
-fn visit(expr: &Value, base: &str, indices: &mut Vec<usize>, sites: &mut Sites) {
-    let Some(items) = expr.as_array() else { return };
-    let tag = items.first().and_then(Value::as_str);
+fn visit(
+    expr: &Value,
+    base: &str,
+    indices: &mut Vec<usize>,
+    sites: &mut Sites,
+    depth: usize,
+) -> Result<()> {
+    if depth > 32 {
+        return Err(
+            Failure::at("strategy", "buffer_limit", "Use a shallower expression.")
+                .with(json!({"port":"expression"})),
+        );
+    }
+    let items = expr.as_array().ok_or_else(Failure::invalid)?;
+    let tag = items
+        .first()
+        .and_then(Value::as_str)
+        .ok_or_else(Failure::invalid)?;
+    if matches!(tag, "rangeTicks@1" | "rangeTicks@2")
+        && items.get(2).and_then(Value::as_u64).is_none()
+    {
+        return Err(Failure::invalid());
+    }
     let feature = match tag {
-        Some("is_fill") => Some(Reactions),
-        Some("op") => Some(Operations),
-        Some("rangeTicks@2") => Some(BarAge),
+        "is_fill" => Some(Reactions),
+        "op" => Some(Operations),
+        "rangeTicks@2" => Some(BarAge),
         _ => None,
     };
     if let Some(feature) = feature {
@@ -74,22 +94,23 @@ fn visit(expr: &Value, base: &str, indices: &mut Vec<usize>, sites: &mut Sites) 
         });
     }
     // Operand 1 of a registered call describes its implementation.
-    let start = if tag == Some("op") { 2 } else { 1 };
+    let start = if tag == "op" { 2 } else { 1 };
     for (i, arg) in items.iter().enumerate().skip(start) {
         if arg.is_array() {
             indices.push(i);
-            visit(arg, base, indices, sites);
+            visit(arg, base, indices, sites, depth + 1)?;
             indices.pop();
         }
     }
+    Ok(())
 }
 
-fn required(strategy: &Value) -> Sites {
+fn required(strategy: &Value) -> Result<Sites> {
     let mut sites = Sites::new();
     match strategy["ir"].as_u64() {
-        Some(2) => return Sites::from([(Template, "/ir".to_owned())]),
+        Some(2) => return Ok(Sites::from([(Template, "/ir".to_owned())])),
         Some(3) => sites.insert(Composition, "/ir".to_owned()),
-        _ => return sites,
+        _ => return Err(Failure::invalid()),
     };
     let d = &strategy["decision"];
     if matches!(d["op"].as_str(), Some("on_close@1" | "on_either@1")) {
@@ -107,7 +128,7 @@ fn required(strategy: &Value) -> Sites {
         if let Some(inputs) = d["inputs"].as_array() {
             for (i, expr) in inputs.iter().enumerate() {
                 indices.push(i);
-                visit(expr, "/decision/inputs", &mut indices, &mut sites);
+                visit(expr, "/decision/inputs", &mut indices, &mut sites, 0)?;
                 indices.clear();
             }
         }
@@ -115,17 +136,24 @@ fn required(strategy: &Value) -> Sites {
         if let Some(updates) = d["updates"].as_array() {
             for (i, update) in updates.iter().enumerate() {
                 indices.extend([i, 2]);
-                visit(&update[2], "/decision/updates", &mut indices, &mut sites);
+                visit(&update[2], "/decision/updates", &mut indices, &mut sites, 0)?;
                 indices.clear();
             }
         }
-        visit(&d["output"], "/decision/output", &mut indices, &mut sites);
+        visit(
+            &d["output"],
+            "/decision/output",
+            &mut indices,
+            &mut sites,
+            0,
+        )?;
     }
-    sites
+    Ok(sites)
 }
 
 pub(super) fn explain(strategy: &Value) -> Vec<(&'static str, String)> {
     required(strategy)
+        .expect("the SDK has checked this strategy and its expression depth")
         .into_iter()
         .map(|(feature, site)| (feature.tag(), site))
         .collect()
@@ -158,7 +186,10 @@ impl StrategyFeatures {
         if self.supported.len() == OPTIONAL.len() || strategy["ir"] != 3 {
             return Ok(());
         }
-        for (feature, path) in required(strategy) {
+        if !self.supported.contains(&Composition) {
+            return Err(Composition.missing(Some("/ir")));
+        }
+        for (feature, path) in required(strategy)? {
             if !self.supported.contains(&feature) {
                 return Err(feature.missing(Some(&path)));
             }
@@ -170,6 +201,27 @@ impl StrategyFeatures {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn raw_negotiation_rejects_invalid_and_excessive_expressions() {
+        let peer = StrategyFeatures::advertised(&[json!("strategy@3")]);
+        let mut raw = json!({"ir":3,"decision":{"op":"compose@1","output":["empty"]}});
+        for _ in 0..33 {
+            let old = raw["decision"]["output"].take();
+            raw["decision"]["output"] = json!(["choose", ["bool", true], old, ["empty"]]);
+        }
+        assert_eq!(peer.check(&raw).unwrap_err().error, "buffer_limit");
+        for bad in [
+            json!(null),
+            json!({}),
+            json!([]),
+            json!([null]),
+            json!(["rangeTicks@2"]),
+        ] {
+            raw["decision"]["output"] = bad;
+            assert_eq!(peer.check(&raw).unwrap_err().error, "invalid_input");
+        }
+    }
+
     #[test]
     fn ranges_in_updates_handlers_and_unselected_choices_require_age_support() {
         let old = StrategyFeatures::advertised(&[json!("strategy@3"), json!("operations@1")]);

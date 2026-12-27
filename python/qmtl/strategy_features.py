@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from qmtl_runtime.requirements import FEATURES as FEATURES, requirements
+from qmtl_runtime.requirements import requirements
 
 
 @dataclass(frozen=True, slots=True)
