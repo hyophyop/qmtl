@@ -31,7 +31,21 @@ def test_gains_use_the_selected_receipt_not_the_first_clock_reading():
 
 def test_public_capture_and_complete_processing_matrix():
     result = verify()
-    cells = result["matrix"]["cohorts"]
+    concurrent, confirmation = result["concurrent"], result["confirmation"]
+    assert (
+        concurrent["version"]
+        == confirmation["version"]
+        == "c6c5046e3aaf90ecfd087eae2c30d91fbdb1d988"
+    )
+    assert concurrent["artifact"] == confirmation["artifact"]
+    assert result["matrix"]["finished"] < concurrent["started"]
+    assert concurrent["finished"] < confirmation["started"]
+    for matrix in (result["matrix"], concurrent, confirmation):
+        assert_complete(matrix)
+
+
+def assert_complete(matrix):
+    cells = matrix["cohorts"]
     assert len(cells) == 22 and sum(r["runs"] for r in cells.values()) == 66
     assert sum(r["scheduled"] for r in cells.values()) == 13440
     assert sum(r["unavailable"] for r in cells.values()) == 120
@@ -44,7 +58,7 @@ def test_public_capture_and_complete_processing_matrix():
     assert cells["disconnect-8"]["unavailable"] == 15
     for load in ("normal", "burst"):
         assert cells[load + "-shared"]["frames"] * 2 == cells[load + "-split"]["frames"]
-        assert result["matrix"]["comparisons"][load + "-split-shared-B"]["record_gain_us"]["n"] > 0
+        assert matrix["comparisons"][load + "-split-shared-B"]["record_gain_us"]["n"] > 0
 
 
 @pytest.fixture(scope="module")

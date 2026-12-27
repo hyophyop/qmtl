@@ -120,6 +120,38 @@ From 05:30:57 to 05:39:22 UTC on 2026-12-27, 22 conditions ran 66 times. `matrix
 - **Rotation** — Scoring and retirement took at most 57 and 39μs at normal and burst load. Maximum time without one slot was 321.902 and 321.955ms. Against two fixed paths, median paired recording gains were −44μs at normal load and +90μs during bursts. Normal misses went from 36 to 23 and burst misses from 255 to 267. Simulated commands were late in both. We keep fixed paths and leave automatic rotation disabled.
 - **Path count** — At normal load eight paths recorded 470 of 600 events earlier than a single path and 130 later. During bursts eight paths reduced the median while p99 rose from 24.015 to 73.572ms. The choice depends on the objective even in the same environment. Start with the default single path. Specify more when median latency or availability during disconnection warrants the extra reception cost under the intended load.
 
+## Checking installations and earlier archives
+
+[New installation verification](https://github.com/hyophyop/qmtl/issues/2174) follows the [product review](product.md). Archived format 1 requires only the installation checks of that release. Format 2 also requires the following results and fingerprints of both valuation and receiver fixtures and both installed market examples. A missing or repeated combination fails verification.
+
+- Run Python and Rust locally and over a connection. Distinguish the replay position X 42 from the valuation position X 60. Compare the valuation source and balances with the [independent valuation case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/campaign_consistency.json).
+- Add a connection from the portable Python client without service modules to those four combinations. Each exercises six plans with 1, 1, 4, 1, 1 and 12 requested paths. Check the logical graphs, active counts, stop results and ownership of the existing services after the session closes. This test never subscribes to a public feed.
+
+Capture a separate archive from a clean commit. Keep the format 1 observations unchanged and the timings from different versions separate.
+
+```sh
+uv run --locked python -m scripts.product_trial verify verification/m7-product
+trial="$(mktemp -d)"
+uv run --locked python -m scripts.product_trial capture "$trial/current"
+uv run --locked python -m scripts.product_trial verify "$trial/current"
+```
+
+## Recheck after the recovery fix
+
+The [recovery revision](https://github.com/hyophyop/qmtl/commit/c6c5046e3aaf90ecfd087eae2c30d91fbdb1d988) ran all 22 conditions three times with the same public input and rotation rule. [concurrent](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/concurrent.json.gz) overlapped another build on the host. [confirmation](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/confirmation.json.gz) ran after that build ended. The earlier `matrix` stays separate. Times are UTC on 2026-12-27.
+
+| Run and time | Late queue | Late decision | Late record | Late mock commands / 555 | Longest recovery ms | Normal record p50 ms 1 / 8 paths | Burst record p99 ms 1 / 8 paths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `matrix` 05:30:57–05:39:22 | 1,871 | 3,210 | 3,535 | 555 | 23.597 | 2.528 / 1.662 | 24.015 / 73.572 |
+| `concurrent` 06:00:13–06:08:40 | 2,025 | 3,505 | 3,845 | 555 | 246.636 | 2.933 / 1.717 | 296.599 / 33.444 |
+| `confirmation` 06:12:50–06:21:14 | 2,012 | 3,903 | 4,358 | 555 | 0.000 | 3.307 / 2.590 | 16.147 / 18.725 |
+
+In each run, disconnection made 120 of 13,440 scheduled observations unavailable. There were zero omissions, duplicates or expiries among the 13,320 required observations. All queues drained within the one-second recovery criterion. Every configuration missed some recording deadlines. Uncontrolled background load and unpinned CPUs preclude attributing run-to-run differences to one code change.
+
+With the concurrent build, index 77 of the second single-path burst arrived at 4.634ms and was selected at 4.641ms. Application took place at 190.904ms, decision at 190.905ms, commit at 271.700ms and recording at 296.636ms. The longest interval was 186.263ms from selection to application. The first and third repetitions had maxima of 14.891ms and 14.849ms. After the other build ended, index 77 of the same repetition was selected at 4.585ms, applied at 12.710ms and recorded at 14.426ms.
+
+[SDK validation](https://github.com/hyophyop/qmtl/commit/23e099657315a69262b93a94cd7ddf0f3bb0a7d9) checks the observation against its own group, the expiry policy, current access version and history rows. Both SDKs reject an observation assigned to an inactive group or an empty application row. After stopping two public paths the installed clients reread the same eight rows for four quotes. The processing trials exclude SDK queries.
+
 ## Reproduction and limits
 
 In the [development environment](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) the first check compares the preserved inputs with the [expected summary](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/observed.json). `market_paging` remeasures three pages and full reads at the same 60,000 rows and digest. The test suite checks lifecycle, channels, access, storage damage and altered results. The last creates a fresh [processing recording](https://github.com/hyophyop/qmtl/blob/next/verification/m10-receiver/processing.json.gz) in a temporary directory. The event sequence and deadline checks are reproducible. Actual durations depend on the environment.
@@ -133,6 +165,8 @@ uv run --locked python -m scripts.market_paging
 uv run --locked python -m pytest -W error tests/runtime/test_market_*.py
 trial_dir="$(mktemp -d)"
 uv run --locked python -m scripts.market_trial verification/m10-receiver/public.json.gz "$trial_dir/processing.json.gz" --mode matrix
+cp verification/m10-receiver/iterations.json.gz verification/m10-receiver/public.json.gz verification/m10-receiver/public.json "$trial_dir/"
+uv run --locked python -m scripts.market_report --folder "$trial_dir" --write
 ```
 
 Run `uv run --locked python -m scripts.market_capture "$trial_dir/public.json.gz"` only for a separate public network experiment. New collections are different samples. For the installed test use `python -I /path/to/scripts/market_smoke.py --rust /path/to/qmtl-market` outside the checkout with the research wheel's Python. CI needs neither live market data nor real orders.
