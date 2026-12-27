@@ -133,7 +133,7 @@ def report(root: Path):
         roles = {
             c["consumer"]: classes(info["name"], raw, n) for n, c in enumerate(data[0]["consumers"])
         }
-        metrics = handoff(data, info["name"] == "burst")
+        metrics = handoff(data, info["name"] in ("burst", "review-burst", "review-delayed"))
         ok = metrics["over"] == 0 and metrics["recovered"] is not False
         for s in roles.values():
             ok = (
@@ -148,7 +148,7 @@ def report(root: Path):
             resource=resource(raw),
             queue=metrics,
             by_role=roles,
-            internal_deadlines=ok if roles and raw["definition"] == "B1" else None,
+            internal_deadlines=ok if roles and raw["definition"] in ("B1", "M") else None,
             quotes=len(raw["quotes"]),
         )
     for name, proofs in groups.items():

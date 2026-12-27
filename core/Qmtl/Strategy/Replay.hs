@@ -91,12 +91,7 @@ launchFor name evaluation program config history = do
     [firstOrder config,initialInventory config,riskLimit config,maxAge config]
     && firstOrder config>0 && maxAge config>0) (Left "invalid_size")
   s <- start evaluation program begin history
-  let market = case decision program of
-        Target x _ _ -> x
-        Quotes x _ _ _ _ _ _ _ -> x
-        Cross x _ _ _ _ _ -> x
-        Composed c -> C.primary c
-  scopeKey <- scope "recording" name "simulated" market
+  scopeKey <- scope "recording" name "simulated" (primaryMarket program)
   a <- account "simulated" (riskLimit config)
   secondary <- case decision program of
     Cross _ y _ _ _ _ -> AtStart <$> scope "recording" name "simulated" y

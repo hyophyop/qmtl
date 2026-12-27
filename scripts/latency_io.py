@@ -31,7 +31,7 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def declarations(installed: Path | None = None):
+def declarations(installed: Path | None = None, *, package: bool = False):
     expected = {**DEFINITIONS, "registered": registered()}
     result = {"fixture": (expected, {})}
     python = installed / "strategies.py" if installed else Path("examples/python/strategies.py")
@@ -40,8 +40,13 @@ def declarations(installed: Path | None = None):
         if installed
         else Path("rust/qmtl-sdk/target/debug/examples/strategies")
     )
+    interpreter = [sys.executable]
+    if package:
+        tools = installed / "env" / "bin"
+        interpreter = [tools / "python", "-I"]
+        rust = tools / "qmtl-strategies"
     for name, cmd in [
-        ("python", [sys.executable, python, "declare"]),
+        ("python", [*interpreter, python, "declare"]),
         ("rust", [rust, "declare"]),
     ]:
         begin = monotonic_ns()

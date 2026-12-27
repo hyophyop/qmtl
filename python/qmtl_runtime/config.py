@@ -7,6 +7,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from .review_capabilities import ReviewCapabilities
 from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
 
@@ -75,6 +76,7 @@ class Settings:
     tls: ServerCertificate | None = None
     artifact: str | None = None
     diagnostics: bool = False
+    review: ReviewCapabilities = ReviewCapabilities()
 
     @classmethod
     def parse(cls, raw: dict) -> Settings:
@@ -93,12 +95,17 @@ class Settings:
                 "keys",
                 "feed",
             },
-            {"operator", "tls", "diagnostics"},
+            {"operator", "tls", "diagnostics", "review_capabilities"},
         )
         diagnostics = raw.get("diagnostics", False)
         if type(diagnostics) is not bool or (diagnostics and "operator" not in raw):
             raise Failure("invalid_configuration", stage="diagnostics")
         role = identifier(raw["role"])
+        review = ReviewCapabilities()
+        if "review_capabilities" in raw:
+            if role != "world":
+                raise Failure("invalid_configuration", stage="review")
+            review = ReviewCapabilities.read(raw["review_capabilities"])
         if role not in SERVICES or raw["feed"] not in ("guided", "continuous"):
             raise Failure("invalid_configuration", stage="service")
         deps = {k: Address.parse(v) for k, v in fields(raw["dependencies"], set(NEEDS[role])).items()}
@@ -133,6 +140,7 @@ class Settings:
             identifier(raw["custody"]),
             tls,
             diagnostics=diagnostics,
+            review=review,
         )
 
     def channel(self, role: str) -> Channel:

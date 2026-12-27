@@ -9,6 +9,7 @@ import Data.Text (Text)
 import qualified Qmtl.Control.Assessment as A
 import qualified Qmtl.Control.Campaign as C
 import qualified Qmtl.Placement.Identity as I
+import Qmtl.Strategy.Definition (marketNames)
 import Qmtl.Strategy.Replay (cut)
 import ReplayWire (recording,frame)
 import StrategyWire (strict,reason,strategy,logical)
@@ -36,23 +37,26 @@ evaluateCut warm o = do
           A.Ineligible why at report -> (why,at,report)
           A.Candidate report -> ("candidate",Nothing,Just report)
     pure (object (["outcome" .= outcome,"first_difference" .= divergence,
-                   "simulation" .= fmap simulated simulation]++evidence))
+                   "simulation" .= fmap (simulated program) simulation]++evidence))
   where
     posting (i,action) = case action of
       A.PriceAt px -> toJSON (i,String "mark",px)
       A.Create k p n -> toJSON (i,String "new",k,p,n)
+      A.Repriced k target px -> toJSON (i,String "amend",k,target,px)
       A.Reduce k target -> toJSON (i,String "cancel",k,target)
       A.Matched k order n -> toJSON (i,String "fill",k,order,n)
       A.Released k n -> toJSON (i,String "released",k,n)
-    simulated s=object ["rows" .= map frame (A.frames s),"postings" .= map posting (A.postings s),
+    simulated program s=object $ ["rows" .= map frame (A.frames s),"postings" .= map posting (A.postings s),
                         "first" .= A.first s,"quotes" .= A.count s,"peak" .= A.peak s,
                         "fill_judgments" .= A.fillDecisions s,"applied" .= A.appliedEvents s,
                         "inventory" .= A.ending s]
+                        ++["preparation" .= A.preparation s | length (marketNames program)>1]
 
 environment :: Object -> Parser C.Environment
 environment o=do
-  strict o ["now","owner","build","read","generation"]
+  strict o ["now","owner","build","read","generation","review"]
   C.Environment <$> o .: "now" <*> o .: "owner" <*> o .: "build" <*> o .: "read" <*> o .: "generation"
+                <*> (if KM.member "review" o then o .: "review" else pure True)
 
 entry :: Object -> Parser C.Event
 entry o=do

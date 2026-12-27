@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from qmtl_runtime.transport import Failure, decode, encode, fields, identifier
 
-from .strategy import Placement, Quotes, Recording, Trial, _size
+from .strategy import Cross, Placement, Program, Quotes, Recording, Trial, _size
 
 
 class Execution(StrEnum):
@@ -61,7 +61,7 @@ class Backfill:
 
 @dataclass(frozen=True, slots=True)
 class Campaign:
-    strategy: Quotes
+    strategy: Quotes | Cross | Program
     recording: Recording
     account: str
     slot: str
@@ -76,7 +76,7 @@ class Campaign:
         if identifier(self.slot) in ("common", "unassigned"):
             raise Failure("invalid_scope", stage="slot")
         if (
-            not isinstance(self.strategy, Quotes)
+            not isinstance(self.strategy, (Quotes, Cross, Program))
             or not isinstance(self.execution, Execution)
             or not isinstance(self.load, Load)
             or not isinstance(self.placement, Placement)
@@ -101,10 +101,11 @@ class Campaign:
             require_latency=self.load.budget_us is not None,
             artifact=self.artifact,
         )
+        payload = trial.wire()
         return {
-            **trial.wire(),
+            **payload,
             **review_fields(
-                self.strategy.market,
+                payload["strategy"]["markets"][0],
                 self.account,
                 self.slot,
                 self.backfill,

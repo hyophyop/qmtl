@@ -19,7 +19,10 @@ from .latency_io import declarations, digest, invoke, kernel_path, wire
 
 
 def cases(group, captures):
-    if group == "market":
+    if group == "review":
+        from .market_cases import trials
+        yield from trials()
+    elif group == "market":
         for channel in ("book_ticker", "quotes"):
             for venue in (0, 1):
                 tape = market(captures / f"peak.{channel}.{venue}")
@@ -100,8 +103,14 @@ def main():
         parser.error("original market capture required")
     root = args.directory
     root.mkdir(parents=True, exist_ok=False)
-    kernel = kernel_path()
-    sdks = declarations(args.installed)
+    review = "review" in args.groups
+    if review:
+        if not args.installed or args.groups != ["review"] or args.reverse:
+            parser.error("review requires only --groups review and --installed <package root>")
+        (kernel,) = (args.installed / "env/lib").glob("python*/site-packages/qmtl_runtime/_bin/qmtl-kernel")
+    else:
+        kernel = kernel_path()
+    sdks = declarations(args.installed, package=review)
 
     def read(*cmd):
         return subprocess.check_output(cmd, text=True).strip()
@@ -135,6 +144,10 @@ def main():
         "reverse": args.reverse,
         "cases": {},
     }
+
+    if review:
+        from .market_cases import DATA
+        metadata["review"] = DATA["load"]
 
     def checkpoint():
         temp = root / "pending"

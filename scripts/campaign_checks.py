@@ -33,6 +33,32 @@ def prepare(path: Path, incident: bool, *, closing_bid: int | None = None):
     (path / "backfill.json").write_text(json.dumps(backfill))
 
 
+def operator_review(install: Installed, socket: Path, request, *, expect=None):
+    path = install.root / "review.json"
+    path.write_text(json.dumps(request))
+    proc = subprocess.run(
+        [
+            install.tools / "qmtl-runtime",
+            "review",
+            "--file",
+            path,
+            "--control",
+            socket,
+        ],
+        env=install.env,
+        cwd=install.root,
+        timeout=30,
+        stdout=subprocess.PIPE,
+    )
+    value = json.loads(proc.stdout)
+    if expect:
+        assert proc.returncode == 1 and not value["ok"] and value["error"] == expect, value
+        assert value["next"]
+        return value["error"]
+    assert proc.returncode == 0 and value["ok"], value
+    assert value["value"]["trade"] is False
+    return value["value"]
+
 @dataclass
 class Lab:
     install: Installed
@@ -52,30 +78,7 @@ class Lab:
         return result
 
     def operate(self, request, *, expect=None):
-        path = self.install.root / "review.json"
-        path.write_text(json.dumps(request))
-        proc = subprocess.run(
-            [
-                self.install.tools / "qmtl-runtime",
-                "review",
-                "--file",
-                path,
-                "--control",
-                self.socket,
-            ],
-            env=self.install.env,
-            cwd=self.install.root,
-            timeout=30,
-            stdout=subprocess.PIPE,
-        )
-        value = json.loads(proc.stdout)
-        if expect:
-            assert proc.returncode == 1 and not value["ok"] and value["error"] == expect, value
-            assert value["next"]
-            return value["error"]
-        assert proc.returncode == 0 and value["ok"], value
-        assert value["value"]["trade"] is False
-        return value["value"]
+        return operator_review(self.install, self.socket, request, expect=expect)
 
     def commit(self, candidate):
         slot = candidate["receipt"]["request_id"]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import recording
 from .catalog import Catalog
@@ -12,6 +12,7 @@ from .kernel import Kernel
 from .permissions import Access
 from .receipts import Receipt
 from .requirements import history_for
+from .review_capabilities import ReviewCapabilities
 from .transport import Failure, decode, encode, fields, identifier
 
 
@@ -56,6 +57,21 @@ class Prepared:
     identity: bytes
     inspection: dict
 
+    def review(self, kernel: Kernel, available: ReviewCapabilities) -> Prepared:
+        campaign = self.body
+        if not isinstance(campaign, recording.Campaign):
+            return self
+        trial = campaign.trial
+        review = available.check(trial.strategy)
+        inputs = self.inspection["inputs"]
+        if campaign.backfill:
+            prepared = kernel(
+                "campaignPrepare", strategy=trial.strategy, recording=trial.recording,
+                backfill=campaign.backfill,
+            )
+            inputs = {**inputs, "backfill": len(campaign.backfill), "outstanding": prepared["missing"]}
+        return replace(self, inspection={**self.inspection, "review": review, "inputs": inputs})
+
     def verify(self, confirmation):
         if identifier(confirmation) != self.inspection["confirmation"]:
             raise Failure("recheck_required", stage="explain")
@@ -96,16 +112,6 @@ def prepare(
         raise Failure("request_conflict", stage="receipt")
     if isinstance(body, recording.Trial) and not previous:
         recording.eligibility(body, settings.artifact)
-    if isinstance(body, recording.Campaign) and body.trial.strategy["decision"]["op"] != "quotes@1":
-        raise Failure("unsupported_capability", stage="review", context={"port": "quotes@1"})
-    if isinstance(body, recording.Campaign) and body.backfill:
-        prepared = kernel(
-            "campaignPrepare",
-            strategy=body.trial.strategy,
-            recording=body.trial.recording,
-            backfill=body.backfill,
-        )
-        inputs = {**inputs, "backfill": len(body.backfill), "outstanding": prepared["missing"]}
     owner = scope(settings.project, subject)
     request = recording.fingerprint([owner, canonical])
     confirmation = recording.fingerprint(
@@ -124,7 +130,7 @@ def prepare(
         for p in ("local", "worker")
         if chosen
     ]
-    if plan.get("operations"):
+    if plan.get("operations") and kind != "campaign":
         for choice in choices:
             choice.update(
                 kernel_exchanges=1, new_processes=int(choice["placement"] == "worker"), elapsed_ns=None
@@ -150,6 +156,21 @@ def prepare(
     return Prepared(body, encode(materialized), identity, inspection)
 
 
+def _recording(progress: dict) -> dict:
+    """Run postings are distinct from the simulated path and the whole account."""
+    simulation = progress["simulation"]
+    posted = progress["posted"]
+    return dict(
+        simulated_commands=len(simulation["orders"]) if simulation else None,
+        simulated_fills=simulation["new_fills"] if simulation else None,
+        recorded_fills=sum(entry[1] == "fill" for entry in posted),
+        cancel_requests=sum(entry[1] == "cancel" for entry in posted),
+        cancel_confirmations=sum(entry[1] == "released" for entry in posted),
+        account_reserved_lots=progress["account"]["summary"][2],
+        venue_responses=None,
+    )
+
+
 def summary(receipt: dict, progress: dict) -> dict:
     action = receipt["action"]
     plan = receipt["plan"]
@@ -157,7 +178,23 @@ def summary(receipt: dict, progress: dict) -> dict:
     first = next((r for r in rows if r.get("judged") or r.get("blocked")), None)
     source = first["event"] if first else {}
     times = [r["event"]["at"][1] for r in rows if not r.get("automatic")]
-    hold = next((r for r in rows if r.get("intent") == "unavailable" or r.get("blocked")), None)
+    valid = next(
+        ([r["event"]["market"], r["event"]["seq"], i] for i, r in enumerate(rows, 1)
+         if r["event"]["type"] == "quote" and r.get("judged")
+         and not r.get("blocked") and r.get("intent") != "unavailable"),
+        None,
+    )
+    preparation = [
+        i for i, r in enumerate(rows, 1)
+        if r.get("blocked") == "alignment" and len(r["positions"]) == 1
+    ]
+    hold_row = next(
+        (i for i, r in enumerate(rows, 1)
+         if (r.get("intent") == "unavailable" or r.get("blocked"))
+         and not (valid and i in preparation)),
+        None,
+    )
+    hold = rows[hold_row - 1] if hold_row else None
     missing = progress.get("history", {}).get("missing", [])
     unavailable = hold is not None or bool(missing)
     following = progress.get("next")
@@ -187,9 +224,12 @@ def summary(receipt: dict, progress: dict) -> dict:
         hold=hold.get("reason", hold.get("blocked"))
         if hold
         else ("closed.minute" if missing else None),
-        hold_row=rows.index(hold) + 1 if hold else None,
+        preparation=preparation,
+        first_valid=valid,
+        hold_row=hold_row,
         missing_end_ms=hold.get("missing") if hold else (missing[0] if missing else None),
         commands=len(progress.get("orders", [])),
+        **({"recording": _recording(progress)} if action == "campaign" and "posted" in progress else {}),
         hypothetical=len(progress.get("hypothetical", [])),
         measured_pnl=None,
         live=False,

@@ -8,6 +8,7 @@ from contextlib import nullcontext
 
 from .config import Settings
 from .kernel import Kernel
+from .operation_journal import checked_recording
 from .qualification import qualification
 from .recording import Campaign, fingerprint, graph
 from .transport import Failure
@@ -30,8 +31,12 @@ def assess_input(body: Campaign) -> dict:
 def observed(rows: list[dict]) -> dict:
     quotes = [r["event"] for r in rows if r["event"]["type"] == "quote"]
     times = [q["at"][1] for q in quotes]
+    arrivals = {}
+    for q in quotes:
+        arrivals.setdefault(q["market"], []).append(q["seq"])
     return {
         "quotes": len(quotes),
+        "by_market": [[m, seq[0], seq[-1], len(seq)] for m, seq in arrivals.items()],
         "positions": [quotes[0]["seq"], quotes[-1]["seq"]] if quotes else [],
         "burst": max(Counter(times).values(), default=0),
         "min_spacing_ms": min(
@@ -52,7 +57,7 @@ def scope_hold(body: Campaign, build: str, report: dict, support: dict) -> str |
     if body.execution == "replay":
         return "replay_only"
     if (
-        trial.strategy["markets"] != [load["market"]]
+        trial.strategy["markets"][0] != load["market"]
         or load["market"] != "X"
         or load["sharing"] != "account"
         or load["rules"] != 1
@@ -69,11 +74,12 @@ def scope_hold(body: Campaign, build: str, report: dict, support: dict) -> str |
 def decision_simulation(simulation: dict) -> dict:
     rows = simulation["rows"]
     actions = [row["command"] for row in rows if row["command"]]
-    fills = [p for p in simulation["postings"] if p[1] == "fill"]
+    fills = [r for r in rows if r["event"]["type"] == "fill" and r["intent"] != "duplicate"]
     return {
         "orders": actions,
         "inventory": simulation["inventory"],
         "new_fills": len(fills),
+        **({"preparation": simulation["preparation"]} if "preparation" in simulation else {}),
         **{key: simulation[key] for key in ("quotes", "fill_judgments", "applied", "first")},
     }
 
@@ -195,6 +201,8 @@ def evaluate(
                 sim = report.get("simulation")
                 if first and sim and sim["rows"][: len(first)] != first:
                     raise Failure("different_result", stage="prefix")
+                if sim:
+                    sim["rows"] = checked_recording(body.plan(), run, sim["rows"])
             else:
                 report = {"outcome": "missing_history", "first_difference": None, "simulation": None}
     except Failure as exc:

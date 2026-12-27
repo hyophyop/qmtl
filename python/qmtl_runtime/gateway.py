@@ -14,6 +14,7 @@ from .permissions import Access, admitted, require_current
 from . import operation_catalog
 from .receipts import Key, Receipt, Receipts, incomplete
 from .runs import held
+from .review_capabilities import ReviewCapabilities
 from . import authoring, forecast, recording
 from .catalog import Catalog, read_catalog
 from .transport import Failure, decode, encode, fields, identifier
@@ -246,7 +247,11 @@ class Gateway:
             }:
                 raise Failure("recheck_required", stage="explain") from None
             raise
-        require_current(access, self.admit(subject, "paper", prepared.inspection["action"]))
+        grant = self.admit(subject, "paper", prepared.inspection["action"])
+        require_current(access, grant)
+        if isinstance(prepared.body, recording.Campaign) and prior is None:
+            available = ReviewCapabilities.read(grant.get("review_capabilities"))
+            prepared = prepared.review(self.kernel, available)
         self.operations.require(subject, prepared.inspection["plan"])
         return prepared
 
@@ -268,7 +273,10 @@ class Gateway:
                 raise Failure("request_conflict", stage="receipt")
             return row, "confirmation" in request
         if "confirmation" not in request:
-            require_current(access, self.admit(subject, world, plan["kind"]))
+            grant = self.admit(subject, world, plan["kind"])
+            require_current(access, grant)
+            if isinstance(body, recording.Campaign):
+                ReviewCapabilities.read(grant.get("review_capabilities")).check(body.trial.strategy)
             self.operations.require(subject, plan)
             if isinstance(body, recording.Trial):
                 recording.eligibility(body, self.settings.artifact)
@@ -463,6 +471,7 @@ class Gateway:
         if op == "trace":
             progress.setdefault("trace", {})["request"] = row.proof
             progress["trace"]["current_artifact"] = self.settings.artifact
+        grant.pop("review_capabilities", None)
         result = {"receipt": receipt, "grant": grant, "progress": progress}
         if binding:
             if binding["data"] is not None:

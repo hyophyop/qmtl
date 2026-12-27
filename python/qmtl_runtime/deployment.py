@@ -16,6 +16,7 @@ import sys
 import time
 
 from .artifact import artifact
+from .review_capabilities import ReviewCapabilities
 from .config import COMPONENTS, NEEDS, SERVICES, Settings, credential, mode_name, validate_peer
 from .journal import SCHEMA, exclusive
 from .layout import StorageLayout, available_root, persist, verify_journal
@@ -110,6 +111,7 @@ class Deployment:
         feed: str = "guided",
         addresses: dict[str, Address] | None = None,
         diagnostics: bool = False,
+        review_capabilities: list[str] | None = None,
         tls: Listener | None = None,
         cancelled: Callable[[], bool] = lambda: False,
     ):
@@ -132,6 +134,7 @@ class Deployment:
         if len(set(self.addresses.values())) != len(COMPONENTS):
             raise Failure("invalid_configuration", stage="addresses")
         self.diagnostics = diagnostics
+        self.review = ReviewCapabilities() if review_capabilities is None else ReviewCapabilities.read(review_capabilities)
         self._initialized = False
         self.cancelled = cancelled
         self.children: dict[str, subprocess.Popen] = {}
@@ -187,6 +190,8 @@ class Deployment:
             cfg["operator"] = project.operator
             if role == "world" and self.diagnostics:
                 cfg["diagnostics"] = True
+        if role == "world":
+            cfg["review_capabilities"] = self.review.wire()
         if role == "gateway" and self.tls:
             cfg["tls"] = self.tls.certificate.wire()
         Settings.parse(cfg)

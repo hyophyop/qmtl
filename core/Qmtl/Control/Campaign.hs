@@ -22,7 +22,7 @@ data Proposal = Proposal
   } deriving (Eq,Show)
 data Environment = Environment
   { now :: !Integer, sameOwner :: !Bool, sameBuild :: !Bool, sameRead :: !Bool
-  , generation :: !Text
+  , generation :: !Text, reviewSupported :: !Bool
   } deriving (Eq,Show)
 -- Only the owner can supply the proposal and observation. A reduction is
 -- valid even without an active grant, including after an authority transfer.
@@ -88,6 +88,7 @@ base p e=do
   unless (sameOwner e) (Left "authority_changed")
   unless (sameBuild e) (Left "artifact_mismatch")
   unless (sameRead e) (Left "read_revoked")
+  unless (reviewSupported e) (Left "unsupported_capability")
   maybe (pure ()) Left (eligibility p)
 
 validate :: Proposal -> Environment -> Grant -> Either Text ()

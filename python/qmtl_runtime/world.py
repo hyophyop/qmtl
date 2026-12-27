@@ -15,7 +15,7 @@ from .transport import Failure, fields, identifier
 
 class World:
     def __init__(self, settings: Settings, db: sqlite3.Connection, kernel: Kernel):
-        self.diagnostics = settings.diagnostics
+        self.settings = settings
         self.permissions = permissions.Permissions(db)
         self.kernel = kernel
         # Only positive rows of this live build's pure authorize(world, read,
@@ -33,7 +33,7 @@ class World:
         if not admin and request["op"] == "campaign_state":
             return self.campaigns.handle(request)
         if admin and request["op"] == "policy_check":
-            if not self.diagnostics:
+            if not self.settings.diagnostics:
                 raise Failure("forbidden", stage="operator")
             fields(request, {"op", "rule", "sample"})
             return self.kernel(
@@ -60,6 +60,7 @@ class World:
             self._rules.add(rule)
         return {
             **grant,
+            **({"review_capabilities": self.settings.review.wire()} if action == "campaign" else {}),
             "world": request["world"],
             "domain": "recording" if request["world"] == "paper" else "research_data",
             "action": request["action"],

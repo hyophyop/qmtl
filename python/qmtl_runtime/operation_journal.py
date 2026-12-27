@@ -81,6 +81,24 @@ class Dispatch:
         return tuple(pending)
 
 
+def checked_recording(plan, run, rows):
+    """Validate and bind all provisional calls before committing a whole campaign."""
+    if not plan.get("operations"):
+        if any(row.get("calls") for row in rows):
+            raise broken()
+        return rows
+    job = Dispatch.for_job(run, fingerprint([run, plan]), plan)
+    checked = []
+    prior = None
+    for n, row in enumerate(rows, 1):
+        pending = job.requests(n, prior, row)
+        if pending:
+            row = dict(row, calls=match(pending, replies(pending, row["calls"])))
+        checked.append(row)
+        prior = row
+    return checked
+
+
 def recorded(row):
     """Drop owner-only evidence when comparing a fresh replay of the same prefix."""
     if "calls" not in row:

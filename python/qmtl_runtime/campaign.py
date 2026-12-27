@@ -8,6 +8,7 @@ import sqlite3
 import time
 
 from .assessment import evaluate
+from .operation_journal import checked_recording
 from .config import Settings
 from .kernel import Kernel
 from .paper import hold
@@ -85,6 +86,7 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
         "trade": False,
         "trading": False,
         "decision": decision,
+        **({"missing_capability": world["missing"]} if world.get("missing") else {}),
         "proof": evidence["proof"],
         "binding": evidence["binding"],
         "history": evidence["history"],
@@ -175,14 +177,15 @@ class Campaigns:
                 evaluation="incremental",
             )
         sim = evidence["report"]["simulation"]
+        rows = checked_recording(evidence["plan"], evidence["binding"]["run"], replay["rows"])
         if (
             replay["logical"] != trial.strategy
-            or sim["rows"] != replay["rows"]
+            or sim["rows"] != rows
             or sim["inventory"] != replay["state"]["inventory"]
             or sim["applied"] != replay["state"]["applied"]
         ):
             raise Failure("different_result", stage="campaign_replay")
-        return fingerprint(replay["rows"])
+        return fingerprint(rows)
 
     def handle(self, request: dict, pause: str | None) -> dict:
         lookup = request.get("operation") == "lookup"
