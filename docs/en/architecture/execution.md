@@ -42,6 +42,8 @@ Distinguish commit, publication, application per executor, consumption of single
 
 **Canceling an existing order.** When a quote expires in [B1](sdk.md) or an operator requests a stop, quote expiry alone must not block an allowed cancellation with valid separate risk-reduction authority, target ID, owner generation and order channel. Do not implicitly approve policy-restricted cancellations such as removal of a hedge. A simultaneous timer and stop must not duplicate a pending cancellation for the same slot. Apply intervening fills and retain the remaining reservation until cancellation is confirmed. Unclear authority, target or channel requires permitted inquiries and operator escalation.
 
+The [send path design](network.md) selects connections under these constraints and associates old-generation responses with their original commands.
+
 ### Recovery before transmission
 
 **Before an external send is possible**, the command ID, content fingerprint, order and reservation linkage and authorization consumption state must be recoverable. Distinguish process failure from host loss. Host-loss coverage requires evidence outside the lost host. Do not transmit on a path that cannot provide the required recovery.

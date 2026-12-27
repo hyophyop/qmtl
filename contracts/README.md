@@ -12,6 +12,7 @@
 | D3 [완료 봉](../docs/ko/architecture/time.md) | [bar_selection.json](fixtures/bar_selection.json) | [경계 검산](fixtures/d3_boundaries.json), 늦은 봉의 수신·적용·확정, 이전 봉을 허용한 경우의 나이 경계 |
 | [멀티 웹소켓 수신](../docs/ko/contracts/market_data.md) | [market_data.json](fixtures/market_data.json) · [market_receiver.json](fixtures/market_receiver.json) | 연결 수와 그룹 배치, 최초 유효본·충돌·복구, 채널별 공백 판정과 구독 공유 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
+| [논리 구독·명령과 물리 연결](../docs/ko/architecture/network.md) | [network_paths.json](fixtures/network_paths.json) | 선택·만료와 경로 세대, 전송 권한·미결 의무, 한도와 [기법별 순이득](../docs/ko/verification/network_cost.md) |
 | D4 [실전 승인](../docs/ko/contracts/core_loop.md) · D5 [철회](../docs/ko/architecture/execution.md) | [authority.json](fixtures/authority.json) | 승인 주체와 계정 범위, 월드 확정·실행기 적용·만료 경계 |
 | [예약과 복구](../docs/ko/architecture/execution.md) | [shared_account.json](fixtures/shared_account.json) | 취소 중 추가 체결·중복 통지, 응답 유실과 최종 대사, 두 시장이 마지막 한도를 두고 경쟁하는 순서 두 가지 |
 | [저지연 실행](../docs/ko/verification/replay.md) | [latency_path.json](fixtures/latency_path.json) | 같은 시각의 수량·가격 변경, 외부 지연 예산, 기록 대기 뒤 철회·만료, 전송 중단과 정정 중 체결 |
@@ -90,6 +91,14 @@ uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_contract_f
 ## 기록 전용 실행과 철회
 
 [단계별 중단](fixtures/recording_service.json)은 [기록 전용 제출](../docs/ko/contracts/core_loop.md)과 B1의 기본 이력을 사용한다. 각 중단은 독립 실행이며 명령 수는 `simulate`의 영속 기록 수다. 평가의 가정 명령은 제외한다. `mixed_fill`의 두 버전 중 한쪽만 진행된 두 경우에는 신규 수량을 정하지 않는다.
+
+## 수신·전송 경로
+
+`network_paths.json`은 M11~M13의 설계 사례다. 수신은 `market_data.json`의 동일한 원본을 재사용한다. 추가 입력은 처리 순서대로 적용한다. 전송 사례는 같은 명령에 대해 독립적으로 시작한다. 비용은 동일 길이 구간의 합성 단위다. `apply`에 관측 비용이 포함되므로 전환 비용과 여유만 별도로 차감한다.
+
+```bash
+uv run --locked python -B -m pytest -p no:cacheprovider -q tests/test_network_contract.py
+```
 
 ## 전송과 채널 대조
 

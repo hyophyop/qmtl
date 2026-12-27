@@ -61,6 +61,8 @@ Take the spread and the price range over 60 bars from the [SDK example](sdk.md).
 
 Without measurements, begin isolated replay with a permitted local control or a direct subscription to the required publication. If low latency is required and no candidate has valid evidence, return `unqualified` with reasons. Local execution needs evidence too.
 
+For route changes check [overlap and recovery capacity](network.md) and include [observation and transition costs](../verification/network_cost.md).
+
 ## Will the switch pay for itself?
 
 For each equal-length window, price resource consumption across the entire plan. Freeze rates in a common cost unit before evaluation. If rates are missing, report raw usage and refrain from cost-driven switching. Use the same `K` windows and horizon `H` for all candidates, with nonnegative costs and rates.

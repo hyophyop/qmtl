@@ -6,7 +6,9 @@
 
 [Phase 2 결정 기록](design/README.md)에서 승인된 D1~D5의 정본, 이슈별 계약과 구현 중 검증할 가설을 확인한다.
 
-[구현 로드맵](roadmap.md)에서 M1~M10의 진행 순서, 단계별 검증과 GitHub 이슈를 확인한다.
+[구현 로드맵](roadmap.md)에서 M1~M13의 진행 순서, 단계별 검증과 GitHub 이슈를 확인한다.
+
+[수신·전송 경로](architecture/network.md)와 [기법별 추가 비용](verification/network_cost.md)은 M11~M13의 설계와 검증 계획이다.
 
 [설치와 실행 명령](getting_started.md)으로 로컬 표본과 복구를 직접 확인한다.
 
