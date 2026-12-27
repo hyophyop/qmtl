@@ -7,9 +7,17 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Parser)
 import Data.Text (Text)
 import Qmtl.Strategy.Composition
+import Qmtl.Strategy.Definition (Refusal(..))
 
-body :: Object -> Parser Body
-body o = do
+body :: Object -> Parser (Either Refusal Body)
+body o = case KM.lookup "share_calls" o of
+  Nothing -> Right <$> parseBody Separate o
+  Just (String "identical@1") | KM.lookup "op" o == Just (String "compose@1") ->
+    Right <$> parseBody Identical o
+  _ -> pure (Left (Refusal "unsupported_operation" "share_calls"))
+
+parseBody :: CallPolicy -> Object -> Parser Body
+parseBody policy o = do
   let allowed keys = unless (all (`elem` ("op":keys)) (KM.keys o)) (fail "unsupported_schema")
   op <- o .: "op" :: Parser Text
   case op of
@@ -24,7 +32,7 @@ body o = do
       (ok,px) <- o .: "inputs"
       Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px
     "compose@1" -> do
-      allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry"]
+      allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry","share_calls"]
       expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
         (Nothing,Nothing) -> pure Nothing
         (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
@@ -33,7 +41,7 @@ body o = do
       changes <- o .: "updates" :: Parser [(Text,Bool,Value)]
       let update (k,v,t) = (,,) k v <$> term 0 t
       Body <$> o .: "slot" <*> traverse update changes <*> (o .: "output" >>= term 0)
-        <*> pure (Expiry expiry resets) <*> traverse parseJSON (KM.lookup "alignment" o)
+        <*> pure (Expiry expiry resets) <*> traverse parseJSON (KM.lookup "alignment" o) <*> pure policy
     _ | op `elem` ["target@1","quotes@1","cross@1"] -> fail "unsupported_schema"
       | otherwise -> fail "unsupported_operation"
 
@@ -70,10 +78,11 @@ encodeBody (OnEither slot ttlMs result) = object
 encodeBody (Handle slot spec cell ok px) = object
   ["op" .= String "handle@1","slot" .= slot,"handler" .= spec,"state" .= cell,
    "inputs" .= [encodeTerm ok,encodeTerm px]]
-encodeBody (Body slot changes result (Expiry expiry resets) alignment) = object $
+encodeBody (Body slot changes result (Expiry expiry resets) alignment policy) = object $
   ["op" .= String "compose@1","slot" .= slot,
    "updates" .= [(k,v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
   ++ ["alignment" .= label | Just label <- [alignment]]
+  ++ ["share_calls" .= String "identical@1" | policy==Identical]
   ++ ["reset_on_expiry" .= names | Just names <- [resets]]
   ++ case expiry of
     Nothing -> []

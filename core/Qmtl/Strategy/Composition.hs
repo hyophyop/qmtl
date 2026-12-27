@@ -2,7 +2,7 @@
 -- | The constructor of Checked and the typed expression constructors are private.
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
-  ( Term(..), Body(..), Expiry(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, freshness
+  ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, freshness
   , Signature, Call(..), Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
@@ -10,6 +10,7 @@ import Control.Monad (unless, when)
 import Data.Bifunctor (first)
 import Data.Foldable (foldlM)
 import Data.List (sort, sortOn)
+import qualified Data.IntMap.Strict as IM
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Data.Monoid (First(..))
@@ -26,11 +27,12 @@ data Term = Read !Text | Previous !Text | Next !Text | IsFill
           | Choose !Term !Term !Term | Bid !Text !Term !Term | Empty | Command !Text
           | PartialBid !Text !Term !Term | Unchanged
           | Invoke !Signature !Term | Unknown !Text
-          deriving (Eq,Show)
+          deriving (Eq,Ord,Show)
 type Update = (Text,Bool,Term)
 type Signature = (Text,Integer,Text,Integer)
 data Expiry = Expiry !(Maybe (Natural,[Text])) !(Maybe [Text]) deriving (Eq,Show)
-data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text)
+data CallPolicy = Separate | Identical deriving (Eq,Show)
+data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text) !CallPolicy
           | Handle !Text !Signature !(Text,Bool) !Term !Term
           | OnClose !Term | OnEither !Text !Natural !Term
           deriving (Eq,Show)
@@ -58,6 +60,7 @@ data Expr a where
   Inventory :: Expr (Amount Lot)
   Range :: !Natural -> Expr (Amount Tick)
   Apply :: !Signature -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
+  Once :: !Int -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   FromFill :: Expr Bool
   Prior :: !Text -> Expr Bool
   Literal :: (Eq a, Show a) => !a -> Expr a
@@ -113,7 +116,7 @@ legacy c
   , PartialBid "buy" (Read px) (Lots n) <- yes, px==x<>".bid", n>0
   = Just (Pair fields cutoff (fromInteger n) lifetime)
   | [m] <- markets c
-  , Body "buy" [] (Choose condition yes Empty) _ _ <- normalized c
+  , Body "buy" [] (Choose condition yes Empty) _ _ Separate <- normalized c
   , Bid "buy" (Read px) (Lots n) <- yes
   , Binary "and@1" (Binary "and@1" a b) cap <- condition
   , Binary "ge@1" edge (Ticks floor') <- a, Just fields <- fieldsFor m edge
@@ -159,7 +162,7 @@ scope names events declaration = do
       positive age
       pure (LatestPair,[("quote",OnQuote)])
     Handle slot _ _ _ _ -> buy slot >> pure (Quotes,[("quote",OnQuote)])
-    Body slot _ _ expiry alignment -> do
+    Body slot _ _ expiry alignment _ -> do
       buy slot
       kind <- case alignment of
         Nothing -> pure Quotes
@@ -197,31 +200,42 @@ validity cells (Expiry schedule@(Just (ttlMs,_)) names) = do
       | Just value <- M.lookup k cells = pure (M.insert k value seen)
       | otherwise = deny "foreign_state" k
 
+-- Number repeated call trees once at preparation. Identity includes the
+-- complete ordered argument, even if distinct arguments yield equal ticks.
+callSlots :: Body -> [Term] -> Either Refusal (M.Map Term Int)
+callSlots (Body _ _ _ _ _ Identical) terms = do
+  let uses = M.fromListWith (+) [(t,1::Int) | t@Invoke{} <- terms]
+  when (M.null uses) (deny "missing_port" "edge")
+  let repeated = M.keys (M.filter (>1) uses)
+  pure (M.fromDistinctAscList (zip repeated [0..]))
+callSlots _ _ = pure M.empty
+
 check :: [Text] -> [Text] -> [Port] -> Body -> Either Refusal Checked
 check names events refs declaration = do
   (sources,market,other,eventsToRun) <- scope names events declaration
   let (slots,roots) = case declaration of
-        Body _ changes result _ _ -> ([(k,b) | (k,b,_) <- changes],result:[expr | (_,_,expr)<-changes])
+        Body _ changes result _ _ _ -> ([(k,b) | (k,b,_) <- changes],result:[expr | (_,_,expr)<-changes])
         Handle _ _ cell ok px -> ([cell],[ok,px])
         OnClose target -> ([],[target])
         OnEither _ _ result -> ([],[result])
   when (length slots>32) (deny "buffer_limit" "updates")
   cells <- foldlM addCell M.empty slots
   inputs <- foldlM (bind sources market other) M.empty refs
-  let infer = lower eventsToRun (M.keysSet cells) inputs
+  let terms = map nodes roots
+  when (any ((>8192) . length) terms) (deny "buffer_limit" "expression")
+  sharing <- callSlots declaration (concat terms)
+  let infer = lower eventsToRun (M.keysSet cells) inputs sharing
       update (k,_,expr) = (,) k <$> (infer k expr >>= truth k)
-      terms = map nodes roots
       needed = S.fromList [k | Read k <- concat terms]
       uses m = any (T.isPrefixOf (m<>".")) needed
       ranges = S.fromList [fromInteger n | Width _ n <- concat terms]
-  when (any ((>8192) . length) terms) (deny "buffer_limit" "expression")
   (body,action) <- case declaration of
-    Body slot changes result life paired -> do
+    Body slot changes result life paired policy -> do
       let ordered = sortOn (\(k,_,_) -> k) changes
       (life',schedule) <- validity cells life
       setters <- M.fromList <$> traverse update ordered
       choice <- infer slot result >>= desire slot
-      pure (Body slot ordered result schedule paired,Graph life' setters choice)
+      pure (Body slot ordered result schedule paired policy,Graph life' setters choice)
     Handle _ spec (key,_) ok px -> do
       signature "handler" "confirm_bid" spec
       eligible <- infer "eligible" ok >>= truth "eligible"
@@ -302,8 +316,9 @@ checkSize minimumSize key term = case term of
   Choose _ y n -> checkSize minimumSize key y >> checkSize minimumSize key n
   _ -> pure ()
 
-lower :: [Trigger] -> S.Set Text -> M.Map Text Some -> Text -> Term -> Either Refusal Some
-lower events keys inputs = go
+lower :: [Trigger] -> S.Set Text -> M.Map Text Some -> M.Map Term Int
+      -> Text -> Term -> Either Refusal Some
+lower events keys inputs sharing = go
   where
     go at term = case term of
       Read k
@@ -328,7 +343,8 @@ lower events keys inputs = go
           _ -> deny "type_mismatch" "range.bars"
       Invoke spec arg -> do
         signature "edge" "floor_div" spec
-        PriceValue . Apply spec <$> money "edge" arg
+        calculation <- Apply spec <$> money "edge" arg
+        pure (PriceValue (maybe calculation (\i -> Once i calculation) (M.lookup term sharing)))
       Binary op a b -> case op of
         "and@1" -> Test <$> (Both <$> flag "and.lhs" a <*> flag "and.rhs" b)
         "subtractTicks@1" -> PriceValue <$> (Difference <$> money "subtract.lhs" a <*> money "subtract.rhs" b)
@@ -399,37 +415,59 @@ snapshot (Private version values) = (version,values)
 -- Applicative composition demands both operands, even for false AND.
 -- The outer Either aborts a faulty event. A missing input holds only the
 -- writes that depend on it and still contributes observation evidence.
-newtype Eval a = Eval { runEval :: Either Text (Metrics,Either Missing a) }
+-- The cache belongs to one frozen event. A hit replays observations
+-- (including missing inputs) but leaves all calls at their first demand.
+type Answers = IM.IntMap (First Integer, First Integer, Either Missing (Amount Tick))
+newtype Eval a = Eval
+  { atEvent :: Answers -> Either Text (Answers,Metrics,Either Missing a) }
+
+runEval :: Eval a -> Either Text (Metrics,Either Missing a)
+runEval evaluation = do
+  (_,notes,result) <- atEvent evaluation IM.empty
+  pure (notes,result)
 
 instance Functor Eval where
-  fmap f (Eval x) = Eval (fmap (fmap (fmap f)) x)
+  fmap f (Eval x) = Eval $ \answers -> do
+    (later,notes,value) <- x answers
+    pure (later,notes,f <$> value)
 
 instance Applicative Eval where
-  pure x = Eval (Right (mempty,Right x))
-  Eval f <*> Eval x = Eval $ do
-    (e,fn) <- f
-    (e',arg) <- x
-    pure (e<>e',fn <*> arg)
+  pure x = Eval (\answers -> Right (answers,mempty,Right x))
+  Eval f <*> Eval x = Eval $ \answers -> do
+    (firstPass,e,fn) <- f answers
+    (later,e',arg) <- x firstPass
+    pure (later,e<>e',fn <*> arg)
+
+once :: Int -> Eval (Amount Tick) -> Eval (Amount Tick)
+once key (Eval demand) = Eval $ \answers ->
+  case IM.lookup key answers of
+    Just (edge,width,reply) -> pure (answers,(edge,width,[]),reply)
+    Nothing -> do
+      (later,notes@(edge,width,_),reply) <- demand answers
+      pure (IM.insert key (edge,width,reply) later,notes,reply)
 
 selected :: Eval a -> (a -> Eval b) -> Eval b
 selected = selectWith (<>)
 
 selectWith :: (Metrics -> Metrics -> Metrics) -> Eval a -> (a -> Eval b) -> Eval b
-selectWith combine (Eval condition) proceed = Eval $ do
-  (notes,result) <- condition
+selectWith combine (Eval condition) proceed = Eval $ \answers -> do
+  (earlier,notes,result) <- condition answers
   case result of
-    Left missing -> pure (notes,Left missing)
+    Left missing -> pure (earlier,notes,Left missing)
     Right value -> do
-      (next,answer) <- runEval (proceed value)
-      pure (combine notes next,answer)
+      (later,next,answer) <- atEvent (proceed value) earlier
+      pure (later,combine notes next,answer)
+
+fault :: Text -> Eval a
+fault reason = Eval (const (Left reason))
 
 missingValue :: Text -> Maybe Integer -> Eval a
-missingValue k t = Eval (Right (mempty,Left (k,t)))
+missingValue k t = Eval $ \answers -> Right (answers,mempty,Left (k,t))
 
 number :: Metrics -> Integer -> Eval (Amount u)
-number metric n = Eval $ do
+number metric n = Eval $ \answers -> do
   value <- bounded n
-  pure (metric,Right (Amount value))
+  pure (answers,metric,Right (Amount value))
 
 compareValues :: Comparison -> Amount u -> Amount u -> Bool
 compareValues AtLeast (Amount x) (Amount y) = x>=y
@@ -442,16 +480,16 @@ execute obs = go
     go (Literal v) = pure v
     go Close = case observed obs of
       Final value -> number mempty value
-      Prices {} -> Eval (Left "missing_bar")
+      Prices {} -> fault "missing_bar"
     go FromFill = case observed obs of
       Prices cause _ _ -> pure (cause==AppliedFill)
-      Final _ -> Eval (Left "unsupported_trigger")
+      Final _ -> fault "unsupported_trigger"
     go (Price m ask) = case observed obs of
       Prices _ _ ps | Just (b,a) <- M.lookup m ps -> number mempty (if ask then a else b)
       _ -> missingValue "quote" Nothing
     go Inventory = number mempty (toInteger (held obs))
     go (Prior k) = case M.lookup k (prior obs) of
-      Nothing -> Eval (Left "recovery_required")
+      Nothing -> fault "recovery_required"
       Just b -> pure b
     go (Range count) = case window obs count of
       Left end -> missingValue "closed.minute" (Just end)
@@ -463,6 +501,7 @@ execute obs = go
         priority = case observed obs of
           Prices _ OuterGap _ -> flip (<>)
           _ -> (<>)
+    go (Once key expression) = once key (go expression)
     go (Apply spec@(_,_,_,divisor) arg) = selected (go arg) $ \(Amount x) ->
       let y = x `div` divisor in number (mempty,mempty,[Unary spec x y]) y
     go (Plus a b) = selected ((,) <$> go a <*> go b) $
@@ -475,7 +514,7 @@ execute obs = go
     go (Modify p n) = order Change p n
     order :: (Integer -> Natural -> b) -> Expr (Amount Tick) -> Expr (Amount Lot) -> Eval b
     order make px qty = selected ((,) <$> go px <*> go qty) $
-      \(Amount p,Amount n) -> if n>0 then pure (make p (fromInteger n)) else Eval (Left "invalid_size")
+      \(Amount p,Amount n) -> if n>0 then pure (make p (fromInteger n)) else fault "invalid_size"
 
 -- Bind only the final revision carried by this event. The close cannot
 -- observe a later correction or the current state of a live quote.
@@ -493,11 +532,18 @@ closeStep program close = case method program of
 evaluateMethod :: Observations -> Method
                -> Either Text (M.Map Text Bool,Metrics,Either Missing Outcome)
 evaluateMethod obs (Graph _ writes output) = do
-  updates <- traverse (runEval . execute obs) writes
-  ((edge,width,calls),choice) <- runEval (execute obs output)
-  let applied = M.mapMaybe (either (const Nothing) Just . snd) updates
-      invoked = concat [cs | ((_,_,cs),_) <- M.elems updates]
-  pure (applied,(edge,width,invoked++calls),Proposed <$> choice)
+  (answers,applied,invoked) <- foldlM update (IM.empty,M.empty,[]) (M.toAscList writes)
+  (_, (edge,width,calls),choice) <- atEvent (execute obs output) answers
+  pure (applied,(edge,width,concat (reverse invoked)++calls),Proposed <$> choice)
+  where
+    -- Every write reads the same previous state. Only pure answers flow
+    -- between expressions, never the provisional values of other slots.
+    update (answers,applied,calls) (key,expression) = do
+      (later,(_,_,invoked),choice) <- atEvent (execute obs expression) answers
+      let changed = case choice of
+            Left _ -> applied
+            Right value -> M.insert key value applied
+      pure (later,changed,invoked:calls)
 evaluateMethod obs (Handler spec@(_,_,_,quantity) key checkInput quote) = do
   let inputs = (,,) <$> execute obs (Prior key) <*> execute obs checkInput <*> execute obs quote
   (metrics,ready) <- runEval inputs

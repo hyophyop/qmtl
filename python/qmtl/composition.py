@@ -286,9 +286,14 @@ def _event_rule(markets, triggers, d):
 class Program:
     rule: Rule | ClosedBar | EitherQuotes
     output: Expr | Handler
+    _shared: bool = field(default=False, kw_only=True)
     _inputs: tuple[tuple[str, str, str], ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
+        if type(self._shared) is not bool or (
+            self._shared and (not isinstance(self.rule, Rule) or isinstance(self.output, Handler))
+        ):
+            refuse("unsupported_operation", "share_calls")
         inputs = (
             _event_inputs(self.rule, self.output)
             if isinstance(self.rule, (ClosedBar, EitherQuotes))
@@ -310,8 +315,11 @@ class Program:
             slots = {s.name for s, _ in self.rule.updates}
         peer = self.rule.peer
         peer_consumed = False
+        has_call = False
         required = set()
         for node in self.expressions():
+            if node.tag == "op":
+                has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
                 refuse("unsupported_trigger", "fill")
             if node.tag == "previous" and node.args[0] not in slots:
@@ -330,6 +338,8 @@ class Program:
                 peer_consumed = True
             if peer and node.tag == "rangeTicks@1":
                 refuse("unsupported_alignment", "markets")
+        if self._shared and not has_call:
+            refuse("missing_port", "edge")
         if peer and not peer_consumed:
             refuse("unsupported_alignment", "markets")
         return required
@@ -350,7 +360,9 @@ class Program:
         if not any(x.tag == "rangeTicks@1" for x in self.expressions()):
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
-        return Program(replace(self.rule, updates=updates), self.output.window(bars))
+        return replace(
+            self, rule=replace(self.rule, updates=updates), output=self.output.window(bars)
+        )
 
     def with_condition(self, condition: Expr) -> Program:
         """Replace the top-level choice's condition and recheck its inputs."""
@@ -391,6 +403,14 @@ class Program:
             self, rule=replace(self.rule, on_fill=changed.on_fill, expiry=changed.expiry)
         )
 
+    def share_calls(self) -> Program:
+        """Use one result per identical registered expression and frozen event."""
+        return replace(self, _shared=True)
+
+    def separate_calls(self) -> Program:
+        """Restore independent calls for each occurrence."""
+        return replace(self, _shared=False)
+
     def reset_on_expiry(self, *names: str) -> Program:
         """Restore just these private slots when the current quote expires."""
         if not isinstance(self.rule, Rule) or isinstance(self.output, Handler):
@@ -427,6 +447,8 @@ class Program:
                 output=self.output.wire(),
             )
         )
+        if self._shared:
+            d["share_calls"] = "identical@1"
         if self.rule.expiry:
             d.update(ttl_ms=self.rule.expiry.ttl_ms, expiry=["invalidate", "withdraw"])
             if self.rule.resets:
@@ -464,6 +486,8 @@ class Program:
         d = raw["decision"]
         if not isinstance(d, dict):
             refuse("invalid_input", "decision")
+        if "share_calls" in d and (d.get("op") != "compose@1" or d["share_calls"] != "identical@1"):
+            refuse("unsupported_operation", "share_calls")
         if d.get("op") in ("on_close@1", "on_either@1"):
             result = _event_rule(markets, raw["triggers"], d)
             result._ports(raw["ports"])
@@ -474,7 +498,7 @@ class Program:
             fields(
                 d,
                 {"op", "slot", "output", "updates"},
-                {"ttl_ms", "expiry", "alignment", "reset_on_expiry"},
+                {"ttl_ms", "expiry", "alignment", "reset_on_expiry", "share_calls"},
             )
         elif d.get("op") in ("target@1", "quotes@1", "cross@1"):
             refuse("unsupported_schema", "ir")
@@ -529,7 +553,7 @@ class Program:
             resets = tuple(d["reset_on_expiry"])
         if updates or resets is not None:
             rule = replace(rule, updates=tuple(updates), resets=resets)
-        return cls(rule, parse_expr(d["output"], "buy"))
+        return cls(rule, parse_expr(d["output"], "buy"), _shared="share_calls" in d)
 
     def _ports(self, inputs):
         provided = sources(inputs)

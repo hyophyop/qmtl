@@ -50,6 +50,14 @@ def two(previous: bool, eligible: bool, price: Ticks) -> tuple[bool, Full]:
     return eligible, desired
 
 
+def repeated():
+    """Two consumers of the same edge at one observation."""
+    x = quote("X")
+    prev = state("previous", False)
+    ok = half_edge((x.ask - x.bid) + ticks(1)) >= ticks(3)
+    return on(x).update(prev, ok).choose(prev.value & ok, full(bid("buy", x.bid, lots(1))), full())
+
+
 def handler(f=confirm_bid):
     q = quote("X")
     width = minutes("X").closed(30).range_ticks()
@@ -71,6 +79,10 @@ NAMES = ("half", "one", "third", "two")
 
 def main(profile, action, folder, key):
     root = Path(folder)
+    if action == "sharing":
+        return repeated().share_calls().wire()
+    if action == "separate":
+        return read_strategy((root / "shared").read_bytes()).separate_calls().wire()
     rules = [pair(), handler(), pair(third), handler(two)]
     if action == "write":
         for name, program in zip(NAMES, rules, strict=True):

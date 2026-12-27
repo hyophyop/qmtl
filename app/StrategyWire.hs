@@ -100,11 +100,11 @@ strategy o = do
     (_,Just x) -> parseJSON x
     _ -> fail "unsupported_schema"
   rule <- case v::Natural of
-    2 -> o .: "decision" >>= parseRule
-    3 | KM.member "ir" o -> Compose <$> (o .: "decision" >>= C.body)
+    2 -> Right <$> (o .: "decision" >>= parseRule)
+    3 | KM.member "ir" o -> fmap Compose <$> (o .: "decision" >>= C.body)
     _ -> fail "unsupported_schema"
-  draft <- Draft <$> o .: "markets" <*> o .: "triggers" <*> o .: "ports" <*> pure rule
-  pure (compile draft)
+  draft <- Draft <$> o .: "markets" <*> o .: "triggers" <*> o .: "ports"
+  pure (rule >>= compile . draft)
 
 triggerName :: Trigger -> Text
 triggerName OnBar = "bar"

@@ -66,6 +66,7 @@ struct Scope<'a> {
     inputs: BTreeMap<String, Value>,
     history: usize,
     nodes: usize,
+    has_call: bool,
 }
 impl Scope<'_> {
     fn read(&mut self, key: &str, at: &str) -> Result<Unit> {
@@ -113,6 +114,7 @@ impl Scope<'_> {
             ("op", [spec, arg]) => {
                 Operation::check(spec, Shape::Floor)?;
                 child(arg, "edge")?.require(Ticks, "edge")?;
+                self.has_call = true;
                 Ok(Ticks)
             }
             ("read", [Value::String(key)]) => self.read(key, at),
@@ -266,6 +268,7 @@ pub(super) fn declared(
         inputs: BTreeMap::new(),
         history: 0,
         nodes: 0,
+        has_call: false,
     };
     if feeds == Feeds::Close {
         if peer.is_some() {
@@ -349,6 +352,9 @@ pub(super) fn declared(
             .infer(&d["output"], "buy", 0)?
             .require(Unit::Full, "buy")?;
     }
+    if d.get("share_calls").is_some() && !scope.has_call {
+        return Err(refusal("missing_port", "edge"));
+    }
     let mut markets = vec![market.as_str()];
     if let Some(other) = &peer {
         let prefix = format!("{}.", other.as_str());
@@ -418,6 +424,11 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
         })
         .transpose()?;
     let mut d = raw["decision"].take();
+    if let Some(selection) = d.get("share_calls")
+        && (d["op"] != "compose@1" || selection != "identical@1")
+    {
+        return Err(refusal("unsupported_operation", "share_calls"));
+    }
     let allowed: &[&str] = match d["op"].as_str() {
         Some("compose@1") => &[
             "op",
@@ -426,6 +437,7 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             "output",
             "expiry",
             "reset_on_expiry",
+            "share_calls",
             "ttl_ms",
             "alignment",
         ],

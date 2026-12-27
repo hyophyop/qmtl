@@ -1,6 +1,12 @@
 """Negotiate only features consumed by the submitted graph, before any write."""
 
-FEATURES = ("strategy@3", "strategy-events@1", "strategy-reactions@1", "operations@1")
+FEATURES = (
+    "strategy@3",
+    "strategy-events@1",
+    "strategy-reactions@1",
+    "operations@1",
+    "strategy-call-sharing@1",
+)
 
 
 def _uses(decision: dict, tag: str) -> bool:
@@ -34,4 +40,6 @@ def unsupported(missing: frozenset[str], body: dict) -> tuple[str, str] | None:
         return "strategy", "strategy-reactions@1"
     if "operations@1" in missing and (d["op"] == "handle@1" or _uses(d, "op")):
         return "operation", "operations@1"
+    if "strategy-call-sharing@1" in missing and "share_calls" in d:
+        return "strategy", "strategy-call-sharing@1"
     return None

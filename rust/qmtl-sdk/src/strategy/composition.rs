@@ -439,6 +439,22 @@ impl Strategy {
         }
         check::read(wire)
     }
+    /// Evaluate an identical registered expression once per frozen event.
+    pub fn share_calls(&self) -> Result<Self> {
+        let mut wire = self.expanded_wire()?;
+        wire["decision"]["share_calls"] = "identical@1".into();
+        check::read(wire)
+    }
+    /// Restore independent calls for each occurrence of an expression.
+    pub fn separate_calls(&self) -> Result<Self> {
+        let mut wire = self.expanded_wire()?;
+        wire["decision"]
+            .as_object_mut()
+            .ok_or_else(Failure::invalid)?
+            .remove("share_calls");
+        check::read(wire)
+    }
+
     /// Replace the subset of private slots restored on an active expiry.
     pub fn reset_on_expiry<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> Result<Self> {
         let mut updated = self.expand()?;
