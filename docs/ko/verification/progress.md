@@ -56,6 +56,7 @@ bash scripts/run_ci_local.sh
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [누락 사유를 받는 선택형 입력](optional_input.md) |
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [첫 판단과 입력·명령 보류](first_result.md) |
 | M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [불확실한 요청의 접수증 복구](request_recovery.md) |
+| M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [접수한 실행에 한정한 조회와 재개](accepted_run.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -349,3 +350,11 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_{snapshots,paper
 로컬 전체 검사(Python 1,680건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 이전 서버에 조회 범위를 따로 묻는 경로보다 HTTP 1회와 394B를 줄였다. 계획 대조 전보다 85B 늘었고 p99가 여섯 비교 중 다섯 번 늘었다. 외부 실측은 생략했다.
 
 M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next codex/next-core codex/m30-m39-sdk` 뒤 `git log --reverse --oneline origin/next..origin/codex/m30-m39-sdk`로 대기 중인 변경을 이슈 번호별로 확인한다. 같은 이슈의 마지막 커밋에는 검증 기록이 있다. 반영된 단계는 위 통합 이력과 GitHub의 PR 병합 커밋으로 확인한다. 준비 브랜치에 있는 것만으로 해당 단계의 전체 검사가 끝난 것은 아니다.
+
+## M30 · 접수한 실행에 한정한 조회와 재개
+
+[#2211](https://github.com/hyophyop/qmtl/issues/2211)에서는 [접수한 실행의 조회와 재개](accepted_run.md)가 대체 실행을 진행시키던 문제를 고쳤다. 원래 접수 전으로 복구하고 같은 ID와 같은 계획을 접수해도, 이전 핸들로 명령·행·작업을 만들 수 없었다. 네 설치 경로에서 응답이 사라진 재개는 각각 한 번만 도착했다.
+
+로컬 전체 검사(Python 1,713건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 실행 ID로 조회할 때 HTTP 62B 또는 66B가 줄었다. 두 회차에서 p99는 줄었고 p50은 네 비교 중 세 번 늘었다. 외부 실측은 생략했다.
+
+재현 명령에서 `git show`의 판본 변수에 중괄호를 붙였다. zsh가 `:scripts`를 치환으로 해석해 파일 대신 커밋을 보여 주던 경우를 막았다. Bash와 zsh에서 M29와 M30의 두 언어 명령 12건이 원본 파일과 일치했다. [준비 브랜치의 문서 보정](https://github.com/hyophyop/qmtl/commit/e0bb5dbd4f375c4f31858b245684caae379a4afc)은 M31·32·34·35·37을 통합할 때도 그 단계의 문서에 같이 적용한다.

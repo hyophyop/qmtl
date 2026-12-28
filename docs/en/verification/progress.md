@@ -56,6 +56,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M27 | [#2214](https://github.com/hyophyop/qmtl/pull/2214) | [784ef47d](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) | [Optional inputs with a reason for missing data](optional_input.md) |
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [First decisions and holds on inputs and commands](first_result.md) |
 | M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [Recovering a receipt after an uncertain request](request_recovery.md) |
+| M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [Reading and resuming the accepted run](accepted_run.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -349,3 +350,11 @@ In [#2209](https://github.com/hyophyop/qmtl/issues/2209), [request recovery](req
 The local suite (1,680 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Compared with fetching scope separately on an older server, each read saved one HTTP call and 394B. The check added 85B over the original lookup and p99 rose in five of six comparisons. External measurements were omitted.
 
 The preparation branch for M30 through M39 is `codex/m30-m39-sdk`. Run `git fetch origin next codex/next-core codex/m30-m39-sdk` and `git log --reverse --oneline origin/next..origin/codex/m30-m39-sdk` to find pending changes by issue number. The last commit for each issue includes its verification record. Check the integration table and each PR merge commit on GitHub to identify integrated stages. A commit on the preparation branch alone does not establish that the full suite passed for that stage.
+
+## M30 · Reading and resuming the accepted run
+
+In [#2211](https://github.com/hyophyop/qmtl/issues/2211), [reads and resumption](accepted_run.md) now select the originally accepted run. Restoring a project and accepting the same ID and plan could no longer cause an old handle to create jobs, rows or commands on its replacement. Each of four installed paths delivered exactly one resumption when the reply was lost.
+
+The local suite (1,713 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Reading by run ID saved 62B or 66B per HTTP call. In two rounds p99 fell while p50 rose in three of four comparisons. External measurements were omitted.
+
+The revision variable in the `git show` examples uses braces so that zsh cannot interpret `:scripts` as a substitution. The 12 commands in the two languages for M29 and M30 matched the Git files in Bash and zsh. Apply the [same correction from the preparation branch](https://github.com/hyophyop/qmtl/commit/e0bb5dbd4f375c4f31858b245684caae379a4afc) to the respective guides when integrating M31, M32, M34, M35 and M37.
