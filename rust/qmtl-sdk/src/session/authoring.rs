@@ -1,5 +1,5 @@
 //! World-local execution handles for finite recordings. Inspecting a run has no write path.
-use super::{AsyncSession, Failure, Id, Reference, Result, Run, Session, references};
+use super::{AsyncSession, Failure, Id, Reference, Result, Run, RunReference, Session, references};
 use crate::{
     Backfill, Campaign, Execution, Load, Operation, Placement, Recording, Registry, Strategy,
     Trial, forecast::digest, strategy::campaign::review_fields,
@@ -321,6 +321,10 @@ impl<'a, S> WorldRun<'a, S> {
     pub fn run(&self) -> &Id {
         &self.observed.run
     }
+    /// Save this reference to read just this run in another session or SDK.
+    pub fn reference(&self) -> RunReference {
+        RunReference::accepted(&self.observed)
+    }
     pub fn receipt(&self) -> &Value {
         &self.observed.data["receipt"]
     }
@@ -596,6 +600,11 @@ impl AsyncSession {
         validate(run, Expected::Accepted(original))
     }
 
+    async fn reopen(&self, key: &RunReference) -> Result<Run> {
+        let run = self.lookup(Reference::Run(key.run())).await?;
+        key.checked(validate(run, Expected::Recovery)?)
+    }
+
     async fn recover(&self, id: &Id) -> Result<Run> {
         let run = self.lookup(Reference::Request(id)).await?;
         let run = validate(run, Expected::Recovery)?;
@@ -671,6 +680,13 @@ impl<'a> World<'a, AsyncSession> {
     }
     pub async fn requests(&self) -> Result<Vec<Id>> {
         self.session.list_references().await
+    }
+    /// Check the current grant and original receipt without advancing the run.
+    pub async fn reopen(&self, key: &RunReference) -> Result<WorldRun<'a, AsyncSession>> {
+        Ok(WorldRun {
+            session: self.session,
+            observed: self.session.reopen(key).await?,
+        })
     }
     pub async fn lookup(&self, id: &Id) -> Result<WorldRun<'a, AsyncSession>> {
         Ok(WorldRun {
@@ -768,6 +784,16 @@ impl<'a> World<'a, Session> {
         self.session
             .runtime
             .block_on(self.session.client.list_references())
+    }
+    /// Check the current grant and original receipt without advancing the run.
+    pub fn reopen(&self, key: &RunReference) -> Result<WorldRun<'a, Session>> {
+        Ok(WorldRun {
+            session: self.session,
+            observed: self
+                .session
+                .runtime
+                .block_on(self.session.client.reopen(key))?,
+        })
     }
     pub fn lookup(&self, id: &Id) -> Result<WorldRun<'a, Session>> {
         Ok(WorldRun {

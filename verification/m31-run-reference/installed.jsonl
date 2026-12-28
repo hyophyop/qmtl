@@ -1,0 +1,3 @@
+{"stage": "accepted_run", "paths": 4, "cases": 5, "lost": 4, "trade": false}
+{"stage": "run_reference", "paths": 4, "cases": 7, "transfer_bytes": 105, "trade": false}
+{"client": 72125, "rows": 6, "aligned": 6, "live": false, "valid": 5}
