@@ -59,7 +59,11 @@ def clients(install: Installed):
 def accepted_run_checks(install: Installed):
     probe = shutil.copy2(ROOT / "scripts/installed_accepted_run.py", install.root)
     fixture = shutil.copy2(FIXTURES / "accepted_run.json", install.root)
-    install.run([install.tools / "python", probe, install.tools / "qmtl-world-check", fixture])
+    shutil.copy2(ROOT / "scripts/installed_run_reference.py", install.root)
+    references = shutil.copy2(FIXTURES / "run_reference.json", install.root)
+    install.run(
+        [install.tools / "python", probe, install.tools / "qmtl-world-check", fixture, references]
+    )
 
 
 def world_checks(install: Installed):

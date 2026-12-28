@@ -1,4 +1,6 @@
 //! Package verification driver. It has no operator credential or access to service state.
+mod run_reference;
+
 use qmtl::{AsyncSession, Data, DataRef, Failure, Feed, Id, Placement, Session, Stage, Strategy};
 use serde_json::{Value, json};
 use std::{env, time::Duration};
@@ -227,17 +229,20 @@ fn main() -> Result<(), Failure> {
     };
     let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     let report = match action.as_str() {
-        "local" | "connect" | "held_async" => tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|_| Failure::invalid())?
-            .block_on(async {
-                if action == "held_async" {
-                    held_async(path, Id::parse(id)?).await
-                } else {
-                    run_async(path, action == "local", &strategy).await
-                }
-            })?,
+        "references" => run_reference::sync(path)?,
+        "local" | "connect" | "held_async" | "references_async" => {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|_| Failure::invalid())?
+                .block_on(async {
+                    match action.as_str() {
+                        "references_async" => run_reference::asynchronous(path).await,
+                        "held_async" => held_async(path, Id::parse(id)?).await,
+                        _ => run_async(path, action == "local", &strategy).await,
+                    }
+                })?
+        }
         _ => sync(path, action, Id::parse(id)?, &strategy)?,
     };
     println!("{report}");

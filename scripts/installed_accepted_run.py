@@ -13,6 +13,7 @@ import tempfile
 from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
+from installed_run_reference import Readers
 from qmtl import AsyncSession, Failure, Quotes, Session, simulate, worker
 from qmtl_runtime.deployment import Deployment, Project
 from qmtl_runtime.owner import kernel_path, profile
@@ -171,7 +172,7 @@ def assert_unchanged(owner, handle, before, expected):
         assert effects == expected["stale_effects"], effects
 
 
-def restore(root, rust, contract):
+def restore(root, rust, contract, references):
     wanted = contract["expected"]
     key = contract["input"]["same"]["id"]
     original = root / "original"
@@ -187,6 +188,11 @@ def restore(root, rust, contract):
             restart(owner, path, rust, wanted)
             with Session.connect(path) as session:
                 (held,) = submissions(owner, session.world("paper"), [key])
+            readers = Readers(descriptor(root / "reader", owner), rust, references)
+            saved = readers.save(held)
+            owner.stop("gateway", crash=True)
+            owner.start("gateway")
+            readers.restart(saved)
             checks = keep.enter_context(held_clients(path, rust, [held] * 4))
 
         # Restore the pre-submission project, including the same credentials and addresses.
@@ -194,6 +200,7 @@ def restore(root, rust, contract):
             fresh = descriptor(root / "second", owner)
             with Session.connect(fresh) as session:
                 world = session.world("paper")
+                readers.absent(saved)
                 for check in checks:
                     assert check_steps("absent", check(), wanted, key) is None
                 try:
@@ -207,6 +214,8 @@ def restore(root, rust, contract):
                 for field in ("request_id", "action", "binding", "plan", "graph"):
                     assert held.receipt[field] == replacement.receipt[field]
                 before = replacement.result()
+                current = readers.save(replacement)
+                readers.restored(saved, current)
                 for check in checks:
                     assert check_steps("restore", check(), wanted, key) == before["stage"]
                     assert_unchanged(owner, replacement, before, wanted)
@@ -217,17 +226,27 @@ def restore(root, rust, contract):
                     )
 
                 permission(False)
+                readers.revoked(saved, current)
                 for check in checks:
                     assert check_steps("denied", check(), wanted, key) == before["stage"]
                 permission(True)
                 assert_unchanged(owner, replacement, before, wanted)
-                assert replacement.resume().summary()["stage"] == "reconciled"
+                readers.resume(current)
+                assert replacement.status()["stage"] == "reconciled"
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Assertions are required")
-    binary, fixture = sys.argv[1:]
+    binary, fixture, references = sys.argv[1:]
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
-        restore(Path(folder), binary, json.loads(Path(fixture).read_bytes()))
+        restore(
+            Path(folder),
+            binary,
+            json.loads(Path(fixture).read_bytes()),
+            json.loads(Path(references).read_bytes()),
+        )
     print(json.dumps(dict(stage="accepted_run", paths=4, cases=5, lost=4, trade=False)))
+    print(
+        json.dumps(dict(stage="run_reference", paths=4, cases=7, transfer_bytes=105, trade=False))
+    )

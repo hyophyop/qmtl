@@ -64,6 +64,7 @@ nav:
       - verification/first_result.md
       - verification/request_recovery.md
       - verification/accepted_run.md
+      - verification/run_reference.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

@@ -13,10 +13,14 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+pub(super) fn valid_digest(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+}
+
 pub(super) fn digest(value: &Value) -> Result<&str> {
     value
         .as_str()
-        .filter(|s| s.len() == 64 && s.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f')))
+        .filter(|s| valid_digest(s))
         .ok_or_else(Failure::broken)
 }
 
