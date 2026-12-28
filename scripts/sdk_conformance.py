@@ -83,9 +83,15 @@ class Installed:
     def run(self, args):
         subprocess.run(args, env=self.env, cwd=self.root, check=True, timeout=300)
 
-    def invoke(self, args, *, timeout=120):
+    def invoke(self, args, *, timeout=120, stdin=None):
         p = subprocess.run(
-            args, env=self.env, cwd=self.root, stdout=subprocess.PIPE, check=True, timeout=timeout
+            args,
+            env=self.env,
+            cwd=self.root,
+            input=json.dumps(stdin).encode() if stdin is not None else None,
+            stdout=subprocess.PIPE,
+            check=True,
+            timeout=timeout,
         )
         return json.loads(p.stdout)
 
@@ -550,6 +556,7 @@ def portable_market(root: Path, profile: Path):
     assert absent is True
     shutil.copy2(ROOT / "examples/python/market_data.py", client.root / "market_data.py")
     market_example(client, "qmtl-client", "connect", profile)
+    return client
 
 
 def installed_examples(install: Installed):
@@ -617,11 +624,13 @@ def external(install: Installed, label: str, *, feed="guided", options=()):
 
 def profile_isolation(install: Installed):
     from .forecast_cases import check_chain, training, decision, grading
+    from .portable_authoring_checks import portable_authoring
 
     # Both clients use a profile. Their exit never owns the remote processes.
     with external(install, "operator") as (profile, path):
         before = control(path, "status")
-        portable_market(install.root / "client-only", profile)
+        client_only = portable_market(install.root / "client-only", profile)
+        portable_authoring(client_only, install.tools, profile, path, install.root / "operator")
         assert control(path, "status") == before
         with launch(install, "qmtl", "remote", profile=profile, control_path=path) as client:
             first, second = single(client, "distributed", purpose="cross_language")
