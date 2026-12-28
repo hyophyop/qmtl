@@ -58,6 +58,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [Recovering a receipt after an uncertain request](request_recovery.md) |
 | M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [Reading and resuming the accepted run](accepted_run.md) |
 | M31 | [#2225](https://github.com/hyophyop/qmtl/pull/2225) | [f2d8c10e](https://github.com/hyophyop/qmtl/commit/f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b) | [Reopening the original run across sessions](run_reference.md) |
+| M32 | [#2226](https://github.com/hyophyop/qmtl/pull/2226) | [7fc5fd2a](https://github.com/hyophyop/qmtl/commit/7fc5fd2a60f3ac4d004615832abb8afe732bef89) | [Checking authoring and recovery with installed clients](portable_authoring.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -365,3 +366,9 @@ The revision variable in the `git show` examples uses braces so that zsh cannot 
 The [run reference](run_reference.md) in [#2212](https://github.com/hyophyop/qmtl/issues/2212) reopened the same run across sessions and SDKs. One read uses current authority and checks the receipt. Four installed paths verified seven cases and thirteen malformed strings. Reads created no new jobs, rows, commands or withdrawals.
 
 The local suite (1,715 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Each reference took 105B. Compared with lookup by request ID, total p99 rose on six rows and fell on 96 rows in both rounds. External measurements were omitted.
+
+## M32 · Checking authoring and recovery with installed clients
+
+[#2213](https://github.com/hyophyop/qmtl/issues/2213) verified [cross-language authoring and recovery in installed clients](portable_authoring.md). The installed package tests now exercise the M26 fix that lets Python compare runs without importing a service module. The SDKs rejected 26 invalid cases in total. Successful runs in the common world recorded four receipts, four jobs, 24 rows and two simulated commands. Reads started no new runs.
+
+The local suite (1,715 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Median offline verification time for twelve inputs fell from about one second to 84ms in both rounds. External measurements were omitted.
