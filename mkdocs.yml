@@ -65,6 +65,7 @@ nav:
       - verification/request_recovery.md
       - verification/accepted_run.md
       - verification/run_reference.md
+      - verification/portable_authoring.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

@@ -30,6 +30,7 @@ from qmtl import (
     worker,
 )
 from qmtl_runtime.transport import encode
+from scripts.composition_cases import invalid_declaration
 
 CASE = json.loads(Path("contracts/fixtures/composition.json").read_text())
 DATA, WANT = CASE["input"], CASE["expected"]
@@ -85,20 +86,7 @@ def test_truth_closures_cannot_escape_as_host_booleans():
 
 @pytest.mark.parametrize("index,want", list(enumerate(WANT["invalid_at"])))
 def test_import_preserves_the_first_refusal(index, want):
-    program = deepcopy(DATA["strategy"])
-    d = program["decision"]
-    kind, v = DATA["invalid_at"][index]
-    match kind:
-        case "guard":
-            d["output"][1] = v
-        case "output":
-            d["output"] = v
-        case "update":
-            d["updates"] = [v]
-        case "double":
-            d["updates"] = [v, v]
-        case "inactive":
-            d["output"][3] = v
+    program = invalid_declaration(DATA, index)
     payload = encode(program)
     with pytest.raises(Failure) as err:
         Program.read(payload)
