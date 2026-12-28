@@ -57,6 +57,7 @@ bash scripts/run_ci_local.sh
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [첫 판단과 입력·명령 보류](first_result.md) |
 | M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [불확실한 요청의 접수증 복구](request_recovery.md) |
 | M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [접수한 실행에 한정한 조회와 재개](accepted_run.md) |
+| M31 | [#2225](https://github.com/hyophyop/qmtl/pull/2225) | [f2d8c10e](https://github.com/hyophyop/qmtl/commit/f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b) | [세션을 닫은 뒤 원래 실행 다시 열기](run_reference.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -358,3 +359,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 로컬 전체 검사(Python 1,713건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 실행 ID로 조회할 때 HTTP 62B 또는 66B가 줄었다. 두 회차에서 p99는 줄었고 p50은 네 비교 중 세 번 늘었다. 외부 실측은 생략했다.
 
 재현 명령에서 `git show`의 판본 변수에 중괄호를 붙였다. zsh가 `:scripts`를 치환으로 해석해 파일 대신 커밋을 보여 주던 경우를 막았다. Bash와 zsh에서 M29와 M30의 두 언어 명령 12건이 원본 파일과 일치했다. [준비 브랜치의 문서 보정](https://github.com/hyophyop/qmtl/commit/e0bb5dbd4f375c4f31858b245684caae379a4afc)은 M31·32·34·35·37을 통합할 때도 그 단계의 문서에 같이 적용한다.
+
+## M31 · 세션을 닫은 뒤 원래 실행 다시 열기
+
+[#2212](https://github.com/hyophyop/qmtl/issues/2212)의 [실행 참조](run_reference.md)로 세션과 SDK를 바꿔 원래 실행만 열었다. 현재 권한으로 한 번 조회하고 접수증을 대조한다. 네 설치 경로에서 일곱 조건과 잘못된 표기 13개를 확인했다. 조회만으로 새 작업·행·명령·철회는 생기지 않았다.
+
+로컬 전체 검사(Python 1,715건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 두 입력의 참조는 각각 105B다. 요청 ID 조회 대비 전체 p99는 두 회차 모두 6행에서 늘고 96행에서 줄었다. 외부 실측은 생략했다.

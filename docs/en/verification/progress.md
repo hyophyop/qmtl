@@ -57,6 +57,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M28 | [#2216](https://github.com/hyophyop/qmtl/pull/2216) | [c6304141](https://github.com/hyophyop/qmtl/commit/c6304141c55636013624ea25e138b9893abb35b6) | [First decisions and holds on inputs and commands](first_result.md) |
 | M29 | [#2219](https://github.com/hyophyop/qmtl/pull/2219) | [8e46f01e](https://github.com/hyophyop/qmtl/commit/8e46f01e73d3850f34d727662595a2a6bcdda793) | [Recovering a receipt after an uncertain request](request_recovery.md) |
 | M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [Reading and resuming the accepted run](accepted_run.md) |
+| M31 | [#2225](https://github.com/hyophyop/qmtl/pull/2225) | [f2d8c10e](https://github.com/hyophyop/qmtl/commit/f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b) | [Reopening the original run across sessions](run_reference.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -358,3 +359,9 @@ In [#2211](https://github.com/hyophyop/qmtl/issues/2211), [reads and resumption]
 The local suite (1,713 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Reading by run ID saved 62B or 66B per HTTP call. In two rounds p99 fell while p50 rose in three of four comparisons. External measurements were omitted.
 
 The revision variable in the `git show` examples uses braces so that zsh cannot interpret `:scripts` as a substitution. The 12 commands in the two languages for M29 and M30 matched the Git files in Bash and zsh. Apply the [same correction from the preparation branch](https://github.com/hyophyop/qmtl/commit/e0bb5dbd4f375c4f31858b245684caae379a4afc) to the respective guides when integrating M31, M32, M34, M35 and M37.
+
+## M31 · Reopening the original run across sessions
+
+The [run reference](run_reference.md) in [#2212](https://github.com/hyophyop/qmtl/issues/2212) reopened the same run across sessions and SDKs. One read uses current authority and checks the receipt. Four installed paths verified seven cases and thirteen malformed strings. Reads created no new jobs, rows, commands or withdrawals.
+
+The local suite (1,715 Python tests, Haskell, Rust, docs and installed clients) and branch and PR checks passed. Each reference took 105B. Compared with lookup by request ID, total p99 rose on six rows and fell on 96 rows in both rounds. External measurements were omitted.
