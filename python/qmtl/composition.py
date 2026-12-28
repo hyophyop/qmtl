@@ -90,7 +90,7 @@ class Rule:
             if slot.name in keys:
                 refuse("conflicting_write", slot.name)
             keys.add(slot.name)
-            require(value, "bool", slot.name)
+            require(value, slot.unit, slot.name)
         if self.resets is not None:
             if not self.expiry:
                 refuse("unsupported_trigger", "expiry")
@@ -166,6 +166,8 @@ class Handler:
     def __post_init__(self):
         if not isinstance(self.spec, Spec) or not isinstance(self.slot, State):
             refuse("type_mismatch", "handler")
+        if self.slot.unit != "bool":
+            refuse("type_mismatch", self.slot.name)
         self.spec.require(Port.HANDLER)
         require(self.eligible, "bool", "eligible")
         require(self.price, "ticks", "price")
@@ -315,10 +317,10 @@ class Program:
                 refuse("conflicting_write", self.output.slot.name)
             if self.rule.triggers != ["quote"] or self.rule.peer:
                 refuse("unsupported_trigger", "triggers")
-            slots = {self.output.slot.name}
+            slots = {self.output.slot.name: self.output.slot.unit}
         else:
             require(self.output, "full", "buy")
-            slots = {s.name for s, _ in self.rule.updates}
+            slots = {s.name: s.unit for s, _ in self.rule.updates}
         peer = self.rule.peer
         peer_consumed = False
         has_call = False
@@ -328,8 +330,12 @@ class Program:
                 has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
                 refuse("unsupported_trigger", "fill")
-            if node.tag == "previous" and node.args[0] not in slots:
-                refuse("foreign_state", node.args[0])
+            if node.tag == "previous":
+                name = node.args[0]
+                if name not in slots:
+                    refuse("foreign_state", name)
+                if slots[name] != node.unit:
+                    refuse("type_mismatch", name)
             if node.tag == "read":
                 name = node.args[0]
                 required.add(port(name))
@@ -362,7 +368,9 @@ class Program:
             return self.output.walk()
         # A constant assignment cannot read markets, private state, triggers or calls.
         writes = (
-            e.walk() for _, e in self.rule.updates if include_constant_writes or e.tag != "bool"
+            e.walk()
+            for _, e in self.rule.updates
+            if include_constant_writes or e.tag not in ("bool", "ticks", "lots")
         )
         return chain(self.output.walk(), *writes)
 
@@ -401,6 +409,8 @@ class Program:
         if not isinstance(slot, State):
             refuse("invalid_input", "updates")
         i = rule._index(slot.name)
+        if rule.updates[i][0].unit != slot.unit:
+            refuse("type_mismatch", slot.name)
         updates = (*rule.updates[:i], (slot, value), *rule.updates[i + 1 :])
         return replace(self, rule=replace(rule, updates=updates))
 
@@ -495,7 +505,7 @@ class Program:
             else dict(
                 op="compose@1",
                 slot="buy",
-                updates=sorted([s.name, s.initial, v.wire()] for s, v in self.rule.updates),
+                updates=sorted(s.assignment(v) for s, v in self.rule.updates),
                 output=self.output.wire(),
             )
         )
@@ -597,7 +607,7 @@ class Program:
             if not isinstance(row, list) or len(row) != 3:
                 refuse("invalid_input", "updates")
             k, initial, value = row
-            updates.append((State(k, initial), parse_expr(value, k)))
+            updates.append((State.read(k, initial), parse_expr(value, k)))
         resets = None
         if "reset_on_expiry" in d:
             if not isinstance(d["reset_on_expiry"], list):

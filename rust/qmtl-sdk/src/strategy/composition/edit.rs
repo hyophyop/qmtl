@@ -1,25 +1,9 @@
 //! Read and edit private writes and a full buy expression on a checked program.
-use super::{Decision, Desired, Expr, Failure, Id, Previous, Result, Strategy, check, refusal};
+use super::{
+    Decision, Desired, Expr, Failure, Id, Previous, Result, StateUnit, Strategy, check, refusal,
+};
 use serde_json::Value;
 use std::borrow::Cow;
-
-impl Previous {
-    pub fn name(&self) -> &str {
-        self.0.as_str()
-    }
-
-    pub fn initial(&self) -> bool {
-        self.1
-    }
-
-    pub(super) fn assignment(&self, expression: Expr<bool>) -> Value {
-        Value::Array(vec![
-            self.name().into(),
-            self.initial().into(),
-            expression.0,
-        ])
-    }
-}
 
 fn composed(d: &Value, site: &str) -> Result<()> {
     if d["op"] != "compose@1" {
@@ -46,14 +30,18 @@ impl Strategy {
         Ok(d)
     }
 
-    /// Obtain both the previous value's declaration and its update expression.
+    /// Read the declaration and expression for a boolean slot.
     pub fn update_for(&self, name: &str) -> Result<(Previous, Expr<bool>)> {
+        self.update_as(name)
+    }
+
+    /// Read a checked assignment, for example `strategy.update_as::<Ticks>("last")?`.
+    pub fn update_as<T: StateUnit>(&self, name: &str) -> Result<(Previous<T>, Expr<T>)> {
         let d = self.full_buy("updates")?;
         let key = Id::parse(name)?;
         let updates = d["updates"].as_array().ok_or_else(Failure::broken)?;
         let entry = &updates[check::position(updates, name)?];
-        let initial = entry[1].as_bool().ok_or_else(Failure::broken)?;
-        Ok((Previous(key, initial), Expr::new(entry[2].clone())))
+        Ok((Previous::read(key, &entry[1])?, Expr::new(entry[2].clone())))
     }
 
     /// Add one new private write. An existing name is a conflict.
@@ -64,7 +52,7 @@ impl Strategy {
     ///     let _ = p.add_update(&state("armed", false).unwrap(), ticks(2));
     /// }
     /// ```
-    pub fn add_update(&self, slot: &Previous, next: Expr<bool>) -> Result<Self> {
+    pub fn add_update<T: StateUnit>(&self, slot: &Previous<T>, next: Expr<T>) -> Result<Self> {
         self.revised(|d| {
             composed(d, "updates")?;
             let updates = d["updates"].as_array_mut().ok_or_else(Failure::broken)?;
@@ -74,11 +62,12 @@ impl Strategy {
     }
 
     /// Replace the initial value and write of a declared slot, preserving all others.
-    pub fn replace_update(&self, slot: &Previous, next: Expr<bool>) -> Result<Self> {
+    pub fn replace_update<T: StateUnit>(&self, slot: &Previous<T>, next: Expr<T>) -> Result<Self> {
         self.revised(|d| {
             composed(d, "updates")?;
             let updates = d["updates"].as_array_mut().ok_or_else(Failure::broken)?;
             let index = check::position(updates, slot.name())?;
+            T::parse(slot.name(), &updates[index][1])?;
             updates[index] = slot.assignment(next);
             Ok(())
         })

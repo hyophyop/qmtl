@@ -7,7 +7,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-from .requirements import OBSERVED
+from .requirements import AMOUNT_STATE, OBSERVED
 from .review_capabilities import ReviewCapabilities
 from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
@@ -27,6 +27,7 @@ FEATURES = (
     "strategy-bar-age@1",
     "operations@1",
     OBSERVED,
+    AMOUNT_STATE,
     "authoring@1",
     "recording@1",
     "campaign@1",

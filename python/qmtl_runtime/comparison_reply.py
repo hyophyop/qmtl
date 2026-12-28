@@ -1,6 +1,7 @@
 """Validate bounded comparison evidence against both original receipts."""
 
 from .comparison_fields import VALID, action_of, identity, position
+from .private_state import declared, matches
 from .transport import Failure, fields, natural
 
 
@@ -58,6 +59,11 @@ def _consistent(reply, left, right):
         if item is None:
             continue
         fields(item, {"row", "automatic", "event", "left", "right"})
+        if key == "private" and not (
+            matches(declared(left["plan"]["strategy"]), item["left"])
+            and matches(declared(right["plan"]["strategy"]), item["right"])
+        ):
+            return False
         if not (
             0 < natural(item["row"]) <= n
             and position(item)
@@ -95,6 +101,6 @@ def check(reply, left, right):
     try:
         if _consistent(reply, left, right):
             return reply
-    except (Failure, KeyError, TypeError, AttributeError):
+    except (Failure, KeyError, TypeError, AttributeError, ValueError, IndexError):
         pass
     raise Failure("invalid_response", stage="compare")

@@ -9,6 +9,8 @@ use std::{
 
 mod check;
 mod edit;
+pub(crate) mod state;
+pub use state::{Previous, StateUnit, state};
 mod events;
 pub use events::{ClosedBar, EitherQuotes, Partial, closed_bar, on_either, partial_bid, unchanged};
 mod named;
@@ -187,16 +189,6 @@ impl Closed {
 }
 
 #[derive(Clone, Debug)]
-pub struct Previous(Id, bool);
-pub fn state(name: &str, initial: bool) -> Result<Previous> {
-    Ok(Previous(Id::parse(name)?, initial))
-}
-impl Previous {
-    pub fn value(&self) -> Expr<bool> {
-        Expr::new(json!(["previous", self.name()]))
-    }
-}
-#[derive(Clone, Debug)]
 pub struct Bid(Value);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Desired;
@@ -287,7 +279,7 @@ impl Rule {
         let d = json!({"op":"handle@1","slot":"buy","handler":f.0.wire(),"state":[state.name(),state.initial()],"inputs":[inputs.0.0,inputs.1.0]});
         check::declared(self.market, None, d, json!(["quote"]), None)
     }
-    pub fn update(mut self, slot: &Previous, value: &Expr<bool>) -> Self {
+    pub fn update<T: StateUnit>(mut self, slot: &Previous<T>, value: &Expr<T>) -> Self {
         self.updates.push(slot.assignment(value.clone()));
         self
     }

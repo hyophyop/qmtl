@@ -6,11 +6,12 @@ immutable run from the beginning and checks the durable prefix first.
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import time
 
 from . import operation_journal as calls, trace_comparison
-from .checkpoint import Transitions, checkpoint, prefix, restore
+from .checkpoint import RecordedPrefix, Transitions, broken, verify_history
 from .config import Settings
 from .kernel import Kernel
 from .recording import (
@@ -47,7 +48,8 @@ create table if not exists paper_commands(
 
 def command_entry(run: str, n: int, row: dict) -> tuple:
     payload, version = row["command"], row["consumed"]
-    return (run, n, identifier(payload[0]), fingerprint(payload), encode(payload), version)
+    raw = encode(payload)
+    return (run, n, identifier(payload[0]), hashlib.sha256(raw).hexdigest(), raw, version)
 
 
 def hold(progress: dict, code: str) -> dict:
@@ -165,16 +167,18 @@ class Paper:
             ).fetchone()
             # Compare the recorded obligations without fabricating a cancel
             # acknowledgement. The withdrawal owns no command slot of its own.
-            rows = self._frames(target, True)
+            rows, original_cut = self._frames(target, True)
             last = rows[-1] if rows else {}
             if original and original["finalized"] is not None:
                 try:
-                    restore(original["finalized"], original["digest"], rows)
+                    if original_cut is None or original_cut.digest != original["digest"]:
+                        raise broken()
+                    original_cut.restore(original["finalized"])
                 except Failure:
                     return hold(self._status(job, plan, grant, run, build), "recovery_required")
             self._finish(
                 run,
-                digest,
+                RecordedPrefix(digest, []),
                 {
                     "target": target,
                     "reserved": last.get("reserved", 0),
@@ -182,7 +186,6 @@ class Paper:
                     "working": last.get("working"),
                     "markets_state": last.get("markets_state", []),
                 },
-                [],
             )
         elif isinstance(body, Trial):
             try:
@@ -210,7 +213,7 @@ class Paper:
         if result.get("logical") != body.strategy:
             raise Failure("artifact_mismatch", stage="execution")
         recording = body.kind == "simulate"
-        old = self._frames(run, recording)
+        old, _ = self._frames(run, recording)
         rows = result["rows"]
         cut = self.pause if recording or self.pause != "first_record" else None
         plan = body.plan()
@@ -228,10 +231,19 @@ class Paper:
             if self.world.call({"op": "inspect_paper", **key}) != grant:
                 raise Failure("recovery_required", stage="activation")
 
+        transitions = Transitions(digest, old, private=body.strategy.get("ir") == 3)
+
+        def append(n, row):
+            transitions.append(self._append(run, n, row, recording))
+
+        def save_prefix():
+            self.db.execute(
+                "update paper_jobs set prefix=? where run=?", (transitions.marker(), run)
+            )
+
         if journal:
             if waiting != b"[]" and not suffix:
                 raise Failure("recovery_required", stage="operation")
-            transitions = Transitions(digest, old)
             for n, row in enumerate(suffix, len(old) + 1):
                 pending = journal.propose(n, old[-1] if old else None, row, waiting)
                 if pending:
@@ -241,9 +253,9 @@ class Paper:
                     row = dict(row, calls=accepted)
                 active()
                 with self.db:
-                    marker = transitions.append(self._append(run, n, row, recording))
+                    append(n, row)
                     old.append(row)
-                    self.db.execute("update paper_jobs set prefix=? where run=?", (marker, run))
+                    save_prefix()
                     journal.mark(n)
                 waiting = b"[]"
                 if pending and cut == "first_result":
@@ -252,19 +264,18 @@ class Paper:
             active()
             with self.db:
                 for n, row in enumerate(suffix, len(old) + 1):
-                    self._append(run, n, row, recording)
-                self.db.execute(
-                    "update paper_jobs set prefix=? where run=?",
-                    (prefix(digest, old + suffix), run),
-                )
+                    append(n, row)
+                save_prefix()
         if not paused:
-            verified = self._frames(run, recording)
+            verified, evidence = self._frames(run, recording)
+            if evidence is None or evidence.digest != digest:
+                raise broken()
             if journal:
                 journal.verify(verified, True)
             replayed = [calls.recorded(row) for row in verified] if journal else verified
             if rows != replayed or result["state"]["applied"] != len(body.recording["events"]):
                 raise Failure("recovery_required", stage="reconciliation")
-            self._finish(run, digest, result["state"], verified)
+            self._finish(run, evidence, result["state"])
 
     def _append(self, run, n, row, recording) -> bytes:
         raw = encode(row)
@@ -275,11 +286,11 @@ class Paper:
             )
         return raw
 
-    def _finish(self, run: str, digest: str, final: dict, rows: list[dict]):
+    def _finish(self, run: str, evidence: RecordedPrefix, final: dict):
         with self.db:
             self.db.execute(
                 "update paper_jobs set finalized=?,finished_ns=? where run=? and finalized is null",
-                (encode(checkpoint(digest, final, rows)), time.time_ns(), run),
+                (encode(evidence.checkpoint(final)), time.time_ns(), run),
             )
 
     def _job(self, run: str, digest: str):
@@ -288,7 +299,7 @@ class Paper:
             raise Failure("request_conflict", stage="paper")
         return job
 
-    def _frames(self, run: str, recording: bool) -> list[dict]:
+    def _frames(self, run: str, recording: bool) -> tuple[list[dict], RecordedPrefix | None]:
         frames = []
         for n, row in self.db.execute(
             "select n,frame from paper_frames where run=? order by n", (run,)
@@ -309,8 +320,9 @@ class Paper:
         proof = self.db.execute(
             "select prefix,digest from paper_jobs where run=?", (run,)
         ).fetchone()
-        if (proof and proof[0] != prefix(proof[1], frames)) or (not proof and frames):
-            raise Failure("recovery_required", stage="recorded_prefix")
+        evidence = RecordedPrefix(proof[1], frames) if proof else None
+        if (evidence is None and frames) or (evidence is not None and evidence.marker != proof[0]):
+            raise broken()
         expected = [
             command_entry(run, n, row)
             for n, row in enumerate(frames, 1)
@@ -318,7 +330,7 @@ class Paper:
         ]
         if expected != actual:
             raise Failure("recovery_required", stage="commands")
-        return frames
+        return frames, evidence
 
     def _status(self, job, plan: dict, grant: dict, run: str, build: str) -> dict:
         decision = grant["decision"]
@@ -340,14 +352,16 @@ class Paper:
         final = job["finalized"] if job else None
         phase = commitments(decision, job["decision"] if job else None, final is not None)
         try:
-            rows = self._frames(run, kind == "simulate")
+            rows, evidence = self._frames(run, kind == "simulate")
+            if (job is None) != (evidence is None) or (job and evidence.digest != job["digest"]):
+                raise broken()
+            verify_history(plan.get("strategy", {}), rows)
             if job and plan.get("operations"):
                 journal = calls.Journal(self.db, calls.Dispatch.for_job(run, job["digest"], plan))
                 waiting = journal.verify(rows, final is not None)
                 trace["pending"] = [item["key"] for item in decode(waiting)]
-            private = plan.get("strategy", {}).get("ir") == 3
             state = (
-                restore(final, job["digest"], rows, expect_private=private)
+                evidence.restore(final, strategy=plan.get("strategy", {}))
                 if final is not None
                 else None
             )

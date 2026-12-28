@@ -113,7 +113,7 @@ def execute(owner, kernel, query):
         )
 
 
-def compare(left, right, pairs, *, sharing=False, check=None, reverse=False):
+def compare(left, right, pairs, *, sharing=False, check=None, reverse=False, clock=now):
     refs = [execute(*arm) for arm in (left, right)]
     if sharing:
         (a, (_, commands_a)), (b, (_, commands_b)) = (value for value, _ in refs)
@@ -145,12 +145,12 @@ def compare(left, right, pairs, *, sharing=False, check=None, reverse=False):
         for n in range(pairs):
             first = (n + reverse) % 2
             for i in (first, 1 - first):
-                start = now()
+                start = clock()
                 trial = execute(*(left, right)[i])
                 if trial != refs[i]:
                     raise ValueError((i, n))
-                print(i, n, *trial[1], now() - start, file=log, flush=True)
-                timings[i].append(now() - start)
+                print(i, n, *trial[1], clock() - start, file=log, flush=True)
+                timings[i].append(clock() - start)
 
     def costs(ref):
         (answer, (frames, _)), metrics = ref

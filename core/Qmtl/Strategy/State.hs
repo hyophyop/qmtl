@@ -59,7 +59,7 @@ start kind p cut bars = do
         _ -> Nothing
   pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] M.empty Nothing Nothing)
 
-privateView :: DecisionState -> Maybe (Natural,M.Map Text Bool)
+privateView :: DecisionState -> Maybe (Natural,M.Map Text C.Cell)
 privateView = fmap C.snapshot . private
 
 clock :: DecisionState -> Integer

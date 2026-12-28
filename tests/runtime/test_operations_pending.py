@@ -107,10 +107,30 @@ def test_transition_prefix_matches_complete_document_at_every_restart_cut():
         )
         for i, (e, _, n, *_) in enumerate(DATA["books"])
     ]
-    for start in range(len(rows) + 1):
-        current = Transitions("job", rows[:start])
-        for n in range(start, len(rows)):
-            assert current.append(encode(rows[n])) == prefix("job", rows[: n + 1])
+    plain = [dict(event=row["event"], calls=row["calls"]) for row in rows]
+    for batch, private in [(rows, True), (plain, False)]:
+        for start in range(len(batch) + 1):
+            current = Transitions("job", batch[:start], private=private)
+            assert current.marker() == prefix("job", batch[:start])
+            for n in range(start, len(batch)):
+                current.append(encode(batch[n]))
+                assert current.marker() == prefix("job", batch[: n + 1])
+
+
+@pytest.mark.parametrize("private", [False, True])
+def test_over_limit_batch_cannot_change_the_prefix(monkeypatch, private):
+    from qmtl_runtime import checkpoint
+
+    row = {"private": {"version": 0, "values": {}}} if private else {"command": None}
+    wire = ["transitions@1", "job", [row]] if private else [row]
+    monkeypatch.setattr(checkpoint, "LIMIT", len(encode(wire)))
+    current = checkpoint.Transitions("job", [], private=private)
+    current.append(encode(row))
+    marker = current.marker()
+    assert marker == checkpoint.prefix("job", [row])
+    with pytest.raises(Failure, match="message_limit"):
+        current.append(encode(row))
+    assert current.marker() == marker
 
 
 def test_committed_receipts_match_the_original_transition_at_both_boundaries():
