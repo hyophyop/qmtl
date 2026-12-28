@@ -43,11 +43,32 @@ printf '%s\n' "$out"
 
 두 회차 모두 중앙값은 줄었다. p99와 합계는 두 번째 회차에 늘었다. 측정 당시 1분 부하 평균이 약 106이었다. Rust 내보내기만의 시간, 외부 서비스 지연과 실주문은 확인하지 않았다.
 
+## 부하가 낮을 때 다시 확인한 결과
+
+부하가 높을 때의 결과를 보존하고 같은 15개 전략을 다시 내보냈다. 1분 부하 평균 9.27에서 같은 순서로 짝지은 1,024쌍씩 두 회차다. `paired-repeat`에는 초기 구현과 최종 구현의 시간이 들어 있다.
+
+| 회차 | p50 µs | p95 µs | p99 µs | 합계 ms |
+| --- | --- | --- | --- | --- |
+| 1 | 182.417 → 174.834 | 201.709 → 197.000 | 249.375 → 225.625 | 191.887 → 183.912 |
+| 2 | 180.291 → 172.875 | 196.084 → 188.000 | 227.125 → 229.584 | 188.810 → 181.126 |
+
+각 SDK의 전체 실행도 초기와 최종 구현을 짝지어 여섯 번씩 확인했다. 홀수 회차는 초기 구현부터, 각 구현에서 Python부터 실행했다. 짝수 회차에는 두 순서를 모두 뒤집었다. 매번 새 프로젝트를 썼다. 다음 값은 설치판을 재사용한 `installed-repeat`과 Git에서 다시 빌드한 `installed-rebuilt`의 결과다. 모든 실행에서 파일 15개는 바이트 단위로 일치했고 첫 평가의 관측값은 독립 사례와 일치했다. 매번 기존 폴더에 대한 두 번째 실행은 거절했다.
+
+| 설치판 | 언어 | 중앙값 초 | 합계 초 | 최종 구현이 더 빠른 쌍 |
+| --- | --- | --- | --- | ---: |
+| 기존 | Python | 3.0975 → 3.1019 | 19.4826 → 18.9383 | 3/6 |
+| 기존 | Rust | 2.9649 → 2.9993 | 17.8657 → 18.1174 | 2/6 |
+| 재빌드 | Python | 3.1257 → 3.0580 | 18.7451 → 18.5932 | 3/6 |
+| 재빌드 | Rust | 2.8811 → 3.0128 | 18.2032 → 18.6656 | 3/6 |
+
+기존 설치판의 1분 부하 평균은 5.98~7.76, 재빌드는 12.80~18.13이었다. Python의 내보내기 중앙값과 합계는 두 회차 모두 줄었다. 전체 실행 합계는 두 번 모두 Python에서 줄고 Rust에서 늘었다. 두 언어의 전체 실행이 빨라졌다고 판단할 근거는 부족하다. 사례 수가 적어 전체 실행의 p99는 추정하지 않았다.
+
 ## 검증 재현
 
 [개발 환경](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)에서 `bash scripts/check_install.sh`는 빌드한 휠과 크레이트로 저장소 밖에서 [양쪽 예제를 검사](https://github.com/hyophyop/qmtl/blob/next/scripts/authoring_guide_checks.py)한다. 아래는 같은 저장소에서 내보내기 비용을 비교하는 명령이다.
 
 ```sh
+repo=$PWD
 initial=e0c4c286a765ba4e7b866291c0dc3f67119a28b9
 compact=67304db2c96d5642c17a5827be247b2e5e5abb26
 checked=c8d08b62330534a57d70904ecda2ac49e1e66039
@@ -58,4 +79,28 @@ git diff "$initial" "$compact" -- python/qmtl/expressions.py
 cd "$tmp/current"
 PYTHONPATH="$PWD/python" uv run --locked python -m scripts.authoring_guide_probe \
     --before "$tmp/python/qmtl" --pairs 1024
+```
+
+이어서 같은 셸에서 휠과 크레이트를 각각 새로 빌드하고 설치한 뒤 전체 예제를 비교한다. 두 판본의 빌드 산출물은 별도 폴더에 둔다.
+
+```sh
+cd "$repo"
+git worktree add --detach "$tmp/original" "$initial"
+for variant in first result
+do
+  if [ "$variant" = first ]; then tree="$tmp/original"; else tree="$tmp/current"; fi
+  package="$tmp/$variant"
+  (
+    cd "$tree"
+    cabal build exe:qmtl-kernel
+    uv run --locked python -m scripts.package_sdk
+    uv run --locked python scripts/build_research_wheel.py --out "$package/artifacts"
+    uv run --locked python -c 'from pathlib import Path
+import sys
+from scripts.sdk_conformance import install
+install(Path(sys.argv[1]).resolve())' "$package"
+    cp examples/python/authoring_guide.py "$package/"
+  )
+done
+uv run --locked python -m scripts.installed_guide_probe "$tmp/first" "$tmp/result"
 ```

@@ -43,11 +43,32 @@ The strategy files totaled 8,314B in each SDK. Output bytes include the newline.
 
 Medians fell both times. The second round had higher p99 and total duration. The one-minute load average was about 106 during measurement. Rust export time alone, external service latency and live orders were outside these checks.
 
+## Repeating the checks under lower load
+
+We retained the high-load results and repeated the same 15 exports. The two rounds used the same alternating order, 1,024 pairs each at a one-minute load average of 9.27. See `paired-repeat` for the initial and final implementations.
+
+| Round | p50 µs | p95 µs | p99 µs | Total ms |
+| --- | --- | --- | --- | --- |
+| 1 | 182.417 → 174.834 | 201.709 → 197.000 | 249.375 → 225.625 | 191.887 → 183.912 |
+| 2 | 180.291 → 172.875 | 196.084 → 188.000 | 227.125 → 229.584 | 188.810 → 181.126 |
+
+Each SDK also ran six pairs of the complete example. In odd rounds the initial implementation ran first and Python ran first within each build. Even rounds reversed both orders. Every invocation started a fresh project. The table covers both the retained packages in `installed-repeat` and fresh builds from Git in `installed-rebuilt`. All 15 files and the expected fields of the first evaluation matched across runs. A second invocation against each existing directory was rejected.
+
+| Packages | Language | Median seconds | Total seconds | Pairs faster on final build |
+| --- | --- | --- | --- | ---: |
+| Retained | Python | 3.0975 → 3.1019 | 19.4826 → 18.9383 | 3/6 |
+| Retained | Rust | 2.9649 → 2.9993 | 17.8657 → 18.1174 | 2/6 |
+| Rebuilt | Python | 3.1257 → 3.0580 | 18.7451 → 18.5932 | 3/6 |
+| Rebuilt | Rust | 2.8811 → 3.0128 | 18.2032 → 18.6656 | 3/6 |
+
+One-minute load averages ranged from 5.98 to 7.76 for the retained packages and 12.80 to 18.13 for the fresh builds. Both export rounds had lower Python medians and totals. Total time for the complete example fell twice for Python and rose twice for Rust. These runs do not establish an overall speedup for both SDKs. These small samples do not support estimating p99 for the complete run.
+
 ## Reproduction
 
 In the [development environment](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md), `bash scripts/check_install.sh` [checks both examples](https://github.com/hyophyop/qmtl/blob/next/scripts/authoring_guide_checks.py) with the built wheel and crate outside the repository. Use the following commands from the same repository to compare export costs.
 
 ```sh
+repo=$PWD
 initial=e0c4c286a765ba4e7b866291c0dc3f67119a28b9
 compact=67304db2c96d5642c17a5827be247b2e5e5abb26
 checked=c8d08b62330534a57d70904ecda2ac49e1e66039
@@ -58,4 +79,28 @@ git diff "$initial" "$compact" -- python/qmtl/expressions.py
 cd "$tmp/current"
 PYTHONPATH="$PWD/python" uv run --locked python -m scripts.authoring_guide_probe \
     --before "$tmp/python/qmtl" --pairs 1024
+```
+
+In the same shell, build fresh wheels and crates in separate folders, install each pair and compare the complete examples.
+
+```sh
+cd "$repo"
+git worktree add --detach "$tmp/original" "$initial"
+for variant in first result
+do
+  if [ "$variant" = first ]; then tree="$tmp/original"; else tree="$tmp/current"; fi
+  package="$tmp/$variant"
+  (
+    cd "$tree"
+    cabal build exe:qmtl-kernel
+    uv run --locked python -m scripts.package_sdk
+    uv run --locked python scripts/build_research_wheel.py --out "$package/artifacts"
+    uv run --locked python -c 'from pathlib import Path
+import sys
+from scripts.sdk_conformance import install
+install(Path(sys.argv[1]).resolve())' "$package"
+    cp examples/python/authoring_guide.py "$package/"
+  )
+done
+uv run --locked python -m scripts.installed_guide_probe "$tmp/first" "$tmp/result"
 ```
