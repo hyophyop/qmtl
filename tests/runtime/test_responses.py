@@ -270,6 +270,12 @@ def test_rehearsal_interrupts_only_the_first_matching_reply():
     fault = dict(operation="resume", missing=4)
     armed = ReplyLoss.parse(dict(legacy, fault=fault))
     assert armed.observe(request) == (armed, 0)
+    by_run = dict(op="resume", run="a")
+    for receipt in (None, dict(run="b", request_id="first"), dict(run="a", request_id="other")):
+        assert armed.observe(by_run, receipt) == (armed, 0)
+    assert armed.observe(by_run, dict(run="a", request_id="first")) == armed.observe(
+        dict(request, op="resume")
+    )
     watching, omitted = armed.observe(dict(request, op="resume"))
     assert omitted == 4 and watching.matches == 1
     watching, omitted = watching.observe(dict(request, op="resume"))

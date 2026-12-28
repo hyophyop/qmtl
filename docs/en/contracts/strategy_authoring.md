@@ -481,6 +481,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 | Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [sharing a call within an event](../verification/call_sharing.md) |
 | Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |
 | Uncertain requests and original receipts | [Two stores using one ID and a lost reply](../verification/request_recovery.md) |
+| A restored request ID now names another run | [Read and resume the receipted run](../verification/accepted_run.md) |
 | Compare before and after submission | [Required features and their first use](../verification/feature_sites.md), [first differences on the common prefix](../verification/trace_comparison.md), [two-market review and account limits](../verification/market_review.md) |
 
 ## User acceptance tests

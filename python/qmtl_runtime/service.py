@@ -158,7 +158,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
             ):
                 self.protocol_version = "HTTP/1.1"
             if loss is not None:
-                loss, self.omitted = loss.observe(body)
+                loss, self.omitted = loss.observe(body, result.get("receipt"))
             return result
 
         def do_POST(self):

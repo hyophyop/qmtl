@@ -519,7 +519,7 @@ class Gateway:
             if binding["data"] is not None:
                 authoring.check_source(read_catalog(self.settings.root, subject), binding)
             result["summary"] = authoring.summary(receipt, progress)
-            if op == "lookup":
+            if op == "lookup" and "request_id" in request:
                 result["reference_scope"] = authoring.scope(self.settings.project, subject)
         return result
 

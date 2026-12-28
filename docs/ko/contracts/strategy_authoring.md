@@ -481,6 +481,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 | 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
 | 첫 결과 해석하기 | [입력 준비와 명령 보류, 응답 비용](../verification/first_result.md) |
 | 미확정 요청과 원래 접수증 | [두 저장소가 같은 ID를 쓴 경우와 응답 유실](../verification/request_recovery.md) |
+| 같은 요청 ID가 복구 뒤 다른 실행을 가리킨다 | [접수증으로 실행을 한정한 조회와 재개](../verification/accepted_run.md) |
 | 제출 전후 대조하기 | [필요한 기능과 첫 위치](../verification/feature_sites.md), [공통 구간의 첫 차이](../verification/trace_comparison.md), [두 시장의 심사와 계정 한도](../verification/market_review.md) |
 
 ## 완료를 판단하는 사용자 시험

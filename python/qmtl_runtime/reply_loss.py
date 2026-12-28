@@ -40,9 +40,14 @@ class ReplyLoss:
         fields(body, required)
         return cls(op, body.get("request_id"), natural(fault["missing"]))
 
-    def observe(self, request: dict) -> tuple[ReplyLoss | None, int | None]:
+    def observe(
+        self, request: dict, receipt: dict | None = None
+    ) -> tuple[ReplyLoss | None, int | None]:
         """Return the next watch and omitted bytes. None withholds the entire reply."""
-        if (request["op"], request.get("request_id")) != (self.operation, self.request_id):
+        key = request.get("request_id")
+        if "run" in request and receipt and receipt.get("run") == request["run"]:
+            key = receipt["request_id"]
+        if (request["op"], key) != (self.operation, self.request_id):
             return self, 0
         if self.missing is None:
             return None, None

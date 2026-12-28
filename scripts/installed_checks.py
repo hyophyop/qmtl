@@ -14,7 +14,7 @@ from .sdk_conformance import (
 )
 from .lifetime_checks import cancelled
 from .mode_checks import matrix
-from .world_checks import world_checks
+from .world_checks import accepted_run_checks, world_checks
 from .request_recovery_checks import request_recovery_checks
 from .composition_checks import composition_checks
 from .operation_checks import operation_checks
@@ -68,6 +68,7 @@ def main():
     installed_examples(install_env)
     world_checks(install_env)
     request_recovery_checks(install_env)
+    accepted_run_checks(install_env)
     composition_checks(install_env)
     operation_checks(install_env)
     market_review_checks(install_env)
