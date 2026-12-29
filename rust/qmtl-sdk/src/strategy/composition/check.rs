@@ -25,21 +25,6 @@ impl Unit {
         }
     }
 }
-fn port(name: &str) -> Result<(&str, &str, Unit)> {
-    let (m, k) = name
-        .split_once('.')
-        .ok_or_else(|| refusal("invalid_port", name))?;
-    Id::validate(m)?;
-    match k {
-        "ask" => Ok(("quote.ask", "ticks", Unit::Ticks)),
-        "bid" => Ok(("quote.bid", "ticks", Unit::Ticks)),
-        "close" => Ok(("bar.close", "ticks", Unit::Ticks)),
-        "minute" => Ok(("closed.minute", "bars", Unit::Bars)),
-        "inventory" => Ok(("self.inventory", "lots", Unit::Lots)),
-        _ => Err(refusal("invalid_port", name)),
-    }
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Feeds {
     Regular,
@@ -74,23 +59,33 @@ impl Scope<'_> {
         if key.starts_with("label.") {
             return Err(refusal("noncausal_input", at));
         }
-        let (source, measure, unit) = port(key)?;
-        let allowed = match self.feeds {
-            Feeds::Regular => source != "bar.close",
-            Feeds::Close => source == "bar.close",
-            Feeds::Pair => matches!(source, "quote.ask" | "quote.bid"),
+        let (market, field) = key
+            .split_once('.')
+            .ok_or_else(|| refusal("invalid_port", key))?;
+        Id::validate(market)?;
+        let (source, measure, unit) = match field {
+            "ask" => ("quote.ask", "ticks", Unit::Ticks),
+            "bid" => ("quote.bid", "ticks", Unit::Ticks),
+            "close" => ("bar.close", "ticks", Unit::Ticks),
+            "minute" => ("closed.minute", "bars", Unit::Bars),
+            "inventory" => ("self.inventory", "lots", Unit::Lots),
+            _ => return Err(refusal("invalid_port", key)),
         };
-        if !allowed {
-            return Err(refusal("invalid_port", key));
-        }
-        let other =
-            unit == Unit::Ticks && self.peer.is_some_and(|m| key.starts_with(&format!("{m}.")));
-        if !key.starts_with(&format!("{}.", self.market)) && !other {
-            return Err(if unit == Unit::Lots {
-                refusal("foreign_state", "inventory")
-            } else {
-                refusal("unsupported_alignment", "markets")
-            });
+        let primary = market == self.market;
+        let peer = self.peer == Some(market);
+        match self.feeds {
+            Feeds::Close if primary && field == "close" => {}
+            Feeds::Pair if (primary || peer) && matches!(field, "bid" | "ask") => {}
+            Feeds::Regular if field != "close" => {
+                if !primary && !(peer && unit == Unit::Ticks) {
+                    return Err(if unit == Unit::Lots {
+                        refusal("foreign_state", "inventory")
+                    } else {
+                        refusal("unsupported_alignment", "markets")
+                    });
+                }
+            }
+            _ => return Err(refusal("invalid_port", key)),
         }
         self.inputs
             .entry(key.to_owned())

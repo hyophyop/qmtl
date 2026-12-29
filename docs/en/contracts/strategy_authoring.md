@@ -477,7 +477,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 | Task | Coverage in the two installed SDKs |
 | --- | --- |
 | Find and recover a run | [World submission and lost replies](../verification/world_submission.md), [strategy exchange and private state recovery](../verification/composition.md) |
-| Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md), [previous values in ticks and lots](../verification/amount_state.md) |
+| Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [Reuse targets and partial changes](../verification/event_outputs.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md), [previous values in ticks and lots](../verification/amount_state.md) |
 | Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
 | Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [sharing a call within an event](../verification/call_sharing.md) |
 | Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |

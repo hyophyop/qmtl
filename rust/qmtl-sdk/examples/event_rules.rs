@@ -98,6 +98,25 @@ fn amount_state() -> Result<Strategy> {
         .reset_on_expiry(["last", "clip", "armed"])
 }
 
+fn reconnect_target(strategy: &Strategy, preserve: bool) -> Result<Strategy> {
+    let (bar, prior) = strategy.closed_target()?;
+    if preserve {
+        return bar.target(prior);
+    }
+    bar.target(choose(bar.close().ge(ticks(10)), lots(3), prior))
+}
+
+fn reconnect_pair(strategy: &Strategy, ttl_ms: Option<u64>) -> Result<Strategy> {
+    let (rule, previous) = strategy.either_change()?;
+    let Some(ttl) = ttl_ms else {
+        return rule.emit(previous);
+    };
+    let (x, y) = (rule.primary(), rule.peer());
+    let offer = partial_bid("buy", x.bid(), lots(1))?;
+    let changed = choose((x.ask() - y.ask()).ge(ticks(2)), offer, previous);
+    on_either(x, y, ttl)?.emit(changed)
+}
+
 fn edit_amount(strategy: &Strategy) -> Result<Strategy> {
     let (trail, old) = strategy.update_as::<Ticks>("trail")?;
     strategy.replace_update(&trail, old + ticks(1))
@@ -202,6 +221,12 @@ fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> 
     }
     let strategy = Strategy::read(&fs::read(source).map_err(|_| Failure::invalid())?)?;
     match action {
+        "keep_target" | "cap_target" => {
+            return Ok(reconnect_target(&strategy, action == "keep_target")?.wire());
+        }
+        "keep_pair" => return Ok(reconnect_pair(&strategy, None)?.wire()),
+        "change_pair" => return Ok(reconnect_pair(&strategy, Some(51))?.wire()),
+        "boundary_pair" => return Ok(reconnect_pair(&strategy, Some(50))?.wire()),
         "edit_amount" => return Ok(edit_amount(&strategy)?.wire()),
         "read" => return Ok(strategy.wire()),
         "explain" => return Ok(strategy.explain()),

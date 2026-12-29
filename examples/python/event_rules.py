@@ -133,6 +133,25 @@ def amount_state():
     )
 
 
+def reconnect_target(strategy, *, preserve=False):
+    """Override one part of an imported target without guessing its market."""
+    bar, prior = strategy.expand().closed_target()
+    if preserve:
+        return bar.target(prior)
+    return bar.target(choose(bar.close >= ticks(10), lots(3), prior))
+
+
+def reconnect_pair(strategy, *, ttl_ms=None):
+    """Keep the previous partial change when the new exception does not apply."""
+    rule, previous = strategy.expand().either_change()
+    if ttl_ms is None:
+        return rule.emit(previous)
+    x, y = rule.primary, rule.peer
+    offer = partial_bid("buy", x.bid, lots(1))
+    changed = choose(x.ask - y.ask >= ticks(2), offer, previous)
+    return on_either(x, y, ttl_ms=ttl_ms).emit(changed)
+
+
 def edit_amount(strategy):
     trail, old = strategy.update_for("trail")
     return strategy.replace_update(trail, old + ticks(1))
@@ -186,6 +205,11 @@ def perform(profile, action, source, tape, key):
     if action == "declare":
         return {"A": goal().wire(), "M": pair().wire()}
     strategy = read_strategy(Path(source).read_bytes())
+    if action in ("keep_target", "cap_target"):
+        return reconnect_target(strategy, preserve=action == "keep_target").wire()
+    if action in ("keep_pair", "change_pair", "boundary_pair"):
+        lifetime = {"keep_pair": None, "change_pair": 51, "boundary_pair": 50}
+        return reconnect_pair(strategy, ttl_ms=lifetime[action]).wire()
     if action == "edit_amount":
         return edit_amount(strategy).wire()
     if action == "read":

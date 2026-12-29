@@ -1,9 +1,6 @@
 //! Read and edit private writes and a full buy expression on a checked program.
-use super::{
-    Decision, Desired, Expr, Failure, Id, Previous, Result, StateUnit, Strategy, check, refusal,
-};
+use super::{Desired, Expr, Failure, Id, Previous, Result, StateUnit, Strategy, check, refusal};
 use serde_json::Value;
-use std::borrow::Cow;
 
 fn composed(d: &Value, site: &str) -> Result<()> {
     if d["op"] != "compose@1" {
@@ -21,15 +18,6 @@ fn buy(d: &Value, name: &str) -> Result<()> {
 }
 
 impl Strategy {
-    fn full_buy(&self, site: &str) -> Result<Cow<'_, Value>> {
-        let d = match &self.decision {
-            Decision::Composed(p) => Cow::Borrowed(&p.wire["decision"]),
-            _ => Cow::Owned(self.expanded_wire()?["decision"].take()),
-        };
-        composed(&d, site)?;
-        Ok(d)
-    }
-
     /// Read the declaration and expression for a boolean slot.
     pub fn update_for(&self, name: &str) -> Result<(Previous, Expr<bool>)> {
         self.update_as(name)
@@ -37,9 +25,11 @@ impl Strategy {
 
     /// Read a checked assignment, for example `strategy.update_as::<Ticks>("last")?`.
     pub fn update_as<T: StateUnit>(&self, name: &str) -> Result<(Previous<T>, Expr<T>)> {
-        let d = self.full_buy("updates")?;
+        let wire = self.form("compose@1", "updates")?;
         let key = Id::parse(name)?;
-        let updates = d["updates"].as_array().ok_or_else(Failure::broken)?;
+        let updates = wire["decision"]["updates"]
+            .as_array()
+            .ok_or_else(Failure::broken)?;
         let entry = &updates[check::position(updates, name)?];
         Ok((Previous::read(key, &entry[1])?, Expr::new(entry[2].clone())))
     }
@@ -75,8 +65,9 @@ impl Strategy {
 
     /// Return the full output, including empty branches.
     pub fn output_for(&self, name: &str) -> Result<Expr<Desired>> {
-        let d = self.full_buy("buy")?;
-        buy(&d, name)?;
+        let wire = self.form("compose@1", "buy")?;
+        let d = &wire["decision"];
+        buy(d, name)?;
         Ok(Expr::new(d["output"].clone()))
     }
 
