@@ -1,6 +1,7 @@
 //! Rebuild a checked declaration at the import boundary. All branches are checked,
 //! even those that will not be demanded for a particular recording.
 use super::operations::{Operation, Port};
+use super::state::Seed;
 use super::{Decision, Id, Program, Result, Strategy, fill, refusal, set_events, timer};
 use crate::strategy::legacy;
 use serde_json::{Value, json};
@@ -62,7 +63,7 @@ struct Scope<'a> {
     on_fill: bool,
     market: &'a str,
     peer: Option<&'a str>,
-    keys: BTreeSet<String>,
+    keys: BTreeMap<String, Unit>,
     inputs: BTreeMap<String, Value>,
     history: usize,
     nodes: usize,
@@ -125,11 +126,18 @@ impl Scope<'_> {
                     Err(refusal("unsupported_trigger", "fill"))
                 }
             }
-            ("previous", [Value::String(key)]) => {
-                if !self.keys.contains(key) {
-                    return Err(refusal("foreign_state", key));
-                }
-                Ok(Bool)
+            ("previous", [Value::String(key), rest @ ..]) => {
+                let kind = match rest {
+                    [] => Bool,
+                    [tag] if tag == "ticks" => Ticks,
+                    [tag] if tag == "lots" => Lots,
+                    _ => return Err(refusal("type_mismatch", key)),
+                };
+                self.keys
+                    .get(key)
+                    .ok_or_else(|| refusal("foreign_state", key))?
+                    .require(kind, key)?;
+                Ok(kind)
             }
             ("next", [Value::String(key)]) => Err(refusal("cycle", key)),
             ("command", [Value::String(key)]) => Err(refusal("unauthorized_effect", key)),
@@ -269,7 +277,7 @@ pub(super) fn declared(
             .is_some_and(|ts| ts.iter().any(|t| t == "fill")),
         market: market.as_str(),
         peer: peer.as_ref().map(Id::as_str),
-        keys: BTreeSet::new(),
+        keys: BTreeMap::new(),
         inputs: BTreeMap::new(),
         history: 0,
         nodes: 0,
@@ -318,7 +326,7 @@ pub(super) fn declared(
             return Err(invalid());
         };
         Id::validate(key)?;
-        scope.keys.insert(key.clone());
+        scope.keys.insert(key.clone(), Unit::Bool);
         let [ok, price] = d["inputs"].as_array().ok_or_else(invalid)?.as_slice() else {
             return Err(invalid());
         };
@@ -335,13 +343,17 @@ pub(super) fn declared(
             .ok_or_else(|| refusal("buffer_limit", "updates"))?;
         for row in updates.iter() {
             let invalid = || refusal("invalid_input", "updates");
-            let [Value::String(k), Value::Bool(_), _] =
-                row.as_array().ok_or_else(invalid)?.as_slice()
+            let [Value::String(k), initial, _] = row.as_array().ok_or_else(invalid)?.as_slice()
             else {
                 return Err(invalid());
             };
             Id::validate(k)?;
-            if !scope.keys.insert(k.clone()) {
+            let unit = match Seed::read(k, initial)? {
+                Seed::Flag(_) => Unit::Bool,
+                Seed::Price(_) => Unit::Ticks,
+                Seed::Size(_) => Unit::Lots,
+            };
+            if scope.keys.insert(k.clone(), unit).is_some() {
                 return Err(refusal("conflicting_write", k));
             }
         }
@@ -349,7 +361,9 @@ pub(super) fn declared(
             let key = row[0]
                 .as_str()
                 .ok_or_else(|| refusal("invalid_input", "updates"))?;
-            scope.infer(&row[2], key, 0)?.require(Unit::Bool, key)?;
+            scope
+                .infer(&row[2], key, 0)?
+                .require(scope.keys[key], key)?;
         }
         updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
         check_resets(&mut d)?;

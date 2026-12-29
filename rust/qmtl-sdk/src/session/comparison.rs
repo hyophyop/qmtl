@@ -188,13 +188,39 @@ pub(super) fn decision(value: &Value) -> bool {
     }
 }
 
+fn slots_match(value: &Value, receipt: &Value) -> bool {
+    use crate::strategy::composition::state::Seed;
+    let d = &receipt["plan"]["strategy"]["decision"];
+    let slots = value["values"].as_object();
+    let matches = |name: &str, initial: &Value| {
+        let Some(cell) = slots.and_then(|m| m.get(name)) else {
+            return false;
+        };
+        match (Seed::read(name, initial), Seed::read(name, cell)) {
+            (Ok(a), Ok(b)) => std::mem::discriminant(&a) == std::mem::discriminant(&b),
+            _ => false,
+        }
+    };
+    let n = slots.map_or(0, |m| m.len());
+    if d["op"] == "handle@1" {
+        return n == 1
+            && d["state"][0]
+                .as_str()
+                .is_some_and(|k| matches(k, &d["state"][1]));
+    }
+    let writes = d["updates"].as_array().map_or(&[][..], Vec::as_slice);
+    n == writes.len()
+        && writes
+            .iter()
+            .all(|row| row[0].as_str().is_some_and(|k| matches(k, &row[1])))
+}
+
 fn state(value: &Value) -> bool {
     value.is_null()
         || (value.as_object().is_some_and(|m| m.len() == 2)
             && value["version"].is_u64()
             && value["values"].as_object().is_some_and(|m| {
-                (!m.is_empty() || value["version"] != 0)
-                    && m.iter().all(|(k, v)| identifier(k) && v.is_boolean())
+                (!m.is_empty() || value["version"] != 0) && m.keys().all(|k| identifier(k))
             }))
 }
 
@@ -300,6 +326,9 @@ pub(super) fn verify(value: &Value, left: &Value, right: &Value) -> Result<()> {
         && report.left.matches(left)
         && report.right.matches(right)
         && report.aligned()
+        && (report.first.private.is_null()
+            || (slots_match(&report.first.private["left"], left)
+                && slots_match(&report.first.private["right"], right)))
     {
         Ok(())
     } else {

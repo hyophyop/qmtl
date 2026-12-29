@@ -2,13 +2,14 @@
 -- | The constructor of Checked and the typed expression constructors are private.
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
-  ( Term(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
+  ( Term(..), Cell(..), CellUnit(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
   , Signature, Call(..), Eligibility(..), eligibleValue, Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
   ) where
 
 import Control.Monad (unless, when)
 import Data.Bifunctor (first)
 import Data.Foldable (foldlM)
+import Data.Int (Int64)
 import Data.List (sort, sortOn)
 import qualified Data.IntMap.Strict as IM
 import qualified Data.Map.Strict as M
@@ -22,7 +23,17 @@ import Qmtl.Strategy.Types
 import qualified Qmtl.Strategy.BarWindow as W
 
 -- Terms cross the protocol boundary. Only typed expressions are executed.
-data Term = Read !Text | Previous !Text | Next !Text | IsFill
+data Cell = Flag !Bool | TickCount !Int64 | LotCount !Int64 deriving (Eq,Show)
+data CellUnit = Logical | InTicks | InLots deriving (Eq,Ord,Show)
+
+cellUnit :: Cell -> CellUnit
+cellUnit (Flag _) = Logical
+cellUnit (TickCount _) = InTicks
+cellUnit (LotCount _) = InLots
+
+type Cells = M.Map Text Cell
+
+data Term = Read !Text | Previous !Text !CellUnit | Next !Text | IsFill
           | Ticks !Integer | Lots !Integer | Boolean !Bool
           | Width !Term !Integer | LimitedWidth !Term !W.Query
           | Binary !Text !Term !Term
@@ -30,7 +41,7 @@ data Term = Read !Text | Previous !Text | Next !Text | IsFill
           | PartialBid !Text !Term !Term | Unchanged
           | Invoke !Signature !Term | Unknown !Text | InvalidParameter !Text !Text
           deriving (Eq,Ord,Show)
-type Update = (Text,Bool,Term)
+type Update = (Text,Cell,Term)
 type Signature = (Text,Integer,Text,Integer)
 data Expiry = Expiry !(Maybe (Natural,[Text])) !(Maybe [Text]) deriving (Eq,Show)
 data CallPolicy = Separate | Identical deriving (Eq,Show)
@@ -41,7 +52,7 @@ data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text) !CallPolicy
 
 -- The event source determines the output and the input scope.
 data Cause = QuoteArrival | AppliedFill deriving (Eq,Show)
-data Validity = Indefinite | Timed !Natural !(M.Map Text Bool) deriving (Eq,Show)
+data Validity = Indefinite | Timed !Natural !Cells deriving (Eq,Show)
 data Presence = Required | Observed deriving (Eq,Show)
 data Eligibility = Plain !Bool | Ready !Bool | MissingMinute !Integer deriving (Eq,Show)
 
@@ -50,7 +61,7 @@ eligibleValue (Plain ok) = ok
 eligibleValue (Ready ok) = ok
 eligibleValue (MissingMinute _) = False
 
-data Method = Graph !Validity !(M.Map Text (Expr Bool)) !(Expr Request)
+data Method = Graph !Validity !(M.Map Text (Expr Cell)) !(Expr Request)
             | Handler !Signature !Presence !Text !(Expr Bool) !(Expr (Amount Tick))
             | Closing !(Expr (Amount Lot)) | Paired !Natural !(Expr Patch)
             deriving (Eq,Show)
@@ -74,6 +85,11 @@ data Expr a where
   Once :: !Int -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   FromFill :: Expr Bool
   Prior :: !Text -> Expr Bool
+  PriorPrice :: !Text -> Expr (Amount Tick)
+  PriorSize :: !Text -> Expr (Amount Lot)
+  SaveFlag :: !(Expr Bool) -> Expr Cell
+  SavePrice :: !(Expr (Amount Tick)) -> Expr Cell
+  SaveSize :: !(Expr (Amount Lot)) -> Expr Cell
   Literal :: (Eq a, Show a) => !a -> Expr a
   Difference :: !(Expr (Amount Tick)) -> !(Expr (Amount Tick)) -> Expr (Amount Tick)
   Plus :: !(Expr (Amount u)) -> !(Expr (Amount u)) -> Expr (Amount u)
@@ -91,7 +107,7 @@ data Some = PriceValue !(Expr (Amount Tick)) | SizeValue !(Expr (Amount Lot))
           | Test !(Expr Bool) | Output !(Expr Request) | Adjustment !(Expr Patch) | Bars
 data Checked = Checked
   { primary :: !Text, triggers :: ![Trigger], normalized :: !Body
-  , peer :: !(Maybe Text), defaults :: !(M.Map Text Bool), method :: !Method, windows :: !(S.Set Natural)
+  , peer :: !(Maybe Text), defaults :: !Cells, method :: !Method, windows :: !(S.Set Natural)
   , limits :: !(S.Set W.Query)
   } deriving (Eq,Show)
 
@@ -198,7 +214,7 @@ scope names events declaration = do
 
 -- Compile the requested names to their owned initial values once. A timer
 -- can only restore this subset and never evaluates the ordinary writes.
-validity :: M.Map Text Bool -> Expiry -> Either Refusal (Validity,Expiry)
+validity :: Cells -> Expiry -> Either Refusal (Validity,Expiry)
 validity _ e@(Expiry Nothing Nothing) = pure (Indefinite,e)
 validity _ (Expiry Nothing _) = deny "unsupported_trigger" "expiry"
 validity cells (Expiry schedule@(Just (ttlMs,_)) names) = do
@@ -228,7 +244,7 @@ check names events refs declaration = do
   (sources,market,other,eventsToRun) <- scope names events declaration
   let (slots,roots) = case declaration of
         Body _ changes result _ _ _ -> ([(k,b) | (k,b,_) <- changes],result:[expr | (_,_,expr)<-changes])
-        Handle _ _ cell ok px -> ([cell],[ok,px])
+        Handle _ _ (k,v) ok px -> ([(k,Flag v)],[ok,px])
         OnClose target -> ([],[target])
         OnEither _ _ result -> ([],[result])
   when (length slots>32) (deny "buffer_limit" "updates")
@@ -237,8 +253,14 @@ check names events refs declaration = do
   let terms = map nodes roots
   when (any ((>8192) . length) terms) (deny "buffer_limit" "expression")
   sharing <- callSlots declaration (concat terms)
-  let infer = lower eventsToRun (M.keysSet cells) inputs sharing
-      update (k,_,expr) = (,) k <$> (infer k expr >>= truth k)
+  let infer = lower eventsToRun cells inputs sharing
+      update (k,seed,expr) = do
+        value <- infer k expr
+        write <- case seed of
+          Flag _ -> SaveFlag <$> truth k value
+          TickCount _ -> SavePrice <$> price k value
+          LotCount _ -> SaveSize <$> size k value
+        pure (k,write)
       needed = S.fromList [k | Read k <- concat terms]
       uses m = any (T.isPrefixOf (m<>".")) needed
       ranges = S.fromList [fromInteger n | Width _ n <- concat terms]
@@ -332,9 +354,9 @@ checkSize minimumSize key term = case term of
   Choose _ y n -> checkSize minimumSize key y >> checkSize minimumSize key n
   _ -> pure ()
 
-lower :: [Trigger] -> S.Set Text -> M.Map Text Some -> M.Map Term Int
+lower :: [Trigger] -> Cells -> M.Map Text Some -> M.Map Term Int
       -> Text -> Term -> Either Refusal Some
-lower events keys inputs sharing = go
+lower events slots inputs sharing = go
   where
     go at term = case term of
       Read k
@@ -342,8 +364,13 @@ lower events keys inputs sharing = go
         | Just x <- M.lookup k inputs -> pure x
         | ".inventory" `T.isSuffixOf` k -> deny "foreign_state" "inventory"
         | otherwise -> deny "invalid_port" k
-      Previous k | k `S.member` keys -> pure (Test (Prior k))
-                 | otherwise -> deny "foreign_state" k
+      Previous k unit -> case M.lookup k slots of
+        Nothing -> deny "foreign_state" k
+        Just seed | cellUnit seed /= unit -> deny "type_mismatch" k
+                  | otherwise -> pure $ case unit of
+                      Logical -> Test (Prior k)
+                      InTicks -> PriceValue (PriorPrice k)
+                      InLots -> SizeValue (PriorSize k)
       IsFill | OnFill `elem` events -> pure (Test FromFill)
              | otherwise -> deny "unsupported_trigger" "fill"
       Next k -> deny "cycle" k
@@ -415,7 +442,7 @@ lower events keys inputs sharing = go
 
 -- Runtime observations are already frozen by the caller. Missing data is a
 -- value distinct from a fault. Only the selected arm may inspect its inputs.
-data Private = Private !Natural !(M.Map Text Bool) deriving (Eq, Show)
+data Private = Private !Natural !Cells deriving (Eq, Show)
 data Outcome = Unready !Text !(Maybe Integer) | Proposed !Request
              | Requoted !Patch deriving (Eq,Show)
 type Missing = (Text,Maybe Integer)
@@ -426,13 +453,13 @@ data Observed = Prices !Cause !Edge !(M.Map Text (Integer,Integer)) | Final !Int
 data Observations = Observations
   { observed :: !Observed, held :: Natural
   , window :: Natural -> Either Integer Integer, limited :: Maybe (W.Query -> W.Report)
-  , prior :: M.Map Text Bool
+  , prior :: Cells
   }
 
 initial :: Checked -> Private
 initial = Private 0 . defaults
 
-snapshot :: Private -> (Natural,M.Map Text Bool)
+snapshot :: Private -> (Natural,Cells)
 snapshot (Private version values) = (version,values)
 
 -- Applicative composition demands both operands, even for false AND.
@@ -531,8 +558,18 @@ execute obs = go
       _ -> missingValue "quote" Nothing
     go Inventory = number mempty (toInteger (held obs))
     go (Prior k) = case M.lookup k (prior obs) of
-      Nothing -> fault "recovery_required"
-      Just b -> pure b
+      Just (Flag b) -> pure b
+      _ -> fault "recovery_required"
+    go (PriorPrice k) = case M.lookup k (prior obs) of
+      Just (TickCount n) -> pure (Amount (toInteger n))
+      _ -> fault "recovery_required"
+    go (PriorSize k) = case M.lookup k (prior obs) of
+      Just (LotCount n) -> pure (Amount (toInteger n))
+      _ -> fault "recovery_required"
+    go (SaveFlag x) = Flag <$> go x
+    -- Literal and computed amounts have passed the same signed 64-bit bounds.
+    go (SavePrice x) = (\(Amount n) -> TickCount (fromInteger n)) <$> go x
+    go (SaveSize x) = (\(Amount n) -> LotCount (fromInteger n)) <$> go x
     go (Range count) = measured (window obs count)
     go (WithLimit spec) = Eval $ \answers -> do
       select <- maybe (Left "invalid_port") Right (limited obs)
@@ -581,7 +618,7 @@ closeStep program close = case method program of
   _ -> Left "unsupported_trigger"
 
 evaluateMethod :: Observations -> Method
-               -> Either Text (M.Map Text Bool,Evidence,Metrics,Either Missing Outcome)
+               -> Either Text (Cells,Evidence,Metrics,Either Missing Outcome)
 evaluateMethod obs (Graph _ writes output) = do
   (answers,applied,invoked) <- foldlM update (emptyAnswers,M.empty,[]) (M.toAscList writes)
   (final, (edge,width,calls),choice) <- atEvent (execute obs output) answers
@@ -604,13 +641,13 @@ evaluateMethod obs (Handler spec@(_,_,_,quantity) presence key checkInput quote)
       let ok = eligibleValue argument
           request = if prev && ok then Want px (fromInteger quantity) else Clear
           call = Confirm spec prev argument px request
-      in pure (M.singleton key ok,evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
+      in pure (M.singleton key (Flag ok),evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
 evaluateMethod obs (Paired _ output) = do
   (evidence,metrics,result) <- runEval (execute obs output)
   pure (M.empty,evidence,metrics,Requoted <$> result)
 evaluateMethod _ Closing {} = Left "unsupported_trigger"
 
-applyWrites :: Private -> M.Map Text Bool -> Private
+applyWrites :: Private -> Cells -> Private
 applyWrites state@(Private version values) writes
   | M.null writes = state
   | otherwise = Private (version+1) (writes `M.union` values)
@@ -624,7 +661,9 @@ step :: Checked -> Cause -> Private -> M.Map Text (Integer,Integer) -> Natural
      -> (Natural -> Either Integer Integer) -> (W.Query -> W.Report)
      -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call],Evidence)
 step program cause state@(Private _ values) quotes inventory range select = do
-  unless (M.keysSet values==M.keysSet (defaults program)) (Left "recovery_required")
+  unless (M.size values == M.size (defaults program) &&
+          M.isSubmapOfBy (\x y -> cellUnit x == cellUnit y) values (defaults program))
+    (Left "recovery_required")
   let edgeView = case method program of
         Paired {} -> OuterGap
         _ -> FirstSpread

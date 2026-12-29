@@ -50,7 +50,7 @@ data Frame = Frame
   , report :: !Report, held :: !Natural, watermark :: ![(Text,Natural)]
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
-  , privateState :: !(Maybe (Natural,Map Text Bool)), operationCalls :: ![C.Call]
+  , privateState :: !(Maybe (Natural,Map Text C.Cell)), operationCalls :: ![C.Call]
   , selectedWindows :: ![(W.Query,W.Report)]
   , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)

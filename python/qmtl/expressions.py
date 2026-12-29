@@ -96,9 +96,13 @@ def unit(tag, args):
             return tag
         case ("bool", bool()) | ("is_fill",):
             return "bool"
-        case ("previous", k):
+        case ("previous", k, *kind):
             identifier(k)
-            return "bool"
+            if not kind:
+                return "bool"
+            if len(kind) != 1 or kind[0] not in ("ticks", "lots"):
+                refuse("type_mismatch", k)
+            return kind[0]
         case ("rangeTicks@2", _, _):
             refuse("missing_port", "max_age_ms")
         case ("rangeTicks@2", x, n, ms):
@@ -336,16 +340,38 @@ class Minutes:
 @dataclass(frozen=True, slots=True)
 class State:
     name: str
-    initial: bool
+    initial: bool | Expr
 
     def __post_init__(self):
         identifier(self.name)
-        if type(self.initial) is not bool:
+        if type(self.initial) is not bool and not (
+            isinstance(self.initial, Expr) and self.initial.tag in ("ticks", "lots")
+        ):
             refuse("type_mismatch", self.name)
+
+    @classmethod
+    def read(cls, name, initial):
+        identifier(name)
+        if type(initial) is bool:
+            return cls(name, initial)
+        match initial:
+            case ["ticks" | "lots" as unit, n] if type(n) is int:
+                return cls(name, Expr(unit, number(n, name)))
+        refuse("type_mismatch", name)
+
+    @property
+    def unit(self):
+        return "bool" if type(self.initial) is bool else self.initial.unit
 
     @property
     def value(self):
-        return Expr("previous", self.name)
+        if self.unit == "bool":
+            return Expr("previous", self.name)
+        return Expr("previous", self.name, self.unit)
+
+    def assignment(self, expression: Expr):
+        seed = self.initial.wire() if isinstance(self.initial, Expr) else self.initial
+        return [self.name, seed, expression.wire()]
 
 
 def quote(market):

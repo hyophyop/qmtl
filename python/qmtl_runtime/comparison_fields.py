@@ -2,6 +2,7 @@
 
 import re
 
+from .private_state import unit
 from .transport import IDENTIFIER, Failure
 
 _NAME = re.compile(r"[0-9a-zA-Z_-]{1,80}")
@@ -116,7 +117,7 @@ def private(value):
         and count(value["version"])
         and isinstance(slots, dict)
         and (slots or value["version"] != 0)
-        and all(IDENTIFIER.fullmatch(k) and flag(v) for k, v in slots.items())
+        and all(IDENTIFIER.fullmatch(k) and unit(v) is not None for k, v in slots.items())
     )
 
 
