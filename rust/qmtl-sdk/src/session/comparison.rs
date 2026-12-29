@@ -224,7 +224,7 @@ fn state(value: &Value) -> bool {
             }))
 }
 
-fn command(value: &Value) -> bool {
+pub(super) fn command(value: &Value) -> bool {
     let Some(items) = value.as_array() else {
         return value.is_null();
     };

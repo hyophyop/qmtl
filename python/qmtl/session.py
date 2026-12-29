@@ -29,7 +29,7 @@ from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fie
 from .graph import DataDag, ObserveThree, PublishDemo
 from .world import AsyncWorld, World
 from .strategy import Trial
-from . import forecast, market_response, strategy_features
+from . import forecast, market_response, run_progress, strategy_features
 from .campaign import Campaign, response_matches
 
 
@@ -186,16 +186,19 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             or (request["op"] == "trace" and progress["complete"] and "trace" not in progress)
         ):
             raise Failure("invalid_response", stage="gateway")
+        state, done = identifier(progress["state"]), progress["complete"]
         if paper:
             identifier(receipt["artifact"])
-            if (
-                progress["trading"] is not False
-                or type(progress["allowed"]) is not bool
-                or (request["op"] == "submit" and action != request["dag"]["kind"])
-                or (progress["complete"] and progress["stage"] != "reconciled")
-            ):
-                raise Failure("invalid_response", stage="gateway")
-        state, done = identifier(progress["state"]), progress["complete"]
+            valid_status = (
+                progress["trading"] is False
+                and (request["op"] != "submit" or action == request["dag"]["kind"])
+                and run_progress.consistent(action, progress)
+                and (action != "campaign" or response_matches(progress, receipt))
+            )
+        else:
+            valid_status = type(done) is bool and (
+                state in ("complete", "history_ready") if done else state != "complete"
+            )
         identifier(receipt["request_id"])
         identifier(receipt["run"])
         valid = (
@@ -210,12 +213,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
             and grant["read"] is True
             and type(grant["version"]) is int
             and grant["version"] >= 1
-            and type(done) is bool
-            and (
-                response_matches(progress, receipt)
-                if action == "campaign"
-                else (state in ("complete", "history_ready") if done else state != "complete")
-            )
+            and valid_status
         )
     except (TypeError, KeyError, AttributeError, Failure):
         valid = False

@@ -13,12 +13,15 @@ from .references import DIGEST
 _PREFIX = "paper@1:"
 
 
+_RECEIPT = json.JSONEncoder(
+    ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
+)
+
+
 def receipt_bytes(receipt: dict) -> bytes:
     """The same canonical UTF-8 bytes support refresh and portable comparison."""
     try:
-        return json.dumps(
-            receipt, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
-        ).encode("utf-8")
+        return _RECEIPT.encode(receipt).encode("utf-8")
     except (TypeError, ValueError, RecursionError):
         raise Failure("invalid_response", stage="reference") from None
 
