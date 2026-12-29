@@ -2,11 +2,12 @@
 -- current even for a pinned stream. Replaying old metadata never grants read.
 module Qmtl.Discovery
   ( Match (..), Membership (..), Cardinality (..), Query (..), Member (..)
-  , Binding, Discovery (..), discover, members, version, Resolution (..), update
+  , Binding, Discovery (..), discover, discoverWith, members, version, Resolution (..), update
   ) where
 
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Numeric.Natural (Natural)
 import Qmtl.Plan (Tags, tagList)
@@ -23,16 +24,23 @@ members (Binding _ _ streams) = streams
 version :: Binding -> Natural
 version (Binding _ v _) = v
 
-data Discovery = Bound !Binding | WaitingForInput | Ambiguous | Stopped | Refresh
+data Discovery = Bound !Binding | WaitingForInput | Ambiguous | Stopped | Refresh | Unavailable !Text
   deriving (Eq, Show)
 
 discover :: Query -> Natural -> M.Map Member Tags -> S.Set Member -> Maybe Binding -> Discovery
-discover query@(Query wanted how membership count) generation catalog allowed previous
+discover = discoverWith (const Nothing)
+
+-- Check only authorized tag matches. An incompatible input must not silently
+-- reduce a many-input query or make a formerly ambiguous query appear unique.
+discoverWith :: (Member -> Maybe Text) -> Query -> Natural -> M.Map Member Tags -> S.Set Member
+        -> Maybe Binding -> Discovery
+discoverWith mismatch query@(Query wanted how membership count) generation catalog allowed previous
   | generation == 0 = Refresh
   | Just (Binding old v _) <- previous, old /= query || generation < v = Refresh
   | Just pin <- previous, membership == Fixed =
       if all (`S.member` allowed) (members pin) then Bound pin else Stopped
   | null matches = WaitingForInput
+  | reason:_ <- mapMaybe mismatch matches = Unavailable reason
   | count == One && length matches > 1 = Ambiguous
   | otherwise = Bound (Binding query generation matches)
   where

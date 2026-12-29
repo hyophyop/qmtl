@@ -47,3 +47,18 @@ PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_orde
 cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib order_preview
 bash scripts/check_install.sh
 ```
+
+## M49
+
+[카탈로그 확장](https://github.com/hyophyop/qmtl/issues/2252)에서 기존 X@3의 끝 2와 새 구간의 X@3 시작 3, Y@2 시작 1을 확인했다. 새 후보의 스키마·단위·시점이 다르면 허용된 태그 일치에 한해 사유를 돌려준다. 조회 실패와 빈 결과는 구별하고, 의존성 순환이나 같은 판본의 재정의는 거부한다.
+
+[원천별 인계](https://github.com/hyophyop/qmtl/issues/2253)는 DAG 소유자의 `subscription` 기록에서 실행한다. [관측 벡터](../architecture/time.md)의 이력 끝은 (2, 1)이다. 같은 시각에 X3을 수신한 뒤 첫 판단은 수신 (3, 1), 적용 (2, 1)로 X2·Y1을 선택한다. Y1을 정정한 Y2와 X3을 이어서 적용한 다음 판단에서만 X3·Y2를 사용한다. 수신 순번은 (4, 5), 적용 순번은 (5, 4)다.
+
+[공백과 보류](https://github.com/hyophyop/qmtl/issues/2254)는 빠진 위치를 구간으로 확인한다. 역순 수신, 버퍼 초과, 저장 이력 대조, 세대 변경, 시계·정책 불일치와 손상된 기록을 검사했다. 두 모드에서 미적용 입력이 남은 시점과 조회 실패 뒤에 DAG 소유자를 다시 시작했다. 이전 요청을 보내도 최신 권한에 맞는 결과만 반환했다.
+
+같은 요청의 재시도에서 기록과 현재 결과가 일치하면 커널 계산을 재사용한다. 저널 검증과 내용 충돌 검사는 유지했다. 동일한 15개 사건 뒤 첫 요청의 재시도는 캐시가 없을 때 커널 1회 5,671바이트, 현재 결과가 남아 있을 때 0회 0바이트다. HTTP와 저장소 비용은 제외했다. 실제 지연과 적체는 측정하지 않았다.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_observation_vector.py tests/runtime/test_subscriptions.py
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff.py
+```

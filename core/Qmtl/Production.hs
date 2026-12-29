@@ -4,7 +4,7 @@
 -- requires no source quotes and confers no source or production authority.
 module Qmtl.Production
   ( Tape, Mode(..), Entry, entry, State(..), Outcome(..), empty, state
-  , writer, committed, tailValues, readers, subscribe, unsubscribe
+  , writer, committed, tailValues, published, publishedAt, readers, subscribe, unsubscribe
   , handover, confirm, append, startPositions
   ) where
 
@@ -43,6 +43,15 @@ writer (Tape _ w _ _ _) = serial w
 
 committed :: Tape -> Natural
 committed (Tape _ _ _ _ rows) = maybe 0 fst (M.lookupMax rows)
+
+-- A contiguous prefix, independent of writer receipts and consumer delivery.
+published :: Tape -> [(Natural,Integer,Natural)]
+published (Tape _ _ _ _ rows) = [(n,t,v) | Entry n t v <- M.elems rows]
+
+publishedAt :: Natural -> Tape -> Maybe (Integer,Natural)
+publishedAt n (Tape _ _ _ _ rows) = do
+  Entry _ t v <- M.lookup n rows
+  pure (t,v)
 
 tailValues :: Tape -> [Natural]
 tailValues (Tape _ _ _ _ rows) =

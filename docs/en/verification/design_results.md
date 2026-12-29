@@ -47,3 +47,18 @@ PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_orde
 cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib order_preview
 bash scripts/check_install.sh
 ```
+
+## M49
+
+On [catalog extension](https://github.com/hyophyop/qmtl/issues/2252) the old interval ends at X@3 position 2. The new interval starts at X@3 position 3 and Y@2 position 1. Report mismatched schema, unit or timing only for authorized tag matches. Distinguish lookup failure from an empty result. Refuse dependency cycles and redefinitions of an immutable version.
+
+The [per-source handoff](https://github.com/hyophyop/qmtl/issues/2253) runs in the DAG owner’s `subscription` recording. The [observation vector](../architecture/time.md) starts with history ends (2, 1). After receipt of X3 at the same instant, the first cut has receipts (3, 1) and applications (2, 1), selecting X2 and Y1. Only the next cut after applying Y2 correcting Y1 and then X3 selects X3 and Y2. Receipt ranks are (4, 5) and application ranks are (5, 4).
+
+[Gap and hold checks](https://github.com/hyophyop/qmtl/issues/2254) report missing intervals. Cover reversal, buffer overflow, comparison with stored history, generation change, clock and policy mismatch and damaged records. Restart the DAG owner with queued inputs and again after failed lookup in both modes. Retrying an earlier request returns only the current authorized view.
+
+Reuse a matching result on retry after verifying journal integrity and request content. For a retry of the first request after the same 15 events, a cold reconstruction used one kernel exchange and 5,671 bytes. With the current result available the retry used zero exchanges and zero bytes on that pipe. This excludes HTTP and storage costs. Elapsed latency and queue lag remain unmeasured.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_observation_vector.py tests/runtime/test_subscriptions.py
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff.py
+```

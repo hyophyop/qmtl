@@ -82,6 +82,11 @@ class Subscriptions:
             raise Failure("invalid_checkpoint", stage="subscription")
         if old and old["event"] != event:
             raise Failure("request_conflict", stage="subscription")
+        # A retry names a prior request. The caller can only see the current
+        # view, which was checked against this exact journal head. Keep the
+        # prefix and request checks above even when no kernel replay is needed.
+        if old and self.cached and self.cached[:2] == (run, proof):
+            return {"frame": decode(self.cached[2]), "total": total, "cache": "replay"}
         add = append and old is None
         entries = [decode(r["event"]) for r in rows]
         if add:
