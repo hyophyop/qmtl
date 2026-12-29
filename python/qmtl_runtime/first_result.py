@@ -84,8 +84,10 @@ _EXTENSION = {"first_decision", "valid_decisions", "first_input_hold", "first_co
 
 
 def _contains(expected, observed):
+    # Shared JSON scalars already agree in both type and value.
     for key, value in expected.items():
-        if not _matches(value, observed[key]):
+        actual = observed[key]
+        if value is not actual and not _matches(value, actual):
             return False
     return True
 
@@ -99,8 +101,8 @@ def _matches(reference, observed):
     if isinstance(reference, list):
         if len(reference) != len(observed):
             return False
-        for x, y in zip(reference, observed, strict=True):
-            if not _matches(x, y):
+        for x, y in zip(reference, observed):
+            if x is not y and not _matches(x, y):
                 return False
         return True
     return reference == observed

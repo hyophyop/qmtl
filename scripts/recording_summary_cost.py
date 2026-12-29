@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack
 from copy import deepcopy
+from importlib import util
 import json
 import os
 from pathlib import Path
@@ -48,10 +49,23 @@ def measurements(args, name, data):
     )
 
 
+def before_python(folder):
+    # baseline loads a separate SDK namespace. Keep its runtime-side summary
+    # validator too. The HTTP transport and comparison field types are common.
+    sdk = baseline(folder)
+    spec = util.spec_from_file_location(
+        "qmtl_runtime._prior_first_result", folder.parent / "qmtl_runtime" / "first_result.py"
+    )
+    module = util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    sys.modules["prior_sdk.world"].first_result = module
+    return sdk
+
+
 def python(args, stack, path, token, actual, request):
     api, validation = {}, {}
     for label, sdk, expected in (
-        ("before", baseline(args.before.resolve()), args.expect),
+        ("before", before_python(args.before.resolve()), args.expect),
         ("checked", Session, "invalid_response"),
     ):
         session = stack.enter_context(sdk.connect(path))
