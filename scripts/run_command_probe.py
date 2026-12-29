@@ -12,7 +12,7 @@ from pathlib import Path
 from .event_output_probe import driver, pairs
 from .installed_wait_deadline import peer
 from .request_recovery_probe import client
-from .run_progress_probe import prepare_run
+from .run_progress_probe import altered_row, prepare_run
 
 
 def reader(process, profile, handle, expected):
@@ -40,12 +40,16 @@ def measure(args, profile, channel, handle, name):
     lookup = captured(dict(op="lookup", run=handle.run))
     startup = [health, lookup]
     # Establish that Cargo really selected distinct readers before timing them.
-    witness = name in ("amount", "pair")
-    if witness:
+    case = "altered_lots" if args.rows else "altered_price"
+    if args.rows:
+        if invalid := altered_row(name, lookup[1]["value"]):
+            startup.append((lookup[0], dict(ok=True, value=invalid), 0))
+    elif name in ("amount", "pair"):
         altered = deepcopy(lookup)
         key = "orders" if name == "amount" else "hypothetical"
         altered[1]["value"]["progress"][key][0][3] += 1
         startup.append(altered)
+    witness = len(startup) == 3
     script = startup * 2 + [lookup] * (2 * (args.groups + 12))
     load = os.getloadavg()
     with peer(profile, script) as calls, ExitStack() as stack:
@@ -73,7 +77,7 @@ def measure(args, profile, channel, handle, name):
         request_body=request,
         response_body=response,
         rows=handle.summary()["rows"],
-        altered_price=["accepted", "invalid_response"] if witness else None,
+        **{case: ["accepted", "invalid_response"] if witness else None},
         before=before,
         checked=after,
     )
@@ -84,6 +88,7 @@ def main():
     parser.add_argument("tools", type=Path)
     parser.add_argument("before", type=Path)
     parser.add_argument("checked", type=Path)
+    parser.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
     parser.add_argument("--groups", type=int, default=384)
     parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()

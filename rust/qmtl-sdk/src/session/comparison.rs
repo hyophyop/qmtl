@@ -1,5 +1,5 @@
 //! Check a first-difference report against both original receipts and the aligned range.
-use super::{AsyncSession, Failure, Result, identifier};
+use super::{AsyncSession, Failure, Result, identifier, recorded_state::slots_match};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -157,7 +157,38 @@ pub(super) fn decision(value: &Value) -> bool {
     let Some(obj) = value.as_object() else {
         return false;
     };
-    let n = obj.len();
+    fields_match(value, obj.len())
+}
+
+pub(super) fn observation(row: &Value) -> bool {
+    let Some(fields) = row.as_object() else {
+        return false;
+    };
+    let n = fields
+        .keys()
+        .filter(|k| {
+            matches!(
+                k.as_str(),
+                "judged"
+                    | "intent"
+                    | "market"
+                    | "target"
+                    | "bid"
+                    | "lots"
+                    | "partial"
+                    | "reason"
+                    | "missing"
+            )
+        })
+        .count();
+    position(row)
+        && fields_match(row, n)
+        && row
+            .get("blocked")
+            .is_none_or(|v| v.as_str().is_some_and(|s| !s.is_empty()))
+}
+
+fn fields_match(value: &Value, n: usize) -> bool {
     let market = name(&value["market"]);
     match (value["judged"].as_bool(), value["intent"].as_str()) {
         (
@@ -180,39 +211,12 @@ pub(super) fn decision(value: &Value) -> bool {
         (Some(true), Some("unavailable")) => {
             n == 4
                 && value["reason"].as_str().is_some_and(|s| !s.is_empty())
-                && obj
+                && value
                     .get("missing")
                     .is_some_and(|v| v.is_null() || v.is_i64())
         }
         _ => false,
     }
-}
-
-fn slots_match(value: &Value, receipt: &Value) -> bool {
-    use crate::strategy::composition::state::Seed;
-    let d = &receipt["plan"]["strategy"]["decision"];
-    let slots = value["values"].as_object();
-    let matches = |name: &str, initial: &Value| {
-        let Some(cell) = slots.and_then(|m| m.get(name)) else {
-            return false;
-        };
-        match (Seed::read(name, initial), Seed::read(name, cell)) {
-            (Ok(a), Ok(b)) => std::mem::discriminant(&a) == std::mem::discriminant(&b),
-            _ => false,
-        }
-    };
-    let n = slots.map_or(0, |m| m.len());
-    if d["op"] == "handle@1" {
-        return n == 1
-            && d["state"][0]
-                .as_str()
-                .is_some_and(|k| matches(k, &d["state"][1]));
-    }
-    let writes = d["updates"].as_array().map_or(&[][..], Vec::as_slice);
-    n == writes.len()
-        && writes
-            .iter()
-            .all(|row| row[0].as_str().is_some_and(|k| matches(k, &row[1])))
 }
 
 fn state(value: &Value) -> bool {

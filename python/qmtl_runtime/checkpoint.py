@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import InitVar, dataclass, field
 
-from .private_state import declared, matches, seeds, unit
+from .private_state import continuous, declared, matches, unit
 from .recording import fingerprint
 from .transport import LIMIT, Failure, decode, encode, fields
 
@@ -54,31 +54,8 @@ class Transitions:
 
 
 def verify_history(strategy: dict, rows: list[dict]) -> None:
-    """A write advances once. Holding the version must also retain every value."""
-    if strategy.get("ir") != 3:
-        if any("private" in row for row in rows):
-            raise broken()
-        return
-    try:
-        units = declared(strategy)
-        previous = seeds(strategy)
-        version = 0
-        for row in rows:
-            private = row["private"]
-            if not isinstance(private, dict) or len(private) != 2 or not matches(units, private):
-                raise broken()
-            current = private["version"]
-            values = private["values"]
-            if type(current) is not int:
-                raise broken()
-            if current == version:
-                if values != previous:
-                    raise broken()
-            elif current != version + 1 or not units:
-                raise broken()
-            version, previous = current, values
-    except (KeyError, TypeError, AttributeError, ValueError, IndexError):
-        raise broken() from None
+    if not continuous(strategy, rows):
+        raise broken()
 
 
 @dataclass(frozen=True, slots=True)
