@@ -1,0 +1,36 @@
+{
+  "concepts": ["SDK-AUTHORING", "SDK-COMPOSITION", "SDK-STRATEGY-IR"],
+  "input": {
+    "programs": [
+      ["desk.half_edge", 1, "floor_div", 2],
+      ["desk.confirm_bid", 1, "confirm_bid", 1],
+      ["lab.watch", 1, "confirm_observed", 1]
+    ],
+    "ticks": [-9223372036854775808, -3, -1, 0, 1, 3, 9223372036854775807],
+    "price": 4,
+    "missing": ["missing", "closed.minute", -60000],
+    "aliases": [
+      ["floor_div", "Ticks", "add_one_tick"],
+      ["confirm_bid", "Full", "add_one_lot"],
+      ["confirm_observed", "Missing", "treat_ready_as_missing"]
+    ],
+    "edge": -3,
+    "both": [true, true]
+  },
+  "expected": {
+    "results": [
+      [-4611686018427387904, -2, -1, 0, 0, 1, 4611686018427387903],
+      [[false, ["empty"]], [true, ["empty"]], [false, ["empty"]], [true, ["bid", "buy", 4, 1]]],
+      [[false, ["empty"]], [true, ["empty"]], [false, ["empty"]],
+       [false, ["empty"]], [true, ["bid", "buy", 4, 1]], [false, ["empty"]]]
+    ],
+    "builds": [
+      "f1a531b5486d7e5b0be17a40f6d99de3be20483f1c79f65f1c2a5937225c614a",
+      "8cfebf7ff761bed552f373f9655a495879b8268f99727523a8aa895b40da6c84",
+      "4953cfad416ca5e2177e827f9e5d5549f057985c0c297601cfb98abf5c3a11e6"
+    ],
+    "direct_with_alias": [-1, [true, ["bid", "buy", 4, 2]], [false, ["empty"]]],
+    "rejected": {"python": ["unsupported_operation", "operation", "source"], "rust": "compile_error"},
+    "requests_on_rejection": 0
+  }
+}

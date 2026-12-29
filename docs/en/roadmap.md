@@ -283,6 +283,12 @@ Follow the [strategy authoring guide](contracts/strategy_authoring.md) from the 
 
 Compare both languages' verification records with the merges reported by GitHub in the [resume command](verification/progress.md). Check whether the current checkout and each remote branch contain the merge commits. Distinguish missing records from unavailable history.
 
+## M41
+
+**[Checking names and semantics in registered operations](https://github.com/hyophyop/qmtl/milestone/46)** · [#2234](https://github.com/hyophyop/qmtl/issues/2234)
+
+When declaring [registered operations](architecture/sdk.md), both SDKs reject names referring to different objects that would change the calculation. Preserve existing versions and checks for valid calculations, and allow another declaration under the same name.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

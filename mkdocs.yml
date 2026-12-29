@@ -71,6 +71,7 @@ nav:
       - verification/amount_state.md
       - verification/wait_deadline.md
       - verification/run_progress.md
+      - verification/run_commands.md
       - verification/receiver.md
       - verification/roadmap_history.md
       - verification/progress.md

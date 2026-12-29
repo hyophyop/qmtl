@@ -1,5 +1,21 @@
 {
   "input": {
+    "catalog": {
+      "assigned": [["M1", 6], ["M2", 7], ["M3", 8]],
+      "remote": [
+        [1, "CLOSED", "Phase 1 — Core"],
+        [6, "CLOSED", "M1 — First"],
+        [7, "CLOSED", "M2 — Renamed"],
+        [8, "OPEN", "M3 — Started"],
+        [11, "OPEN", "M3 — Other milestone"],
+        [9, "CLOSED", "M4 — Newer work"],
+        [10, "OPEN", "M5"],
+        [12, "OPEN", "M6experiment"],
+        [13, "CLOSED", "Old M7"],
+        [14, "OPEN", "M0"],
+        [15, "OPEN", "M07"]
+      ]
+    },
     "columns": ["stage", "milestone", "merged_pr", "commit"],
     "stages": [
       ["M1", "CLOSED", 101, "1111111111111111111111111111111111111111"],
@@ -36,6 +52,11 @@
     }
   },
   "expected": {
+    "outside": [
+      {"stage": "M3", "number": 11, "state": "OPEN"},
+      {"stage": "M4", "number": 9, "state": "CLOSED"},
+      {"stage": "M5", "number": 10, "state": "OPEN"}
+    ],
     "records": {
       "M1": [],
       "M2": ["ko:missing", "en:missing"],

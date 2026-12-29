@@ -1,0 +1,4 @@
+{"stage": "run_commands", "prefixes": 30, "contradictions": 52, "language": "python", "asynchronous": false, "additional_refusals": 8, "restored": 4, "lookups": 98, "request_bytes": 5503, "response_bytes": 868826, "changes": 0, "trade": false}
+{"stage": "run_commands", "prefixes": 30, "contradictions": 52, "language": "python", "asynchronous": true, "additional_refusals": 8, "restored": 4, "lookups": 98, "request_bytes": 5503, "response_bytes": 868826, "changes": 0, "trade": false}
+{"stage": "run_commands", "prefixes": 30, "contradictions": 52, "language": "rust", "asynchronous": false, "additional_refusals": 8, "restored": 4, "lookups": 98, "request_bytes": 5503, "response_bytes": 868826, "changes": 0, "trade": false}
+{"stage": "run_commands", "prefixes": 30, "contradictions": 52, "language": "rust", "asynchronous": true, "additional_refusals": 8, "restored": 4, "lookups": 98, "request_bytes": 5503, "response_bytes": 868826, "changes": 0, "trade": false}
