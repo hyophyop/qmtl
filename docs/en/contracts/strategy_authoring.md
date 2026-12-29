@@ -490,7 +490,7 @@ A reader with only the first difference checks the following within the aligned 
 
 - Different names or units imply different states on row one. An empty aligned prefix reports no difference. A side without state is represented only by `null`.
 - A state version is at least zero and at most its row number. Version zero has exactly the declared names, units and initial values.
-- Before the first difference both sides had the same state, so two reported versions can differ by at most one. After row one, if either side is still at version zero, both initial states must have been equal.
+- Before the first difference both sides had the same state, so two reported versions can differ by at most one. If the initial values differed and the first difference comes after row one, both sides already wrote at least once to agree. At least one version must reach two when they diverge again.
 
 Both SDKs reject a contradictory comparison with `invalid_response`. Neither fetches the remaining rows. The first difference alone cannot confirm whether an unreported row actually updated a value.
 
