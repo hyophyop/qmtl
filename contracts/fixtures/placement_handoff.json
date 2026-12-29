@@ -24,6 +24,7 @@
     "trial":{"input":"paired1","load":"burst1","expires":28},
     "late":["RR","B",40,13],
     "at":10,"new_generation":4,
+    "conflict":[42,[["X",3,42,"x42"],["Y",2,7,"changed"]],"none",null],
     "next":[42,[["X",3,42,"x42"],["Y",2,7,"y7"]],"none",null]
   },
   "expected":{
@@ -34,6 +35,6 @@
     "new":[["A",4,41],["B",4,41]],
     "outcomes":["prepared","compared","warming","compared","committed","ownership_lost","gap","applied","duplicate"],
     "after":[["A",4,41],["B",4,42]],
-    "expired":"expired","changed":"review_required","wrong":"warm_mismatch","denied":"read_revoked"
+    "conflict":"lineage_conflict","expired":"expired","changed":"review_required","wrong":"warm_mismatch","denied":"read_revoked"
   }
 }
