@@ -86,6 +86,7 @@ def accepted_run_checks(install: Installed):
         json.dumps(summary_observation_cases.bundle())
     )
     shutil.copy2(ROOT / "scripts/installed_recording_summary.py", install.root)
+    shutil.copy2(ROOT / "scripts/installed_recording_restarts.py", install.root)
     (install.root / "recording_summary.json").write_text(
         json.dumps(recording_summary_cases.bundle())
     )

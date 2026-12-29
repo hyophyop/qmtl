@@ -13,8 +13,35 @@ else:
     from summary_observation_cases import EXTENSION
 
 
+def instruct(owner, handle, action, *, suffix="", **options):
+    status = owner.client().call(dict(op="lookup", run=handle.run))["progress"]
+    if action == "approve":
+        options.update(
+            account=status["binding"]["account"], maximum=3,
+            expires=time.time_ns() + 300_000_000_000,
+        )
+    args = dict(
+        op="review", action=action, id=handle.request_id + action + suffix,
+        proof=status["proof"], run=handle.run, revision=status["decision"]["revision"],
+        **options,
+    )
+    result = owner.operate("world", args)
+    assert result["trade"] is False
+
+
+def check_recording(report, spec, label):
+    assert report["live"] is False and report["measured_pnl"] is None
+    expected = spec["expected"]
+    values = expected["cases"][label]
+    if values is None:
+        assert "recording" not in report
+    else:
+        record = dict(zip(expected["columns"], values, strict=True))
+        assert encode(report["recording"]) == encode(record)
+
+
 def capture(owner, world, spec):
-    """Operator actions occur only here, before read-only SDK comparisons."""
+    """Capture operator actions before the read-only SDK comparisons."""
     channel = owner.client()
     tapes, data = spec["tapes"], spec["input"]
     observations = {}
@@ -33,29 +60,12 @@ def capture(owner, world, spec):
         body = lookup(handle)
         assert body["receipt"]["run"] == handle.run
         report = body["summary"]
-        assert not report["live"] and report["measured_pnl"] is None
-        want = spec["expected"]
-        values = want["cases"][label]
-        if values is None:
-            assert "recording" not in report
-        else:
-            assert encode(report["recording"]) == encode(dict(zip(want["columns"], values, strict=True)))
+        check_recording(report, spec, label)
         observations[label] = str(handle.reference()), body
 
     def start(handle):
-        for action in ("approve", "activate"):
-            state = lookup(handle)["progress"]
-            args = dict(
-                op="review", action=action, id=handle.request_id + action,
-                proof=state["proof"], run=handle.run, revision=state["decision"]["revision"],
-            )
-            if action == "approve":
-                args.update(
-                    account=state["binding"]["account"], maximum=3,
-                    expires=time.time_ns() + 300_000_000_000,
-                )
-            result = owner.operate("world", args)
-            assert result["trade"] is False
+        instruct(owner, handle, "approve")
+        instruct(owner, handle, "activate")
 
     def first_record(handle, label, reader):
         owner.operate("dag", dict(op="hold_stage", stage="first_record"))

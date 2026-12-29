@@ -44,6 +44,12 @@
 
 [과거 요약 재생](https://github.com/hyophyop/qmtl/blob/next/scripts/recording_summary_history.py)도 따로 실행했다. [M15](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee)와 [M27](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf)의 요약 함수를 새 접수증과 진행 기록 14개에 적용했다. M15 결과에는 `recording`이 없고 M27에는 13개가 있다. 네 경로가 버전별로 정상 응답 28건에서 요약을 그대로 보존하고 변조 28건을 거절했다. 예전 서버 전체를 실행하는 시험은 생략했다.
 
+### 재시작과 중단을 한 실행에서 확인하기
+
+[설치판 재시작 시험](https://github.com/hyophyop/qmtl/blob/next/scripts/installed_recording_restarts.py)에서는 첫 매수를 기록한 뒤 DAG와 월드 서비스를 차례로 재시작했다. 각 재시작 직후에는 `recheck_required`였다. 기록을 다시 확인해도 운영자가 재확인하고 결정이 적용될 때까지 기록 권한은 돌아오지 않았다. 전략 중단을 완료한 뒤에도 최초 주문 1건, 매수 예약 1단위가 남았다. 기록 체결은 0건이고 확정 귀속은 `null`이다.
+
+한 접수증에 대한 14시점의 응답을 보존했다. 네 경로는 시점별로 현재 형식, 이전 형식, 이전 형식에서 심사 요약을 생략한 응답을 읽었다. 매 시점의 기록 체결을 1건으로 바꾸거나 중단 직후 확정 귀속을 0으로 바꾸면 거절했다. 각 경로에서 핸들을 여는 조회를 포함해 총 60회 조회했고, 판정 59건 중 정상 44건, 거절 15건이었다. 오류 후에는 마지막 상태가 그대로 보였다. 읽기 전용 재생의 요청 본문은 경로별로 3,375B, 응답 본문은 923,768B였다.
+
 ## 검증 비용과 전송량
 
 [비교 자료](https://github.com/hyophyop/qmtl/tree/next/verification/m46-recording-summary)의 `draft`, `pending`, `settled`, `zero`를 각각 새로 빌드한 두 세트에서 순서를 바꿔 두 번씩 확인했다. macOS arm64(Darwin 25.5.0), Python 3.11.18, Rust release에서 동기 API의 기존 실행을 읽었다. 같은 응답을 반환하는 로컬 HTTP 서버에서 측정했다. 설치판 기능 검사는 비동기도 포함한다.
@@ -85,4 +91,4 @@ uv run --locked python -m pytest -q tests/test_recording_summary_contract.py tes
 bash scripts/check_install.sh
 ```
 
-`previous`는 대조 추가 전, `initial`은 같은 대조를 두 번의 순회로 구현한 버전, `checked`는 선택한 버전이다. `simplify`는 `initial`과 `checked`를 직접 비교한다. `scalar`는 한 번의 순회로 바꾼 뒤 Python에서 동일한 값의 비교만 줄인 효과를 분리한다. `forward`와 `reverse`는 먼저 읽는 쪽을 바꾼 회차다. `rebuild/`에는 별도 빌드의 측정값이 있다. `extended/`에는 표본을 늘린 결과가 있다. 두 번의 실행에서 같은 판정 결과는 한 부만 보관했다. 설치판 출력의 `recording_summary` 네 줄은 `installed.jsonl`과 대조한다.
+`previous`는 대조 추가 전, `initial`은 같은 대조를 두 번의 순회로 구현한 버전, `checked`는 선택한 버전이다. `simplify`는 `initial`과 `checked`를 직접 비교한다. `scalar`는 한 번의 순회로 바꾼 뒤 Python에서 동일한 값의 비교만 줄인 효과를 분리한다. `forward`와 `reverse`는 먼저 읽는 쪽을 바꾼 회차다. `rebuild/`에는 별도 빌드의 측정값이 있다. `extended/`에는 표본을 늘린 결과가 있다. 두 번의 실행에서 같은 판정 결과는 한 부만 보관했다. 설치판 출력에서 `recording_summary`와 `recording_restarts` 각 네 줄을 `installed.jsonl`과 `restarts.jsonl`에 각각 대조한다.

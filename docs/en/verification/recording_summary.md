@@ -44,6 +44,12 @@ Of the 99 conflicts, 50 used the current format and 49 used the earlier one. The
 
 We also [replayed historical summaries](https://github.com/hyophyop/qmtl/blob/next/scripts/recording_summary_history.py). The original [M15](https://github.com/hyophyop/qmtl/commit/6ff6b5353fd2c590c8daca306b6e653275a3e7ee) and [M27](https://github.com/hyophyop/qmtl/commit/784ef47d29c119b2d7243da1e637511d3ca72aaf) summary functions ran on 14 current receipts and progress reports. M15 produced no `recording` field and M27 produced 13. Per version each reader preserved 28 original summaries and refused 28 altered replies. We did not run the full historical servers.
 
+### Restart and stop the same run
+
+The [installed restart check](https://github.com/hyophyop/qmtl/blob/next/scripts/installed_recording_restarts.py) restarted the DAG service and then the world service after the first bid. Each restart produced `recheck_required`. Verifying the previous journal left recording disabled until the operator rechecked it and the decision took effect. Withdrawal completed with the original order and one lot still reserved. There were zero recorded fills and the confirmed net remained `null`.
+
+We saved 14 observations for a single receipt. Each reader processed the current format, the previous format and a previous reply omitting the campaign summary at each step. All refused a recorded fill count of one at every step and a confirmed net of zero after withdrawal. Each reader made 60 lookups including the call to establish the handle. Of 59 outcomes, 44 preserved valid replies and 15 refused contradictions. A final read after the error preserved the last state. Each read-only replay sent 3,375B and received 923,768B in HTTP bodies.
+
 ## Validation cost and transfer sizes
 
 For each of `draft`, `pending`, `settled` and `zero` in the [comparison data](https://github.com/hyophyop/qmtl/tree/next/verification/m46-recording-summary), we reversed the starting order across two rounds in each of two independent builds. We read existing runs through the synchronous APIs on macOS arm64 (Darwin 25.5.0), Python 3.11.18 and Rust release builds. A local HTTP server returned identical responses. The functional tests on installed packages also cover async clients.
@@ -85,4 +91,4 @@ uv run --locked python -m pytest -q tests/test_recording_summary_contract.py tes
 bash scripts/check_install.sh
 ```
 
-`previous` predates the checks, `initial` checks the journal in two passes and `checked` is the selected implementation. `simplify` directly compares `initial` and `checked`. `scalar` isolates the Python change to skip repeated comparisons after the single-pass change. `forward` and `reverse` alternate the starting reader. The `rebuild/` directory holds the timings from a separate build. The `extended/` directory contains the larger samples. We kept one copy of identical decision results from the two runs. Compare the four `recording_summary` lines from installed checks with `installed.jsonl`.
+`previous` predates the checks, `initial` checks the journal in two passes and `checked` is the selected implementation. `simplify` directly compares `initial` and `checked`. `scalar` isolates the Python change to skip repeated comparisons after the single-pass change. `forward` and `reverse` alternate the starting reader. The `rebuild/` directory holds the timings from a separate build. The `extended/` directory contains the larger samples. We kept one copy of identical decision results from the two runs. Compare the four installed `recording_summary` lines with `installed.jsonl` and the four `recording_restarts` lines with `restarts.jsonl`.

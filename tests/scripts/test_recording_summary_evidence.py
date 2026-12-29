@@ -53,6 +53,18 @@ def test_reopening_waiting_and_recovering_against_both_formats():
         assert row["refusals"] == refusals and row["lookups"] == count + refusals + normals
 
 
+def test_one_handle_preserves_the_ledger_across_both_restarts_and_stop():
+    # Candidate, approval, activation and first order. Each service then goes
+    # through restart, verification, recheck and recovery. Finally, two stop
+    # observations distinguish the instruction from its completed withdrawal.
+    observations = 4 + 2 * 4 + 2
+    for row in readers("restarts"):
+        assert row["stage"] == "recording_restarts" and row["observations"] == observations
+        assert row["outcomes"] == 4 * observations + 3
+        assert row["lookups"] == row["outcomes"] + 1
+        assert row["refusals"] == observations + 1
+
+
 def test_original_summary_producers_keep_their_own_fields():
     for version, count in (("m15", 0), ("m27", len(CASES) - 1)):
         for row in readers(f"history-{version}"):
