@@ -89,6 +89,7 @@ bash scripts/run_ci_local.sh
 | M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [실행 요약의 첫 시도와 관측 구간 대조](summary_observations.md) |
 | M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [기록 심사 요약과 계정 원장 대조](recording_summary.md) |
 | M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [예측 입력과 판단의 인과성](design_results.md) |
+| M48 | [#2270](https://github.com/hyophyop/qmtl/pull/2270) | [e3adf021](https://github.com/hyophyop/qmtl/commit/e3adf021928c9a1b5d98453880ea0ee3a456f4a0) | [부호 있는 목표와 슬롯별 주문 계획](design_results.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -549,3 +550,9 @@ uv run --locked python -m scripts.campaign_trial verify verification/m46-recordi
 [#2248](https://github.com/hyophyop/qmtl/issues/2248) · [#2249](https://github.com/hyophyop/qmtl/issues/2249) · [확인한 동작과 재현 명령](design_results.md#m47)
 
 로컬 전체 검사(Python 2,129건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52583914073)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52583956674) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
+
+## M48 · 부호 있는 목표와 슬롯별 주문 계획
+
+[#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251) · [확인한 동작과 재현 명령](design_results.md#m48)
+
+로컬 전체 검사(Python 2,156건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52597559849)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52597566327) 검사가 통과했다. 외부 실측과 실주문은 생략했다.

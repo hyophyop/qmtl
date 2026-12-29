@@ -89,6 +89,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [Checking the first attempt and observed interval in run summaries](summary_observations.md) |
 | M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [Checking campaign summaries against the account ledger](recording_summary.md) |
 | M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [Causality of forecast inputs and decisions](design_results.md) |
+| M48 | [#2270](https://github.com/hyophyop/qmtl/pull/2270) | [e3adf021](https://github.com/hyophyop/qmtl/commit/e3adf021928c9a1b5d98453880ea0ee3a456f4a0) | [Signed targets and per-slot order plans](design_results.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -549,3 +550,9 @@ uv run --locked python -m scripts.campaign_trial verify verification/m46-recordi
 [#2248](https://github.com/hyophyop/qmtl/issues/2248) · [#2249](https://github.com/hyophyop/qmtl/issues/2249) · [Verified behavior and reproduction steps](design_results.md#m47)
 
 The full local suite (2,129 Python tests, Haskell, Rust, documentation and installed packages) and [branch](https://github.com/hyophyop/qmtl/actions/runs/52583914073) and [PR](https://github.com/hyophyop/qmtl/actions/runs/52583956674) checks passed. External measurements and live orders were excluded.
+
+## M48 · Signed targets and per-slot order plans
+
+[#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251) · [Verified behavior and reproduction steps](design_results.md#m48)
+
+The full local suite (2,156 Python tests, Haskell, Rust, documentation and installed packages) and [branch](https://github.com/hyophyop/qmtl/actions/runs/52597559849) and [PR](https://github.com/hyophyop/qmtl/actions/runs/52597566327) checks passed. External measurements and live orders were excluded.
