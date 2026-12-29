@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from qmtl_runtime.comparison_fields import same_command
+from qmtl_runtime.comparison_fields import observation, same_command
+from qmtl_runtime.private_state import continuous
 from .rechecked_commands import retained
 
 STAGES = ("accepted", "committed", "propagated", "reconciled")
@@ -94,6 +95,21 @@ def commands_match(action: str, progress: dict) -> bool:
             return False
         seen.add(item[0])
     return len(seen) == len(journal)
+
+
+def rows_match(receipt: dict, progress: dict) -> bool:
+    if receipt["action"] not in ("evaluate", "simulate"):
+        return True
+    rows = progress.get("rows", [])
+    if not rows:
+        return True
+    # The ordered journal and the state history already check commands and private values.
+    for row in rows:
+        if not observation(row):
+            return False
+        if "blocked" in row and (not isinstance(row["blocked"], str) or not row["blocked"]):
+            return False
+    return continuous(receipt["plan"]["strategy"], rows)
 
 
 def consistent(action: str, progress: dict) -> bool:

@@ -17,6 +17,7 @@ mod comparison;
 mod first_result;
 #[cfg(unix)]
 mod handshake;
+mod recorded_state;
 mod references;
 mod run_progress;
 mod run_reference;

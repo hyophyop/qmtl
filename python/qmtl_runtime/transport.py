@@ -273,7 +273,12 @@ class Channel:
                 # bytes outstanding even when the prefix is valid JSON.
                 if len(raw) <= LIMIT and reply.length:
                     raise Failure("connection_failed", stage="transport")
-            response = fields(decode(raw), {"ok"}, {"value", "error", "stage", "next", "context"})
+            try:
+                response = fields(decode(raw), {"ok"}, {"value", "error", "stage", "next", "context"})
+            except Failure as error:
+                if error.code != "invalid_input":
+                    raise
+                raise Failure("invalid_response", stage="transport") from None
             if response["ok"] is False:
                 raise Failure(
                     identifier(response["error"]),

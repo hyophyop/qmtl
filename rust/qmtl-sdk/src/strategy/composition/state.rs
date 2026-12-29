@@ -2,7 +2,7 @@
 use super::{Expr, Id, Lots, Result, Ticks, refusal};
 use serde_json::{Value, json};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Seed {
     Flag(bool),
     Price(Ticks),

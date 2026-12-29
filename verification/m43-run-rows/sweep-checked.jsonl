@@ -1,0 +1,6 @@
+{"case": "amount", "action": "evaluate", "shapes": 10, "observations": 3320, "accepted": 128, "digest": "60ef71d3e5c7d53ea4a558866365d746c607dd214917c54987f2f6b3345c32e5"}
+{"case": "pair", "action": "evaluate", "shapes": 7, "observations": 1575, "accepted": 108, "digest": "ee0b5b51f94463e7b783abffe12523910734dc2c0216e5b5801ffeabd4279edf"}
+{"case": "window", "action": "evaluate", "shapes": 4, "observations": 1320, "accepted": 88, "digest": "c4598a1280e1656a35a948c5d9e59e4d4bbb9c78850472a392cab016f3a5852b"}
+{"case": "amount", "action": "simulate", "shapes": 10, "observations": 3320, "accepted": 128, "digest": "60ef71d3e5c7d53ea4a558866365d746c607dd214917c54987f2f6b3345c32e5"}
+{"case": "pair", "action": "simulate", "shapes": 7, "observations": 1575, "accepted": 108, "digest": "ee0b5b51f94463e7b783abffe12523910734dc2c0216e5b5801ffeabd4279edf"}
+{"case": "window", "action": "simulate", "shapes": 4, "observations": 1320, "accepted": 88, "digest": "c4598a1280e1656a35a948c5d9e59e4d4bbb9c78850472a392cab016f3a5852b"}

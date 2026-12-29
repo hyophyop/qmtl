@@ -105,6 +105,23 @@ def test_decodable_prefix_does_not_authorize(monkeypatch, position):
         assert WANT["reads"].items() <= exc.value.response().items()
 
 
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        (b'{"ok":true,"value":{"lots":1.0}}', "transport / invalid_response"),
+        (b'{"ok":true,"value":{},"value":{}}', "transport / invalid_response"),
+        (b'{"value":{}}', "transport / invalid_response"),
+        (b'{"ok":false,"stage":"recording","error":"invalid_input"}', "recording / invalid_input"),
+    ],
+)
+def test_malformed_reply_is_distinct_from_a_confirmed_input_error(monkeypatch, raw, expected):
+    monkeypatch.setattr(HTTPConnection, "request", lambda *args, **kwargs: None)
+    monkeypatch.setattr(HTTPConnection, "getresponse", lambda self: framed(raw, len(raw)))
+    reader = Channel(Address("http", "127.0.0.1", 1), TOKEN, "project")
+    with pytest.raises(Failure, match=expected):
+        reader.call({"op": "lookup", "run": "original"})
+
+
 def test_short_error_does_not_confirm_a_rejection(monkeypatch):
     raw = b'{"ok":false,"error":"forbidden","stage":"admit"}'
     monkeypatch.setattr(HTTPConnection, "request", lambda *args, **kwargs: None)
