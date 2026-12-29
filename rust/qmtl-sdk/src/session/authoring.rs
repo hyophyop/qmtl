@@ -360,20 +360,23 @@ impl<'a, S> WorldRun<'a, S> {
         })
     }
 }
+fn placement(plan: &Value, binding: &Value) -> bool {
+    if plan["kind"] == "withdraw" {
+        return binding.get("requested") == Some(&Value::Null) && plan.get("placement").is_none();
+    }
+    match binding["requested"].as_str() {
+        Some("auto" | "local") => plan["placement"] == "local",
+        Some("worker") => plan["placement"] == "worker",
+        _ => false,
+    }
+}
+
 fn matches(dag: &Value, plan: &Value, binding: &Value) -> bool {
-    if binding["requested"] != dag["placement"] {
+    if binding["requested"] != dag["placement"] || !placement(plan, binding) {
         return false;
     }
     if dag["kind"] == "withdraw" {
         return plan == dag;
-    }
-    let expected = if dag["placement"] == "auto" {
-        Some("local")
-    } else {
-        dag["placement"].as_str()
-    };
-    if expected.is_none() || plan["placement"].as_str() != expected {
-        return false;
     }
     let Some(fields) = dag.as_object() else {
         return false;
@@ -449,7 +452,10 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
         Expected::Prepared(plan) => ["plan", "graph", "binding"]
             .iter()
             .all(|&key| plan[key] == receipt[key]),
-        Expected::Recovery => receipt["graph"] == graph(&receipt["plan"]),
+        Expected::Recovery => {
+            placement(&receipt["plan"], &receipt["binding"])
+                && receipt["graph"] == graph(&receipt["plan"])
+        }
     };
     if !matches
         || receipt["action"] != receipt["plan"]["kind"]
@@ -462,7 +468,8 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
         || summary["data"] != receipt["binding"]["data"]
         || !super::run_progress::evidence_matches(&receipt["action"], progress, summary)
         || !super::first_result::consistent(summary, progress)
-        || summary["placement"] != receipt["plan"]["placement"]
+        || summary.get("requested") != Some(&receipt["binding"]["requested"])
+        || summary.get("placement") != Some(&receipt["plan"]["placement"])
         || summary["live"] != false
         || summary.get("measured_pnl") != Some(&Value::Null)
     {

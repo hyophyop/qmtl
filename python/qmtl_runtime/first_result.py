@@ -1,6 +1,6 @@
 """A read-only projection over the recorded strategy and planner outcomes."""
 
-from .comparison_fields import project_decision, valid_row
+from .comparison_fields import count, name, positive, project_decision, valid_row
 
 
 def _first_decision(row, index):
@@ -15,7 +15,7 @@ def _first_decision(row, index):
     )
 
 
-def observations(rows, missing):
+def observations(rows, missing, *, legacy=False):
     """Summarize an observed prefix, keeping strategy and planner outcomes independent."""
     preparation = []
     first = first_valid = decision = command = None
@@ -31,6 +31,8 @@ def observations(rows, missing):
             if start is None:
                 start = end
         intent = row["intent"]
+        if legacy and first is None and row.get("blocked"):
+            first = row
         if not row["judged"]:
             duplicates += intent == "duplicate"
             continue
@@ -105,10 +107,23 @@ def _matches(reference, observed):
     return reference == observed
 
 
+def _positions(values):
+    if not isinstance(values, list):
+        return False
+    markets = set()
+    for point in values:
+        if not isinstance(point, list) or len(point) != 2:
+            return False
+        market, sequence = point
+        if not name(market) or market in markets or not positive(sequence):
+            return False
+        markets.add(market)
+    return True
+
+
 def consistent(report, progress):
     """Check all new evidence together while still reading earlier authoring@1 reports."""
-    if _EXTENSION.isdisjoint(report):
-        return True
+    legacy = _EXTENSION.isdisjoint(report)
     rows = progress.get("rows", [])
     missing = progress.get("history", {}).get("missing", [])
     if not isinstance(rows, list) or not isinstance(missing, list):
@@ -120,7 +135,16 @@ def consistent(report, progress):
             return False
         if "blocked" in row and (not isinstance(row["blocked"], str) or not row["blocked"]):
             return False
-    expected = observations(rows, missing)
+        if row["intent"] == "unavailable" and row["reason"] == "alignment":
+            if not _positions(row["positions"]):
+                return False
+    expected = observations(rows, missing, legacy=legacy)
+    width = expected["width_ticks"]
+    if width is not None and not count(width):
+        return False
+    if legacy:
+        keys = ("seq", "intent", "width_ticks", "interval_ms", "decisions", "duplicates")
+        return all(_matches(expected[k], report[k]) for k in keys)
     for k in ("first_decision", "first_input_hold", "first_command_hold"):
         point = expected[k]
         if point and point["row"] and not valid_row(rows[point["row"] - 1]):
