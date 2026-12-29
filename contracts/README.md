@@ -26,6 +26,7 @@
 | [등록 연산의 이름](../docs/ko/architecture/sdk.md) | [생성자와 계산](fixtures/operation_bindings.json) | 틱은 입력 순서대로 내림한다. 처리기는 이전 상태 거짓·참마다 현재 거짓·참과 선택형의 누락을 대입한다. 바꾼 생성자의 직접 결과와 등록에 사용할 수 있는 계산을 구분한다. |
 | [기록용 전략 판본 3](../docs/ko/architecture/sdk.md) | [직접 선언과 거부 위치](fixtures/composition.json) | 포트·단위, 연속 구간과 결측, 엄격 평가와 선택 평가, 후속 상태의 판본과 최초 거부 위치 |
 | [행별 명령 대조](../docs/ko/contracts/strategy_authoring.md) | [평가·모사 응답](fixtures/run_commands.json) | 명령이 나타난 행과 순서, 구간별 개수, 명령 목록과 행에 서로 다른 값이나 같은 형식 오류를 넣었을 때의 첫 차이 |
+| [실행 결과의 모든 행](../docs/ko/contracts/strategy_authoring.md) | [사건·판단·전용 상태](fixtures/run_rows.json) | 수량·두 시장·완료 봉의 정상 행과 뒤쪽 행의 오류를 대조한다. 편집 하나는 입력 이름, 1부터 센 행, 점으로 구분한 필드 경로와 대체 값이다. 한 번에 한 필드만 바꾸고 원본에서 다시 시작한다. |
 | [실행 단계와 완료](../docs/ko/contracts/strategy_authoring.md) | [관측과 거절](fixtures/run_progress.json) | 각 행은 동작과 진행 필드이며 `decision`은 심사 결정, `phase`는 실패 시 마지막 확인 단계다. 두 선택 필드의 `null`은 필드 생략이다. `decision_columns`의 값은 그대로 쓴다. 같은 응답에서 요약까지 일치시켜 관측과 거부를 검산한다. `evidence`는 정상 사례 이름, 진행 정보 변경분, 요약 변경분 순이다. 배열의 표식은 수량과 소유 범위만 검사한다. |
 | [재승인 중의 기록](../docs/ko/contracts/strategy_authoring.md) | [명령과 이전 대사](fixtures/rechecked_commands.json) | 이력 동작 순으로 판본을 부여하고 해당 수만큼 원장과 명령의 앞부분을 취한다. 취소 변형은 세 번째 행에 요청을 추가한다. 이전 기록의 보존과 새 권한을 구별한다. |
 | [실행 대기의 기한](../docs/ko/contracts/strategy_authoring.md) | [단조 시계 사례](fixtures/wait_deadline.json) | 각 입력은 제한 시간·목표 단계·초기 배정 지연·응답 목록이다. 응답은 검증까지 걸린 시간과 결과다. 예상 결과와 조회 시작 시각 목록을 ms로 대조한다. `poll_gap`은 시험에 사용한 조회 간격이다. |

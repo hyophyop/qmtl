@@ -97,6 +97,14 @@ When a recording is authorized again, earlier commands can remain while the curr
 
 Whenever a review response includes a `posted` journal, its new, amend and cancel requests must match the `command` at each one-based replay row and the recorded `orders` in order, including during reapproval, after reconciliation and during a stop. A command count of zero requires zero requests in the journal. Both an empty journal and a journal containing only price marks have no commands. Fills and cancellation confirmations do not count as requests. Command rows increase and command IDs are unique. Check the market omitted from the posting against the row. Preserve prior quantities and reservations. New recording permission and completion require reconciliation of the new instruction. Internal consistency of a response cannot independently authenticate a server journal.
 
+### Check every row in a run result
+
+In the [row cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_rows.json), evaluation and simulation check all observed rows. This includes partial and complete results, events after the first decision or hold, duplicates and rows without commands. Earlier `authoring@1` summaries without first-decision details follow the same rules. An empty prefix requires no rows.
+
+- Each row uses the [recorded comparison](#locating-the-first-differences-on-one-recording) fields and types for the original event, automatic flag, judgment flag and decision output. Event, receive and application times cannot go backwards within a row. Automatic events are timers. Keep a skipped decision and its reason separate from an actual output. A bid requires a positive quantity in lots. A quote on Y can trigger an order for X. Check commands separately as described below.
+- For IR 3 start checking [private state](../architecture/sdk.md) at the accepted strategy’s initial values and version zero. Every row must preserve exactly the declared names and units. An unchanged version must preserve all values. With declared slots the version may advance one step, including writes of unchanged values. IR 3 with no slots keeps empty values and version zero. Earlier IR rows omit `private`.
+- Reject the reply with `invalid_response` on any invalid row. Read again using the original receipt. Checks cover the observed prefix in a single reply. They do not recompute all decisions or confirm command fills.
+
 ### Check commands against recorded rows
 
 Each observed row in an evaluation or simulation response includes `command`. A `null` value means no command. Reading non-null commands in row order must reproduce `hypothetical` for evaluation or `orders` for simulation. The opposite list stays empty. Apply this check to the observed prefix even before completion. Review and separate withdrawal follow the ownership rules for their stages above. An amendment or cancellation **request** does not establish venue approval or cancellation confirmation.
