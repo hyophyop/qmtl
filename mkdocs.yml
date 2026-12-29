@@ -72,6 +72,7 @@ nav:
       - verification/wait_deadline.md
       - verification/run_progress.md
       - verification/run_commands.md
+      - verification/authoring_guide.md
       - verification/receiver.md
       - verification/progress.md
       - verification/services.md

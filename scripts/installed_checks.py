@@ -18,6 +18,7 @@ from .world_checks import accepted_run_checks, world_checks
 from .request_recovery_checks import request_recovery_checks
 from .composition_checks import composition_checks
 from .operation_checks import operation_checks
+from .authoring_guide_checks import authoring_guide_checks
 from .market_review_checks import market_review_checks
 from .event_checks import event_checks
 from .event_output_checks import event_output_checks
@@ -71,6 +72,7 @@ def main():
     installed_examples(install_env)
     world_checks(install_env)
     request_recovery_checks(install_env)
+    authoring_guide_checks(install_env)
     accepted_run_checks(install_env)
     composition_checks(install_env)
     operation_checks(install_env)
