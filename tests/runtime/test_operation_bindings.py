@@ -2,34 +2,32 @@
 
 from __future__ import annotations
 
+import ast
 import builtins
+import inspect
 import json
+from copy import deepcopy
 from functools import wraps
 from pathlib import Path
 from types import FunctionType
 
 import pytest
-from qmtl import Failure, Full, Missing, Observed, Ready, Ticks, operation
+from qmtl import Failure, Full, Missing, Ready, Ticks, operation
+from qmtl.operations import _same_syntax
 
-from scripts.operation_binding_cases import ExtraLot, extra_tick, functions, verify
+from scripts.operation_binding_cases import (
+    ExtraLot,
+    by_builtin,
+    by_name,
+    extra_tick,
+    functions,
+    required,
+    verify,
+)
 
 CASE = json.loads(Path("contracts/fixtures/operation_bindings.json").read_bytes())
 DATA, WANT = CASE["input"], CASE["expected"]
 declare = operation("desk.half_edge", version=1)
-
-
-def by_name(x: Ticks) -> Ticks:
-    return Ticks(x.value // 2)
-
-
-def by_builtin(
-    previous: bool, eligible: Observed[bool], price: Ticks
-) -> tuple[bool, Full]:
-    if isinstance(eligible, Missing):
-        return False, Full.empty()
-    ok = eligible.value
-    desired = Full.bid("buy", price, 1) if previous and ok else Full.empty()
-    return ok, desired
 
 
 def refuse(source):
@@ -53,9 +51,7 @@ def trap(*_):
         functions(Ticks, ExtraLot, Missing, isinstance)[2],
         FunctionType(by_name.__code__, {"Ticks": trap}),
         FunctionType(by_name.__code__, {}),
-        FunctionType(
-            by_builtin.__code__, {"Missing": Missing, "Full": Full, "isinstance": trap}
-        ),
+        FunctionType(by_builtin.__code__, {"Missing": Missing, "Full": Full, "isinstance": trap}),
         FunctionType(
             by_builtin.__code__,
             {"Missing": Missing, "Full": Full, "__builtins__": {"isinstance": trap}},
@@ -76,19 +72,24 @@ def test_dont_follow_a_wrapper_to_another_functions_source():
 
 
 def test_empty_cells_and_later_rebinding_have_distinct_outcomes():
-    import qmtl
-
-    Ticks = qmtl.Ticks
-
-    def local(x: Ticks) -> Ticks:
-        return Ticks(x.value // 2)
-
-    sealed = declare(local)
-    Ticks = trap
+    local = functions(Ticks, Full, Missing, isinstance)[0]
+    saved = declare(local)
+    (cell,) = local.__closure__
+    cell.cell_contents = trap
     refuse(local)
-    del Ticks
+    del cell.cell_contents
     refuse(local)
-    assert sealed(qmtl.Ticks(-3)) == qmtl.Ticks(-2)
+    assert saved(Ticks(-3)) == Ticks(-2)
+
+
+def test_declaration_does_not_run_custom_lookup_code():
+    class Dynamic(dict):
+        def __getitem__(self, key):
+            if key == "Ticks":
+                trap()
+            return super().__getitem__(key)
+
+    refuse(FunctionType(by_name.__code__, Dynamic(Ticks=Ticks)))
 
 
 def test_globals_restore_the_real_builtin_and_do_not_override_a_closure():
@@ -101,10 +102,7 @@ def test_globals_restore_the_real_builtin_and_do_not_override_a_closure():
         closure=local_fn.__closure__,
     )
     for fn in (global_fn, local_with_other_globals):
-        assert (
-            operation("lab.watch", version=1)(fn).spec.binding()["build"]
-            == WANT["builds"][2]
-        )
+        assert operation("lab.watch", version=1)(fn).spec.binding()["build"] == WANT["builds"][2]
 
 
 def test_reject_first_then_declare_and_register_the_same_name_and_version(world):
@@ -113,3 +111,47 @@ def test_reject_first_then_declare_and_register_the_same_name_and_version(world)
     assert report["results"] == WANT["results"]
     assert [r["semantic"] for r in report["bindings"]] == DATA["programs"]
     assert [r["build"] for r in report["bindings"]] == WANT["builds"]
+
+
+def test_equivalent_whitespace_is_allowed_but_body_changes_are_rejected():
+    def same(delta: Ticks) -> Ticks:
+        return Ticks((delta.value) // 0x2)
+
+    def wrong_field(x: Ticks) -> Ticks:
+        return Ticks(x.other // 2)
+
+    def wrong_type(x: Ticks) -> Ticks:
+        return Ticks(x.value // True)
+
+    def extra_argument(x: Ticks) -> Ticks:
+        return Ticks(x.value // 2, x)
+
+    def extra_branch(prev: bool, ok: bool, price: Ticks) -> tuple[bool, Full]:
+        desired = Full.bid("buy", price, 1) if prev and ok and prev else Full.empty()
+        return ok, desired
+
+    def different_slot(prev: bool, ok: bool, price: Ticks) -> tuple[bool, Full]:
+        desired = Full.bid("sell", price, 1) if prev and ok else Full.empty()
+        return ok, desired
+
+    assert declare(same) == declare(by_name)
+    for source in (wrong_field, wrong_type, extra_argument, extra_branch, different_slot):
+        with pytest.raises(Failure, match="unsupported_operation") as exc:
+            declare(source)
+        assert exc.value.stage == "operation" and exc.value.context["port"] == "body"
+
+
+@pytest.mark.parametrize("fn", [by_name, required, by_builtin])
+def test_syntax_comparison_matches_the_old_tree_dump_for_single_field_edits(fn):
+    tree = ast.parse(inspect.getsource(fn))
+    original = ast.Module(body=tree.body[0].body, type_ignores=[])
+    expected = ast.dump(original)
+    candidate = ast.increment_lineno(deepcopy(original), 23)
+    assert _same_syntax(candidate, original)
+    edits = (None, True, 1, 1.0, "", "other", [], [ast.Return()], ast.Name(id="x", ctx=ast.Load()))
+    for node in list(ast.walk(candidate)):
+        for field, value in ast.iter_fields(node):
+            for replacement in edits:
+                setattr(node, field, replacement)
+                assert _same_syntax(candidate, original) == (ast.dump(candidate) == expected)
+            setattr(node, field, value)

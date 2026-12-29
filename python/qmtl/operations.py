@@ -10,6 +10,7 @@ import ast
 import inspect
 import textwrap
 from dataclasses import dataclass
+from types import FunctionType
 from typing import ClassVar, Generic, TypeVar
 
 from qmtl_runtime.operation_rules import Port, Shape, Spec, fail, positive, signed
@@ -215,30 +216,53 @@ def _handler_pattern(names, steps, observed, lots):
     )
 
 
-def _source_names(fn, shape, parameters):
-    expected = {Shape.FLOOR: {"Ticks": Ticks},
-                Shape.CONFIRM: {"Full": Full},
-                Shape.OBSERVED: {"Full": Full, "Missing": Missing, "isinstance": isinstance}}[shape]
-    cells = dict(zip(fn.__code__.co_freevars, fn.__closure__ or (), strict=True))
-    for name, original in expected.items():
-        if name in parameters:
-            fail("unsupported_operation", "source")
-        if name in cells:
-            try:
-                target = cells[name].cell_contents
-            except ValueError:
-                fail("unsupported_operation", "source")
-        elif name in fn.__globals__:
-            target = fn.__globals__[name]
-        else:
-            scope = fn.__builtins__
-            target = scope.get(name) if type(scope) is dict else None
-        if target is not original:
-            fail("unsupported_operation", "source")
+_DEPENDENCIES = {
+    Shape.FLOOR: (("Ticks", Ticks),),
+    Shape.CONFIRM: (("Full", Full),),
+    Shape.OBSERVED: (("Full", Full), ("Missing", Missing), ("isinstance", isinstance)),
+}
+
+
+def _resolve(fn, name):
+    # A captured but empty cell is unbound. It cannot fall back to the module.
+    captured = fn.__code__.co_freevars
+    if name in captured:
+        try:
+            return fn.__closure__[captured.index(name)].cell_contents
+        except ValueError:
+            return None
+    # A dict subclass can execute code on lookup and change its answer on each call.
+    namespace = fn.__globals__
+    if type(namespace) is not dict:
+        return None
+    if name in namespace:
+        return namespace[name]
+    scope = fn.__builtins__
+    return scope.get(name) if type(scope) is dict else None
+
+
+def _same_syntax(actual, expected):
+    """Compare syntax fields without source locations or two full tree dumps."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, ast.AST):
+        for field in expected._fields:
+            if not _same_syntax(getattr(actual, field), getattr(expected, field)):
+                return False
+        return True
+    if isinstance(expected, list):
+        if len(actual) != len(expected):
+            return False
+        return all(_same_syntax(a, b) for a, b in zip(actual, expected))
+    return actual == expected
 
 
 def _body(fn):
-    if not inspect.isfunction(fn) or "__wrapped__" in fn.__dict__:
+    if (
+        type(fn) is not FunctionType
+        or type(fn.__dict__) is not dict
+        or "__wrapped__" in fn.__dict__
+    ):
         fail("unsupported_operation", "source")
     try:
         tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
@@ -283,8 +307,10 @@ def _body(fn):
         pattern = _handler_pattern(names, declaration.body, observed, n)
     else:
         fail("type_mismatch", "signature")
-    _source_names(fn, shape, names)
-    if ast.dump(module) != ast.dump(ast.parse(pattern)):
+    for symbol, original in _DEPENDENCIES[shape]:
+        if symbol in names or _resolve(fn, symbol) is not original:
+            fail("unsupported_operation", "source")
+    if not _same_syntax(module, ast.parse(pattern)):
         fail("unsupported_operation", "body")
     return shape, n
 

@@ -17,11 +17,21 @@ def binding_checks(install: Installed):
         results=want["results"],
     )
     # Exercise the compile-fail examples in the distributed crate, offline.
-    install.run([
-        "cargo", "test", "--locked", "--offline", "--doc",
-        "--manifest-path", install.root / "qmtl-sdk-0.1.0" / "Cargo.toml",
-        "--target-dir", install.root / "target", "--", "operation",
-    ])
+    install.run(
+        [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--doc",
+            "--manifest-path",
+            install.root / "qmtl-sdk-0.1.0" / "Cargo.toml",
+            "--target-dir",
+            install.root / "target",
+            "--",
+            "operation",
+        ]
+    )
     with external(install, "bindings") as (profile, _):
         py = install.invoke(
             [install.tools / "python", "-I", ROOT / "scripts/operation_binding_cases.py", profile],
@@ -31,8 +41,11 @@ def binding_checks(install: Installed):
     for result in (py, rs):
         assert json.dumps(result, sort_keys=True) == json.dumps(expected, sort_keys=True)
     emit(
-        stage="operation_bindings", declarations=len(expected["bindings"]),
-        results=sum(map(len, want["results"])), requests=0, trade=False,
+        stage="operation_bindings",
+        declarations=len(expected["bindings"]),
+        results=sum(map(len, want["results"])),
+        requests=want["requests_on_rejection"],
+        trade=False,
     )
 
 
