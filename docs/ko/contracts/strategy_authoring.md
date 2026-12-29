@@ -133,6 +133,8 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 - `first_command_hold`는 유효 판단 후 명령 계획이나 접수가 막힌 첫 `row`와 `reason`이다. `hold_row`와 `hold`에는 두 보류 중 먼저 나타난 것을 남긴다. 없는 첫 기록은 `null`이다. 이후 회복과 취소 확정은 원기록에서 확인한다. 첫 보류는 현재 미결 잔량을 의미하지 않는다.
 - `next`는 월드의 안내와 철회 의무를 우선한다. 명령 보류가 있으면 주문·호가 근거와 남은 의무를 대사하고 입력 보류도 있으면 그 지점을 함께 확인한다. 취소 대기나 호가 부재만으로 입력 보충이나 재제출을 권하지 않는다. 조회는 주문이나 승인 권한을 부여하지 않는다.
 
+<a id="summary-observations"></a>
+
 ### 첫 시도와 관측한 구간 대조
 
 [실행 요약 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/summary_observations.json)의 평가와 모사는 중간·완료 결과에서 같은 응답의 접수증·행·요약을 대조한다.
@@ -516,6 +518,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 | 입력의 시점과 누락 다루기 | [완료 봉의 나이와 정정](../verification/bar_age.md), [선택형 입력과 필수 가격](../verification/optional_input.md) |
 | 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [이름과 계산 의미 대조](../verification/operation_bindings.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
 | 첫 결과 해석하기 | [입력 준비와 명령 보류, 응답 비용](../verification/first_result.md) |
+| 첫 시도의 순번과 첫 유효 판단의 순번이 다른 이유 | [두 시장의 첫 시도와 관측 구간](../verification/summary_observations.md) |
 | 미확정 요청과 원래 접수증 | [두 저장소가 같은 ID를 쓴 경우와 응답 유실](../verification/request_recovery.md) |
 | 같은 요청 ID가 복구 뒤 다른 실행을 가리킨다 | [접수증으로 실행을 한정한 조회와 재개](../verification/accepted_run.md) |
 | 늦은 응답을 기다리는 동안 다른 실행을 확인하기 | [단계 대기와 기한·취소 뒤의 재조회](../verification/wait_deadline.md) |

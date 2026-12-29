@@ -60,6 +60,13 @@ def altered_row(name, original):
     return changed
 
 
+def altered_summary(original):
+    requested = original["receipt"]["binding"]["requested"]
+    assert requested == original["summary"]["requested"]
+    other = "local" if requested == "worker" else "worker"
+    return dict(original, summary=dict(original["summary"], requested=other))
+
+
 def measure(session, previous, name, args, log):
     held = prepare_run(session, name)
     old = previous.world("paper").reopen(str(held.reference()))
@@ -83,7 +90,11 @@ def measure(session, previous, name, args, log):
         return captured
 
     witness = {}
-    if args.rows and (bad := altered_row(name, captured)):
+    if args.summaries:
+        bad = altered_summary(captured)
+    else:
+        bad = altered_row(name, captured) if args.rows else None
+    if bad:
         with patch.object(type(channel), "call", return_value=bad):
             assert old._refresh().run == old.run
             try:
@@ -91,8 +102,8 @@ def measure(session, previous, name, args, log):
             except Failure as error:
                 assert error.code == "invalid_response"
             else:
-                raise AssertionError("accepted negative size")
-            witness["altered_lots"] = ["accepted", "invalid_response"]
+                raise AssertionError("accepted inconsistent response")
+            witness["altered_request" if args.summaries else "altered_lots"] = ["accepted", "invalid_response"]
     with patch.object(type(channel), "call", replay):
         validation = timed(variants, args.replays, args.reverse, log)
     return dict(
@@ -122,7 +133,9 @@ def main():
         "--before", type=Path, required=True, help="Trusted prior python/qmtl directory"
     )
     parser.add_argument("--reverse", action="store_true")
-    parser.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
+    check = parser.add_mutually_exclusive_group()
+    check.add_argument("--summaries", action="store_true", help="Check requested placement")
+    check.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
     parser.add_argument("--commands", action="store_true", help="Include orders and amendments")
     parser.add_argument("--groups", type=int, default=384)
     parser.add_argument("--replays", type=int, default=4096)
@@ -148,7 +161,7 @@ def main():
     ):
         cases = (
             ("amount", "pair", "window", "review")
-            if args.commands or args.rows
+            if args.commands or args.rows or args.summaries
             else ("q7", "window", "review")
         )
         for name in cases:

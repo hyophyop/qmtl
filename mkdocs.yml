@@ -65,6 +65,7 @@ nav:
       - verification/trace_comparison.md
       - verification/optional_input.md
       - verification/first_result.md
+      - verification/summary_observations.md
       - verification/request_recovery.md
       - verification/accepted_run.md
       - verification/run_reference.md

@@ -11,6 +11,7 @@
 | 질문 | 시작할 곳 |
 | --- | --- |
 | 처음 설치하고 중단한 실행을 다시 열려면? | [설치와 실행](getting_started.md) · [원래 실행 다시 열기](verification/run_reference.md) |
+| 첫 시도와 첫 유효 판단은 어떻게 구분하는가? | [실행 요약과 수신 구간](verification/summary_observations.md) · [입력 대기와 명령 보류](verification/first_result.md) |
 | 같은 전략을 Python이나 Rust로 작성하고 수정하려면? | [전략 작성과 제출](contracts/strategy_authoring.md) · [처음부터 실행하는 예제](verification/authoring_guide.md) · [월드 심사와 복구](verification/market_review.md) |
 | 전략을 바꾼 뒤 무엇이 먼저 달라졌는가? | [판단과 명령 비교](verification/trace_comparison.md) · [첫 상태 차이와 판본](verification/comparison_state.md) · [실행별 원본 행](verification/run_rows.md) |
 | 평가부터 자본 대사까지 어디를 검증했는가? | [제품 검토](verification/product.md) · [학습과 판단](verification/forecast.md) · [B1 승인과 대사](verification/campaign.md) · [중단 후 계정 평가](verification/consistency.md) |

@@ -20,8 +20,7 @@ def python_reads(profile, batches, asynchronous):
                 current = invoke(call())
             except Failure as error:
                 return error.code
-            data = current.summary()
-            return [current.run, data["state"], data["stage"], data["complete"]]
+            return [current.run, current.summary()]
 
         results = []
         for token, count in batches:
@@ -129,7 +128,29 @@ def check_progress(folder, rust, channel, world, fixture):
     )
 
 
-def read_batches(folder, rust, batches, script):
+def observed_replies(script, batches):
+    replies = iter(script)
+    next(replies)  # Initial health check.
+    for _, count in batches:
+        yield next(replies)
+        next(replies)  # Establish the handle used by the remaining waits.
+        for _ in range(count + 2):
+            yield next(replies)
+    assert next(replies, None) is None
+
+
+def observations(results, script, batches, *, allow_prior):
+    for result, (_, reply, _) in zip(results, observed_replies(script, batches), strict=True):
+        if isinstance(result, str) or (allow_prior and len(result) == 4):
+            # Historical Rust probes only returned the execution stage.
+            yield result
+            continue
+        run, summary = result
+        assert encode(summary) == encode(reply["value"]["summary"])
+        yield [run, summary["state"], summary["stage"], summary["complete"]]
+
+
+def read_batches(folder, rust, batches, script, *, allow_prior=False):
     profile = folder / "progress.json"
     for language in ("python", "rust"):
         for asynchronous in (False, True):
@@ -147,7 +168,7 @@ def read_batches(folder, rust, batches, script):
                     )
                     report = json.loads(result.stdout)
             assert not list(folder.glob(".qmtl-requests-*"))
-            yield report, dict(
+            yield list(observations(report, script, batches, allow_prior=allow_prior)), dict(
                 language=language,
                 asynchronous=asynchronous,
                 lookups=len(calls) - 1,

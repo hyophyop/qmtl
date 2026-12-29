@@ -12,7 +12,7 @@ from pathlib import Path
 from .event_output_probe import driver, pairs
 from .installed_wait_deadline import peer
 from .request_recovery_probe import client
-from .run_progress_probe import altered_row, prepare_run
+from .run_progress_probe import altered_row, altered_summary, prepare_run
 
 
 def reader(process, profile, handle, expected):
@@ -41,7 +41,11 @@ def measure(args, profile, channel, handle, name):
     startup = [health, lookup]
     # Establish that Cargo really selected distinct readers before timing them.
     case = "altered_lots" if args.rows else "altered_price"
-    if args.rows:
+    if args.summaries:
+        case = "altered_request"
+        invalid = altered_summary(lookup[1]["value"])
+        startup.append((lookup[0], dict(ok=True, value=invalid), 0))
+    elif args.rows:
         if invalid := altered_row(name, lookup[1]["value"]):
             startup.append((lookup[0], dict(ok=True, value=invalid), 0))
     elif name in ("amount", "pair"):
@@ -88,7 +92,9 @@ def main():
     parser.add_argument("tools", type=Path)
     parser.add_argument("before", type=Path)
     parser.add_argument("checked", type=Path)
-    parser.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
+    check = parser.add_mutually_exclusive_group()
+    check.add_argument("--summaries", action="store_true", help="Check requested placement")
+    check.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
     parser.add_argument("--groups", type=int, default=384)
     parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()

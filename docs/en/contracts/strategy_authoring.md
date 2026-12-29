@@ -133,6 +133,8 @@ As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contr
 - `first_command_hold` gives the first `row` and `reason` for a blocked plan or admission after a valid decision. `hold_row` and `hold` keep the earlier of the two holds. Absent first records are `null`. Read the trace for subsequent recovery and cancellation confirmation. The first hold cannot establish current outstanding quantity.
 - `next` prioritizes world instructions and withdrawal obligations. For a command hold, reconcile order and quote evidence and remaining obligations. When there is also an input hold, inspect it as well. A pending cancellation or absent command quote alone cannot warrant supplying more strategy data or resubmitting. Reading conveys no order or approval rights.
 
+<a id="summary-observations"></a>
+
 ### Check the first attempt and observed interval
 
 For both evaluation and simulation in the [summary cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/summary_observations.json), check the receipt, rows and summary in the same response for partial and complete runs.
@@ -516,6 +518,7 @@ Both SDKs reject a contradictory comparison with `invalid_response`. Neither fet
 | Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
 | Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [checking names and semantics](../verification/operation_bindings.md), [sharing a call within an event](../verification/call_sharing.md) |
 | Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |
+| Why do the first attempt and the first valid decision have different sequences? | [First attempt and interval across two markets](../verification/summary_observations.md) |
 | Uncertain requests and original receipts | [Two stores using one ID and a lost reply](../verification/request_recovery.md) |
 | A restored request ID now names another run | [Read and resume the receipted run](../verification/accepted_run.md) |
 | Check a second run while a reply is withheld | [Wait for a stage and read again after timeout or cancellation](../verification/wait_deadline.md) |

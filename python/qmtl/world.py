@@ -31,13 +31,19 @@ def _invalid() -> Failure:
     return Failure("invalid_response", stage="world")
 
 
+def _placement(plan, requested):
+    if plan["kind"] == "withdraw":
+        return requested is None and "placement" not in plan
+    return requested in ("auto", "local", "worker") and plan["placement"] == (
+        "local" if requested == "auto" else requested
+    )
+
+
 def _matches(dag, plan, binding):
-    if binding["requested"] != dag.get("placement"):
+    if binding["requested"] != dag.get("placement") or not _placement(plan, binding["requested"]):
         return False
     if dag["kind"] == "withdraw":
         return dag == plan
-    if plan["placement"] != ("local" if dag["placement"] == "auto" else dag["placement"]):
-        return False
     if any(dag[k] != plan[k] for k in dag.keys() - {"strategy", "source", "placement", "backfill"}):
         return False
     if "backfill" in dag and references.fingerprint(dag["backfill"]) != plan["backfill"]:
@@ -215,6 +221,8 @@ class _Accepted:
         # Session validated both IDs. An inspected plan also has a verified graph.
         if prepared is None:
             plan = current["plan"]
+            if not _placement(plan, current["binding"]["requested"]):
+                raise _invalid()
             if current["graph"] != references.fingerprint(plan.get("strategy", plan)):
                 raise _invalid()
         elif any(encode(current[k]) != encode(prepared[k]) for k in ("graph", "plan", "binding")):
@@ -252,7 +260,8 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
         or report.get("request_id") != current["request_id"]
         or report.get("action") != current["action"]
         or report.get("data") != current["binding"]["data"]
-        or report.get("placement") != current["plan"].get("placement")
+        or report["requested"] != current["binding"]["requested"]
+        or report["placement"] != current["plan"].get("placement")
         or report.get("state") != status["state"]
         or report.get("stage") != status["stage"]
         or report.get("complete") is not status["complete"]
