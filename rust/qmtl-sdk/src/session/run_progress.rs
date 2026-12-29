@@ -125,6 +125,43 @@ impl Observation<'_> {
     }
 }
 
+fn list<'a>(progress: &'a Value, key: &str) -> Option<&'a [Value]> {
+    match progress.get(key) {
+        None if key != "orders" => Some(&[]),
+        Some(Value::Array(xs)) => Some(xs),
+        _ => None,
+    }
+}
+
+fn commands_match(progress: &Value, journal: &str, other: &str) -> bool {
+    let (Some(rows), Some(expected), Some([])) = (
+        list(progress, "rows"),
+        list(progress, journal),
+        list(progress, other),
+    ) else {
+        return false;
+    };
+    let mut ids = std::collections::HashSet::new();
+    for row in rows {
+        let Some(cmd) = row.get("command") else {
+            return false;
+        };
+        if cmd.is_null() {
+            continue;
+        }
+        if !super::comparison::command(cmd) || expected.get(ids.len()) != Some(cmd) {
+            return false;
+        }
+        let Some(id) = cmd[0].as_str() else {
+            return false;
+        };
+        if !ids.insert(id) {
+            return false;
+        }
+    }
+    ids.len() == expected.len()
+}
+
 pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
     let observed = Observation {
         state: progress["state"]
@@ -139,7 +176,12 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
         allowed: progress["allowed"].as_bool().ok_or_else(Failure::broken)?,
     };
     let campaign = receipt["action"] == "campaign";
-    if !observed.consistent(progress, campaign) {
+    let matching = match receipt["action"].as_str() {
+        Some("evaluate") => commands_match(progress, "hypothetical", "orders"),
+        Some("simulate") => commands_match(progress, "orders", "hypothetical"),
+        _ => true,
+    };
+    if !observed.consistent(progress, campaign) || !matching {
         return Err(Failure::broken());
     }
     if !campaign {
@@ -190,11 +232,7 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
 /// Compare exact list lengths with unsigned counts. Earlier reports may omit
 /// rows or hypothetical commands on an empty prefix.
 pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value) -> bool {
-    let length = |key: &str| match progress.get(key) {
-        None if key != "orders" => Some(0),
-        Some(Value::Array(xs)) => Some(xs.len() as u64),
-        _ => None,
-    };
+    let length = |key: &str| list(progress, key).map(|xs| xs.len() as u64);
     let (Some(orders), Some(rows), Some(proposed)) =
         (length("orders"), length("rows"), length("hypothetical"))
     else {
@@ -238,8 +276,7 @@ mod tests {
     #[test]
     fn a_matching_summary_cannot_promote_acceptance() {
         let receipt = json!({"action":"evaluate"});
-        let mut status =
-            json!({"state":"accepted","stage":"accepted","allowed":false,"complete":false});
+        let mut status = json!({"state":"accepted","stage":"accepted","allowed":false,"complete":false,"orders":[]});
         assert!(check(&status, &receipt).is_ok());
         status["stage"] = json!("reconciled");
         assert_eq!(
@@ -249,6 +286,51 @@ mod tests {
         status["state"] = json!("complete");
         status["complete"] = json!(true);
         assert_eq!(check(&status, &receipt), Ok(State::Complete));
+    }
+
+    #[test]
+    fn distinct_commands_can_refer_to_one_target_but_must_match_exactly() {
+        let orders = json!([["M9", "amend", "P7", 5], ["C10", "cancel", "P7"]]);
+        let mut data = json!({
+            "orders": orders, "rows":[
+                {"command":null},{"command":orders[0]},{"command":orders[1]}
+            ]
+        });
+        let valid = |reply: &Value| commands_match(reply, "orders", "hypothetical");
+        assert!(valid(&data));
+        assert!(valid(&json!({"orders":[]})));
+        assert!(!valid(&json!({})));
+        for wrong in [json!(true), json!(5.0), json!(null)] {
+            data["orders"][0][3] = wrong;
+            assert!(!valid(&data));
+        }
+        data["orders"] = orders;
+        data["rows"][2]["command"][0] = json!("M9");
+        data["orders"][1][0] = json!("M9");
+        assert!(!valid(&data));
+        assert!(!valid(&json!({"rows":[{}],"orders":[]})));
+    }
+
+    #[test]
+    fn commands_respect_identifier_tick_and_size_limits_in_both_projections() {
+        let accepts = |item: &Value| {
+            let reply = json!({"orders":[],"hypothetical":[item],"rows":[{"command":item}]});
+            commands_match(&reply, "hypothetical", "orders")
+        };
+        for tick in [i64::MIN, i64::MAX] {
+            let item = json!(["X".repeat(80), "new", "_Y-0", tick, u64::MAX]);
+            assert!(accepts(&item));
+            for (index, wrong) in [
+                (0, json!("X".repeat(81))),
+                (2, json!("M.")),
+                (3, json!(1u64 << 63)),
+                (4, json!(0)),
+            ] {
+                let mut edited = item.clone();
+                edited[index] = wrong;
+                assert!(!accepts(&edited));
+            }
+        }
     }
 
     #[test]
