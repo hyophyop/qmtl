@@ -133,6 +133,8 @@ As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contr
 - `first_command_hold` gives the first `row` and `reason` for a blocked plan or admission after a valid decision. `hold_row` and `hold` keep the earlier of the two holds. Absent first records are `null`. Read the trace for subsequent recovery and cancellation confirmation. The first hold cannot establish current outstanding quantity.
 - `next` prioritizes world instructions and withdrawal obligations. For a command hold, reconcile order and quote evidence and remaining obligations. When there is also an input hold, inspect it as well. A pending cancellation or absent command quote alone cannot warrant supplying more strategy data or resubmitting. Reading conveys no order or approval rights.
 
+For [two markets with independent outputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json), alignment at row 1 counts as preparation even as primary-only state advances. Row 3 has the first valid decision. The first input hold is the missing bar at row 5. The first command hold is a pending cancel at row 14. The review fails evaluation. Appending only a matching quote pair to the first three rows yields a candidate. Neither review grants execution authority.
+
 <a id="summary-observations"></a>
 
 ### Check the first attempt and observed interval
@@ -504,6 +506,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 - `left` and `right` identify each original run, request, action, graph, pinned input, row count and completion. Label commands `hypothetical` for evaluation and `simulated` for simulation. Report `different_input` without comparing rows when input fingerprints differ. Otherwise `aligned` counts only the leading rows with identical `automatic` and full `event` values, including duplicates.
 - Stop at the first event mismatch or an extra row past the end of a completed side with `misaligned`. In `timeline` retain the one-based row number and both events. Stop at the end of an incomplete prefix. Report `complete` if both runs have ended with aligned rows, or `prefix` when more observations are needed. These labels describe coverage.
 - The `decision`, `private` and `command` entries in `first` each show the first differing row number, event and both values. Use `null` where no difference was observed within coverage. A decision compares `judged`, `intent` and applicable market, target, bid, size, partial flag, unavailability reason and missing position. Private state compares version and values. Empty state at version zero equals absent state. Compare the entire command payload on each row. This infers no cause, fill or performance. Inspect the row in `trace()` for more inputs and calculations.
+- For [named outputs](../architecture/sdk.md), compare `outputs` with the row's decision. Both readers check output names and units against each receipt and check whether the row was judged. The first buy decision summary stays unchanged. [Reversing the spread operands alone](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json) changes `basis` from 3 ticks to −3 at row 3. Private state and command remain equal.
 
 ### Checking private state at the first difference
 

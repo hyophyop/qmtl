@@ -214,6 +214,16 @@ The [independent declaration and refusal sites](https://github.com/hyophyop/qmtl
 
 A v2 `filter` preserves the registration name, `revision=1` and the integer tree from root depth zero through depth eight. Apply the `signal` first. On a later quote or triggering fill, use it strictly before its original `expires`. Receipt alone does not trigger a judgment. Missing and expired observations hold at `signal`. Preserve operands, source bindings, revision and intermediate overflow. Refuse unsupported versions, fields or expressions without changing the source or accepting a request.
 
+### Per-expression inputs and named outputs
+
+[Primary bars and peer prices](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json) uses `on(x).aligned_inputs(y)` and `observe(name, expression)` in both SDKs. Either or both options on `compose@1` under `strategy@3` require `strategy-outputs@1`. Report a missing feature at `/decision/alignment` before `/decision/outputs`.
+
+- With `alignment="same_time_inputs"`, only a new quote on primary X triggers a judgment. The last applied peer quote on Y is readable only if its occurrence time equals X's. A late Y cannot revise a past decision. Only expressions demanding that price wait for `alignment`. Existing `same_time` still applies to the whole event.
+- This mode allows X's finalized minute windows and inventory. Initial history and later `bar` events belong to X alone. Reject a Y bar port or event. Windows and revisions follow the [time contract](time.md). Reject an unused Y and equal roles. Rebind both roles and their inputs together.
+- `decision.outputs` contains 1–32 entries of `[name, unit, expression]`. Units are `bool`, `ticks`, and `lots`. Use the state key syntax. Reserve `buy` and reject duplicate output names. Private state and outputs have separate namespaces. These values confer no authority over state or accounts.
+- Evaluate private writes, named values, then `buy`, in key order within each group. All read the same previous state. A choice reads only its selected arm. Missing writes keep the old values. Commit ready writes in one revision per event. A computation fault rejects the entire transition. Preserve shared calls and window evidence within the event.
+- On judgment rows, `outputs` records each name as `["emit", value]` or `["unavailable", reason, missing time or null]`. Use the private state encoding for values. Non-triggering rows and duplicates carry no earlier result. Missing buy inputs and side outputs leave outstanding reservations intact. Check all committed outputs and obligations on resume.
+
 ### Applied fills and state reset at expiry
 
 The [quote, fill and expiry case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json) adds two choices to `compose@1`. Either requires both `strategy@3` and `strategy-reactions@1` before submission. The [installed SDK checks](../verification/reactions.md) cover each choice. Omitting them preserves the previous graph, state and wire format.
