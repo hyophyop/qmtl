@@ -102,8 +102,11 @@ event o = do
         Just (target,_) | target/=name -> fail "wrong_scope"
         _ -> Notice name (snd <$> criteria) <$> o .: "revision" <*> rows "members"
     "publish" -> do
-      strict o ["kind","member","writer","n","time","ticks"]
-      Publish <$> member <*> owner <*> o .: "n" <*> o .: "time" <*> o .: "ticks"
+      strict o ["kind","member","writer","n","time","ticks","corrects"]
+      let publication make = make <$> member <*> owner <*> o .: "n" <*> o .: "time" <*> o .: "ticks"
+      if KM.member "corrects" o
+        then publication Correct <*> o .: "corrects"
+        else publication Publish
     "transfer" -> do
       strict o ["kind","member","writer"]
       Transfer <$> member <*> owner
@@ -157,10 +160,7 @@ run o = do
             (H.response result :) <$> go b next rest
           Nothing -> do
             item <- event x
-            (next,result) <- reason (step b item)
-            let incoming = case item of
-                  Publish m _ n _ _ -> Just (m,n)
-                  _ -> Nothing
+            (next,result,incoming) <- reason (transition b item)
             (trial next result :) <$> go next (O.refresh next incoming consumer) rest
   frames <- go book O.empty xs
   pure (object ["frames" .= frames])

@@ -27,12 +27,12 @@ data Action
   | Recover !Stamp !Member
   | Freeze !Stamp !Text !Natural
 
-data Value = Value !Integer !Natural !(Maybe Natural) deriving (Eq,Show)
-data Receipt = Receipt !Value !Integer !Natural deriving (Eq,Show)
+data Receipt = Receipt !P.Entry !Integer !Natural deriving (Eq,Show)
 data Applied = Applied !Receipt !Integer !Natural deriving (Eq,Show)
 data Lane = Lane
   { writer :: !Natural, start :: !Natural, boundary :: !Natural, protected :: !Natural
-  , records :: !(M.Map Natural Receipt), overrun :: !(Maybe (Natural,Value))
+  , records :: !(M.Map Natural Receipt), overrun :: !(Maybe (Natural,P.Entry))
+  , repairThrough :: !(Maybe Natural)
   , committed :: !Natural, latest :: !(Maybe Applied)
   }
 data Consumer = Consumer
@@ -52,34 +52,48 @@ data Report = Report !Text !Text !Natural !Stamp !Natural !Natural ![Position] !
 empty :: State
 empty = Empty
 
-active :: Book -> Consumer -> Either Text (M.Map Member P.Tape)
+-- Match the ordered, unique binding once. A current binding can still
+-- require more publications before it is safe to advance a decision.
+active :: Book -> Consumer -> Either Text (M.Map Member P.Tape,Bool)
 active book c = do
   (v,_,tapes) <- resolved (query c) book
   unless (v==revision c && map fst tapes==M.keys (lanes c)) (Left "eligibility_changed")
-  let current (member,tape) = Just (P.writer tape) == (writer <$> M.lookup member (lanes c))
-  unless (all current tapes) (Left "session_changed")
-  unless (all ((==P.Producing) . P.state . snd) tapes) (Left "recovery_required")
-  pure (M.fromList tapes)
+  let paired = zip (M.elems (lanes c)) (map snd tapes)
+      current (lane,tape) = writer lane==P.writer tape
+      ready (lane,tape) = P.state tape==P.Producing &&
+        maybe True (<=P.committed tape) (repairThrough lane)
+  unless (all current paired) (Left "session_changed")
+  pure (M.fromDistinctAscList tapes,all ready paired)
 
--- Even a short-lived loss of eligibility in the replay invalidates the cut.
-refresh :: Book -> Maybe (Member,Natural) -> State -> State
+-- A failed append is not a receipt. Preserve the observed high water while
+-- requiring the original writer to restore the prefix and close its gap.
+refresh :: Book -> Maybe (Member,Natural,P.Outcome) -> State -> State
 refresh book changed previous@(Tracking c) =
   case active book c of
     Left why -> Blocked why
-    Right tapes
-      | Just (m,n) <- changed
+    Right (tapes,_)
+      | Just (m,n,outcome) <- changed
       , Just lane <- M.lookup m (lanes c)
-      , Just t <- M.lookup m tapes
-      , Just (Receipt v _ _) <- M.lookup n (records lane)
-      , contradicts t n v -> Blocked "quarantined"
+      , Just tape <- M.lookup m tapes ->
+          case outcome of
+            P.Gap ->
+              let pending = lane {repairThrough=max (Just n) (repairThrough lane)}
+              in Tracking c {lanes=M.insert m pending (lanes c)}
+            P.Conflict -> Blocked "quarantined"
+            P.Added | Just row <- P.publishedAt n tape, not (agrees lane n row) -> Blocked "quarantined"
+            _ -> previous
       | otherwise -> previous
 refresh _ _ previous = previous
 
-contradicts :: P.Tape -> Natural -> Value -> Bool
-contradicts tape n value =
-  case P.publishedAt n tape of
-    Just (time,ticks) -> Value time ticks Nothing /= value
-    Nothing -> False
+agrees :: Lane -> Natural -> P.Entry -> Bool
+agrees lane n entry =
+  maybe True (\(Receipt seen _ _) -> seen==entry) (M.lookup n (records lane)) &&
+  maybe True (\(lost,seen) -> n/=lost || seen==entry) (overrun lane)
+
+-- History always starts at a consumer-specific lower bound. The reference
+-- must be in that prefix, not just on the writer's longer tape.
+inScope :: Natural -> P.Entry -> Bool
+inScope first row = let (_,_,original) = P.details row in maybe True (>=first) original
 
 protect :: Book -> Stamp -> Text -> Natural -> Natural -> [Origin] -> Either Text Consumer
 protect book (Stamp basis version at) name rev size origins = do
@@ -92,11 +106,14 @@ protect book (Stamp basis version at) name rev size origins = do
         unless (P.state t==P.Producing) (Left "recovery_required")
         let end = P.committed t
         unless (first>0 && first<=end+1 && live>0 && live<=end+1) (Left "gap")
-        let rows = [(n,time,ticks) | (n,time,ticks) <- P.published t, n>=first]
-        when (any (\(_,time,_) -> time>at || time<0) rows) (Left "noncausal_input")
+        let rows = [(n,row) | (n,row) <- P.published t, n>=first]
+        mapM_ (\(_,row) -> do
+          let (time,_,_) = P.details row
+          when (time>at || time<0) (Left "noncausal_input")
+          unless (inScope first row) (Left "invalid_correction")) rows
         let seen = M.fromDistinctAscList
-              [(n,Receipt (Value time ticks Nothing) at i) | ((n,time,ticks),i) <- zip rows [offset+1..]]
-            lane = Lane generation first end live seen Nothing (first-1) Nothing
+              [(n,Receipt row at i) | ((n,row),i) <- zip rows [offset+1..]]
+            lane = Lane generation first end live seen Nothing Nothing (first-1) Nothing
         pure (offset+fromIntegral (length rows),M.insert m lane acc)
   (count,opened) <- foldM make (0,M.empty) (zip tapes origins)
   pure (Consumer name rev basis version at untilTime size opened count 0 S.empty)
@@ -121,7 +138,8 @@ report label c frozen =
 
 select :: (Member,Lane) -> Maybe Selection
 select (m,l) = do
-  Applied (Receipt (Value t v original) received i) applied rank <- latest l
+  Applied (Receipt row received i) applied rank <- latest l
+  let (t,v,original) = P.details row
   pure (Selection m (committed l) t v received applied rank original i)
 
 freeze :: Consumer -> Text -> Natural -> Either Text (State,Report)
@@ -147,30 +165,31 @@ step _ Empty _ = Left "invalid_observation"
 step _ (Blocked why) _ = Right (Blocked why,Stopped why)
 step _ (Tracking _) (Protect {}) = Left "invalid_observation"
 step book (Tracking previous) action = do
-  tapes <- active book previous
-  let advance (Stamp basis version at) = do
+  (tapes,ready) <- active book previous
+  let whenReady (Stamp basis version at) continue = do
         unless (basis==clock previous && at>=now previous) (Left "invalid_clock")
         unless (version==policy previous) (Left "wrong_policy")
-        pure previous {now=at}
+        let c = previous {now=at}
+        if ready then continue c
+          else Right (Tracking c,Stopped "recovery_required")
       source m = maybe (Left "wrong_scope") Right (M.lookup m (lanes previous))
       save label c m l = Right (report label c {lanes=M.insert m l (lanes c)} Nothing)
       hold why = Right (Blocked why,Stopped why)
   case action of
-    Freeze stamp trigger version -> advance stamp >>= \c -> freeze c trigger version
-    Receive stamp m generation n t ticks link -> do
-      c <- advance stamp
+    Freeze stamp trigger version -> whenReady stamp $ \c -> freeze c trigger version
+    Receive stamp m generation n t ticks link -> whenReady stamp $ \c -> do
       l <- source m
-      let value = Value t ticks link
-          record = Receipt value (now c) (deliveries c+1)
+      value <- P.publication n t ticks link
+      let record = Receipt value (now c) (deliveries c+1)
           counted = c {deliveries=deliveries c+1}
           pending = M.size (snd (M.split (max (boundary l) (committed l)) (records l)))
       unless (t>=0 && t<=now c && t<=cutoff c) (Left "noncausal_input")
       unless (n>=protected l && n>=start l) (Left "invalid_position")
-      unless (maybe True (\p -> p<n && p<=committed l && M.member p (records l)) link)
+      unless (maybe True (\p -> p<=committed l && M.member p (records l)) link)
              (Left "invalid_correction")
       tape <- maybe (Left "wrong_scope") Right (M.lookup m tapes)
       if generation/=writer l then hold "session_changed"
-      else if contradicts tape n value then hold "quarantined"
+      else if maybe False (/=value) (P.publishedAt n tape) then hold "quarantined"
       else case M.lookup n (records l) of
           Just (Receipt old _ _) | old/=value -> hold "quarantined"
                                  | otherwise -> save "duplicate" counted m l
@@ -180,8 +199,7 @@ step book (Tracking previous) action = do
             | otherwise ->
                 let updated = l {records=M.insert n record (records l)}
                 in save (if null (gaps updated) then "received" else "gap") counted m updated
-    Apply stamp m n -> do
-      c <- advance stamp
+    Apply stamp m n -> whenReady stamp $ \c -> do
       l <- source m
       unless (n>=start l) (Left "invalid_position")
       case M.lookup n (records l) of
@@ -190,18 +208,17 @@ step book (Tracking previous) action = do
           let rank = applications c+1
           in save "applied" c {applications=rank} m l {committed=n,latest=Just (Applied row (now c) rank)}
         _ -> save (if null (gaps l) then "pending_input" else "gap") c m l
-    Recover stamp m -> do
-      c <- advance stamp
+    Recover stamp m -> whenReady stamp $ \c -> do
       l <- source m
       tape <- maybe (Left "wrong_scope") Right (M.lookup m tapes)
-      let rows = [(n,Value time ticks Nothing) | (n,time,ticks) <- P.published tape,
-                  n>=start l, n<=high l]
-          matches (n,v@(Value t _ _)) = t<=now c &&
-            maybe True (\(Receipt seen _ _) -> seen==v) (M.lookup n (records l)) &&
-            maybe True (\(lost,seen) -> n/=lost || seen==v) (overrun l)
+      let end = maybe (high l) (max (high l)) (repairThrough l)
+          rows = [(n,row) | (n,row) <- P.published tape, n>=start l, n<=end]
+          matches (n,row) =
+            let (t,_,_) = P.details row
+            in t>=0 && t<=now c && inScope (start l) row && agrees l n row
           missing = filter (\(n,_) -> M.notMember n (records l)) rows
-          restored = M.fromList [(n,Receipt v (now c) i) | ((n,v),i) <- zip missing [deliveries c+1..]]
-      if P.committed tape < high l then save "recovery_required" c m l
+          restored = M.fromDistinctAscList [(n,Receipt v (now c) i) | ((n,v),i) <- zip missing [deliveries c+1..]]
+      if P.committed tape < end then save "recovery_required" c m l
       else if not (all matches rows) then hold "quarantined"
       else save "recovered" c {deliveries=deliveries c+fromIntegral (length missing)}
-                            m l {records=M.union (records l) restored, overrun=Nothing}
+                            m l {records=M.union (records l) restored, overrun=Nothing, repairThrough=Nothing}

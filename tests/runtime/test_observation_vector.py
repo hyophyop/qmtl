@@ -166,6 +166,86 @@ def test_recover_overflow_from_verified_log_only(engine):
     assert frames(engine, *replay, *damaged, recover)[-1]["result"] == WANT["conflict"]
 
 
+DURABLE = DATA["publish_correction"]
+GAP, RESTORE, X3, X4 = DATA["repair_x"]
+REREAD_X = moment("recover", member=X)
+REREAD_Y = moment("recover", member=Y)
+REPAIR = [GAP, CUT, RESTORE, CUT, X3, CUT, X4, REREAD_X]
+
+
+def test_correction_link_survives_publication_receipt_and_recovery(engine):
+    later = apply(Y, 2)
+    for order in ((CORRECTION, DURABLE), (DURABLE, CORRECTION)):
+        trace = frames(engine, *WARM, *order, DURABLE, REREAD_Y, later, CUT)
+        assert [f["result"] for f in trace[-4:]] == [WANT["duplicate"], "recovered", "applied", "frozen"]
+        assert trace[-1]["observation"]["selected"][1] == WANT["durable_y"]
+        assert trace[-1]["observation"]["received"] == 4
+    historic = [*INITIAL, DURABLE, BEGIN, *WARM[len(INITIAL) + 1:], later, CUT]
+    assert frames(engine, *historic)[-1]["observation"]["selected"][1] == WANT["protected_y"]
+    partial = deepcopy(BEGIN)
+    partial["sources"][1][3] = 2
+    with pytest.raises(Failure, match="invalid_correction"):
+        frames(engine, *INITIAL, DURABLE, partial)
+
+
+def test_corrections_cannot_be_silently_replaced_by_ordinary_publications(engine):
+    ordinary = {k: v for k, v in DURABLE.items() if k != "corrects"}
+    rejected = {"result": WANT["conflict"], "observation": None}
+    for pair in ((ordinary, CORRECTION), (CORRECTION, ordinary), (DURABLE, ordinary)):
+        assert frames(engine, *WARM, *pair, CUT)[-1] == rejected
+    for target in [0, 2, 3]:
+        with pytest.raises(Failure, match="invalid_correction"):
+            frames(engine, *WARM, DURABLE | {"corrects": target})
+    with pytest.raises(Failure):
+        frames(engine, *WARM, DURABLE | {"corrects": None})
+    backdated = X3 | {"time": 1, "corrects": 1}
+    trace = frames(engine, *WARM, backdated, X4 | {"time": 1}, CUT)
+    assert [f["result"] for f in trace[-3:]] == ["published", "conflict", WANT["conflict"]]
+
+
+def test_recovered_overflow_and_missing_rows_keep_the_original_reference(engine):
+    # The incoming Y3 overtakes Y2. Replay must preserve both original links.
+    later = CORRECTION | {"n": 3, "ticks": 8}
+    log = [DURABLE, DURABLE | {"n": 3, "ticks": 8}]
+    # The overflow was received once before being read a second time.
+    for events, receipts in (([later], 5), ([CORRECTION, later], 6)):
+        start = [*INITIAL, BEGIN | {"capacity": 1}, *WARM[len(INITIAL) + 1:], *events]
+        trace = frames(engine, *start, *log, REREAD_Y, apply(Y, 2), CUT, apply(Y, 3),
+                       apply(Y, 3), CUT | {"trigger": "last"})
+        second = trace[-4]["observation"]
+        assert second["selected"][1] == WANT["durable_y"]
+        assert (second["received"], second["applied"]) == (receipts, 4)
+        last = trace[-1]["observation"]
+        assert last["selected"][1] == ["Y", 2, 3, 1, 8, 20, 20, 5, 1]
+        assert (last["received"], last["applied"]) == (receipts, 5)
+        assert trace[-2]["result"] == WANT["duplicate"]
+        bad = log[-1] | {"corrects": 2}
+        assert frames(engine, *start, DURABLE, bad, REREAD_Y)[-1]["result"] == WANT["conflict"]
+
+
+def test_producer_repair_resumes_without_reapplying_or_losing_the_cut(engine):
+    trace = frames(engine, *WARM, *REPAIR, REREAD_X, apply(X, 3), apply(X, 4), CUT)
+    assert [f["result"] for f in trace[len(WARM):-4]] == WANT["repair_results"]
+    for pos in (1, 3, 5):
+        assert trace[len(WARM) + pos]["observation"] is None
+    repaired = trace[-5]["observation"]
+    assert repaired == trace[-4]["observation"]
+    assert repaired["positions"] == WANT["read_after_repair"]
+    assert (repaired["received"], repaired["applied"]) == (5, 3)
+    assert trace[-1]["observation"]["selected"][0] == WANT["repaired_x"]
+    # A stale writer cannot introduce a gap, and a genuine loss is permanent.
+    assert frames(engine, *WARM, GAP | {"writer": 2}, CUT)[-1]["result"] == "frozen"
+    for change, reason in [
+        (dict(kind="transfer", member=X, writer=1), "wrong_session"),
+        (failed(), "renew"),
+    ]:
+        assert frames(engine, *WARM, GAP, change, CUT)[-1]["result"] == WANT[reason]
+    with pytest.raises(Failure, match="invalid_checkpoint"):
+        frames(engine, *WARM, GAP, RESTORE | {"tail": [2, 99]})
+    changed = X2 | {"ticks": 8}
+    assert frames(engine, *WARM, changed, RESTORE, CUT)[-1]["result"] == WANT["conflict"]
+
+
 def test_loss_of_eligibility_between_cuts_cannot_restore_old_vector(engine):
     for events, reason in [
         ([QUEUED | {"writer": 2}], "wrong_session"),
@@ -209,13 +289,27 @@ def test_recorded_owner_replays_queued_receipts_and_application_order(tmp_path, 
                 assert append(i, event) == result | {"cache": "replay"}
         assert result["frame"]["observation"]["selected"] == WANT["corrected"]
         assert request(evict=True) == result | {"cache": "replay"}
+        # Durable overlap and a producer gap must survive a second owner.
+        assert append(len(BOTH), DURABLE)["frame"]["result"] == "published"
+        repair = [GAP, RESTORE, X3, X4, REREAD_X, apply(X, 4), CUT | {"trigger": "repaired"}]
+        for i, event in enumerate(repair, len(BOTH) + 1):
+            updated = append(i, event)
+            if event in (GAP, REREAD_X):
+                owner.stop("dag", crash=True)
+                owner.start("dag")
+                assert request() == updated | {"cache": "replay"}
+        recovered = updated["frame"]["observation"]
+        assert recovered["selected"][1] == WANT["durable_y"]
+        assert recovered["selected"][0] == ["X", 3, 4, 12, 9, 20, 20, 6, None]
+        assert recovered["applied"] == 6
+        offset = len(BOTH) + 1 + len(repair)
         lost = failed()
-        held = append(len(BOTH), lost)
+        held = append(offset, lost)
         assert view(held["frame"])["state"] == WANT["failed"]
         owner.stop("dag", crash=True)
         owner.start("dag")
         assert append(0, FIRST) == held | {"cache": "replay"}
-        invalid = append(len(BOTH) + 1, CUT | {"trigger": "new"})
+        invalid = append(offset + 1, CUT | {"trigger": "new"})
         assert invalid["frame"] == {"result": WANT["renew"], "observation": None}
 
 

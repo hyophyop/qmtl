@@ -4,7 +4,7 @@
 -- snapshot can establish it or grant a reader access.
 module Qmtl.Subscription
   ( Book, Scope, scope, Screen, screen, Line(..), Event(..), Answer(..)
-  , Port, port, spreadPort, View(..), Result(..), Cut(..), open, step, inspect, tapes, resolved
+  , Port, port, spreadPort, View(..), Result(..), Cut(..), open, step, transition, inspect, tapes, resolved
   ) where
 
 import Control.Monad (foldM, unless, when)
@@ -62,6 +62,7 @@ data Event
   | LookupFailed !Scope !Text
   | Notice !Text !(Maybe Query) !Natural ![Member]
   | Publish !Member !Generation !Natural !Integer !Natural
+  | Correct !Member !Generation !Natural !Integer !Natural !Natural
   | Transfer !Member !Generation
   | Restore !Member !Generation !Natural ![Natural]
   | Stop !Text
@@ -148,7 +149,11 @@ inspect (Book _ _ (Screen revision _ _) watches feeds) = (revision, fmap asView 
 
 -- Attach incoming readers before removing outgoing readers. At no time does
 -- an overlapping handoff retire a producer that still has demand.
-change :: Text -> Screen -> Readers -> Book -> Either Text (Book,Result)
+-- Observers need the publisher's actual outcome, including fenced and
+-- out-of-order attempts. Do not infer a gap from a requested position.
+type Transition = (Book,Result,Maybe (Member,Natural,P.Outcome))
+
+change :: Text -> Screen -> Readers -> Book -> Either Text Transition
 change action screen' next (Book key dictionary _ previous feeds) = do
   let match m = M.keysSet (M.filter (\r -> m `elem` targets r) next)
       revise m t = do
@@ -162,10 +167,15 @@ change action screen' next (Book key dictionary _ previous feeds) = do
            else Just (Cut name old [(m,n+1) | (m,n) <- now])
       changes = mapMaybe cut (S.toAscList (M.keysSet previous `S.union` M.keysSet next))
   updated <- M.traverseWithKey revise feeds
-  pure (Book key dictionary screen' next updated, Result action changes [])
+  pure (Book key dictionary screen' next updated, Result action changes [],Nothing)
 
 step :: Book -> Event -> Either Text (Book,Result)
-step book@(Book key@(Scope _ _ cutoff _) dictionary active@(Screen rev _ _) watches feeds) event =
+step book event = do
+  (next,result,_) <- transition book event
+  pure (next,result)
+
+transition :: Book -> Event -> Either Text Transition
+transition book@(Book key@(Scope _ _ cutoff _) dictionary active@(Screen rev _ _) watches feeds) event =
   case event of
     LookupFailed requested name -> do
       unless (key==requested) (Left "wrong_scope")
@@ -182,7 +192,7 @@ step book@(Book key@(Scope _ _ cutoff _) dictionary active@(Screen rev _ _) watc
         else do
           extended <- catalogMap (M.elems dictionary ++ M.elems fresh)
           added <- traverse emptyTape fresh
-          step (Book key extended active watches (M.union feeds added)) (Snapshot requested next)
+          transition (Book key extended active watches (M.union feeds added)) (Snapshot requested next)
     Snapshot requested next@(Screen v visible allowed) -> do
       unless (key==requested) (Left "wrong_scope")
       unless ((visible `S.union` allowed) `S.isSubsetOf` M.keysSet dictionary) (Left "invalid_catalog")
@@ -204,9 +214,14 @@ step book@(Book key@(Scope _ _ cutoff _) dictionary active@(Screen rev _ _) watc
       else if v==rev && candidate==Just q && expected==members' then unchanged "duplicate"
       else change "refresh" active (M.insert name (pause r) watches) book
     Stop name -> reader name >> change "stopped" active (M.delete name watches) book
-    Publish m generation pos at ticks -> do
+    Publish m generation pos at ticks -> publish m generation pos at ticks Nothing
+    Correct m generation pos at ticks original -> publish m generation pos at ticks (Just original)
+    Transfer m from -> producer m >>= P.handover from >>= \t -> save m "transferred" t [] Nothing
+    Restore m w n history -> producer m >>= P.confirm w n history >>= \t -> save m "restored" t [] Nothing
+  where
+    publish m generation pos at ticks original = do
       when (at>cutoff) (Left "noncausal_input")
-      row <- P.entry pos at ticks
+      row <- P.publication pos at ticks original
       t <- producer m
       let (new,outcome) = P.append generation row t
           label = case outcome of
@@ -217,13 +232,10 @@ step book@(Book key@(Scope _ _ cutoff _) dictionary active@(Screen rev _ _) watc
             P.Gap -> "gap"
             P.Conflict -> "conflict"
           applied = if outcome==P.Added then P.readers new else []
-      save m label new applied
-    Transfer m from -> producer m >>= P.handover from >>= \t -> save m "transferred" t []
-    Restore m w n history -> producer m >>= P.confirm w n history >>= \t -> save m "restored" t []
-  where
+      save m label new applied (Just (m,pos,outcome))
     reader name = maybe (Left "unsupported_query") Right (M.lookup name watches)
     producer m = maybe (Left "invalid_catalog") Right (M.lookup m feeds)
     pause (Reader q binding _) = Reader q binding Refresh
-    unchanged name = Right (book,Result name [] [])
-    save m label t applied = Right
-      (Book key dictionary active watches (M.insert m t feeds), Result label [] applied)
+    unchanged name = Right (book,Result name [] [],Nothing)
+    save m label t applied notice = Right
+      (Book key dictionary active watches (M.insert m t feeds), Result label [] applied,notice)
