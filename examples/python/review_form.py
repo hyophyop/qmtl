@@ -12,7 +12,8 @@ import time
 
 from qmtl.campaign import response_matches
 from qmtl_runtime.assessment import MAX_LOTS
-from qmtl_runtime.transport import Failure, LIMIT, decode, encode, identifier, natural
+from qmtl_runtime.campaign_observation import SIGNALS, Observation
+from qmtl_runtime.transport import Failure, LIMIT, decode, encode, fields, identifier, natural
 
 
 def instruction(value: dict, key: str, action: str, options: dict) -> dict:
@@ -27,6 +28,8 @@ def instruction(value: dict, key: str, action: str, options: dict) -> dict:
         or sha256(encode(progress["binding"])).hexdigest() != progress["proof"]
     ):
         raise Failure("different_lineage", stage="review")
+    if action == "tick":
+        Observation.read(fields(options, {"cut", "scope", *SIGNALS}))
     if action == "approve":
         if options["account"] != progress["binding"]["account"]:
             raise Failure("outside_approval", stage="review")
@@ -55,6 +58,7 @@ def main():
     approve.add_argument("--seconds", type=int, required=True)
     actions.add_parser("activate")
     actions.add_parser("recheck")
+    actions.add_parser("tick").add_argument("--observation", type=Path, required=True)
     stop = actions.add_parser("stop")
     stop.add_argument("--scope", choices=("strategy", "account", "world"), required=True)
     actions.add_parser("notice").add_argument("--notice", required=True)
@@ -63,6 +67,9 @@ def main():
         with args.input.open("rb") as stream:
             read = decode(stream.read(LIMIT + 1))
         options = {}
+        if args.action == "tick":
+            with args.observation.open("rb") as stream:
+                options = decode(stream.read(LIMIT + 1))
         if args.action == "approve":
             if args.seconds <= 0:
                 raise Failure("expired", stage="review")

@@ -186,3 +186,15 @@ p = r.emit(full())
 print(sum(1 for _ in p.expressions()), sum(1 for _ in p._walk(for_validation=True)), len(p.export()))
 PY
 ```
+
+## M55
+
+- [#2265](https://github.com/hyophyop/qmtl/issues/2265) With 7 charged, 2 held and 3 reserved, the [recording limits](../architecture/execution.md) leave 2 for new exposure. A fill of 1 leaves 2 available. Confirmed cancellation raises it to 3. Reductions check the outstanding amount on the original order. The cases distinguish the World decision from final executor refusal at and after each deadline, at approval expiry and with missing channel, prior evidence or recovery. The 1,024th event blocks further exposure while leaving room for stop, application and reconciliation.
+- [#2266](https://github.com/hyophyop/qmtl/issues/2266) The [observation exercise](campaign.md) checks omission of each of 22 coordinates, gaps, changes of role, policy, model or account, and rollback. Restoring the original policy and restarting World leaves the old approval inactive. Approval, verification, activation, application and reconciliation never repeat the order. Across overlapping strategy, account and World stops, 1 remains reserved after application and reconciliation until notice F8 brings it to 0.
+- Fixed-clock histories of 1, 16 and 64 events preserved all 330 results across decisions, retries, conflicts, stale cuts and final history seals. For the last new event in the 64-event case, kernel calls fell from 3 to 2 and framed request and response bytes from 73,815 to 49,470. Skipping a prior decision read where it cannot affect the action preserves validation of the entire history. No external latency or real trading was tested.
+
+```sh
+cabal build exe:qmtl-kernel
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,_governance}.py
+```

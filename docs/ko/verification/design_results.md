@@ -186,3 +186,15 @@ p = r.emit(full())
 print(sum(1 for _ in p.expressions()), sum(1 for _ in p._walk(for_validation=True)), len(p.export()))
 PY
 ```
+
+## M55
+
+- [#2265](https://github.com/hyophyop/qmtl/issues/2265) 기록 전용 [행동별 한도](../architecture/execution.md)를 같은 원장의 배정 7, 보유 2, 예약 3으로 확인했다. 남은 노출은 2다. 1개가 체결돼도 잔량은 2이고 취소가 확정되어야 3이 된다. 위험을 줄일 때는 원래 주문의 미결 수량을 확인한다. 각 행동의 마지막 시각과 그 직후, 승인 만료, 통신·선행 근거·복구 조건을 따로 바꿔 월드의 판단과 실행기의 최종 거부를 대조했다. 1,024번째 사건이 처리되면 추가 노출을 막는다. 그 뒤에도 중단·적용 확인·대사는 모두 가능하다.
+- [#2266](https://github.com/hyophyop/qmtl/issues/2266) [재평가](campaign.md)에서 22개 좌표의 누락, 공백, 역할·정책·모델·계좌 변경과 롤백을 구분했다. 원래 정책을 복원하고 월드를 재기동해도 기존 승인은 되살아나지 않는다. 재승인·재검증·활성화 뒤 적용과 대사를 마쳐도 기존 주문을 다시 내지 않는다. 전략·계좌·월드 중단이 겹쳐도 실행별 미결 1은 적용과 대사 뒤까지 남고 F8 통지를 받아야 0이 된다.
+- 고정 시각에 1·16·64개 사건을 누적해 상태·재전달·변경 거부·이전 순번 거부·최종 이력 지문을 대조했다. 330개 결과가 같았다. 64건 사례에서 마지막 새 사건의 커널 호출은 3회에서 2회, 요청·응답과 줄바꿈은 73,815바이트에서 49,470바이트로 줄었다. 매번 확인하는 과거 이력은 그대로 두고 이전 판정에 의존하지 않는 사전 조회를 생략했다. 외부 지연과 실거래는 확인하지 않았다.
+
+```sh
+cabal build exe:qmtl-kernel
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,_governance}.py
+```

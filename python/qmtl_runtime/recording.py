@@ -82,19 +82,9 @@ class Campaign:
         }
 
 
-def _campaign(raw: dict, kernel: Kernel, inspect: bool) -> tuple[Campaign, dict | None]:
-    extra = {"account", "slot", "execution", "policy", "load", "backfill"}
-    trial_fields = {"kind", "strategy", "recording", "placement", "latency", "artifact"}
-    fields(raw, extra | trial_fields)
-    trial, inputs = read(
-        {**{k: raw[k] for k in trial_fields}, "kind": "simulate"}, kernel, inspect=inspect
-    )
-    if not isinstance(trial, Trial):
-        raise Failure("invalid_input", stage="campaign")
-    if raw["execution"] not in ("paper", "replay") or raw["policy"] != "institutional@1":
-        raise Failure("unsupported_capability", stage="campaign")
+def campaign_load(value: dict) -> dict:
     load = fields(
-        raw["load"],
+        value,
         {"feed", "market", "sharing", "rules", "interval_ms", "burst", "failure", "budget_us"},
     )
     for name in ("feed", "market", "sharing"):
@@ -106,6 +96,21 @@ def _campaign(raw: dict, kernel: Kernel, inspect: bool) -> tuple[Campaign, dict 
             raise Failure("invalid_input", stage="campaign")
     if load["budget_us"] is not None and not natural(load["budget_us"]):
         raise Failure("invalid_input", stage="campaign")
+    return load
+
+
+def _campaign(raw: dict, kernel: Kernel, inspect: bool) -> tuple[Campaign, dict | None]:
+    extra = {"account", "slot", "execution", "policy", "load", "backfill"}
+    trial_fields = {"kind", "strategy", "recording", "placement", "latency", "artifact"}
+    fields(raw, extra | trial_fields)
+    trial, inputs = read(
+        {**{k: raw[k] for k in trial_fields}, "kind": "simulate"}, kernel, inspect=inspect
+    )
+    if not isinstance(trial, Trial):
+        raise Failure("invalid_input", stage="campaign")
+    if raw["execution"] not in ("paper", "replay") or raw["policy"] != "institutional@1":
+        raise Failure("unsupported_capability", stage="campaign")
+    load = campaign_load(raw["load"])
     if (load["budget_us"] is None) != (trial.latency == "exploratory"):
         raise Failure("invalid_input", stage="campaign")
     slot = identifier(raw["slot"])

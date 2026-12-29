@@ -74,6 +74,16 @@ cat "$root/activation.json"
 | `recheck_required` | 같은 저장소를 복구한 뒤 `resume`으로 재생과 대사를 확인한다. 운영자는 최신 조회로 `recheck`를 적용하고 작성자가 다시 `resume`한다. 계정·시한·권한·빌드가 바뀌면 새 검토가 필요하다. |
 | `stops`에 적용 시각 없음 | 새 기록을 차단한 채 미응답 실행기를 복구한다. 잔여 예약과 보유는 유지한다. O8만 기록한 경우 늦은 `notice --notice F8`을 원래 실행에 연결한다. |
 
+### 재평가 사건을 따로 준비하기
+
+현재 실행의 최신 조회를 `latest.json`으로 저장한다. [승인 범위](../contracts/core_loop.md)의 실제 관측값을 `observation.json`에 따로 준비한다. 이 실습에서는 공백 사례를 만들려면 `cut`을 직전보다 크게 지정하고 `scope`에 관측한 22개 좌표를 담는다. `continuous`는 거짓, `qualified`, `ledger`, `authority`는 참으로 둔다. 원래 승인값으로 불일치를 덮어쓰면 변경을 발견할 수 없다.
+
+```sh
+.qmtl-sdk/bin/python examples/python/review_form.py "$root/latest.json" evidence_A tick --observation "$root/observation.json" > "$root/tick.json"
+```
+
+이 명령은 파일만 만든다. 운영자가 `tick.json`을 검토해 월드에 적용하면 다시 조회해 `trace.events`와 `state`를 확인한다. `gap` 상태에서도 예약은 남는다. [한도 조회](../architecture/execution.md)는 요청 ID가 없는 읽기다. 같은 실행·근거·판본에 `attempt=["reduce","O8",1]`을 넣어 감축 가능 여부를 확인해도 취소나 체결이 기록되지 않는다.
+
 ## 같은 그래프에서 갈린 두 원장
 
 [원시 기록](https://github.com/hyophyop/qmtl/tree/next/verification/m6-campaign)의 `trials`에서 언어·모드·상황을 고른다. `reports`의 실행 ID와 근거 지문을 `world.members`와 `world.links`에 연결한다. 주문·체결 ID는 실행 안에서만 고유하다. 다음 표는 `world.summary` 순서다. 금액은 모두 USD 센트다.

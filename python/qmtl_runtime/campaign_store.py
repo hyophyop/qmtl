@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import sqlite3
 import time
 
+from .campaign_observation import SIGNALS, Observation, event_action
 from .recording import fingerprint
 from .transport import Failure, decode, encode, fields, identifier, natural
 
@@ -167,6 +168,9 @@ def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
 def instruction(actor: str, body: dict) -> list:
     action = identifier(body.get("action"))
     expected = {"op", "action", "id", "run", "revision", "proof"}
+    if action == "tick":
+        fields(body, expected | {"cut", "scope", *SIGNALS})
+        return [action, actor, Observation.read(body)]
     if action == "approve":
         fields(body, expected | {"account", "maximum", "expires"})
         return [
@@ -226,7 +230,7 @@ class Operation:
             if action == "stop":
                 retained(all(d["goal"] == "stop" and d["active"] is False for d in rows))
             else:
-                retained(action in ("approve", "activate", "recheck", "notice") and len(rows) == 1)
+                retained(action in ("approve", "activate", "recheck", "notice", "tick") and len(rows) == 1)
             retained(result["pending"] == [d["run"] for d in rows if d["unacknowledged"]])
         except (KeyError, TypeError, Failure):
             raise Failure("recovery_required", stage="campaign_journal") from None
@@ -264,7 +268,8 @@ class Operation:
         event = file.history[version - 2]
         changed = file.causes[version - 2] == self.cause
         if changed:
-            retained(tuple(event["action"]) == self.choice and event["proof"] == file.proof)
+            retained(event["action"] == event_action(file, decision, self.choice))
+            retained(event["proof"] == file.proof)
             retained(decision.get("revision") == version)
         else:
             retained(stop and event["action"][0] == "stop")
