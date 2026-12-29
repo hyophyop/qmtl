@@ -81,6 +81,7 @@ bash scripts/run_ci_local.sh
 | M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [전략 작성 가이드를 처음부터 실행하기](authoring_guide.md) |
 | M40 | [#2236](https://github.com/hyophyop/qmtl/pull/2236) | [2ca83bde](https://github.com/hyophyop/qmtl/commit/2ca83bdecf483ee590cfabd18ccb12c251b670d8) | [작업 재개 시 통합 이력 대조](roadmap_history.md) |
 | M41 | [#2237](https://github.com/hyophyop/qmtl/pull/2237) | [c9de8712](https://github.com/hyophyop/qmtl/commit/c9de871237d5fe887999f338b13acb0c73fa840e) | [등록 연산의 이름과 계산 의미 대조](operation_bindings.md) |
+| M42 | [#2240](https://github.com/hyophyop/qmtl/pull/2240) | [c92e7e5e](https://github.com/hyophyop/qmtl/commit/c92e7e5e1995426554c25313c1f41fdf449ec43e) | [로드맵 조회 비용과 미해결 리뷰 복구](roadmap_reviews.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -497,3 +498,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
   shasum -a 256 < "$output"
 )
 ```
+
+## M42 · 로드맵 조회 비용과 미해결 리뷰 복구
+
+[#2238](https://github.com/hyophyop/qmtl/issues/2238)의 [로드맵 조회와 복구](roadmap_reviews.md)에서 GitHub 상태를 한 번 읽고 미해결 리뷰만 추가로 확인한다. 상세 응답이 누락되거나 그사이 해결돼도 원래 PR과 미해결 수를 보존한다. 실제 리뷰 16건을 로컬에서 미해결로 바꿔 연결 중단 뒤 원래 댓글 16건을 다시 확인했다. 상태 조회 자체가 실패하면 보고서를 출력하지 않는다.
+
+로컬 전체 검사(Python 2,046건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 미해결 리뷰가 없던 42단계에서 GitHub 비용은 891→51점, 응답은 1,122B 줄었다. 고정 응답으로 각 1,024회 비교한 두 회차에서 로컬 처리 중앙값과 합계가 줄었다. p99는 예비 시험에서 늘었고 최종 비교에서 줄었다.
