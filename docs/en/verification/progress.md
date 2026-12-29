@@ -84,6 +84,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M42 | [#2240](https://github.com/hyophyop/qmtl/pull/2240) | [c92e7e5e](https://github.com/hyophyop/qmtl/commit/c92e7e5e1995426554c25313c1f41fdf449ec43e) | [Roadmap query costs and recovery of unresolved reviews](roadmap_reviews.md) |
 | M43 | [#2242](https://github.com/hyophyop/qmtl/pull/2242) | [981c49d1](https://github.com/hyophyop/qmtl/commit/981c49d116f4cdd9703aa37fc3aeb5a14dd45f6a) | [Checking every recorded row and its private state](run_rows.md) |
 | M44 | [#2244](https://github.com/hyophyop/qmtl/pull/2244) | [832dce5a](https://github.com/hyophyop/qmtl/commit/832dce5a32fe52f4ea98aa6e3e5fbd56a75da9f2) | [Checking private state versions and initial values in recorded comparisons](comparison_state.md) |
+| M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [Checking the first attempt and observed interval in run summaries](summary_observations.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -518,3 +519,9 @@ The local suite (2,064 Python tests, Haskell, Rust, docs and installed packages)
 For [#2241](https://github.com/hyophyop/qmtl/issues/2241), [first state difference checks](comparison_state.md) traced two distinct seeds that agreed on the first decision and diverged on row 10 at version 4. The service refused seven formerly accepted histories. Each of four installed readers opened 12 runs, refused 32 contradictory reports including 20 previously accepted, and read the original results again. Neither SDK changed the runs during comparison. A summary cannot establish actual writes on omitted rows.
 
 The local suite (2,078 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. All 9,355 history and response outcomes matched after removing redundant checks. Median combined Python time for 96 rows fell by 18.9–19.3% from the earlier version. Checking a reply with no difference added about 1.4–1.5 µs to the client median. Body sizes stayed fixed. Some maxima rose and Rust round trips had mixed results.
+
+## M45 · Checking the first attempt and observed interval in run summaries
+
+In the [two-market example](summary_observations.md) for [#2243](https://github.com/hyophyop/qmtl/issues/2243), sequence 41 on row 1 is the first attempt while waiting for Y. Sequence 501 on row 2 triggers the first bid for X. The last event occurred at 9ms, arrived at 11ms and applied at 12ms. The summary reports the receipt interval of 0–11ms. A trailing automatic expiry leaves that interval unchanged.
+
+The local suite (2,100 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Each of four installed readers refused 132 contradictory replies and read the ten original runs again. We also checked output from the original M15 and M27 summary functions. All 16,748 Python boundary outcomes agreed after simplification. For 96 rows the median fell in the Python response and Rust summary checks. Transfer sizes stayed fixed. Some maxima rose and the short review cost more to check. We skipped venue measurements and live account orders.
