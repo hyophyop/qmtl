@@ -1,0 +1,27 @@
+{
+  "concepts":["CAP-RISK-POLICY"],
+  "input":{
+    "policy":"institutional@1","start":1000000000,"expires":8000000000,
+    "owner":{"world":"paper","run":"slotA","account":"desk","market":"X"},
+    "book":{"charged":7,"owned":2,"orders":[["O8",2,false],["O9",1,true]]},
+    "requests":[["expose",2],["reduce","O8",1],["inquire"],["reconcile"]],
+    "checks":[
+      [["expose",3],0,"ready"],[["expose",2],1000000001,"ready"],
+      [["reduce","O8",3],0,"ready"],[["reduce","O9",1],0,"ready"],
+      [["reduce","O7",1],0,"ready"],[["reduce","O8",2],2000000000,"ready"],
+      [["inquire"],3000000001,"ready"],[["reconcile"],4000000001,"ready"],
+      [["expose",1],0,"channel"],[["expose",2],0,"prior"],[["expose",1],0,"recovery"],
+      [["reduce","O8",2],0,"channel"],[["inquire"],0,"recovery"]
+    ],
+    "short_approval":{"expires":1500000000,"at":[1499999999,1500000000]},
+    "after_fill":{"charged":7,"owned":3,"orders":[["O8",1,false],["O9",1,true]]},
+    "after_release":{"charged":7,"owned":3,"orders":[["O8",1,false]]}
+  },
+  "expected":{
+    "deadlines":[2000000000,3000000000,4000000000,5000000000],
+    "checks":["outside_approval","deadline_exceeded","outside_approval","cancel_pending","invalid_order","pass","deadline_exceeded","deadline_exceeded","channel_unavailable","pending_input","recovery_required","channel_unavailable","pass"],
+    "exposure_remaining":[2,2,3],"short_deadline":1499999999,"short_result":["pass","expired"],
+    "gap":["gap","pass","pass","pass"],"stopped":["withdrawn","pass","pass","pass"],
+    "trade":false
+  }
+}
