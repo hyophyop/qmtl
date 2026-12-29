@@ -59,7 +59,7 @@ fn preparing(positions: &Value) -> Option<bool> {
 #[derive(Default)]
 struct Prefix {
     attempt: Option<usize>,
-    interval: Option<[i64; 2]>,
+    interval: Option<[usize; 2]>,
     attempts: usize,
     valid: usize,
     duplicates: usize,
@@ -71,13 +71,16 @@ struct Prefix {
 }
 
 impl Prefix {
-    fn read(rows: &[Value], legacy: bool) -> Option<Self> {
+    fn read(rows: &[Value], legacy: bool, recording: bool) -> Option<Self> {
         let mut seen = Self::default();
         for (i, row) in rows.iter().enumerate() {
             let intent = row["intent"].as_str()?;
             if !row["automatic"].as_bool()? {
-                let received = row["event"]["at"][1].as_i64()?;
-                seen.interval.get_or_insert([received; 2])[1] = received;
+                // Recorded clocks have already been checked by run_progress.
+                if !recording {
+                    row["event"]["at"][1].as_i64()?;
+                }
+                seen.interval.get_or_insert([i; 2])[1] = i;
             }
             let blocked = row.get("blocked");
             if let Some(reason) = blocked {
@@ -104,8 +107,8 @@ impl Prefix {
             seen.decision.get_or_insert(i);
             if blocked.is_some() {
                 seen.blocked.get_or_insert(i);
-            } else if row["event"]["type"] == "quote" {
-                seen.quote.get_or_insert(i);
+            } else if seen.quote.is_none() && row["event"]["type"] == "quote" {
+                seen.quote = Some(i);
             }
         }
         if seen.decision.is_none() && seen.unavailable.is_none() {
@@ -139,14 +142,22 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
     };
     // Earlier authoring@1 responses have none of the extension, never a subset.
     let legacy = EXTENSION.iter().all(|k| report.get(*k).is_none());
-    let seen = Prefix::read(rows, legacy)?;
+    let recording = matches!(report["action"].as_str(), Some("evaluate" | "simulate"));
+    let seen = Prefix::read(rows, legacy, recording)?;
+    let interval = match seen.interval {
+        Some([a, b]) => Some([
+            rows[a]["event"]["at"][1].as_i64()?,
+            rows[b]["event"]["at"][1].as_i64()?,
+        ]),
+        None => None,
+    };
     let attempt = seen.attempt.map(|i| &rows[i]).unwrap_or(&Value::Null);
     let width = &attempt["width"];
     if !(width.is_null() || width.is_u64())
         || report.get("seq")? != &attempt["event"]["seq"]
         || report.get("intent")? != &attempt["intent"]
         || report.get("width_ticks")? != width
-        || Option::<[i64; 2]>::deserialize(report.get("interval_ms")?).ok()? != seen.interval
+        || Option::<[i64; 2]>::deserialize(report.get("interval_ms")?).ok()? != interval
         || report["decisions"] != seen.attempts
         || report["duplicates"] != seen.duplicates
     {
