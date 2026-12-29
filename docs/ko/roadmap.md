@@ -313,6 +313,12 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 [실행 요약](contracts/strategy_authoring.md#summary-observations)에서 요청한 배치와 선택한 배치, 첫 시도와 첫 유효 판단을 구별한다. 수신 구간과 준비 행이 원본에 맞는지 확인하고 거절 뒤 같은 실행을 다시 읽는다.
 
+## M46
+
+**[기록 심사 요약과 계정 원장 대조](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
+
+[기록 심사](contracts/strategy_authoring.md#recording-summary)에서 모사와 기록, 취소 요청과 확인을 구분한다. 다른 전략의 예약이 남아 있을 때와 대사한 뒤의 슬롯별 귀속을 같은 실행에서 확인한다.
+
 ## M10 이후의 공통 수신 검증
 
 같은 사건을 1·2·4·8개 경로에서 수신한 결과와 실제 처리 부하를 나눠 비교한다. 수신부터 판단과 기록 전송까지의 이득·비용, 악화와 보류 조건을 공개한다.
