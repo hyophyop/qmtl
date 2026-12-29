@@ -1,6 +1,6 @@
 """Read a campaign projection only where the same reply supplies its evidence."""
 
-from qmtl_runtime.comparison_fields import count, name, positive, tick
+from qmtl_runtime.comparison_fields import count, name, positive, same_command, tick
 from qmtl_runtime.transport import IDENTIFIER
 
 
@@ -11,12 +11,33 @@ def _matches(actual, expected):
 
 def _simulation(simulation, rows):
     if simulation is None:
+        if rows:
+            raise ValueError("missing simulation")
         return None, None
     orders = simulation["orders"]
-    fills = sum(row["event"]["type"] == "fill" and row["intent"] != "duplicate" for row in rows)
-    if not isinstance(orders, list) or not _matches(simulation["new_fills"], fills):
+    if not isinstance(orders, list):
+        raise ValueError("invalid simulation")
+    commands, fills = set(), {}
+    for row in rows:
+        item, event = row["command"], row["event"]
+        if item is not None:
+            if not same_command(item, orders[len(commands)]) or item[0] in commands:
+                raise ValueError("invalid simulated command")
+            commands.add(item[0])
+        if event["type"] == "fill":
+            key = event["order"], event["id"]
+            size = event["lots"]
+            if not all(map(name, key)) or not positive(size):
+                raise ValueError("invalid simulated fill")
+            if key in fills:
+                if row["intent"] != "duplicate" or fills[key] != size:
+                    raise ValueError("conflicting fill")
+            elif row["intent"] == "duplicate":
+                raise ValueError("unknown fill")
+            fills[key] = size
+    if len(orders) != len(commands) or not _matches(simulation["new_fills"], len(fills)):
         raise ValueError("invalid simulation counts")
-    return len(orders), fills
+    return len(orders), len(fills)
 
 
 def _effects(posted, rows):
@@ -39,12 +60,12 @@ def _effects(posted, rows):
             if kind == "fill":
                 target, quantity = fields
                 if (
-                    key in fills or target not in orders or event["type"] != "fill"
+                    (target, key) in fills or target not in orders or event["type"] != "fill"
                     or event["order"] != target or not positive(quantity)
                     or not _matches(event["lots"], quantity)
                 ):
                     raise ValueError("invalid fill")
-                fills.add(key)
+                fills.add((target, key))
             else:
                 (quantity,) = fields
                 if (
@@ -87,14 +108,16 @@ def _account(progress):
     settled = ledger["reconciled"]
     outstanding = ledger["outstanding"]
     if (
-        not count(reserved) or not count(sell) or not _matches(totals[2], reserved)
+        len(balances) != 8 or len(totals) != 8
+        or not count(reserved) or not count(sell) or not _matches(totals[2], reserved)
         or not isinstance(outstanding, dict) or not all(map(positive, outstanding.values()))
         or sum(outstanding.values()) != reserved + sell
-        or type(settled) is not bool or (settled and outstanding)
+        or type(settled) is not bool
+        or (settled and (outstanding or not all(_matches(n, 0) for n in balances[4:6])))
     ):
         raise ValueError("inconsistent reservations")
     assigned = _assigned(progress, account["members"])
-    if not assigned and progress["complete"] and progress["posted"]:
+    if not assigned and progress["posted"] and progress["stage"] == "reconciled":
         raise ValueError("missing recording owner")
     if not (assigned and progress["complete"] and settled):
         return reserved, None
@@ -102,7 +125,7 @@ def _account(progress):
     if not isinstance(amounts, list) or not all(map(tick, amounts)):
         raise ValueError("invalid attribution")
     _, _, realized, unrealized, cost, net = amounts
-    if realized + unrealized - cost != net:
+    if realized + unrealized - cost != net or not tick(totals[6]) or not _matches(totals[6], ledger["world"][5]):
         raise ValueError("inconsistent attribution")
     return reserved, net
 
@@ -117,6 +140,8 @@ def consistent(progress, report):
         return False
     if "posted" not in progress:
         return "recording" not in report and "account" not in progress
+    if progress.get("decision") is None:
+        return False
     # The first-result extension is either complete or absent on this path.
     if "recording" not in report:
         return "first_decision" not in report
