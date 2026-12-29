@@ -138,3 +138,11 @@ Keep the arithmetic cost table separate from measurements. The lower quartile in
 If B has applied through 41 when moving from generation 3 to 4, the new path's 41 is for comparison only. Block 42 from the old generation and apply only the new generation's 42. If 43 arrives first, wait for recovery of 42. A checks its own committed position independently.
 
 Record input fingerprint, consumer set, elimination reasons and windows by candidate, rate and budget versions, computed gain, selected plan ID and handoff position. This record should reproduce both the choice and the first divergence.
+
+## Checking per-consumer handoffs in recordings
+
+The [handoff inputs and expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/placement_handoff.json) use consumer order for one common subgraph. Each position selects independent computation (L), in-process sharing (I) or remote subscription (R). The earlier table uses operation order. Computation and reading follow the [reuse contract](computation.md).
+
+- Pin input set, load, versions of policy, rates, membership, rights and allocation, and the approved envelope. Per-consumer limits cover deadline, allowed misses, age, wait and burst recovery time. Record required position, elapsed time including waits, age and wait per sample, then final backlog and recovery time. Durations are in μs. Use common window indices for costs and switch events. Evidence and approval expire at the start of their expiry window.
+- Price resource windows at common rates only for eligible plans. If rates are absent, keep the qualified current plan or choose a permitted recovery path. Hold if no candidate qualifies. Reject RR despite its lower cost because B’s input 40 misses the 12 μs deadline.
+- Each decision row carries an ordinal, ordered source versions, positions and content fingerprints, readiness and a value or refusal reason. Record transitions without output too. Warmup must match the new generation and the entire current row. Only the existing plan may publish until all changing consumers confirm. Withhold publication if it is ineligible. Require review on changed versions. Expiry or handoff cannot extend activation. This recording grants no external execution permission or measured qualification.
