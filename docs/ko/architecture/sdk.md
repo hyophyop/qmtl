@@ -214,6 +214,16 @@ data Outcome a = NoTrigger | Unavailable Reason | Unchanged | Emit a
 
 2판의 `filter`는 등록 이름과 `revision=1`, 루트 깊이 0에서 깊이 8까지의 정수 트리를 보존한다. `signal`을 먼저 적용하고 새 호가나 체결로 판단할 때 원래 `expires` 미만에서만 사용한다. 수신만으로 재판단하지 않는다. 만료와 미관측은 `signal`에서 보류한다. 피연산자·포트 원천·개정·중간 오버플로를 유지하며 지원하지 않는 판본, 필드나 식은 원본을 변경하거나 접수하지 않고 거부한다.
 
+### 각 식이 읽는 입력과 명명된 출력
+
+[주시장 분봉과 상대 호가](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json)는 두 SDK의 `on(x).aligned_inputs(y)`와 `observe(이름, 식)`을 사용한다. `strategy@3`의 `compose@1`에서 다음 두 기능을 각각 또는 함께 쓸 때 `strategy-outputs@1`도 필요하다. 누락 위치는 `/decision/alignment`, 그다음 `/decision/outputs` 순서로 정한다.
+
+- `alignment="same_time_inputs"`는 주시장 X의 새 호가에서만 판단한다. 이미 적용한 최신 상대 시장 Y의 발생 시각이 X와 같을 때만 Y의 가격을 읽을 수 있다. 늦게 도착한 Y로 지난 판단을 다시 쓰지 않는다. 해당 가격을 요구한 식만 `alignment`로 보류한다. 기존 `same_time`은 계속 사건 전체에 적용한다.
+- 이 방식에서는 X의 완료 분봉 창과 보유량을 함께 읽을 수 있다. 초기 이력과 이후 `bar`는 X에만 귀속된다. Y의 분봉 포트와 Y의 봉 사건을 거부한다. 시간 창과 수정 판본은 [판단 시점](time.md)을 따른다. Y를 전혀 읽지 않거나 두 역할이 같으면 거부한다. 시장 교체 시 두 역할과 관련 포트를 동시에 바꾼다.
+- `decision.outputs`는 `[이름, 단위, 식]`을 1~32개 담는다. 단위는 `bool`, `ticks`, `lots`다. 출력 이름에는 상태 키와 같은 구문을 사용한다. `buy`와 중복 출력 이름은 사용할 수 없다. 전용 상태와 출력은 별도 공간이다. 이 값에는 상태 쓰기나 계정 변경 권한이 없다.
+- 전용 상태 갱신, 명명된 출력, `buy` 순서로 평가하며 각 묶음은 이름순이다. 모든 식은 같은 이전 상태를 읽고 선택식은 고른 가지만 읽는다. 미준비인 쓰기는 기존 값을 지킨다. 준비된 쓰기는 사건당 한 판본으로 확정한다. 계산 오류는 전이 전체를 거부한다. 공유 호출과 창의 근거는 같은 사건 안에서 보존한다.
+- 판단 행의 `outputs`에 이름별로 `["emit", 값]` 또는 `["unavailable", 사유, 누락 시각 또는 null]`을 남긴다. 값은 전용 상태와 같은 단위 표기를 쓴다. 트리거가 없는 행과 중복에는 지난 결과를 싣지 않는다. 매수 슬롯의 미준비와 부수 출력은 남은 예약을 풀지 않는다. 재개 시 이미 확정한 모든 출력과 계정 의무를 대조한다.
+
 ### 적용된 체결과 만료 시 초기화
 
 [호가·체결·만료 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/reactions.json)는 `compose@1`에 두 가지 선택을 더한다. 어느 쪽이든 사용하면 `strategy@3`과 `strategy-reactions@1`을 모두 확인한 뒤 전송한다. [설치판 시험](../verification/reactions.md)에서 각 선택을 확인한다. 생략하면 기존 그래프·상태·전송 형식을 유지한다.

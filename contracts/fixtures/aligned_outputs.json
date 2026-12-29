@@ -1,0 +1,75 @@
+{
+  "concepts": ["SDK-STRATEGY-IR","SDK-COMPOSITION","SDK-AUTHORING"],
+  "input": {
+    "declaration": {
+      "ir":3, "markets":["X","Y"], "triggers":["quote"],
+      "ports":[["X.bid","quote.bid","ticks"],["X.inventory","self.inventory","lots"],["X.minute","closed.minute","bars"],["Y.bid","quote.bid","ticks"]],
+      "decision":{
+        "op":"compose@1", "slot":"buy", "alignment":"same_time_inputs",
+        "updates":[
+          ["calm",false,["le@1",["rangeTicks@1",["read","X.minute"],1],["ticks",7]]],
+          ["joined",false,["ge@1",["read","Y.bid"],["read","X.bid"]]],
+          ["seen",false,["ge@1",["read","X.bid"],["ticks",4]]]
+        ],
+        "outputs":[
+          ["basis","ticks",["subtractTicks@1",["read","Y.bid"],["read","X.bid"]]],
+          ["owned","lots",["read","X.inventory"]],
+          ["prior","bool",["previous","seen"]],
+          ["probe","ticks",["choose",["previous","seen"],["read","Y.bid"],["ticks",-1]]],
+          ["width","ticks",["rangeTicks@1",["read","X.minute"],1]]
+        ],
+        "output":["choose",
+          ["and@1",["ge@1",["read","Y.bid"],["read","X.bid"]],
+            ["and@1",["previous","seen"],["le@1",["rangeTicks@1",["read","X.minute"],1],["ticks",7]]]],
+          ["bid","buy",["read","X.bid"],["lots",2]],["empty"]]
+      }
+    },
+    "config":{"cut":1000,"inventory":1,"capacity":6,"first_order":8,"max_age":100,"policy_end":100000000},
+    "history":[[0,1000,1000,1,true,10,4,6]],
+    "events":[
+      ["quote","X",41,1000,1000,4,8],
+      ["quote","Y",90,1000,1001,7,9],
+      ["quote","X",42,1000,1002,4,8],
+      ["quote","Y",91,60000,60000,3,7],
+      ["quote","X",43,60000,60000,4,8],
+      ["quote","X",44,60001,60001,3,8],
+      ["quote","X",44,60001,60002,3,8],
+      ["bar",60000,60002,60002,1,false,13,4,7],
+      ["bar",60000,60003,60003,1,true,13,4,7],
+      ["quote","Y",92,60005,60005,6,8],
+      ["quote","X",45,60005,60005,4,8],
+      ["bar",60000,60006,60006,2,true,12,6,7],
+      ["quote","Y",93,60007,60007,7,9],
+      ["quote","X",46,60007,60007,4,8],
+      ["fill",60008,"O8","F8",1],
+      ["fill",60009,"O8","F8",1],
+      ["cancel_final",60010,"C9",1],
+      ["quote","X",47,60011,60011,5,8]
+    ]
+  },
+  "expected": {
+    "feature":["strategy-outputs@1","/decision/alignment","/decision/outputs"],
+    "intent":["unavailable","no_trigger","bid","no_trigger","unavailable","unavailable","duplicate","unconfirmed","no_trigger","no_trigger","empty","no_trigger","no_trigger","bid","no_trigger","duplicate","confirmed","unavailable"],
+    "blocked":[[1,"alignment",null],[5,"closed.minute",60000],[6,"alignment",null],[18,"alignment",null]],
+    "commands":[[3,["O8","new","X",4,2]],[11,["C9","cancel","O8"]]],
+    "reserved":[0,0,2,2,2,2,2,2,2,2,2,2,2,2,1,1,0,0],
+    "states":[[1,1,true,false,true],[3,2,true,true,true],[5,3,true,false,true],[6,4,true,false,false],[11,5,false,true,true],[14,6,true,true,true],[18,7,true,true,true]],
+    "outputs":[
+      [1,"alignment",1,false,-1,6],
+      [3,3,1,true,7,6],
+      [5,-1,1,true,3,["closed.minute",60000]],
+      [6,"alignment",1,true,"alignment",["closed.minute",60000]],
+      [11,2,1,false,-1,9],
+      [14,3,1,true,7,6],
+      [18,"alignment",2,true,"alignment",6]
+    ],
+    "invalid":[
+      ["duplicate","conflicting_write","basis"],["order","conflicting_write","buy"],
+      ["wrong_unit","type_mismatch","owned"],["effect","type_mismatch","probe"],
+      ["state","foreign_state","other"],["whole","unsupported_alignment","markets"],
+      ["peer_bars","invalid_port","Y.minute"],["role","unsupported_alignment","markets"],
+      ["invalid_name","invalid_port","-bad"],["empty","invalid_port","outputs"],
+      ["size","buffer_limit","outputs"]
+    ]
+  }
+}
