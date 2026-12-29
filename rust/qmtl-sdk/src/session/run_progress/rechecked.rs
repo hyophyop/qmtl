@@ -103,7 +103,12 @@ pub(super) fn retained(progress: &Value) -> bool {
         let Some(entries) = journal.as_array() else {
             return false;
         };
-        let rows = progress["rows"].as_array().map_or(&[][..], Vec::as_slice);
+        if entries.is_empty() {
+            return orders.is_empty();
+        }
+        let Some(rows) = progress["rows"].as_array() else {
+            return false;
+        };
         if !matches_journal(rows, entries, orders) {
             return false;
         }

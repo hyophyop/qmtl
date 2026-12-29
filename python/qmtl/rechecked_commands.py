@@ -77,9 +77,11 @@ def retained(progress: dict) -> bool:
     try:
         if "posted" in progress:
             posted = progress["posted"]
-            if type(posted) is not list or not _matches_journal(
-                progress.get("rows", []), posted, orders
-            ):
+            if type(posted) is not list:
+                return False
+            if not posted:
+                return not orders
+            if not _matches_journal(progress["rows"], posted, orders):
                 return False
         if not orders:
             return True

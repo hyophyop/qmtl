@@ -96,14 +96,14 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
     ):
         return False
     stage = progress["stage"]
-    if (
+    before_recording = (
         action == "withdraw"
         or "phase" in progress
         or stage == "accepted"
         or (action != "campaign" and stage == "committed")
-    ):
-        if rows or orders or proposed:
-            return False
+    )
+    if before_recording and (rows or orders or proposed):
+        return False
     if proposed and action != "evaluate":
         return False
     if action == "campaign":
