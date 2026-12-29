@@ -63,6 +63,14 @@ The adapter declares identity, order and recovery evidence according to the [Bin
 
 The [time contract](../architecture/time.md) requires evidence of order and gap detection for decisions on every required event. Reject requests to prove every change from `bookTicker`'s `u` alone. A consumer that only needs the latest best quote can explicitly permit coalescing independent snapshots. Record skipped ranges and the representative event. Increasing the connection count preserves this choice. The SDK examples declare the source alone. Check consumer requirements separately. Restoring current state from a snapshot cannot recover missed historical decisions.
 
+### Recorded trade and depth replay
+
+The [replay case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_recovery.json) treats [trades and depth](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md) separately within one source session and symbol. Each row holds connection, generation, receive and check times in µs and a message. Row order is check order. Receive times may go backwards. This provides neither a live subscription nor every-event continuity.
+
+- Retain the first valid print in check order. Distinct trade IDs survive even with equal trade time, price, quantity and maker side. Conflicting economic content for one ID identifies the original position and quarantines the tape.
+- Join snapshots to buffered ranges. Request another initial snapshot if its ID precedes the start of the first pending range. Use the first valid buffered range covering the next position. Price quantities are absolute and zero removes a level. Depth outside the snapshot is unknown. Compare identical ranges after normalizing decimal spelling and price order. Keep distinct ranges with the same end as separate evidence. Skip covered ranges.
+- Hold decisions at a gap. Late bridges retain the original reception evidence. A gap skipped by a new snapshot does not count as recovered events. Overflow or a crossed book requires a new snapshot covering the affected position. Later snapshots alone cannot lift a conflict on the same tape.
+
 ### M13 isolated comparison
 
 [Independent inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/network_channels.json) are synthetic messages. This check preserves the existing SDK subscription and grants no market data or order permissions.
