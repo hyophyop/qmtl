@@ -82,6 +82,16 @@ In the [source and notice ordering examples](https://github.com/hyophyop/qmtl/bl
 - When detailed acceptance precedes a fill, allow fills and amendments from the activation boundary above. Simple cancellation has a separate restriction. A fill already applied to both sides before acceptance proves effectiveness. Late acceptance must not restart activation or cancellation waits. Count each applied fill once. Conflicting acceptance conditions or acceptance contradicting a final rejection of the new order yield `conflict` without changing confirmed state. A bare `ack` contains no activation terms.
 - Verify original journals only with their original kernel. A different build must not extend kernel-bound history or reissue its commands. Hold damage or mismatch with `recovery_required` and reconcile existing obligations from the original history.
 
+### Action limits in the recording World
+
+In the [fixed samples](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/campaign_risk.json), `institutional@1` subtracts held lots and outstanding buys from the allocation for one [campaign](../contracts/core_loop.md) slot. Orders awaiting cancellation still count. A limit of 7 with 2 held and 3 outstanding leaves 2. One fill still leaves 2. A confirmed cancellation of one then leaves 3. This amount alone cannot authorize transmission.
+
+The World operator submits `op="review", action="limits"` with the run, expected revision, proof, action start `at_ns` and `attempt` to obtain a read-only decision over the same recorded book. This creates no request ID or reservation. Reject a start after the current check. Scope the result to World, run, account, market and authority revision.
+
+- `["expose", lots]` has one second at most and must precede approval expiry. Deny pending application, withdrawal, a [reevaluation hold](../contracts/core_loop.md) or excess size. At append, the same World also checks the assessed peak against the actual ledger allocation and rechecks current authority.
+- `["reduce", order, lots]` has two seconds for outstanding size in this slot with no pending cancellation. `["inquire"]` has three seconds for inquiry alone. `["reconcile"]` has four seconds for reconciliation alone. Evaluate these independently of new exposure. A stop cannot erase obligations or extend authority.
+- Deadlines include the last permissible instant after adding the budget to the start. The durations in seconds only apply to this finite recording exercise. The executor separately checks prior inputs, path, deadline and write recovery even after a favorable World decision. This result grants no live authority and establishes no processing time or latency bound.
+
 ## Limits and cancellation races
 
 Check cash, available inventory and risk limits in their respective units. For each resource, available capacity equals the limit less committed usage and maximum remaining obligations. Include fees and unsettled amounts once. If a reduced limit makes capacity negative, report the excess and block new use.

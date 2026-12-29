@@ -67,6 +67,9 @@
 | [거래와 호가창 복구](../docs/ko/contracts/market_data.md) | [market_recovery.json](fixtures/market_recovery.json) | 거래 식별과 중복, 겹친 범위, 공백·스냅샷, 원래 수신 위치와 충돌 보류 |
 | [격리 경로 교체와 복구](../docs/ko/architecture/network.md) | [path_handoff.json](fixtures/path_handoff.json) | 관측 기반 선택, 최초 유효본, 교체 전후 기록과 차감, 독립 전송 대사 |
 | [두 시장의 입력별 정렬과 출력](../docs/ko/architecture/sdk.md) | [aligned_outputs.json](fixtures/aligned_outputs.json) | 분봉과 상대 가격의 독립 준비, 상태 전이, 보류와 늦은 체결·취소를 함께 확인한다. |
+| [재평가와 재승인](../docs/ko/contracts/core_loop.md) | [campaign_governance.json](fixtures/campaign_governance.json) | 승인 좌표·공백·판본 복원과 실행기별 중단·잔여 의무를 구별한다. |
+| [기록 월드 행동별 한도](../docs/ko/architecture/execution.md) | [campaign_risk.json](fixtures/campaign_risk.json) | 배정량·보유·미결 수량과 행동별 기한, 실행기의 추가 거부를 대조한다. |
+| [월드 단계별 판정과 중단 의무](../docs/ko/contracts/core_loop.md) | [world_lifecycle.json](fixtures/world_lifecycle.json) | 재생 평가·후보·승인·적용·대사 판본, 접수 복구와 남은 예약 |
 
 ## 읽는 법
 

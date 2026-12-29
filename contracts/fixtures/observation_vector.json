@@ -19,6 +19,13 @@
     "queued":{"kind":"receive","member":["X",3],"writer":1,"n":3,"time":11,"ticks":8,
       "at":20,"clock":"mono_us","policy":7},
     "first_cut":{"kind":"freeze","trigger":"a","state":12,"at":20,"clock":"mono_us","policy":7},
+    "publish_correction":{"kind":"publish","member":["Y",2],"writer":1,"n":2,"time":1,"ticks":7,"corrects":1},
+    "repair_x":[
+      {"kind":"publish","member":["X",3],"writer":1,"n":4,"time":12,"ticks":9},
+      {"kind":"restore","member":["X",3],"writer":1,"n":2,"tail":[2,4]},
+      {"kind":"publish","member":["X",3],"writer":1,"n":3,"time":11,"ticks":8},
+      {"kind":"publish","member":["X",3],"writer":1,"n":4,"time":12,"ticks":9}
+    ],
     "correction":{"kind":"receive","member":["Y",2],"writer":1,"n":2,"time":1,"ticks":7,
       "corrects":1,"at":20,"clock":"mono_us","policy":7}
   },
@@ -30,6 +37,11 @@
     "selected":[["X",3,2,2,4,10,20,3,null],["Y",2,1,1,5,10,20,1,null]],
     "after":[["X",3,3,3],["Y",2,2,2]],
     "corrected":[["X",3,3,11,8,20,20,5,null],["Y",2,2,1,7,20,20,4,1]],
+    "durable_y":["Y",2,2,1,7,20,20,4,1],
+    "protected_y":["Y",2,2,1,7,10,20,4,1],
+    "repair_results":["gap","recovery_required","restored","recovery_required","published","recovery_required","published","recovered"],
+    "read_after_repair":[["X",3,4,2],["Y",2,1,1]],
+    "repaired_x":["X",3,4,12,9,20,20,5,null],
     "missing":[["X",3,3,3]],
     "duplicate":"duplicate","wrong_session":"session_changed","conflict":"quarantined",
     "overrun":"overflow","renew":"eligibility_changed","wrong_clock":"invalid_clock","wrong_policy":"wrong_policy"
