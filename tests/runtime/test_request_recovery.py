@@ -17,10 +17,14 @@ def test_refresh_only_addresses_the_accepted_run(tmp_path, kernel_path, monkeypa
         exchange = session._call
         calls = []
 
-        def read(message):
+        def read(message, *, read_limit=None):
             assert message == {"op": message["op"], "run": held.run}
             calls.append(message["op"])
-            response = exchange(message)
+            if len(calls) == 4:
+                assert 0 < read_limit <= 10
+            else:
+                assert read_limit is None
+            response = exchange(message, read_limit=read_limit)
             assert "reference_scope" not in response
             return response
 

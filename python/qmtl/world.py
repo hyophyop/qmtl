@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import math
 import secrets
 import time
+from concurrent.futures import Future
+from contextvars import copy_context
 from dataclasses import dataclass, field
+from threading import TIMEOUT_MAX
 from typing import TYPE_CHECKING, Literal
 
 from qmtl_runtime import comparison_reply, first_result
@@ -19,6 +21,7 @@ from .authoring import draft
 from .operations import Operation, Registry
 from .run_reference import RunReference, receipt_bytes
 from .strategy import same_plan
+from .waiting import Wait
 
 if TYPE_CHECKING:
     from .session import Session
@@ -263,41 +266,6 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
     return Run(world, accepted, encode(report), status)
 
 
-_PHASES = ("accepted", "committed", "propagated", "reconciled")
-
-
-def _limit(timeout, stage):
-    if (
-        type(timeout) not in (float, int)
-        or timeout < 0
-        or timeout > 2**53
-        or not math.isfinite(timeout)
-        or (stage is not None and stage not in _PHASES)
-    ):
-        raise Failure("invalid_input", stage="wait")
-    return time.monotonic() + timeout
-
-
-def _delay(run, deadline, stage):
-    summary = run.summary()
-    if (
-        summary["complete"]
-        or summary["state"] not in _PHASES
-        or (
-            stage
-            and summary["stage"] in _PHASES
-            and _PHASES.index(summary["stage"]) >= _PHASES.index(stage)
-        )
-    ):
-        return None
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        raise Failure(
-            "timeout", stage="wait", context={"request_id": run.request_id, "run": run.run}
-        )
-    return min(0.05, remaining)
-
-
 @dataclass(frozen=True, slots=True)
 class Run:
     _world: World
@@ -356,11 +324,44 @@ class Run:
             raise Failure("unsupported_capability", stage="compare", context={"port": COMPARISON})
         return comparison_reply.check(session._call(body), left, right)
 
+    def _sample(self, wait: Wait) -> Run:
+        # This check runs after worker dispatch. An expired queued task sends no read.
+        response = self._world._session._call(
+            dict(op="lookup", run=self.run), read_limit=wait.remaining(time.monotonic_ns())
+        )
+        return _run(self._world, response, expected=self._accepted)
+
+    def _read_before(self, wait: Wait) -> Future[Run]:
+        # The socket timeout limits inactivity. Bound the caller separately when
+        # a streaming reply, DNS or response checks outlive its budget.
+        wait.remaining(time.monotonic_ns())
+        session = self._world._session
+        try:
+            return session._observations.submit(copy_context().run, self._sample, wait)
+        except RuntimeError:
+            if session._closed:
+                raise Failure("session_closed", stage="session") from None
+            raise
+
     def wait(self, *, timeout: float = 10, stage: str | None = None) -> Run:
-        deadline = _limit(timeout, stage)
-        while True:
+        """Wait for a fresh observation. Zero performs one read without polling."""
+        wait = Wait(self.request_id, self.run, timeout, stage, time.monotonic_ns())
+        if wait.deadline_ns is None:
             observed = self._refresh()
-            delay = _delay(observed, deadline, stage)
+            wait.delay(observed._progress, time.monotonic_ns())
+            return observed
+        while True:
+            reading = self._read_before(wait)
+            left = wait.remaining(time.monotonic_ns())
+            try:
+                observed = reading.result(timeout=min(left, TIMEOUT_MAX))
+            except TimeoutError:
+                reading.cancel()
+                raise wait.expired() from None
+            except Failure:
+                wait.remaining(time.monotonic_ns())
+                raise
+            delay = wait.delay(observed._progress, time.monotonic_ns())
             if delay is None:
                 return observed
             time.sleep(delay)
@@ -467,13 +468,21 @@ class AsyncRun:
         return await asyncio.to_thread(self._run.compare, other._run)
 
     async def wait(self, *, timeout: float = 10, stage: str | None = None) -> AsyncRun:
-        deadline = _limit(timeout, stage)
-        while True:
-            observed = await asyncio.to_thread(self._run._refresh)
-            delay = _delay(observed, deadline, stage)
-            if delay is None:
-                return AsyncRun(observed)
-            await asyncio.sleep(delay)
+        """Cancel only the wait. Zero performs one fresh read under the transport limit."""
+        wait = Wait(self.request_id, self.run, timeout, stage, time.monotonic_ns())
+        try:
+            async with asyncio.timeout(wait.remaining(time.monotonic_ns())):
+                while True:
+                    observed = await asyncio.wrap_future(self._run._read_before(wait))
+                    delay = wait.delay(observed._progress, time.monotonic_ns())
+                    if delay is None:
+                        return AsyncRun(observed)
+                    await asyncio.sleep(delay)
+        except TimeoutError:
+            raise wait.expired() from None
+        except Failure:
+            wait.remaining(time.monotonic_ns())
+            raise
 
     async def resume(self):
         return AsyncRun(await asyncio.to_thread(self._run.resume))

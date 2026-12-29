@@ -1,0 +1,4 @@
+{"stage": "wait_deadline", "language": "python", "asynchronous": false, "limit_ms": 750, "slow_ns": 751913708, "lookups": 8, "request_bytes": 463, "available_reply_bytes": 30510, "withheld_bytes": 6529, "changes": 0, "trade": false}
+{"stage": "wait_deadline", "language": "python", "asynchronous": true, "limit_ms": 750, "slow_ns": 750646000, "lookups": 11, "request_bytes": 631, "available_reply_bytes": 43568, "withheld_bytes": 13058, "changes": 0, "trade": false}
+{"stage": "wait_deadline", "language": "rust", "asynchronous": false, "limit_ms": 750, "slow_ns": 751093833, "lookups": 8, "request_bytes": 463, "available_reply_bytes": 30510, "withheld_bytes": 6529, "changes": 0, "trade": false}
+{"stage": "wait_deadline", "language": "rust", "asynchronous": true, "limit_ms": 750, "slow_ns": 752411667, "lookups": 11, "request_bytes": 631, "available_reply_bytes": 43568, "withheld_bytes": 13058, "changes": 0, "trade": false}

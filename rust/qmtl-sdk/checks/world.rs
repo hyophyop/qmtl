@@ -1,5 +1,6 @@
 //! Package verification driver. It has no operator credential or access to service state.
 mod run_reference;
+mod wait_deadline;
 
 use qmtl::{AsyncSession, Data, DataRef, Failure, Feed, Id, Placement, Session, Stage, Strategy};
 use serde_json::{Value, json};
@@ -229,14 +230,16 @@ fn main() -> Result<(), Failure> {
     };
     let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     let report = match action.as_str() {
+        "wait" => wait_deadline::sync(path)?,
         "references" => run_reference::sync(path)?,
-        "local" | "connect" | "held_async" | "references_async" => {
+        "local" | "connect" | "held_async" | "references_async" | "wait_async" => {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .map_err(|_| Failure::invalid())?
                 .block_on(async {
                     match action.as_str() {
+                        "wait_async" => wait_deadline::asynchronous(path).await,
                         "references_async" => run_reference::asynchronous(path).await,
                         "held_async" => held_async(path, Id::parse(id)?).await,
                         _ => run_async(path, action == "local", &strategy).await,
