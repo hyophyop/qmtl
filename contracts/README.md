@@ -12,6 +12,7 @@
 | D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회, [구독의 윈도우와 생산권](fixtures/subscription.json) |
 | [학습·판단·사후 평가](../docs/ko/contracts/forecast.md) | [forecast.json](fixtures/forecast.json) | 모형 완성·라벨 이용 시각, 지연 의존성 전파, 정정 전후의 점수·방향, 미결 잔량과 정확한 제곱 오차 |
 | [지연 원천 위치](../docs/ko/contracts/forecast.md) | [forecast_ports.json](fixtures/forecast_ports.json) | 중첩된 최댓값·저장·변환 경로의 첫 위반과 허용한 피처, 상승 확률 양끝 |
+| [주문 계획](../docs/ko/architecture/decision_algebra.md) | [order_plans.json](fixtures/order_plans.json) | 부호·비중, 직접 지정가, 부분 체결, 여러 관리 슬롯의 대사·변경안 |
 | D3 [완료 봉](../docs/ko/architecture/time.md) | [bar_selection.json](fixtures/bar_selection.json) | [경계 검산](fixtures/d3_boundaries.json), 늦은 봉의 수신·적용·확정, 이전 봉을 허용한 경우의 나이 경계 |
 | [멀티 웹소켓 수신](../docs/ko/contracts/market_data.md) | [market_data.json](fixtures/market_data.json) · [market_receiver.json](fixtures/market_receiver.json) | 연결 수와 그룹 배치, 최초 유효본·충돌·복구, 채널별 공백 판정과 구독 공유 |
 | [고정한 입력과 계산 완료](../docs/ko/architecture/time.md) | [frozen_quote.json](fixtures/frozen_quote.json) | Q41로 계산한 값, 숫자가 같은 Q42의 값, 뒤늦게 온 외부 피처, 판단 기한과 전송 직전 무효화 |
