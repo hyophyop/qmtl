@@ -2,7 +2,7 @@
 -- | CAP-LABELING and CAP-INFERENCE. A released outcome can grade a prior
 -- prediction. It cannot enter a feature through a cast or stored expression.
 module Qmtl.Forecast.Training
-  ( Expr(..), Feature, feature, describe
+  ( Expr(..), Feature, feature, describe, Port(..), FeatureIssue(..), checkFeature
   , Series, series, Quote, quote, horizon, maxInput, limit
   , Model, fit, labels, buckets, lastAvailable, completed, definition
   , Observation, observe, cut, Prediction, predict, origin, target, rate, measured
@@ -62,17 +62,30 @@ data Expr = Spread | Ticks !Natural | Maximum !Expr !Expr
 data Feature = Width | Constant !Natural | Higher !Feature !Feature
              | Cast !Feature | Persisted !Feature deriving (Eq, Show)
 
+data Port = Input | OnLeft | OnRight deriving (Eq, Show)
+data FeatureIssue = InvalidFeature | Delayed [Port] deriving (Eq, Show)
+
 feature :: Expr -> Either Text Feature
-feature = go (8 :: Int)
+feature = either (Left . code) Right . checkFeature
   where
-    go 0 _ = Left "invalid_feature"
-    go _ BidRise = Left "noncausal_input"
+    code InvalidFeature = "invalid_feature"
+    code (Delayed _) = "noncausal_input"
+
+-- Construct a path only on refusal. The left operand is checked first.
+checkFeature :: Expr -> Either FeatureIssue Feature
+checkFeature = go (8 :: Int)
+  where
+    child p n x = case go (n-1) x of
+      Left (Delayed path) -> Left (Delayed (p:path))
+      other -> other
+    go 0 _ = Left InvalidFeature
+    go _ BidRise = Left (Delayed [])
     go _ Spread = Right Width
     go _ (Ticks n) | n <= maxInput = Right (Constant n)
-                   | otherwise = Left "invalid_feature"
-    go n (Maximum x y) = Higher <$> go (n-1) x <*> go (n-1) y
-    go n (IntegerView x) = Cast <$> go (n-1) x
-    go n (Stored x) = Persisted <$> go (n-1) x
+                   | otherwise = Left InvalidFeature
+    go n (Maximum x y) = Higher <$> child OnLeft n x <*> child OnRight n y
+    go n (IntegerView x) = Cast <$> child Input n x
+    go n (Stored x) = Persisted <$> child Input n x
 
 describe :: Feature -> Expr
 describe Width = Spread

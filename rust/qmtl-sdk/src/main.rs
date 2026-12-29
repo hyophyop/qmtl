@@ -125,10 +125,32 @@ async fn demo(client: &AsyncSession) -> Result<Value> {
     Ok(json!({"mode":client.mode(),"publish":publish.value(),"analyze":analyze.value()}))
 }
 
+fn diagnostic(error: Failure) -> Value {
+    let mut out = json!({"ok":false,"error":error.error,"stage":error.stage,"next":error.next});
+    // Only expose the documented forecast location. Never print arbitrary
+    // service context or the rejected request on the command stream.
+    if error.error == "noncausal_input"
+        && let Some(ctx) = error.context.as_deref()
+        && ctx["source"] == "bidRise@1"
+        && let Some(port) = ctx["port"].as_str()
+    {
+        let mut path = port.split('.');
+        if port.len() <= 49
+            && path.next() == Some("feature")
+            && path
+                .enumerate()
+                .all(|(i, step)| i < 7 && matches!(step, "input" | "left" | "right"))
+        {
+            out["context"] = json!({"source":"bidRise@1","port":port});
+        }
+    }
+    out
+}
+
 fn print_result(result: Result<Value>) -> io::Result<()> {
     let response = match result {
         Ok(value) => json!({"ok":true,"value":value}),
-        Err(error) => json!({"ok":false,"error":error.error,"stage":error.stage,"next":error.next}),
+        Err(error) => diagnostic(error),
     };
     let mut out = io::stdout().lock();
     writeln!(out, "{response}")?;
@@ -229,6 +251,35 @@ async fn main() -> std::process::ExitCode {
         Err(error) => {
             let _ = print_result(Err(error));
             std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forecast_diagnostics_disclose_only_checked_locations() {
+        let result = |port: &str| {
+            let mut error = Failure::at("researchPlan", "noncausal_input", "Check the feature");
+            error.context = Some(Box::new(json!({
+                "source": "bidRise@1", "port": port, "other": "discard"
+            })));
+            diagnostic(error)
+        };
+        let valid = "feature.right.input.input";
+        assert_eq!(
+            result(valid)["context"],
+            json!({"port":valid,"source":"bidRise@1"})
+        );
+        for port in [
+            "other",
+            "feature.secret",
+            "feature.",
+            "feature.left.left.left.left.left.left.left.left",
+        ] {
+            assert!(result(port).get("context").is_none());
         }
     }
 }

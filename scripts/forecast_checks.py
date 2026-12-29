@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .dispatch_cases import case
 from .forecast_cases import (
     DATA,
     WANT,
@@ -53,6 +54,16 @@ def exercise(client, ready):
         progress = submit(key, sample)
         assert progress["state"] == "complete" and progress["complete"], progress
         return progress
+
+    # The same unclaimed key can be corrected in either installed SDK.
+    ports, locations = case("forecast_ports")
+    for expr, port in zip(ports["expressions"], locations["ports"], strict=True):
+        refusal = submit("ports", {**training(), "feature": expr}, locations["error"])
+        assert refusal["context"] == {"source": locations["source"], "port": port}
+    client.call("lookup", request_id="study-ports", expect="not_found")
+    permitted = complete("ports", {**training(), "feature": ports["legal"]})
+    accepted = complete("nested", decision(permitted["reference"]))
+    assert accepted["result"]["score"]["rate"] == locations["legal_rate"]
 
     model = complete("fit", training())["reference"]
     forecast = complete("forecast", decision(model))["reference"]

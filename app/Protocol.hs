@@ -34,12 +34,14 @@ respond = snd . respondWith (\o -> (,) () <$> request o)
 respondWith :: (Object -> Parser (a,Value)) -> BS.ByteString -> (Maybe a,Value)
 respondWith parseInput bs = case eitherDecodeStrict' bs >>= parseEither parseInput of
   Right (next,value) -> (Just next, object ["ok" .= True, "value" .= value])
-  Left err -> (Nothing, object ["ok" .= False, "error" .= code err])
+  Left err -> (Nothing, object (("ok" .= False) : refusal err))
   where
     -- Never echo raw JSON, credentials, parser messages or secret values.
-    code err = case T.stripPrefix "Error in $: " (T.pack err) of
-      Just t | t `elem` publicErrors -> t
-      _ -> "invalid_input"
+    refusal err = case T.stripPrefix "Error in $: " (T.pack err) of
+      Just t | t `elem` publicErrors -> ["error" .= t]
+             | Just path <- FW.delayedPath t ->
+                 ["error" .= String "noncausal_input", "bidRise@1" .= path]
+      _ -> ["error" .= String "invalid_input"]
 
 publicErrors :: [Text]
 publicErrors = FW.errors ++ SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++

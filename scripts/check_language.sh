@@ -36,6 +36,7 @@ reject 'rigid type variable' ghc_check Mixed.hs
 reject 'arising from a use of' ghc_check Coerce.hs
 reject 'rigid type variable' ghc_check CoreMixed.hs
 reject 'arising from a use of' ghc_check CoreCoerce.hs
+reject 'GHC-83865' ghc_check CoreFeature.hs
 ok ghc-9.14.1 -v0 Plain.hs -o plain
 check 0 '[42,41,42]' ./plain
 check 0 'LIQUID: SAFE' lh_check Remaining.hs

@@ -4,6 +4,8 @@ At [d4c2fd54](https://github.com/hyophyop/qmtl/commit/d4c2fd54c30bc8ded93f80bd25
 
 The initial classification below links each rule to its design, baseline source and [roadmap](../roadmap.md) issue. See traceability for current scope and regression tests and the [verification record](progress.md) for merges and reproduction. Field measurements are excluded. Recorded and synthetic inputs do not establish exchange latency, live fills or production qualification.
 
+Compare initial findings and current status by issue with `uv run --locked python -m scripts.roadmap_status --design-only --audit`. Omit `--design-only` to include GitHub. See [results by stage](design_results.md) for counterexamples and reproduction.
+
 ## M47 · Causality of forecast inputs and decisions
 
 | Rule | Initial finding | Baseline and behavior | Acceptance condition |

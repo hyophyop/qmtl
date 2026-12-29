@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Forecast (tests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, replicateM)
 import Data.Aeson (Object)
 import Data.Ratio ((%))
 import qualified Qmtl.Forecast.Decision as D
@@ -22,6 +22,15 @@ tests = do
     expect "access revoked" (Left "read_revoked") (P.authorize "research" False action)
   let delayed = F.Maximum F.Spread (F.IntegerView (F.Stored F.BidRise))
   expect "no stored label" (Left "noncausal_input") (F.feature delayed)
+  let nest F.Input = F.Stored
+      nest F.OnLeft = flip F.Maximum F.Spread
+      nest F.OnRight = F.Maximum F.Spread
+  forM_ [0..7] $ \depth ->
+    forM_ (replicateM depth [F.Input,F.OnLeft,F.OnRight]) $ \path ->
+      expect "bounded operand path" (Left (F.Delayed path))
+        (F.checkFeature (foldr nest F.BidRise path))
+  expect "two delayed leaves" (Left (F.Delayed [F.OnLeft,F.Input]))
+    (F.checkFeature (F.Maximum (F.IntegerView F.BidRise) F.BidRise))
   observable <- must (F.feature F.Spread)
   training <- field input "fit" :: IO Object
   rows <- field training "quotes" >>= mapM readQuote
