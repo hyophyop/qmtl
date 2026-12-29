@@ -1,6 +1,6 @@
 """Validate the public shape of a read-only proposal before exposing it."""
 
-from qmtl_runtime.recording import fingerprint
+from .references import fingerprint
 
 
 def _size(n):
