@@ -97,11 +97,13 @@ When a recording is authorized again, earlier commands can remain while the curr
 
 Whenever a review response includes a `posted` journal, its new, amend and cancel requests must match the `command` at each one-based replay row and the recorded `orders` in order, including during reapproval, after reconciliation and during a stop. A command count of zero requires zero requests in the journal. Both an empty journal and a journal containing only price marks have no commands. Fills and cancellation confirmations do not count as requests. Command rows increase and command IDs are unique. Check the market omitted from the posting against the row. Preserve prior quantities and reservations. New recording permission and completion require reconciliation of the new instruction. Internal consistency of a response cannot independently authenticate a server journal.
 
+<a id="observed-run-rows"></a>
+
 ### Check every row in a run result
 
 In the [row cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_rows.json), evaluation and simulation check all observed rows. This includes partial and complete results, events after the first decision or hold, duplicates and rows without commands. Earlier `authoring@1` summaries without first-decision details follow the same rules. An empty prefix requires no rows.
 
-- Each row uses the [recorded comparison](#locating-the-first-differences-on-one-recording) fields and types for the original event, automatic flag, judgment flag and decision output. Event, receive and application times cannot go backwards within a row. Automatic events are timers. Keep a skipped decision and its reason separate from an actual output. A bid requires a positive quantity in lots. A quote on Y can trigger an order for X. Check commands separately as described below.
+- Each row uses the [recorded comparison](#recorded-comparison) fields and types for the original event, automatic flag, judgment flag and decision output. Event, receive and application times cannot go backwards within a row. Automatic events are timers. Keep a skipped decision and its reason separate from an actual output. A bid requires a positive quantity in lots. A quote on Y can trigger an order for X. Check commands separately as described below.
 - For IR 3 start checking [private state](../architecture/sdk.md) at the accepted strategy’s initial values and version zero. Every row must preserve exactly the declared names and units. An unchanged version must preserve all values. With declared slots the version may advance one step, including writes of unchanged values. IR 3 with no slots keeps empty values and version zero. Earlier IR rows omit `private`.
 - Reject the reply with `invalid_response` on any invalid row. Read again using the original receipt. Checks cover the observed prefix in a single reply. They do not recompute all decisions or confirm command fills.
 
@@ -468,6 +470,8 @@ In the example's `day1@7` the 60-bar range is 13 ticks and the 30-bar range is 1
 When the caller omits an ID, the SDK issues one before first transmission and preserves a recoverable request reference and resolved submission. The same rules apply to explicit IDs. If recovery records for an automatic ID cannot be saved, require an explicit ID before sending. After a crash the principal must be able to find and look up pending requests in the project. Keep credentials out of references. Distinguish a new `submit` from retrying the original request. Never automatically reissue after a [lost response](../architecture/architecture.md).
 
 Synchronous and asynchronous calls, local and remote modes, and basic and advanced interfaces share submission semantics. References remain usable after session close. If current read permission cannot be verified, never return a previous result as a fresh response.
+
+<a id="recorded-comparison"></a>
 
 ### Locating the first differences on one recording
 
