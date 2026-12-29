@@ -77,6 +77,7 @@ bash scripts/run_ci_local.sh
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [평가와 모사의 행별 명령 대조](run_commands.md) |
 | M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [전략 작성 가이드를 처음부터 실행하기](authoring_guide.md) |
 | M40 | [#2236](https://github.com/hyophyop/qmtl/pull/2236) | [2ca83bde](https://github.com/hyophyop/qmtl/commit/2ca83bdecf483ee590cfabd18ccb12c251b670d8) | [작업 재개 시 통합 이력 대조](roadmap_history.md) |
+| M41 | [#2237](https://github.com/hyophyop/qmtl/pull/2237) | [c9de8712](https://github.com/hyophyop/qmtl/commit/c9de871237d5fe887999f338b13acb0c73fa840e) | [등록 연산의 이름과 계산 의미 대조](operation_bindings.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -438,3 +439,58 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2232](https://github.com/hyophyop/qmtl/issues/2232)의 [통합 이력 대조](roadmap_history.md)는 마일스톤에 배정한 PR·병합 커밋과 두 언어의 기록을 대조하고, 현재 체크아웃과 GitHub의 두 브랜치를 각각 확인한다. M37까지 병합한 시점의 조회 입력으로 M34 기록까지만 있는 체크아웃에서 첫 차이 M35를 찾았다. 압축본에서는 문서 37건을 검증하고 Git 판정 111건을 미확인으로 남겼다. 별도 조회에서 M13 문서에 없는 단계 28개 중 닫힌 25개를 구별했다. 보존한 M7 결과는 현재 소스와의 대조 없이도 검산할 수 있다.
 
 로컬 전체 검사(Python 2,002건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 두 구현의 출력이 512쌍 모두 일치했다. 네 회차의 로컬 조회 중앙값과 합계가 줄었고 한 회차에서 p99는 늘었다. 단계 목록을 추가한 두 회차에서 상태 처리 중앙값이 0.054·0.044ms 늘었다. GitHub 응답 시간과 거래 지연은 측정 대상에서 제외했다.
+
+## M41 · 등록 연산의 이름과 계산 의미 대조
+
+[#2234](https://github.com/hyophyop/qmtl/issues/2234)의 [연산 이름 대조](operation_bindings.md)에서 생성자를 바꿔 계산이 달라진 사례를 재현했다. Python은 등록과 제출 전, Rust는 컴파일 중에 거절했다. 같은 이름과 판본의 올바른 선언을 다시 등록해 두 설치판에서 빌드 식별자 3개와 계산 17건의 일치를 확인했다.
+
+로컬 전체 검사(Python 2,020건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. Python의 등록 본문 세 개는 합계 937B다. 두 번 새로 비교한 네 회차에서 선언부터 로그까지의 중앙값은 줄었고 Rust 컴파일 검사 중앙값은 늘었다. 같은 Rust 실행 파일의 p99 변동과 계산만의 비용은 별도로 기록했다. 외부 실측과 실계좌 주문은 생략했다.
+
+### 보존 자료 검산
+
+[이력 대조](roadmap_history.md)는 어떤 변경이 포함됐는지 확인한다. 아래에서는 M5~M13과 M18의 보존 자료와 독립 사례를 읽는 명령 29개를 실행했다. [M6 원장](campaign.md)의 설치판·모드·상황 8조합, [M7 제품 결과](product.md), [M8 계정 평가](consistency.md), [경로 후보](path_experiments.md)와 [두 시장 심사](market_review.md)를 포함한다. M13의 두 실험은 입력 예시에 대한 구현 검증이다. 외부 시세 수신, 도쿄 호스트 실측과 실계좌 주문을 실행하지 않는다.
+
+위 표의 M41 병합 커밋에서 [개발 도구와 의존성](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)을 준비하고 루트에서 Bash 또는 zsh로 실행한다. macOS arm64와 Python 3.11.18에서 표준 출력의 합계는 630,178B, 순서대로 이은 바이트의 SHA-256은 `47ea5252451b06d1c8109f6a3b540b443de5dda39d16405b65aadbb61dd00965`이었다. Git 이력과 기존 설치판·커널 설정이 없는 압축본에서도 재현했다. 명령이나 표시 형식이 바뀐 판에서는 각 보고서의 검증 결과와 첫 차이를 확인한다.
+
+```sh
+(
+  set -eu
+  export PYTHONPATH="$PWD/python" UV_PYTHON=3.11 PYTHONHASHSEED=457
+  output=$(mktemp)
+  trap 'rm -f "$output"' EXIT
+  append_qmtl_report() {
+    uv run --locked python -m "scripts.$1" "${@:2}" >> "$output"
+  }
+  append_qmtl_report latency_report verification/m5-latency/market-placement
+  append_qmtl_report latency_report verification/m5-latency/reverse
+  append_qmtl_report latency_report verification/m5-latency/synthetic
+  append_qmtl_report action_report verification/m5-actions/paired.json.gz
+  append_qmtl_report action_report verification/m5-actions/raw.json.gz
+  append_qmtl_report budget_trial verification/m5-budget
+  append_qmtl_report campaign_trial verify verification/m6-campaign
+  append_qmtl_report product_trial verify verification/m7-product
+  append_qmtl_report verify_product --summary
+  append_qmtl_report latency_report verification/m7-product/load/first
+  append_qmtl_report action_report verification/m7-product/load/actions.json.gz
+  append_qmtl_report action_report verification/m7-product/load/paired.json.gz
+  append_qmtl_report budget_trial verification/m7-product/load/capacity
+  append_qmtl_report consistency_cost verification/m8-consistency/cost
+  append_qmtl_report consistency_cost verification/m8-consistency/first
+  append_qmtl_report ready_trial verification/m9-dispatch
+  append_qmtl_report ready_history
+  append_qmtl_report product_trial verify verification/m10-receiver/installation
+  append_qmtl_report market_report
+  append_qmtl_report network_baseline
+  append_qmtl_report network_report
+  append_qmtl_report network_adoption
+  append_qmtl_report network_recovery
+  append_qmtl_report network_encoding
+  append_qmtl_report send_report --full
+  append_qmtl_report channel_study
+  append_qmtl_report path_study
+  append_qmtl_report latency_report verification/m18-review
+  append_qmtl_report latency_report verification/m18-review/concurrent
+  wc -c < "$output"
+  shasum -a 256 < "$output"
+)
+```
