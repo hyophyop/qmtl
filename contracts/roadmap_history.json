@@ -1,0 +1,60 @@
+{
+  "input": {
+    "columns": ["stage", "milestone", "merged_pr", "commit"],
+    "stages": [
+      ["M1", "CLOSED", 101, "1111111111111111111111111111111111111111"],
+      ["M2", "CLOSED", 102, "2222222222222222222222222222222222222222"],
+      ["M3", "CLOSED", 103, "3333333333333333333333333333333333333333"],
+      ["M4", "CLOSED", 104, "4444444444444444444444444444444444444444"],
+      ["M5", "CLOSED", 105, "5555555555555555555555555555555555555555"],
+      ["M6", "CLOSED", 106, "6666666666666666666666666666666666666666"],
+      ["M7", "OPEN", null, null],
+      ["M8", "OPEN", 108, "8888888888888888888888888888888888888888"],
+      ["M9", "CLOSED", null, null]
+    ],
+    "records": ["stage", "pr", "commit_from", "document"],
+    "ko": [
+      ["M1", 101, "M1", "../contracts/run.md"],
+      ["M3", 103, "M3", "cases.md"],
+      ["M4", 104, "M4", "cases.md"],
+      ["M4", 104, "M4", "cases.md"],
+      ["M5", 105, "M5", "cases.md"],
+      ["M6", 106, "M6", "cases.md"]
+    ],
+    "en": [
+      ["M1", 101, "M1", "../contracts/run.md"],
+      ["M3", 103, "M2", "cases.md"],
+      ["M4", 104, "M4", "lost.md"],
+      ["M5", 101, "M5", "cases.md"],
+      ["M6", 106, "M6", "other.md"]
+    ],
+    "present": ["../contracts/run.md", "cases.md", "other.md"],
+    "included": {
+      "HEAD": ["M1"],
+      "next": ["M1", "M2", "M3", "M4", "M5", "M6", "M8"],
+      "codex/next-core": null
+    }
+  },
+  "expected": {
+    "records": {
+      "M1": [],
+      "M2": ["ko:missing", "en:missing"],
+      "M3": ["en:commit"],
+      "M4": ["ko:duplicate", "en:document"],
+      "M5": ["en:pr"],
+      "M6": ["different_documents"],
+      "M7": [],
+      "M8": ["record_pending"],
+      "M9": ["missing_merge"]
+    },
+    "reachability": {
+      "M1": ["included", "included", "unknown"],
+      "M2": ["absent", "included", "unknown"],
+      "M3": ["absent", "included", "unknown"],
+      "M4": ["absent", "included", "unknown"],
+      "M5": ["absent", "included", "unknown"],
+      "M6": ["absent", "included", "unknown"],
+      "M8": ["absent", "included", "unknown"]
+    }
+  }
+}

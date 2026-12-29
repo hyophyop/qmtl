@@ -23,6 +23,15 @@ bash scripts/run_ci_local.sh
 
 Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) first. Repeat checks for new builds.
 
+### Checking integration history
+
+The [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_history.json) for the [M40](../roadmap.md#m40) extension of the resume command use the following rules.
+
+- For each milestone compare the PR, merge commit and evidence document in the Korean and English tables. Both documents must exist at matching relative paths. The PR must have merged `codex/next-core` into `next` for that milestone. The displayed number and short commit ID must match the links.
+- An open stage without a merge is in progress. A merge may be awaiting its record. Flag missing, duplicate or inconsistent records for closed stages. Show the stage and reason for each discrepancy in text and JSON. Check PR and issue states, CI and design coverage independently.
+- Check whether each merge is reachable from the local `HEAD` and the two tips reported by GitHub, `next` and `codex/next-core`. A tip includes itself. A complete history can establish absence. Report unknown if a tip is unavailable or a shallow boundary could hide the merge. An archive without Git history still allows comparisons of documents and PRs. This check does not verify working tree edits.
+- Reuse one GitHub query. The command never switches branches or downloads Git objects. Run the `git fetch` step above and check again if newer history is needed.
+
 ### Milestone history
 
 | Stage | PR merged into `next` | Merge commit | Evidence |

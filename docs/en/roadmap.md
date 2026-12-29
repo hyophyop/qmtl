@@ -277,6 +277,12 @@ Check hypothetical and simulated commands against the original row order of thei
 
 Follow the [strategy authoring guide](contracts/strategy_authoring.md) from the first evaluation in a fresh project through input edits, state and registered operations. Compare both exports with independent expectations and detect drift between the examples and the guide.
 
+## M40
+
+**[Checking integration history when resuming work](https://github.com/hyophyop/qmtl/milestone/45)** · [#2232](https://github.com/hyophyop/qmtl/issues/2232)
+
+Compare both languages' verification records with the merges reported by GitHub in the [resume command](verification/progress.md). Check whether the current checkout and each remote branch contain the merge commits. Distinguish missing records from unavailable history.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
