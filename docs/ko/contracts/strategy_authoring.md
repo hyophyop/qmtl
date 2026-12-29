@@ -480,7 +480,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 | 첫 실행을 찾고 복구하기 | [월드 제출과 응답 유실](../verification/world_submission.md), [전략 교환과 전용 상태 복구](../verification/composition.md) |
 | 조건과 상태 바꾸기 | [완료 봉·두 시장·외부 신호](../verification/event_rules.md), [목표와 부분 변경 재사용](../verification/event_outputs.md), [시장 역할 교체](../verification/market_roles.md), [체결과 만료](../verification/reactions.md), [갱신식과 매수 출력](../verification/state_edit.md), [틱과 로트의 직전 값](../verification/amount_state.md) |
 | 입력의 시점과 누락 다루기 | [완료 봉의 나이와 정정](../verification/bar_age.md), [선택형 입력과 필수 가격](../verification/optional_input.md) |
-| 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
+| 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [이름과 계산 의미 대조](../verification/operation_bindings.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
 | 첫 결과 해석하기 | [입력 준비와 명령 보류, 응답 비용](../verification/first_result.md) |
 | 미확정 요청과 원래 접수증 | [두 저장소가 같은 ID를 쓴 경우와 응답 유실](../verification/request_recovery.md) |
 | 같은 요청 ID가 복구 뒤 다른 실행을 가리킨다 | [접수증으로 실행을 한정한 조회와 재개](../verification/accepted_run.md) |

@@ -6,7 +6,51 @@ import shutil
 from .sdk_conformance import FIXTURES, ROOT, Installed, control, emit, external
 
 
+def binding_checks(install: Installed):
+    case = json.loads((FIXTURES / "operation_bindings.json").read_bytes())
+    want = case["expected"]
+    expected = dict(
+        bindings=[
+            dict(semantic=program, build=build)
+            for program, build in zip(case["input"]["programs"], want["builds"], strict=True)
+        ],
+        results=want["results"],
+    )
+    # Exercise the compile-fail examples in the distributed crate, offline.
+    install.run(
+        [
+            "cargo",
+            "test",
+            "--locked",
+            "--offline",
+            "--doc",
+            "--manifest-path",
+            install.root / "qmtl-sdk-0.1.0" / "Cargo.toml",
+            "--target-dir",
+            install.root / "target",
+            "--",
+            "operation",
+        ]
+    )
+    with external(install, "bindings") as (profile, _):
+        py = install.invoke(
+            [install.tools / "python", "-I", ROOT / "scripts/operation_binding_cases.py", profile],
+            stdin=case,
+        )
+        rs = install.invoke([install.tools / "qmtl-world-check", profile, "bindings", "verify"])
+    for result in (py, rs):
+        assert json.dumps(result, sort_keys=True) == json.dumps(expected, sort_keys=True)
+    emit(
+        stage="operation_bindings",
+        declarations=len(expected["bindings"]),
+        results=sum(map(len, want["results"])),
+        requests=want["requests_on_rejection"],
+        trade=False,
+    )
+
+
 def operation_checks(install: Installed):
+    binding_checks(install)
     case = json.loads((FIXTURES / "operations.json").read_bytes())
     data, want = case["input"], case["expected"]
     expected = json.loads((FIXTURES / "strategy_authoring.json").read_bytes())["expected"]

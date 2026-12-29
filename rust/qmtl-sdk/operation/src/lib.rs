@@ -86,11 +86,12 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
         .collect::<Result<Vec<_>>>()?;
     let id = &f.sig.ident;
     let vis = &f.vis;
-    let (expected, ty, ctor): (ItemFn, _, _) = match names.as_slice() {
+    let (expected, ty, ctor, eligibility): (ItemFn, _, _, _) = match names.as_slice() {
         [x] => (
             parse_quote!(#vis fn #id(#x:Ticks)->Result<Ticks>{Ok(Ticks(#x.0.div_euclid(#n)))}),
             quote!(::qmtl::Unary<::qmtl::Ticks,::qmtl::Ticks>),
             quote!(::qmtl::Unary::__floor),
+            None,
         ),
         [prev, arg, px] => {
             let [prefix @ .., Stmt::Local(binding), _] = f.block.stmts.as_slice() else {
@@ -111,6 +112,7 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
                     }),
                     quote!(::qmtl::Handler),
                     quote!(::qmtl::Handler::__confirm),
+                    Some(quote!(::core::primitive::bool)),
                 ),
                 [Stmt::Local(init)] => {
                     let Pat::TupleStruct(pattern) = &init.pat else {
@@ -133,6 +135,7 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
                         }),
                         quote!(::qmtl::Handler<::qmtl::Observed<bool>>),
                         quote!(::qmtl::Handler::<::qmtl::Observed<bool>>::__observed),
+                        Some(quote!(::qmtl::Observed<::core::primitive::bool>)),
                     )
                 }
                 _ => return Err(fail()),
@@ -143,11 +146,30 @@ fn declare(Header { name, version }: Header, mut f: ItemFn) -> Result<TokenStrea
     if f != expected {
         return Err(fail());
     }
+    let (args, output, check_ticks) = match eligibility {
+        None => (
+            quote!(::qmtl::Ticks),
+            quote!(::qmtl::Ticks),
+            quote!(__qmtl_same_item(&::qmtl::Ticks, &Ticks);),
+        ),
+        Some(input) => (
+            quote!(::core::primitive::bool, #input, ::qmtl::Ticks),
+            quote!((::core::primitive::bool, ::qmtl::Full)),
+            quote!(),
+        ),
+    };
     let vis = std::mem::replace(&mut f.vis, syn::Visibility::Inherited);
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         #vis const #id:#ty={
-            #[allow(dead_code)] #f
+            #f
+            let _: fn(#args) -> ::qmtl::Result<#output> = #id;
+            {
+                // A function pointer would erase the identity of a substituted constructor.
+                const fn __qmtl_same_item<F>(_: &F, _: &F) {}
+                __qmtl_same_item(&::qmtl::Result::<#output>::Ok, &Ok);
+                #check_ticks
+            }
             #ctor(#name,#version,#parameter)
         };
     }
