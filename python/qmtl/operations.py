@@ -1,7 +1,7 @@
 """Convert closed arithmetic and handler functions to portable declarations.
 
-Only syntax is inspected. No supplied function, annotation string or global is
-executed by the converter, SDK verifier or recording runtime.
+The converter inspects syntax and the identity of names used by each body.
+It never calls a supplied function or evaluates annotations.
 """
 
 from __future__ import annotations
@@ -183,18 +183,12 @@ def op(ref, inputs, params):
     return ref(inputs["delta"])
 
 
-def _handler_pattern(fn, names, steps, observed, lots):
+def _handler_pattern(names, steps, observed, lots):
     previous, value, price = names
     reserved = {*names, "Full"}
     guard = ""
     ok = value
     if observed:
-        if (
-            fn.__globals__.get("Missing") is not Missing
-            or fn.__globals__.get("isinstance", isinstance) is not isinstance
-            or fn.__code__.co_freevars
-        ):
-            fail("unsupported_operation", "source")
         if "isinstance" in names or "Missing" in names:
             fail("conflicting_write", "handler")
         reserved.update(("Missing", "isinstance"))
@@ -221,8 +215,30 @@ def _handler_pattern(fn, names, steps, observed, lots):
     )
 
 
+def _source_names(fn, shape, parameters):
+    expected = {Shape.FLOOR: {"Ticks": Ticks},
+                Shape.CONFIRM: {"Full": Full},
+                Shape.OBSERVED: {"Full": Full, "Missing": Missing, "isinstance": isinstance}}[shape]
+    cells = dict(zip(fn.__code__.co_freevars, fn.__closure__ or (), strict=True))
+    for name, original in expected.items():
+        if name in parameters:
+            fail("unsupported_operation", "source")
+        if name in cells:
+            try:
+                target = cells[name].cell_contents
+            except ValueError:
+                fail("unsupported_operation", "source")
+        elif name in fn.__globals__:
+            target = fn.__globals__[name]
+        else:
+            scope = fn.__builtins__
+            target = scope.get(name) if type(scope) is dict else None
+        if target is not original:
+            fail("unsupported_operation", "source")
+
+
 def _body(fn):
-    if not inspect.isfunction(fn):
+    if not inspect.isfunction(fn) or "__wrapped__" in fn.__dict__:
         fail("unsupported_operation", "source")
     try:
         tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
@@ -264,13 +280,10 @@ def _body(fn):
     ):
         observed = kinds[1] == "Observed[bool]"
         shape = Shape.OBSERVED if observed else Shape.CONFIRM
-        pattern = _handler_pattern(fn, names, declaration.body, observed, n)
+        pattern = _handler_pattern(names, declaration.body, observed, n)
     else:
         fail("type_mismatch", "signature")
-    constructor = Ticks if shape == Shape.FLOOR else Full
-    symbol = constructor.__name__
-    if symbol in names or fn.__globals__.get(symbol) is not constructor:
-        fail("unsupported_operation", "source")
+    _source_names(fn, shape, names)
     if ast.dump(module) != ast.dump(ast.parse(pattern)):
         fail("unsupported_operation", "body")
     return shape, n
