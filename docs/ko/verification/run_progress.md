@@ -54,9 +54,19 @@ macOS arm64, Python 3.11.18에서 로컬 월드 한 곳에 연결했다. `q7`과
 
 `journal-empty.jsonl`은 첫 수정판과 빈 목록의 별도 처리를 비교했다. `journal-fields.jsonl`은 첫 수정판과 Python이 원장 항목별로 임시 목록을 만들지 않고 필드를 대조한 최종 판의 비교다. Mac arm64, Python 3.11.18에서 1분 부하 평균은 각각 14.59와 16.60이었다. 여섯 입력(771~1,066B)에 16쌍 예열 후 각 4,096쌍씩 순서를 바꿔 두 번 쟀다. 판정 기록과 flush를 포함하고 추가 HTTP는 없었다. 최종 판에서 검증 p50은 열두 비교 모두, p99는 일곱 번, 합계는 열 번 줄었다. 빈 원장의 p50은 4.208→4.042µs와 4.292→4.125µs였다. 두 번째 회차에서 빈 원장과 시세만 있는 원장의 합계는 늘었다. Rust의 원장 검사 시간과 실계좌 효과는 이 비교에서 확인하지 않았다.
 
+## 대사 후 기록이 실패한 경우
+
+[기록 보류 사례](https://github.com/hyophyop/qmtl/commit/a59c5127)를 추가했다. 로컬 월드의 승인과 대사를 마친 뒤 마지막 재생의 재고만 바꾸자 서버가 `different_result`와 복구 안내를 반환했다. 첫 판의 SDK는 활성 결정과 이번 시도의 기록 허용이 다르다는 이유로 이를 거절했다. 같은 지점에서 운영자가 먼저 중단을 확정하면 서버가 `version_conflict`로 최신 결정을 가렸다. 수정 전 Python 5건과 Rust 1건이 실패했다.
+
+이제 기록 시도가 실패하면 다시 읽은 결정에서 완료·권한 변경·중단을 우선한다. 여전히 기록할 수 있으면 이번 시도만 보류하고 복구 안내를 요약과 대조한다. 두 시험 모두 실패 지점의 기록 명령은 0건이었다. 같은 실행을 재개하자 재생 오류를 없앤 경우에는 1건, 중단한 경우에는 0건이 남았다. 한 번 더 재개해도 원장은 같았다. 관련 Python 133건과 Rust 라이브러리 36건이 통과했다.
+
+`recording-holds.jsonl`에서 설치한 네 경로는 각각 정상 24건과 단계·권한 모순 41건, 증거 오류 19건을 판별했다. 다시 열기와 대기, 복구 대조를 합쳐 진행 조회 100건(상태 확인을 포함한 요청 5,615B, 응답 272,107B)과 재승인 조회 32건을 보냈다. 시험 서버에 변경을 요청하지 않았다.
+
+`hold-checks.jsonl`은 첫 수정판과 권한을 한 번 읽고 기록 보류일 때만 복구 안내를 대조하는 판을 비교한다. macOS arm64와 Python 3.11.18에서 후보, 기록 허용, 두 보류, 중단의 디코딩된 입력을 썼다. 각 16쌍 예열 뒤 4,096쌍씩 두 회차에 걸쳐 순서를 바꿔 가며 검증과 결과 기록·flush 시간을 쟀다. 열 비교 중 p50은 여섯 번 줄고 두 번 같았으며 두 번 늘었다. p99와 총시간은 각각 여덟 번 줄고 두 번 늘었다. 추가 HTTP는 0B였다. 이 비교는 Python의 로컬 처리만 다룬다.
+
 ## 재현
 
-[개발 환경](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md)을 준비한다. 서버의 실행 의미는 그대로다. 기록할 때는 같은 동작의 M33 설치판을 두 클라이언트가 공유했다. 아래는 현재 판으로 서버를 다시 만든다.
+[개발 환경](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md)을 준비한다. 처음 왕복을 잴 때는 두 클라이언트가 M33 서버를 공유했다. 각 검증 시점의 코드를 따로 준비한다.
 
 ```sh
 stages=bacc7e079347d71fea9524f406539aed8c594ad8
@@ -111,5 +121,23 @@ do
   )
 done
 cd "$tmp/$fields"
+bash scripts/check_install.sh
+```
+
+새 셸에서 기록 보류와 중단의 우선순위를 확인한다.
+
+```sh
+first=d1db23c14faee46adef998c77e12b1bb9021c112
+checked=33e29488701b03453488fd3179297900f078bd7d
+tmp=$(mktemp -d)
+git show "${first}:python/qmtl/run_progress.py" > "$tmp/prior.py"
+git worktree add --detach "$tmp/checked" "$checked"
+cd "$tmp/checked"
+export PYTHONPATH="$PWD/python"
+uv run --locked python -m scripts.rechecked_command_probe --reviews --prior "$tmp/prior.py"
+uv run --locked python -m pytest -q -W error tests/runtime/test_run_progress.py \
+    tests/runtime/test_rechecked_commands.py tests/test_run_progress_contract.py \
+    tests/runtime/test_campaign.py::test_failed_recording_observes_the_latest_decision
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib
 bash scripts/check_install.sh
 ```

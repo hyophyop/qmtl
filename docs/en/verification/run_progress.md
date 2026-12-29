@@ -54,9 +54,19 @@ In `journal-installed.jsonl`, each of four newly installed paths made 85 progres
 
 `journal-empty.jsonl` compares the first fix with separate handling for empty journals. `journal-fields.jsonl` compares that first fix with the final Python reader, which compares posting fields without creating temporary lists. The one-minute load averages on the arm64 Mac with Python 3.11.18 were 14.59 and 16.60 respectively. We warmed up with 16 pairs and used two rounds of 4,096 alternating pairs for each of six inputs (771–1,066B). The times include logging and flushing the result, with no additional HTTP. In the final comparison all twelve p50 values, seven p99 values and ten totals fell. Empty-journal p50 fell from 4.208 to 4.042µs and from 4.292 to 4.125µs. The second round had higher totals for empty and mark-only journals. The comparison did not measure Rust journal validation or live account effects.
 
+## Recording failure after reconciliation
+
+We added [recording hold cases](https://github.com/hyophyop/qmtl/commit/a59c5127). After approval and reconciliation in a local world, changing only the inventory of the last replay produced `different_result` with recovery guidance. The first SDK revision rejected it because the active decision and permission for the attempt differed. If the operator committed a stop at the same point, the server obscured that decision with `version_conflict`. Five Python checks and one Rust check failed before the fix.
+
+After a recording failure, completion, changed authority and stops in the refreshed decision take priority. When authority remains active, the attempt is held and the reader compares the recovery guidance with the summary. Neither test recorded a command at failure. Resuming the original run produced one command after correcting replay and zero after a stop. Another resume left both journals unchanged. All 133 related Python checks and 36 Rust library tests passed.
+
+In `recording-holds.jsonl` each of four installed paths distinguished 24 valid observations from 41 stage or permission contradictions and 19 evidence errors. With reopen, wait and recovery controls, each path made 100 progress reads (5,615B requested and 272,107B returned including health) and 32 reauthorization reads. The test peer received no mutation request.
+
+`hold-checks.jsonl` compares the first fix with reading authority once and checking recovery guidance only on a recording hold. With Python 3.11.18 on macOS arm64, we used decoded inputs for a candidate, a permitted recording, two holds and a stop. After 16 warmup pairs, we alternated order over two rounds of 4,096 pairs per input, including result logging and flush. Of ten comparisons p50 fell in six, stayed equal in two and rose in two. Both p99 and total time fell in eight and rose in two. Additional HTTP was 0B. The comparison covers local Python processing only.
+
 ## Reproduction
 
-Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md). Server execution semantics are unchanged. The recorded runs shared an M33 server with the same behavior. These steps rebuild it from this revision.
+Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md). The initial round-trip measurements shared an M33 server. Prepare the source revision for each check separately.
 
 ```sh
 stages=bacc7e079347d71fea9524f406539aed8c594ad8
@@ -111,5 +121,23 @@ do
   )
 done
 cd "$tmp/$fields"
+bash scripts/check_install.sh
+```
+
+In a fresh shell, check recording holds and the precedence of a stop.
+
+```sh
+first=d1db23c14faee46adef998c77e12b1bb9021c112
+checked=33e29488701b03453488fd3179297900f078bd7d
+tmp=$(mktemp -d)
+git show "${first}:python/qmtl/run_progress.py" > "$tmp/prior.py"
+git worktree add --detach "$tmp/checked" "$checked"
+cd "$tmp/checked"
+export PYTHONPATH="$PWD/python"
+uv run --locked python -m scripts.rechecked_command_probe --reviews --prior "$tmp/prior.py"
+uv run --locked python -m pytest -q -W error tests/runtime/test_run_progress.py \
+    tests/runtime/test_rechecked_commands.py tests/test_run_progress_contract.py \
+    tests/runtime/test_campaign.py::test_failed_recording_observes_the_latest_decision
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib
 bash scripts/check_install.sh
 ```
