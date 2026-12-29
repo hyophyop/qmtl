@@ -41,6 +41,20 @@ def _after_recheck(events: list, proof: str, decision: dict) -> bool:
     )
 
 
+def _same_request(entry: list, item: list) -> bool:
+    """The checked row supplies the market omitted from a new posting."""
+    if entry[1] != item[1] or entry[2] != item[0]:
+        return False
+    match entry:
+        case [_, "new", _, price, size]:
+            return type(price) is int and type(size) is int and price == item[3] and size == item[4]
+        case [_, "amend", _, target, price]:
+            return target == item[2] and type(price) is int and price == item[3]
+        case [_, "cancel", _, target]:
+            return target == item[2]
+    return False
+
+
 def _matches_journal(rows: list, posted: list, orders: list) -> bool:
     # A mark can share a row with a request. A fill is not another request.
     seen = set()
@@ -48,25 +62,19 @@ def _matches_journal(rows: list, posted: list, orders: list) -> bool:
     for entry in posted:
         if type(entry) is not list or len(entry) < 3:
             return False
-        i, op, key = entry[:3]
+        i = entry[0]
         if type(i) is not int or not 1 <= i <= len(rows):
             return False
-        if op in ("mark", "fill", "released"):
+        if entry[1] in ("mark", "fill", "released"):
             continue
         if i <= last or len(seen) == len(orders):
             return False
         item = orders[len(seen)]
         if not same_command(rows[i - 1]["command"], item) or item[0] in seen:
             return False
-        if op != item[1] or key != item[0]:
+        if not _same_request(entry, item):
             return False
-        # The market of a new order is on the replay row, not in the posting.
-        if entry[3:] != (item[3:] if op == "new" else item[2:]):
-            return False
-        for number in entry[3 if op == "new" else 4 :]:
-            if type(number) is not int:
-                return False
-        seen.add(key)
+        seen.add(item[0])
         last = i
     return len(seen) == len(orders)
 
