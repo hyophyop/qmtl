@@ -30,6 +30,7 @@ bash scripts/run_ci_local.sh
 - 한국어와 영어의 단계별 통합 이력에서 같은 단계가 가리키는 PR, 병합 커밋과 각 언어의 검증 문서를 대조한다. 두 문서는 같은 상대 경로에 있어야 한다. 각 단계의 근거는 해당 마일스톤에서 `codex/next-core`를 `next`에 병합한 PR이다. 표시한 번호와 짧은 커밋 ID도 링크와 일치해야 한다.
 - 열린 단계에 아직 병합이 없으면 진행 중이다. 병합 직후 기록이 없으면 기록 대기, 닫힌 단계의 누락·중복·불일치는 확인할 차이로 표시한다. 하나라도 어긋나면 해당 단계와 원인을 텍스트와 JSON에 함께 남긴다. PR과 이슈 상태, CI, 설계의 검증 범위는 각자 확인한다.
 - 병합 커밋이 로컬 `HEAD`, GitHub의 `next`, `codex/next-core`에서 도달 가능한지 각각 판정한다. 병합 커밋 자체도 포함한다. 완전한 이력에서 찾지 못하면 미포함, 내려받지 않은 끝점이나 얕은 복제의 경계 너머처럼 판정 근거가 부족하면 미확인이다. Git 이력이 없는 압축본에서도 문서와 PR을 대조한다. 작업 파일의 변경분이 검증됐다는 뜻은 아니다.
+- GitHub 마일스톤 제목의 공백으로 구분한 첫 단어가 `M`과 1 이상의 십진수(앞자리 0 제외)로 이루어지면 단계 표기로 읽는다. 단계와 마일스톤 번호의 조합이 로컬 로드맵에 없으면 열린 이슈가 없어도 번호, 단계와 상태를 함께 표시한다. 상세 대조는 해당 단계를 포함한 최신 로드맵에서 수행한다.
 - GitHub 조회 결과는 한 번만 읽는다. 재개 명령은 브랜치를 바꾸거나 원격에서 Git 객체를 내려받지 않는다. 최신 이력이 필요하면 위의 `git fetch` 후 다시 확인한다.
 
 ### 단계별 통합 이력
@@ -74,6 +75,7 @@ bash scripts/run_ci_local.sh
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [완료 봉과 두 시장 전략의 출력 재사용](event_outputs.md) |
 | M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [전략의 시장 입력 교체와 왕복](market_roles.md) |
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [평가와 모사의 행별 명령 대조](run_commands.md) |
+| M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [전략 작성 가이드를 처음부터 실행하기](authoring_guide.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -423,3 +425,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2222](https://github.com/hyophyop/qmtl/issues/2222)의 [행별 명령 대조](run_commands.md)에서는 수량 전략 2행의 4틱을 목록에서만 5틱으로 바꾼 경우를 두 SDK가 거절했다. 설치판 네 경로는 각각 98회 조회했다. 오류 후 원래 실행을 다시 읽었고 추가 변경 요청은 없었다. 양쪽이 똑같이 다른 유효한 값이면 원본 저널 대사가 필요하다.
 
 로컬 전체 검사(Python 1,972건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 중단으로 시간에 영향을 받은 시험과 실행 파일이 같은 비교를 제외하고 재검증했다. HTTP 크기를 유지했고 모사 13행의 Python 검증 중앙값은 4.124·4.333µs 늘었다. 외부 실측과 실계좌 주문은 생략했다. 공개 커밋 재빌드에서도 1틱 반례가 재현됐다. 13행 검증 중앙값은 검사 전보다 4.333·4.250µs 늘었다.
+
+## M39 · 전략 작성 가이드를 처음부터 실행하기
+
+[#2223](https://github.com/hyophyop/qmtl/issues/2223)의 [전략 작성 가이드](authoring_guide.md)를 새 프로젝트에서 두 언어로 실행했다. 첫 평가는 6행 중 중복 1행과 판단 5건으로 접수증·작업을 한 건씩 만들었다. 가상·기록 명령은 없었다. 별도 연산은 `lab.watch`만 등록했다. 두 언어의 선언 15쌍이 합계 8,314B로 일치했다.
+
+로컬 전체 검사(Python 1,980건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 두 언어의 표준 출력은 각각 778B다. 기존 설치판과 다시 빌드한 설치판에서 전체 실행 합계는 두 번 모두 Python에서 줄고 Rust에서 늘었다. 외부 실측과 실계좌 주문은 생략했다.

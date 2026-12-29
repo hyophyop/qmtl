@@ -8,7 +8,7 @@ After the [first run](first_run.md), start with the example below. The author ch
 
 The example project has a pinned input called `day1` and a recording world called `paper`. These examples request evaluation only. The project resolves `day1`. In another project change the input binding and keep the strategy code.
 
-Read the blocks of one language in order. The command-line examples take one fresh directory path and decline an existing directory. Ignore field order and whitespace when comparing summaries. The first creates a local project under a fresh output directory `folder`. Use a `pathlib.Path` for `folder` in Python. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
+Read the blocks of one language in order. See the [complete examples and run commands](../verification/authoring_guide.md). The command-line examples take one fresh directory path and decline an existing directory. Ignore field order and whitespace when comparing summaries. The first creates a local project under a fresh output directory `folder`. Use a `pathlib.Path` for `folder` in Python. In Rust prepare a `PathBuf`, import `use qmtl::Strategy;` and run inside a function that can propagate errors with `?`. The [expected first evaluation and exports](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/authoring_guide.json) apply to both languages.
 
 ```python
 from qmtl import Quotes, Session
@@ -476,6 +476,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 
 | Task | Coverage in the two installed SDKs |
 | --- | --- |
+| Run the authoring guide in order | [First evaluation and 15 strategy files](../verification/authoring_guide.md) |
 | Find and recover a run | [World submission and lost replies](../verification/world_submission.md), [strategy exchange and private state recovery](../verification/composition.md) |
 | Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [Reuse targets and partial changes](../verification/event_outputs.md), [market role edits](../verification/market_roles.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md), [previous values in ticks and lots](../verification/amount_state.md) |
 | Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
