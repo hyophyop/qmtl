@@ -61,6 +61,7 @@ bash scripts/run_ci_local.sh
 | M32 | [#2226](https://github.com/hyophyop/qmtl/pull/2226) | [7fc5fd2a](https://github.com/hyophyop/qmtl/commit/7fc5fd2a60f3ac4d004615832abb8afe732bef89) | [설치한 클라이언트의 전략 작성과 복구 검증](portable_authoring.md) |
 | M33 | [#2227](https://github.com/hyophyop/qmtl/pull/2227) | [26121634](https://github.com/hyophyop/qmtl/commit/261216347af0d4ca577ad12606bf228250de2092) | [틱과 로트를 기억하는 전략 상태](amount_state.md) |
 | M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [실행 대기의 기한과 조회 범위](wait_deadline.md) |
+| M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [실행 단계와 완료 상태의 일관성](run_progress.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -386,3 +387,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2217](https://github.com/hyophyop/qmtl/issues/2217)에서 [실행 대기](wait_deadline.md)가 기한에 새 조회를 시작하던 오류를 고쳤다. 20ms 기한의 19ms 응답과 20ms 응답을 구별했다. 네 경로가 750ms 대기 후 다른 실행과 원래 실행을 다시 읽었다. 두 비동기 경로의 대기를 취소해도 재개나 철회가 일어나지 않았다.
 
 로컬 전체 검사(Python 1,784건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 대기 작업자 재사용 후 전송량은 같고 96행 p99는 두 번 모두 줄었다. 6행 p99는 두 번째에 늘었다. 실주문과 외부 실측은 생략했다.
+
+## M35 · 실행 단계와 완료 상태의 일관성
+
+[#2218](https://github.com/hyophyop/qmtl/issues/2218)의 [접수와 완료 대조](run_progress.md)에서는 두 SDK가 접수와 대사 도달을 함께 주장하는 응답을 거절했다. 정상 재승인에서 이미 대사한 명령과 1로트 예약을 보존했다. DAG와 월드를 따로 재시작한 뒤 10개 입력에서 기록 명령 3건과 모의 체결 1건씩을 확인했다.
+
+로컬 전체 검사(Python 1,914건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 추가 검토에서 원장에 O8이 남아도 명령 목록과 요약이 모두 0이면 읽던 오류를 고쳤다. 기록 실패 시 활성 결정과 복구 안내를 보존하고 먼저 확정된 중단을 우선한다. 설치판 네 경로에서 각각 진행 100건과 재승인 32건을 조회했다. 같은 사례의 전송량은 유지했고 검증 p99는 줄었으나 96행과 심사의 왕복 p99는 늘었다. 실계좌 주문과 외부 실측은 생략했다.
