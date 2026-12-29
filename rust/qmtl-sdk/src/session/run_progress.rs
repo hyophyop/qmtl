@@ -180,23 +180,20 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
         return false;
     }
     let stage = &progress["stage"];
-    if action == "withdraw"
+    let before_recording = action == "withdraw"
         || progress.get("phase").is_some()
         || stage == "accepted"
-        || (action != "campaign" && stage == "committed")
-    {
-        return rows == 0 && orders == 0 && proposed == 0;
+        || (action != "campaign" && stage == "committed");
+    if before_recording && (rows > 0 || orders > 0 || proposed > 0) {
+        return false;
     }
     if proposed > 0 && action != "evaluate" {
         return false;
     }
-    // A stop can retain commands recorded before it was committed.
-    orders == 0
-        || action == "simulate"
-        || (action == "campaign"
-            && (stage == "reconciled"
-                || progress["decision"]["goal"] == "stop"
-                || rechecked::retained(progress)))
+    if action == "campaign" {
+        return rechecked::retained(progress);
+    }
+    orders == 0 || action == "simulate"
 }
 
 #[cfg(test)]

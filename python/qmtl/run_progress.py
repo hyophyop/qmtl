@@ -102,12 +102,10 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
         or stage == "accepted"
         or (action != "campaign" and stage == "committed")
     ):
-        return not rows and not orders and not proposed
+        if rows or orders or proposed:
+            return False
     if proposed and action != "evaluate":
         return False
-    if not orders or action == "simulate":
-        return True
-    # Stop decisions can retain commands recorded before the stop was committed.
-    return action == "campaign" and (
-        stage == "reconciled" or progress["decision"]["goal"] == "stop" or retained(progress)
-    )
+    if action == "campaign":
+        return retained(progress)
+    return not orders or action == "simulate"

@@ -94,17 +94,57 @@ fn matches_journal(rows: &[Value], posted: &[Value], orders: &[Value]) -> bool {
 }
 
 pub(super) fn retained(progress: &Value) -> bool {
-    if !matches!(progress["stage"].as_str(), Some("committed" | "propagated")) {
-        return false;
-    }
-    let (Some(events), Some(rows), Some(posted), Some(orders)) = (
-        progress["trace"]["events"].as_array(),
-        progress["rows"].as_array(),
-        progress["posted"].as_array(),
-        progress["orders"].as_array(),
-    ) else {
+    let Some(orders) = progress["orders"].as_array() else {
         return false;
     };
-    after_recheck(events, &progress["proof"], &progress["decision"])
-        && matches_journal(rows, posted, orders)
+    // Even when the summary says zero, a posted request cannot disappear.
+    let posted = progress.get("posted");
+    if let Some(journal) = posted {
+        let Some(entries) = journal.as_array() else {
+            return false;
+        };
+        let rows = progress["rows"].as_array().map_or(&[][..], Vec::as_slice);
+        if !matches_journal(rows, entries, orders) {
+            return false;
+        }
+    }
+    let decision = &progress["decision"];
+    if orders.is_empty() || progress["stage"] == "reconciled" || decision["goal"] == "stop" {
+        return true;
+    }
+    posted.is_some()
+        && matches!(progress["stage"].as_str(), Some("committed" | "propagated"))
+        && progress["trace"]["events"]
+            .as_array()
+            .is_some_and(|events| after_recheck(events, &progress["proof"], decision))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::evidence_matches;
+    use serde_json::json;
+
+    #[test]
+    fn a_zero_count_does_not_hide_a_posted_request() {
+        let action = json!("campaign");
+        let counts = json!({"commands":0,"rows":2,"hypothetical":0});
+        for (stage, goal) in [
+            ("committed", "record"),
+            ("propagated", "record"),
+            ("reconciled", "record"),
+            ("committed", "stop"),
+            ("reconciled", "stop"),
+        ] {
+            let mut progress = json!({
+                "stage":stage,"decision":{"goal":goal},"orders":[],
+                "rows":[{"command":null},{"command":["O8","new","X",4,1]}],
+                "posted":[[1,"mark",4]]
+            });
+            assert!(evidence_matches(&action, &progress, &counts));
+            progress["posted"] = json!([[1, "mark", 4], [2, "new", "O8", 4, 1]]);
+            assert!(!evidence_matches(&action, &progress, &counts));
+            progress["posted"] = json!(null);
+            assert!(!evidence_matches(&action, &progress, &counts));
+        }
+    }
 }

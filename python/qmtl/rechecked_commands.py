@@ -72,16 +72,23 @@ def _matches_journal(rows: list, posted: list, orders: list) -> bool:
 
 
 def retained(progress: dict) -> bool:
-    if progress["stage"] not in ("committed", "propagated"):
-        return False
+    """Check the reported journal before deciding who could have recorded its commands."""
+    orders = progress["orders"]
     try:
+        if "posted" in progress:
+            posted = progress["posted"]
+            if type(posted) is not list or not _matches_journal(
+                progress.get("rows", []), posted, orders
+            ):
+                return False
+        if not orders:
+            return True
+        stage, decision = progress["stage"], progress["decision"]
+        if stage == "reconciled" or decision["goal"] == "stop":
+            return True
+        if stage not in ("committed", "propagated") or "posted" not in progress:
+            return False
         events = progress["trace"]["events"]
-        posted = progress["posted"]
-        return (
-            type(events) is list
-            and type(posted) is list
-            and _after_recheck(events, progress["proof"], progress["decision"])
-            and _matches_journal(progress["rows"], posted, progress["orders"])
-        )
+        return type(events) is list and _after_recheck(events, progress["proof"], decision)
     except (KeyError, TypeError):
         return False
