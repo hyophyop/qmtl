@@ -41,3 +41,13 @@ def test_well_formed_prior_commands_cannot_be_created_before_reconciliation():
     assert {"other_proof", "wrong_phase", "gap", "wrong_target", "after_stop"} <= set(
         WANT["refuse"]
     )
+
+
+def test_zero_commands_requires_a_journal_without_requests():
+    for name in ("empty", "mark_only", "hidden_new", "hidden_after_apply"):
+        _, _, n, count, change = DATA["cases"][name]
+        assert count == 0 and change is None
+        requests = [op for _, op, *_ in DATA["posted"][:n] if op in {"new", "amend", "cancel"}]
+        assert (name in WANT["retain"]) is (not requests)
+    assert DATA["posted"][0][1] == "mark"
+    assert DATA["posted"][1] == [2, "new", "O8", 4, 1]

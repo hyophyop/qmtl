@@ -15,6 +15,10 @@
     },
     "columns": ["trace", "stage", "posted_count", "order_count", "change"],
     "cases": {
+      "empty": ["committed","committed",0,0,null],
+      "mark_only": ["propagated","propagated",1,0,null],
+      "hidden_new": ["committed","committed",2,0,null],
+      "hidden_after_apply": ["propagated","propagated",4,0,null],
       "first": ["committed","committed",2,1,null],
       "applied": ["propagated","propagated",4,2,null],
       "again": ["repeated","committed",7,3,null],
@@ -42,8 +46,8 @@
     }
   },
   "expected": {
-    "retain": ["first","applied","again","cancel_request"],
-    "refuse": ["too_early","no_reconciliation","after_stop","wrong_phase","other_proof","gap","stale","wrong_target","no_post","unlisted","unposted","wrong_row","wrong_quantity","other_market","other_price","other_order","reordered","reused_id","corrupt_trace","corrupt_entry"],
+    "retain": ["empty","mark_only","first","applied","again","cancel_request"],
+    "refuse": ["hidden_new","hidden_after_apply","too_early","no_reconciliation","after_stop","wrong_phase","other_proof","gap","stale","wrong_target","no_post","unlisted","unposted","wrong_row","wrong_quantity","other_market","other_price","other_order","reordered","reused_id","corrupt_trace","corrupt_entry"],
     "new_permission": false,
     "complete": false
   }
