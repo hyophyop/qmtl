@@ -295,6 +295,12 @@ When declaring [registered operations](architecture/sdk.md), both SDKs reject na
 
 The [resume command](verification/progress.md) reads status once and looks up links only for unresolved reviews. Preserve each outstanding item and the original count even if its state changes or the connection fails during the follow-up. Verify query cost and recovery after failure.
 
+## M43
+
+**[Checking every recorded row and its private state](https://github.com/hyophyop/qmtl/milestone/48)** · [#2239](https://github.com/hyophyop/qmtl/issues/2239)
+
+Check every event, decision and private state after the first decision in [run results](contracts/strategy_authoring.md). With both installed SDKs, reject invalid replies, read the same run using the original receipt and compare processing costs for partial and long recordings.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
