@@ -133,6 +133,16 @@ As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contr
 - `first_command_hold` gives the first `row` and `reason` for a blocked plan or admission after a valid decision. `hold_row` and `hold` keep the earlier of the two holds. Absent first records are `null`. Read the trace for subsequent recovery and cancellation confirmation. The first hold cannot establish current outstanding quantity.
 - `next` prioritizes world instructions and withdrawal obligations. For a command hold, reconcile order and quote evidence and remaining obligations. When there is also an input hold, inspect it as well. A pending cancellation or absent command quote alone cannot warrant supplying more strategy data or resubmitting. Reading conveys no order or approval rights.
 
+### Check the first attempt and observed interval
+
+For both evaluation and simulation in the [summary cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/summary_observations.json), check the receipt, rows and summary in the same response for partial and complete runs.
+
+- `requested` matches the requested placement in the receipt. `placement` matches the plan's choice. For example, a request for `auto` resolved to `local` must preserve both values in their respective fields.
+- `seq`, `intent` and `width_ticks` give the original event sequence, intent and observed width in ticks on the first attempt. All three are `null` without an attempt. If the attempt lacks a sequence or width, that field is `null`. A width is an unsigned 64-bit integer. `interval_ms` pairs the **receipt** times on the first and last nonautomatic rows. It is `null` without such rows. Include explicit timers.
+- When waiting for `alignment`, `positions` lists two-element arrays containing a [recorded comparison name](#recorded-comparison) and a positive unsigned 64-bit sequence. A market can appear only once. Validate this shape before classifying preparation rows.
+- These summary keys are required even for a null value. Numbers and booleans are distinct. Earlier `authoring@1` responses without any of `first_decision`, `valid_decisions`, `first_input_hold` and `first_command_hold` take the sequence, intent and width from the earliest judged or blocked row. A partial set of those four fields is invalid.
+- Refuse contradictions with `invalid_response`. The original receipt can be used to look up the same run again. Do not repair a summary or automatically resume a run. The reader does not recompute widths from the source bars.
+
 ## Beyond templates
 
 For a window change alone use `maker.window(30)` in Python or `maker.window(30)?` in Rust. Keep the original declaration intact. The following builds the same variant directly from inputs.

@@ -307,6 +307,12 @@ Check every event, decision and private state after the first decision in [run r
 
 Check each side against its own state declaration when explaining the first difference in a [run comparison](contracts/strategy_authoring.md). Distinguish checks on the full observed history from contradictions detectable from the first reported row and its values alone.
 
+## M45
+
+**[Checking the first attempt and observed interval in run summaries](https://github.com/hyophyop/qmtl/milestone/50)** · [#2243](https://github.com/hyophyop/qmtl/issues/2243)
+
+In [run summaries](contracts/strategy_authoring.md), distinguish requested and selected placement and the first attempt from the first valid decision. Check the receipt interval and preparation rows against the recording, then reopen the same run after a refusal.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
