@@ -1,14 +1,14 @@
 {
   "concepts":["DEC-POSITION-TARGET","DEC-ORDER-INTENT","DEC-QUOTE-INTENT","PLAN-POSITION-PLANNER","PLAN-QUOTE-PLANNER","CAP-EXECUTION-PLANNING"],
   "input":{
-    "versions":["strategy","observation","policy","allocation","ledger","orders","authority"],
+    "versions":["strategy","observation","policy","allocation","ledger","orders","authority","venue"],
     "snapshot":{
-      "scope":["W","A","cash","X"],"decision":"D41","versions":[1,41,7,5,11,9,4],
+      "scope":["W","A","cash","X"],"decision":"D41","versions":[1,41,7,5,11,9,4,1],
       "at":100,"held":3,"position_fill":6,"orders_fill":6,
-      "slots":["near","far"],"supplement":true,
+      "slots":["near","far"],"supplement":[true,true],
       "open":[{"id":"a","slot":"near","state":"live","terms":["buy",4,200,"ordinary"],"lots":2}]
     },
-    "partial":{"held":4,"position_fill":7,"orders_fill":7,"versions":[1,41,7,5,12,10,4],
+    "partial":{"held":4,"position_fill":7,"orders_fill":7,"versions":[1,41,7,5,12,10,4,1],
       "open":[{"id":"a","slot":"near","state":"live","terms":["buy",4,200,"ordinary"],"lots":1}]},
     "intents":{
       "long":{"kind":"target","lots":8},
