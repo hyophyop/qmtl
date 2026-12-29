@@ -38,6 +38,9 @@ def observation(source, data, name):
         case "append_cancel" | "other_cancel_target":
             entry, command = deepcopy(data["cancel"])
             rows[2]["command"] = command
+            # Keep the synthetic simulation consistent with the extra row command.
+            if p.get("simulation") is not None:
+                p["simulation"]["orders"].insert(1, command)
             orders.append(command)
             posted.append(entry)
             if change == "other_cancel_target":

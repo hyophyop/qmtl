@@ -276,7 +276,7 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
         {
             return false;
         }
-        return rechecked::retained(progress);
+        return rechecked::retained(progress, summary.get("recording"));
     }
     orders == 0 || action == "simulate"
 }

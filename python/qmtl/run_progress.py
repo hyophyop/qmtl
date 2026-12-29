@@ -182,5 +182,5 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
             and report.get("next") != progress["next"]
         ):
             return False
-        return retained(progress)
+        return retained(progress, report.get("recording"))
     return not orders or action == "simulate"

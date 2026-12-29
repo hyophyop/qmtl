@@ -1,0 +1,13 @@
+{"case": "missing", "observations": 856, "accepted": 318, "digest": "a99dbb31cff929986ff8fd090fd26ba82c2e0b792d15e6137a5eb879aaafa363"}
+{"case": "empty", "observations": 856, "accepted": 316, "digest": "bb8948a16c58c76987ecdeab4b57398e0b1133d193e084015b4e5c88a0718304"}
+{"case": "draft", "observations": 856, "accepted": 314, "digest": "fae7c6f63852fff31cb88ee87546494ee6e442c50221632e09b50a06be71f600"}
+{"case": "active", "observations": 856, "accepted": 314, "digest": "fae7c6f63852fff31cb88ee87546494ee6e442c50221632e09b50a06be71f600"}
+{"case": "first", "observations": 1128, "accepted": 346, "digest": "f78689fc1d84a80910c23527052ddd35dc648fe4f8528f626e7d116b0796c425"}
+{"case": "pending", "observations": 1842, "accepted": 422, "digest": "2ea0995ea906f2903b1b579f37e0df248975827acd3edbf19f8987151331b2ef"}
+{"case": "closed", "observations": 1570, "accepted": 312, "digest": "16a231b0be0c23fb04ab04bba9abdba2039a71f23143572df3389c40af5c8ee2"}
+{"case": "sibling", "observations": 856, "accepted": 314, "digest": "b01574acf960328bdd0909204d02c80632110bcd1d9ab6990102a222d3e06d47"}
+{"case": "shared", "observations": 1570, "accepted": 384, "digest": "1d926ccc52dc68dad48bc7a24e29a206aa400402b6ea5ccd54a25eeea8a25f59"}
+{"case": "zero", "observations": 1502, "accepted": 316, "digest": "9873a679ddb4b19cdb52f7c5abf5abc70ab236bfcec6d237aea54522b3484e9d"}
+{"case": "settled", "observations": 1570, "accepted": 312, "digest": "16a231b0be0c23fb04ab04bba9abdba2039a71f23143572df3389c40af5c8ee2"}
+{"case": "loss", "observations": 1502, "accepted": 314, "digest": "f935936e6339d9567ad1ca21b7ecd6f04de1a85013241837bd4d49bb3da1d32b"}
+{"case": "cancel", "observations": 1366, "accepted": 384, "digest": "97383a1f6605516f5764b5d8e94cbc71ebfbbe0aea0ddaa76a59ee4b1e07a858"}

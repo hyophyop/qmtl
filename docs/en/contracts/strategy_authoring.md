@@ -530,6 +530,7 @@ Both SDKs reject a contradictory comparison with `invalid_response`. Neither fet
 | Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [checking names and semantics](../verification/operation_bindings.md), [sharing a call within an event](../verification/call_sharing.md) |
 | Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |
 | Why do the first attempt and the first valid decision have different sequences? | [First attempt and interval across two markets](../verification/summary_observations.md) |
+| Why can a slot net differ from the reconciled account total? | [Fills, reservations and two slots](../verification/recording_summary.md) |
 | Uncertain requests and original receipts | [Two stores using one ID and a lost reply](../verification/request_recovery.md) |
 | A restored request ID now names another run | [Read and resume the receipted run](../verification/accepted_run.md) |
 | Check a second run while a reply is withheld | [Wait for a stage and read again after timeout or cancellation](../verification/wait_deadline.md) |

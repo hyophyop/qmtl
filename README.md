@@ -19,6 +19,7 @@ QMTL은 전략을 한 번 정의해 재생과 기록용 실행의 판단을 비�
 - [전략의 판단과 상태 확인하기](docs/ko/verification/run_rows.md)에서는 두 시장의 입력과 주문 대상을 구분하고 명령 없는 판단, 중복 사건, 상태 변화와 오류 후 재조회를 확인합니다.
 - [두 실행의 첫 상태 차이 읽기](docs/ko/verification/comparison_state.md)에서는 서로 다른 초기값에서 출발해 같은 값에 이른 전략이 다시 달라지는 행을 확인합니다.
 - [실행 요약 읽기](docs/ko/verification/summary_observations.md)에서는 첫 시도의 순번과 첫 유효 판단의 순번이 다른 이유를 예로 확인합니다.
+- [기록 심사 요약](docs/ko/verification/recording_summary.md)에서 체결, 취소 대기와 두 전략의 귀속액을 각각 확인합니다.
 - [B1 전략 실습](docs/ko/verification/campaign.md)에서는 한 전략의 재생과 기록용 전송을 비교합니다. 승인·활성화·철회, 잔량과 뒤늦은 체결, 전략별 성과와 미배분 의무를 따로 확인합니다.
 
 이 구현은 실계정에 주문을 보내지 않습니다. [처리 기한과 장애 복구](docs/ko/verification/product.md)는 시험한 빌드·부하·환경별로 확인하세요. [설계 판본 `v2.0`](docs/ko/design/README.md)의 더 넓은 목표와 구현 범위는 [추적표](docs/ko/architecture/implementation_traceability.md)에 구분했습니다.
