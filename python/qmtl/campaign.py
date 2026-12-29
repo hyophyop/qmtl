@@ -137,21 +137,16 @@ def review_fields(market, account, slot, backfill, execution, load):
 
 
 def response_matches(progress: dict, receipt: dict) -> bool:
-    """A held historical receipt cannot masquerade as new recording authority."""
+    """Bind a checked status to this receipt and its recording evidence."""
     decision = progress.get("decision")
     if decision is None:
-        return (
-            progress["allowed"] is False
-            and progress["complete"] is False
-            and progress["orders"] == []
-        )
+        return progress["orders"] == []
     binding = progress["binding"]
     return (
         progress["trade"] is False
         and isinstance(progress["orders"], list)
         and decision["trade"] is False
         and identifier(progress["proof"])
-        and type(decision["active"]) is bool
         and binding["run"] == receipt["run"]
         and binding["graph"] == receipt["graph"]
         and binding["world"] == "paper"
@@ -163,16 +158,5 @@ def response_matches(progress: dict, receipt: dict) -> bool:
         )
         and type(decision["revision"]) is int
         and decision["revision"] > 0
-        and (
-            not progress["allowed"]
-            or (
-                decision["active"]
-                and progress["state"] == "reconciled"
-                and decision["reason"] is None
-                and decision["goal"] == "record"
-                and decision["phase"] == "reconciled"
-                and binding["execution"] == "paper"
-            )
-        )
-        and (not progress["complete"] or decision["phase"] == "reconciled")
+        and (not decision["active"] or binding["execution"] == "paper")
     )

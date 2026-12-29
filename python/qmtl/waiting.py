@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from qmtl_runtime.transport import Failure
 
-_PHASES = ("accepted", "committed", "propagated", "reconciled")
+from .run_progress import STAGES
+
 _SECOND = 1_000_000_000
 
 
@@ -24,7 +25,7 @@ class Wait:
             or not 0 <= timeout <= 2**53
             or not math.isfinite(timeout)
             or stage is not None
-            and (type(stage) is not str or stage not in _PHASES)
+            and (type(stage) is not str or stage not in STAGES)
         ):
             raise Failure("invalid_input", stage="wait")
         deadline = None if timeout == 0 else now_ns + math.ceil(timeout * _SECOND)
@@ -51,10 +52,10 @@ class Wait:
         left = self.remaining(now_ns)
         if (
             progress["complete"]
-            or progress["state"] not in _PHASES
+            or progress["state"] not in STAGES
             or self.stage is not None
-            and progress["stage"] in _PHASES
-            and _PHASES.index(progress["stage"]) >= _PHASES.index(self.stage)
+            and progress["stage"] in STAGES
+            and STAGES.index(progress["stage"]) >= STAGES.index(self.stage)
         ):
             return None
         if left is None:

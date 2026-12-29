@@ -15,7 +15,8 @@ from qmtl import AsyncSession, Failure, Session
 from qmtl_runtime.transport import encode
 
 
-def python_client(profile, tokens, asynchronous):
+@contextmanager
+def connected(profile, asynchronous):
     with ExitStack() as stack:
         if asynchronous:
             loop = stack.enter_context(asyncio.Runner())
@@ -28,7 +29,11 @@ def python_client(profile, tokens, asynchronous):
             def invoke(value):
                 return value
 
-        world = session.world("paper")
+        yield session.world("paper"), invoke
+
+
+def python_client(profile, tokens, asynchronous):
+    with connected(profile, asynchronous) as (world, invoke):
         a, b = (invoke(world.reopen(saved)) for saved in tokens)
 
         def sample(run, timeout, stage=None):

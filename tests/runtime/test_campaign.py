@@ -2,12 +2,17 @@
 
 from copy import deepcopy
 from contextlib import closing
+from dataclasses import replace
 import sqlite3
 import time
 
 import pytest
 
+from qmtl.run_progress import consistent
+from qmtl_runtime.campaign import Campaigns, recording_failure
+from qmtl_runtime.config import Settings
 from qmtl_runtime.deployment import Deployment
+from qmtl_runtime.recording import parse
 from qmtl_runtime.snapshots import backup, relocate
 from qmtl_runtime.transport import Failure
 from examples.python.review_form import instruction
@@ -689,3 +694,58 @@ def test_migration_keeps_old_version_on_unverified_receipt(tmp_path, kernel_path
         with journal(settings) as db:
             assert db.execute("select schema_no from identity").fetchone()[0] == expected["final"][0]
             assert db.execute("select count(*) from operator_targets").fetchone()[0] == 3
+
+
+@pytest.mark.parametrize("stop", [False, True])
+def test_failed_recording_observes_the_latest_decision(tmp_path, kernel_path, engine, stop):
+    # Run the DAG in process to vary just the last replay or the instant of a stop.
+    with (
+        Deployment(tmp_path, kernel_path, mode="pseudo-distributed") as owner,
+        closing(sqlite3.connect(":memory:")) as db,
+    ):
+        db.row_factory = sqlite3.Row
+        settings = replace(Settings.parse(owner.configuration("dag")), artifact=owner.build)
+        campaigns = Campaigns(settings, db, engine)
+        dag = submission("review-hold")["dag"]
+        request = dict(
+            op="campaign", operation="run", world="paper", subject="researcher",
+            artifact=owner.build, run="review-hold", plan=parse(dag, engine).plan(),
+            original_owner=True, accepted_ns=time.time_ns(), dag=dag,
+        )
+
+        def run(pause_at=None):
+            return dict(
+                receipt=dict(run=request["run"]), progress=campaigns.handle(request, pause_at)
+            )
+
+        act(owner, approval(run(), "grant"))
+        act(owner, review(run(), "activate", "start"))
+        ready = run("reconciled")
+        assert ready["progress"]["allowed"] and not ready["progress"]["complete"]
+
+        def final_replay(op, **params):
+            result = engine(op, **params)
+            if op == "strategyReplay":
+                if stop:
+                    act(owner, review(ready, "stop", "halt", scope="strategy"))
+                else:
+                    result["state"]["inventory"] = ["different"]
+            return result
+
+        campaigns.kernel = final_replay
+        held = run()["progress"]
+        assert held["orders"] == [] and not held["complete"] and not held["allowed"]
+        if stop:
+            assert (held["state"], held["stage"]) == ("withdrawn", "committed")
+            assert held["decision"]["goal"] == "stop" and not held["decision"]["active"]
+        else:
+            assert (held["state"], held["stage"]) == ("different_result", "reconciled")
+            assert held["decision"] == ready["progress"]["decision"]
+            assert held["next"] == "Reconcile records and resume the original request."
+        assert consistent("campaign", held)
+        campaigns.kernel = engine
+        restored = run()["progress"]
+        assert restored["complete"] and consistent("campaign", restored)
+        assert recording_failure(restored, "version_conflict") == restored
+        assert len(restored["orders"]) == (0 if stop else 1)
+        assert run()["progress"]["posted"] == restored["posted"]

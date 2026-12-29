@@ -82,18 +82,26 @@ def observations(rows, missing):
 _EXTENSION = {"first_decision", "valid_decisions", "first_input_hold", "first_command_hold"}
 
 
+def _contains(expected, observed):
+    for key, value in expected.items():
+        if not _matches(value, observed[key]):
+            return False
+    return True
+
+
 def _matches(reference, observed):
     # Python compares true and 1 as equal. The wire keeps flags distinct from counts.
     if type(observed) is not type(reference):
         return False
     if isinstance(reference, dict):
-        return len(reference) == len(observed) and all(
-            _matches(value, observed[key]) for key, value in reference.items()
-        )
+        return len(reference) == len(observed) and _contains(reference, observed)
     if isinstance(reference, list):
-        return len(reference) == len(observed) and all(
-            _matches(x, y) for x, y in zip(reference, observed, strict=True)
-        )
+        if len(reference) != len(observed):
+            return False
+        for x, y in zip(reference, observed, strict=True):
+            if not _matches(x, y):
+                return False
+        return True
     return reference == observed
 
 
@@ -117,4 +125,4 @@ def consistent(report, progress):
         point = expected[k]
         if point and point["row"] and not valid_row(rows[point["row"] - 1]):
             return False
-    return all(_matches(value, report[key]) for key, value in expected.items())
+    return _contains(expected, report)

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 from .first_result_cases import check_summary
+from .market_cases import sample
 from .sdk_conformance import (
     FIXTURES,
     ROOT,
@@ -61,6 +62,14 @@ def accepted_run_checks(install: Installed):
     fixture = shutil.copy2(FIXTURES / "accepted_run.json", install.root)
     shutil.copy2(ROOT / "scripts/installed_run_reference.py", install.root)
     shutil.copy2(ROOT / "scripts/installed_wait_deadline.py", install.root)
+    shutil.copy2(ROOT / "scripts/installed_run_progress.py", install.root)
+    shutil.copy2(FIXTURES / "run_progress.json", install.root)
+    shutil.copy2(ROOT / "scripts/installed_rechecked_commands.py", install.root)
+    shutil.copy2(ROOT / "scripts/rechecked_command_cases.py", install.root)
+    cases = json.loads((FIXTURES / "rechecked_commands.json").read_bytes())
+    (install.root / "rechecked_commands.json").write_text(
+        json.dumps({**cases, "recording": sample()["recording"]})
+    )
     references = shutil.copy2(FIXTURES / "run_reference.json", install.root)
     install.run(
         [install.tools / "python", probe, install.tools / "qmtl-world-check", fixture, references]

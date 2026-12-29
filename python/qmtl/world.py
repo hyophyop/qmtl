@@ -16,7 +16,7 @@ from qmtl_runtime.config import COMPARISON
 from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
 
-from . import references
+from . import references, run_progress
 from .authoring import draft
 from .operations import Operation, Registry
 from .run_reference import RunReference, receipt_bytes
@@ -247,7 +247,10 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
         accepted = _Accepted(current, expected)
     if (
         current["action"] != current["plan"]["kind"]
-        or any(current.get(k) != report.get(k) for k in ("world", "run", "request_id", "action"))
+        or report.get("world") != current["world"]
+        or report.get("run") != current["run"]
+        or report.get("request_id") != current["request_id"]
+        or report.get("action") != current["action"]
         or report.get("data") != current["binding"]["data"]
         or report.get("placement") != current["plan"].get("placement")
         or report.get("state") != status["state"]
@@ -256,11 +259,8 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
         or report.get("live") is not False
         or "measured_pnl" not in report
         or report["measured_pnl"] is not None
-        or type(report.get("commands")) is not int
-        or report["commands"] != len(status["orders"])
+        or not run_progress.evidence_matches(current["action"], status, report)
         or not first_result.consistent(report, status)
-        or report.get("rows") != len(status.get("rows", []))
-        or report.get("hypothetical") != len(status.get("hypothetical", []))
     ):
         raise _invalid()
     return Run(world, accepted, encode(report), status)
