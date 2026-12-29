@@ -143,6 +143,17 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 - 위 요약 필드는 값이 없어도 이름을 포함해야 한다. 숫자와 참·거짓을 섞지 않는다. `first_decision`·`valid_decisions`·`first_input_hold`·`first_command_hold`가 모두 없는 이전 `authoring@1` 형식은 첫 판단 또는 보류 중 앞선 행에서 순번·의도·폭을 읽는다. 일부만 있는 형식은 허용하지 않는다.
 - 모순이 있으면 `invalid_response`로 거절한다. 같은 접수증으로 원래 실행을 다시 조회할 수 있다. 요약을 고치거나 실행을 자동으로 재개하지 않는다. 틱 폭을 원천 봉으로 다시 계산하지 않는다.
 
+<a id="recording-summary"></a>
+
+### 기록 심사 요약과 계정 대조
+
+[심사 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_summary.json)의 `world` 실행 핸들은 같은 응답의 심사 기록과 `summary()["recording"]`을 대조한다. [명령과 기록의 연결](../verification/run_commands.md)과 [전략별 귀속](../architecture/portfolio.md)의 적용 결과를 읽는다.
+
+- `campaign` 응답에 기록 목록 `posted`가 있으면 요약에 아래 아홉 필드가 필요하다. 다른 동작이나 기록 목록이 없는 응답에는 `recording`이 없다. [이전 형식](../verification/first_result.md)이 요약 전체에서 이 항목을 생략하면 그대로 읽는다. 제공한 값은 같은 규칙으로 대조한다. 월드가 다음 행동을 안내하면 요약의 `next`와 일치해야 한다.
+- `simulated_commands`와 `simulated_fills`는 모사 명령 수와 중복을 뺀 모사 체결 건수다. 모사 결과가 없으면 둘 다 `null`이다. `recorded_fills`, `cancel_requests`, `cancel_confirmations`는 이 실행의 기록 목록에서 각각 `fill`, `cancel`, `released`를 센다. 체결·취소 확인은 앞선 요청과 해당 사건에 연결하며 같은 통지를 두 번 세지 않는다. 취소 요청만으로 예약을 풀지 않는다.
+- `account_reserved_lots`는 이 실행이 속한 계정 전체의 매수 예약 수량이다. 계정 요약과 원장 잔액, 미결 수량을 대조한다. `confirmed_slot_net`은 이 실행의 배정이 확인되고 실행이 완료되고 계정 대사까지 끝난 경우에만 해당 슬롯의 실현액과 미실현액을 더해 비용을 뺀 값이다. 그 전에는 `null`이다. 계정 합계나 다른 슬롯의 값을 대신 쓰지 않는다. 대사 상태는 조회할 때마다 다시 확인한다.
+- `exclusion_estimate`와 `venue_responses`는 미측정이므로 `null`이다. 모든 건수와 수량은 음이 아닌 정수다. 귀속액은 음수·0·양수일 수 있다. 누락·참거짓과 숫자를 구분한다. 모순된 응답은 `invalid_response`로 거절하고 원래 실행을 다시 조회할 수 있다. 조회는 심사·기록·주문을 진행하지 않는다.
+
 ## 템플릿을 벗어나기
 
 창만 바꾸려면 Python에서는 `maker.window(30)`, Rust에서는 `maker.window(30)?`로 충분하다. 원래 선언은 그대로 둔다. 아래는 같은 변경을 입력부터 직접 조합한 예다.

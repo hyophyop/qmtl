@@ -313,6 +313,12 @@ Check each side against its own state declaration when explaining the first diff
 
 In [run summaries](contracts/strategy_authoring.md), distinguish requested and selected placement and the first attempt from the first valid decision. Check the receipt interval and preparation rows against the recording, then reopen the same run after a refusal.
 
+## M46
+
+**[Checking campaign summaries against the account ledger](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
+
+In [campaign reviews](contracts/strategy_authoring.md#recording-summary), distinguish simulation from recorded effects and a cancellation request from its confirmation. Read the same run while another strategy holds a reservation and again after account reconciliation.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.

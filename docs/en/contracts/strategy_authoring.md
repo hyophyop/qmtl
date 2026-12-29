@@ -143,6 +143,17 @@ For both evaluation and simulation in the [summary cases](https://github.com/hyo
 - These summary keys are required even for a null value. Numbers and booleans are distinct. Earlier `authoring@1` responses without any of `first_decision`, `valid_decisions`, `first_input_hold` and `first_command_hold` take the sequence, intent and width from the earliest judged or blocked row. A partial set of those four fields is invalid.
 - Refuse contradictions with `invalid_response`. The original receipt can be used to look up the same run again. Do not repair a summary or automatically resume a run. The reader does not recompute widths from the source bars.
 
+<a id="recording-summary"></a>
+
+### Compare the campaign summary with the account
+
+In the [review cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/recording_summary.json), a `world` run handle checks `summary()["recording"]` against campaign evidence in the same reply. It reads the results of [matching commands to postings](../verification/run_commands.md) and [per-strategy attribution](../architecture/portfolio.md).
+
+- A `campaign` reply with a `posted` list requires all nine fields below. Other actions and replies without a posting list omit `recording`. An [earlier format](../verification/first_result.md) may omit the entire section. Preserve that absence and check any supplied section by the same rules. When the world gives the next action, the summary's `next` must match.
+- `simulated_commands` and `simulated_fills` count simulated commands and nonduplicate simulated fills. Both are `null` when there is no simulation result. `recorded_fills`, `cancel_requests` and `cancel_confirmations` count `fill`, `cancel` and `released` entries for this run. Match each fill and cancellation confirmation to an earlier request and its event. Count a notice only once. A cancellation request alone leaves the reservation in place.
+- `account_reserved_lots` is the buy reservation across the entire account. Compare the account summary with the book and outstanding quantities. Only when the run has an assigned slot, the run is complete and the account has reconciled does `confirmed_slot_net` report that slot's realized plus unrealized amounts less costs. Until then it is `null`. Never substitute the account total or another slot's value. Check reconciliation again on each read.
+- `exclusion_estimate` and `venue_responses` are unmeasured and stay `null`. Counts and quantities are nonnegative integers. Attributed amounts may be negative, zero or positive. Missing fields and flags are distinct from numbers. Reject inconsistent replies with `invalid_response`. The original run remains readable. Reads never advance a review, recording or order.
+
 ## Beyond templates
 
 For a window change alone use `maker.window(30)` in Python or `maker.window(30)?` in Rust. Keep the original declaration intact. The following builds the same variant directly from inputs.
