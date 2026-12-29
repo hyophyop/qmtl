@@ -12,6 +12,7 @@
       "late":["original","replace_only","edits"],
       "window":["window","window","window"]
     },
+    "late_initial":["previous",true],
     "stateless":{"updates":[],"guard":["le@1",["rangeTicks@2",["read","X.minute"],2,62000],["ticks",8]]},
     "column_order":["recording","path","replacement"],
     "reports":{
@@ -28,6 +29,12 @@
       "numeric_seed":["units","left.version",0],
       "hidden":["slot","",null],
       "delayed":["slot","row",3],
+      "seed_convergence":["late","",{
+        "row":10,"automatic":false,
+        "event":{"type":"quote","at":[66000,66000,66000],"market":"X","seq":46,"session":"session","bid":4,"ask":6},
+        "left":{"version":1,"values":{"previous":true}},
+        "right":{"version":1,"values":{"previous":false}}
+      }],
       "gap":["late","left.version",8],
       "extra":["late","left.values.foreign",true]
     },
