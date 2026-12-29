@@ -83,6 +83,7 @@ bash scripts/run_ci_local.sh
 | M41 | [#2237](https://github.com/hyophyop/qmtl/pull/2237) | [c9de8712](https://github.com/hyophyop/qmtl/commit/c9de871237d5fe887999f338b13acb0c73fa840e) | [등록 연산의 이름과 계산 의미 대조](operation_bindings.md) |
 | M42 | [#2240](https://github.com/hyophyop/qmtl/pull/2240) | [c92e7e5e](https://github.com/hyophyop/qmtl/commit/c92e7e5e1995426554c25313c1f41fdf449ec43e) | [로드맵 조회 비용과 미해결 리뷰 복구](roadmap_reviews.md) |
 | M43 | [#2242](https://github.com/hyophyop/qmtl/pull/2242) | [981c49d1](https://github.com/hyophyop/qmtl/commit/981c49d116f4cdd9703aa37fc3aeb5a14dd45f6a) | [실행 결과의 모든 행과 전용 상태 대조](run_rows.md) |
+| M44 | [#2244](https://github.com/hyophyop/qmtl/pull/2244) | [832dce5a](https://github.com/hyophyop/qmtl/commit/832dce5a32fe52f4ea98aa6e3e5fbd56a75da9f2) | [기록 비교에서 전용 상태의 판본과 초기값 확인](comparison_state.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -511,3 +512,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2239](https://github.com/hyophyop/qmtl/issues/2239)의 [실행 결과 대조](run_rows.md)에서 첫 판단과 명령을 그대로 둔 채 뒤쪽 수량을 음수로 바꿨다. 명령이 없는 95행도 두 SDK가 거절했다. 각 설치 경로는 150회 조회에서 모순 120건을 거절하고 원래 실행 6개를 다시 읽었다. 중간 구간, 이전 요약, 서로 다른 호가와 주문 시장을 보존했다. 두 실행의 첫 차이를 비교하는 경우는 [#2241](https://github.com/hyophyop/qmtl/issues/2241)에서 따로 검증한다.
 
 로컬 전체 검사(Python 2,064건, Haskell, Rust, 문서와 설치판)와 브랜치·PR 검사가 통과했다. 96행의 Python 검증 중앙값은 이전 0.0683ms에서 첫 구현 0.4235ms로 늘었고, 판단 필드 사본을 없앤 뒤 0.2960–0.3033ms였다. 12,430개 판정과 전송량은 정리 전후 같았다. 검증 p99는 이전보다 늘었고 왕복 비용 증감은 섞였다.
+
+## M44 · 기록 비교에서 전용 상태의 판본과 초기값 확인
+
+[#2241](https://github.com/hyophyop/qmtl/issues/2241)의 [첫 상태 차이 검증](comparison_state.md)에서는 서로 다른 초기값이 첫 판단에서 같아지고 10행의 판본 4에서 갈라지는 사례를 확인했다. 서비스는 이전에 받아들인 이력 7개를 거절했다. 설치한 네 경로는 각각 12개 실행을 열고 이전에 통과한 20건을 포함해 요약 32건을 거절한 뒤 정상 결과를 다시 읽었다. 두 SDK는 비교 중에 실행을 변경하지 않았다. 보고되지 않은 행의 실제 갱신 여부는 요약으로 판정하지 않는다.
+
+로컬 전체 검사(Python 2,078건, Haskell, Rust, 문서와 설치판)와 브랜치·PR 검사가 통과했다. 중복 검사를 줄이기 전후의 이력·응답 판정 9,355개가 일치했다. Python의 96행 전체 비교 중앙값은 이전 판본보다 18.9–19.3% 줄었고 차이가 없는 응답만 받는 구간은 약 1.4–1.5µs 늘었다. 본문 크기는 같았다. 일부 최대 지연은 늘었고 Rust 왕복 시간의 증감은 섞였다.
