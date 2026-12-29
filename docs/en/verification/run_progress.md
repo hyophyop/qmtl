@@ -46,6 +46,14 @@ Each of four installed paths read the [recheck cases](https://github.com/hyophyo
 
 The reader checks numeric types in the row and journal while parsing the command once. `retained.jsonl` compares the four admissible inputs in two rounds of 4,096 pairs each. On decoded inputs of 822–1,066B, timing includes validation, logging and flush with zero additional HTTP. The p50 range fell from 7.750–11.959µs to 7.042–10.083µs. All eight p99 comparisons fell. Totals fell in five and rose in three. These checks neither determine service authority nor estimate external latency.
 
+## A journal request with a zero summary count
+
+The journal still contained `O8` for one lot on row two after reapproval. When both `orders` and the summary count were cleared, both SDKs skipped the journal check. Against the [zero-count cases](https://github.com/hyophyop/qmtl/commit/18f84442), the old Python reader failed ten of 110 checks and the Rust reader failed the empty-list test. When a review response includes a journal, the readers now check its requests against their rows and the command list first. A journal with only price marks can report zero commands. Rows in the simulated path alone do not count as recorded requests.
+
+In `journal-installed.jsonl`, each of four newly installed paths made 85 progress reads and 32 recheck reads. Including health, request and response bodies were 4,775B and 226,394B for progress, and 1,807B and 423,587B for rechecks. Each path accepted six recheck cases, rejected 22 contradictions and read the original run again after a refused reopen and wait. No mutation was requested. The two-market review reproduced ten inputs, three recorded commands and one simulated fill after each DAG and world restart.
+
+`journal-empty.jsonl` compares the first fix with separate handling for empty journals. `journal-fields.jsonl` compares that first fix with the final Python reader, which compares posting fields without creating temporary lists. The one-minute load averages on the arm64 Mac with Python 3.11.18 were 14.59 and 16.60 respectively. We warmed up with 16 pairs and used two rounds of 4,096 alternating pairs for each of six inputs (771–1,066B). The times include logging and flushing the result, with no additional HTTP. In the final comparison all twelve p50 values, seven p99 values and ten totals fell. Empty-journal p50 fell from 4.208 to 4.042µs and from 4.292 to 4.125µs. The second round had higher totals for empty and mark-only journals. The comparison did not measure Rust journal validation or live account effects.
+
 ## Reproduction
 
 Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md). Server execution semantics are unchanged. The recorded runs shared an M33 server with the same behavior. These steps rebuild it from this revision.
@@ -83,5 +91,25 @@ git show "${first_check}:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
 cd "$tmp/typed"
 export PYTHONPATH="$PWD/python"
 uv run --locked python -m scripts.rechecked_command_probe --prior "$tmp/prior.py"
+bash scripts/check_install.sh
+```
+
+In a fresh shell compare both journal changes with the first correction and run the installed checks.
+
+```sh
+first=dd57bfcc8a5481b31e2398c5eb1783b887267341
+empty=93d8fd2405ba4ab4ca7f0b3ca17531429d9422f7
+fields=490403ef2e7469e5757241672ac2f5728cd6954e
+tmp=$(mktemp -d)
+git show "${first}:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
+for revision in "$empty" "$fields"
+do
+  git worktree add --detach "$tmp/$revision" "$revision"
+  (
+    cd "$tmp/$revision"
+    PYTHONPATH="$PWD/python" uv run --locked python -m scripts.rechecked_command_probe --prior "$tmp/prior.py"
+  )
+done
+cd "$tmp/$fields"
 bash scripts/check_install.sh
 ```

@@ -46,6 +46,14 @@ macOS arm64, Python 3.11.18에서 로컬 월드 한 곳에 연결했다. `q7`과
 
 같은 명령을 두 번 파싱하는 대신 행과 원장의 숫자 타입을 대조했다. `retained.jsonl`은 검증 가능한 네 입력을 매회 4,096쌍씩 두 번 비교한 결과다. 이미 읽은 입력 822~1,066B로 검사, 판정 기록과 flush를 재고 추가 HTTP는 없었다. p50은 7.750~11.959µs에서 7.042~10.083µs로 줄고 p99도 여덟 비교 모두 줄었다. 합계는 다섯 번 줄고 세 번 늘었다. 실제 서버의 권한을 결정하거나 외부 지연을 추정하는 시험은 아니다.
 
+## 원장에 명령이 있는데 요약이 0인 경우
+
+재승인 뒤 2행에 `O8`과 1로트가 남아 있었다. `orders`를 비우고 요약의 명령 수도 0으로 바꿨을 때 두 SDK가 원장 확인을 건너뛰었다. [명령 수가 0인 사례](https://github.com/hyophyop/qmtl/commit/18f84442)에서 Python의 기존 판은 110건 중 10건, Rust는 빈 목록 검사가 실패했다. 이제 심사 응답에 원장이 있으면 먼저 행의 명령·원장·목록을 대조한다. 시세 표시만 있는 원장은 명령이 0건인 채로 읽을 수 있다. 평가용 모사에만 있는 행을 새 기록으로 세지 않는다.
+
+`journal-installed.jsonl`에서 코드를 다시 설치한 뒤 네 경로마다 진행 확인 85회와 재승인 확인 32회를 실행했다. 전자는 상태 확인을 포함해 요청·응답 본문이 4,775B·226,394B, 후자는 1,807B·423,587B였다. 재승인의 정상 6건과 모순 22건, 잘못된 열기와 대기 후 원래 실행의 재조회를 확인했다. 변경 요청은 없었다. 두 시장의 DAG와 월드 재시작 후에도 각각 입력 10건, 기록 명령 3건, 모의 체결 1건이 일치했다.
+
+`journal-empty.jsonl`은 첫 수정판과 빈 목록의 별도 처리를 비교했다. `journal-fields.jsonl`은 첫 수정판과 Python이 원장 항목별로 임시 목록을 만들지 않고 필드를 대조한 최종 판의 비교다. Mac arm64, Python 3.11.18에서 1분 부하 평균은 각각 14.59와 16.60이었다. 여섯 입력(771~1,066B)에 16쌍 예열 후 각 4,096쌍씩 순서를 바꿔 두 번 쟀다. 판정 기록과 flush를 포함하고 추가 HTTP는 없었다. 최종 판에서 검증 p50은 열두 비교 모두, p99는 일곱 번, 합계는 열 번 줄었다. 빈 원장의 p50은 4.208→4.042µs와 4.292→4.125µs였다. 두 번째 회차에서 빈 원장과 시세만 있는 원장의 합계는 늘었다. Rust의 원장 검사 시간과 실계좌 효과는 이 비교에서 확인하지 않았다.
+
 ## 재현
 
 [개발 환경](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md)을 준비한다. 서버의 실행 의미는 그대로다. 기록할 때는 같은 동작의 M33 설치판을 두 클라이언트가 공유했다. 아래는 현재 판으로 서버를 다시 만든다.
@@ -83,5 +91,25 @@ git show "${first_check}:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
 cd "$tmp/typed"
 export PYTHONPATH="$PWD/python"
 uv run --locked python -m scripts.rechecked_command_probe --prior "$tmp/prior.py"
+bash scripts/check_install.sh
+```
+
+새 셸에서 첫 수정판과 두 변경을 각각 비교하고 설치판을 확인한다.
+
+```sh
+first=dd57bfcc8a5481b31e2398c5eb1783b887267341
+empty=93d8fd2405ba4ab4ca7f0b3ca17531429d9422f7
+fields=490403ef2e7469e5757241672ac2f5728cd6954e
+tmp=$(mktemp -d)
+git show "${first}:python/qmtl/rechecked_commands.py" > "$tmp/prior.py"
+for revision in "$empty" "$fields"
+do
+  git worktree add --detach "$tmp/$revision" "$revision"
+  (
+    cd "$tmp/$revision"
+    PYTHONPATH="$PWD/python" uv run --locked python -m scripts.rechecked_command_probe --prior "$tmp/prior.py"
+  )
+done
+cd "$tmp/$fields"
 bash scripts/check_install.sh
 ```
