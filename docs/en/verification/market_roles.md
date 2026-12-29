@@ -53,6 +53,14 @@ Reference / incremental replay ran 512 pairs per edited declaration. The paired 
 | 2 | pair | 1347 / 1349 | 4224 / 4224 | 1.071 / 1.117 | 7.277 / 7.229 | 36.817 / 26.555 | 120.501 / 85.910 | 1275.076 / 1230.812 |
 | 2 | amount | 2061 / 2063 | 7181 / 7181 | 1.641 / 1.623 | 15.725 / 12.814 | 47.882 / 59.433 | 128.111 / 92.477 | 1939.975 / 2102.756 |
 
+## Repeat measurements from published commits
+
+The run observation and reapproval journal checks were integrated after the first comparison. Strategy editing sources stayed the same. Following the reproduction steps below, we rebuilt the two Rust programs from `e57e8847` and `65c15fd6` in separate directories and compared `e57e8847` and `27c355cb` in Python. In the [repeated comparison of the final implementation](https://github.com/hyophyop/qmtl/blob/next/verification/m37-market-roles/rebuilt.jsonl), one-minute load averages were 25.7–25.8. Strategy sizes and request and response sizes in each replay mode matched the earlier measurement. Every replay pair yielded equal outputs.
+
+With the same sample counts and logging costs, p50 and total time fell in all twelve edit comparisons. The p99 fell in ten and rose in both Rust target rounds (98.833 to 102.625µs and 35.750 to 36.000µs). We kept these observations separate from the previous measurements under different load.
+
+We checked market name boundaries separately at `77b1cd6b`. For each `name` in the [inputs and results](https://github.com/hyophyop/qmtl/blob/next/verification/m37-market-roles/role-names.jsonl), build the input with `scripts.market_role_cases.source(name)`. We passed each entry in `restored` to Python's `with_markets` and the Rust example `event_rules - markets input_file primary peer`, using `-` for an absent peer. Both declarations matched in 154 cases including 80 characters, shared prefixes and operation names. Restoring the original roles on the other language's output recovered the original. The last two values in each `rejected` entry are the error code and location. Both languages rejected the same 42 cases at matching locations, including 81 characters, forbidden characters and future labels. These checks edited declarations locally.
+
 ## Reproduction
 
 ```sh

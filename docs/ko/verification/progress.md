@@ -63,6 +63,7 @@ bash scripts/run_ci_local.sh
 | M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [실행 대기의 기한과 조회 범위](wait_deadline.md) |
 | M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [실행 단계와 완료 상태의 일관성](run_progress.md) |
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [완료 봉과 두 시장 전략의 출력 재사용](event_outputs.md) |
+| M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [전략의 시장 입력 교체와 왕복](market_roles.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -400,3 +401,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2220](https://github.com/hyophyop/qmtl/issues/2220)의 [전략 출력 재사용](event_outputs.md)에서는 다른 SDK에서 받은 완료 봉 목표와 두 시장의 변경 식에 조건을 추가했다. 1로트를 보유한 상태에서 목표 3로트에 필요한 2로트만 요청했고 취소 확인 전까지 예약을 보존했다. 도착 순서와 기한에 따라 첫 명령이 3행과 4행으로 갈렸다.
 
 로컬 전체 검사(Python 1,934건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 제출 전 거부 24건과 다른 언어에서의 재개 4건을 확인했다. 편집 중앙값은 여덟 비교 모두 줄었다. 목표 편집 합계는 처음엔 네 번 모두 늘었고 공개 커밋 재빌드에서는 세 번 줄고 한 번 늘었다. 외부 실측과 실계좌 주문은 생략했다.
+
+## M37 · 전략의 시장 입력 교체와 왕복
+
+[#2221](https://github.com/hyophyop/qmtl/issues/2221)에서 [시장 입력을 다시 연결한](market_roles.md) 일곱 선언을 양방향으로 복원했다. 두 시장과 기록을 함께 맞교환했을 때는 3행에, 역할만 바꿨을 때는 2행에 Y 매수 1로트가 처음 생겼다. Python에서 사후 라벨을 읽는 규칙을 작성할 때부터 거절했다.
+
+로컬 전체 검사(Python 1,964건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 거부 28건과 두 언어 사이의 중단·재개 8건을 확인했다. 선언 크기는 유지했고 열두 비교에서 편집 중앙값은 모두 줄고 p99는 여덟 번 줄었다. 외부 실측과 실계좌 주문은 생략했다. 공개 커밋을 분리해 빌드한 반복 시험에서 편집 중앙값과 합계는 열두 비교 모두 줄었다. Rust 목표 규칙의 p99는 두 번 늘었다.

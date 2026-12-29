@@ -63,6 +63,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [Deadlines for waiting on an accepted run](wait_deadline.md) |
 | M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [Consistent stages and completion of accepted runs](run_progress.md) |
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [Reusing closed-bar targets and two-market changes](event_outputs.md) |
+| M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [Rebinding market roles in both SDKs](market_roles.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -400,3 +401,9 @@ The local suite (1,914 Python tests, Haskell, Rust, docs and installed packages)
 For [#2220](https://github.com/hyophyop/qmtl/issues/2220), [reusing outputs](event_outputs.md) let authors extend a closed-bar target and a two-market change expression from the other SDK. A target of three lots with one already held requested two lots and kept them reserved until cancellation was confirmed. Arrival order and the deadline moved the first command between rows three and four.
 
 The local suite (1,934 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. The clients rejected 24 invalid edits before submission and resumed four runs across languages. Median edit times fell in all eight comparisons. All four target totals rose in the first measurement. When rebuilt from the published commits, three fell and one rose. External measurements and live orders were omitted.
+
+## M37 · Rebinding market roles in both SDKs
+
+For [#2221](https://github.com/hyophyop/qmtl/issues/2221), [rebinding market inputs](market_roles.md) preserved seven declarations on round trips in both directions. The first one-lot buy of Y was on row three when the markets and tape were swapped together, and on row two when only the roles changed. Python rejected label reads during authoring.
+
+The local suite (1,964 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Installed SDKs rejected 28 invalid edits and resumed eight interrupted runs across languages. Sizes were unchanged. All twelve median edit times and eight p99 values fell. External measurements and live orders were omitted. A separate build from the published commits reduced median and total editing time in all twelve comparisons. Both Rust target p99 values rose.
