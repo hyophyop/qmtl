@@ -118,3 +118,11 @@ Both policies see the same one-minute bars. The control allows an older bar up t
 
 In the variation without B's receipt time or any alternative receipt evidence, exclude B and record the missing evidence.
 Record retrospective recomputation under a separate run ID and dataset version.
+
+## Observation vectors for recorded subscriptions
+
+Apply the [independent multi-source inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/observation_vector.json) to a [current binding](computation.md). The example uses μs.
+
+1. `protect` takes a query and resolution, clock and time policy and each source’s name, version, writer generation, start and protected live start. Derive H from the verified contiguous publication log. If live coverage starts after the successor of H, require recovery before starting. This consumer reads history at protection time. Keep publication time separate from receipt.
+2. `receive` records a published value’s position, time, ticks and correction reference. Apply identical overlap once and quarantine conflicting content at one position. A correction is a new input referring to the original applied position. `apply` advances only the next position of one source. Validate clock, policy, event, receipt and application times.
+3. `freeze` records a trigger, state, binding and time policy revisions, per-source receipt high water and applied positions, selected values and global application ranks. Exclude unapplied arrivals even at equal times. Hold decisions until history is applied and gaps are filled. On overflow report the lost interval and resume after recovery from verified publications. Writer, binding or permission changes invalidate the previous vector. A retry cannot change the original history.

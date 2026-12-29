@@ -10,6 +10,7 @@
 | [재개 시 리뷰 확인](../docs/ko/verification/progress.md) | [검토 상태와 링크](roadmap_reviews.json) | PR별 최초 미해결 리뷰를 순서대로 보존한다. 상세 응답의 순서가 바뀌거나 다른 PR을 가리키는 경우, 해결된 경우, 링크가 사라진 경우와 상태 조회 실패를 구분한다. |
 | D1·D2 [두 DAG](../docs/ko/contracts/first_run.md) · [이력 연결](../docs/ko/architecture/time.md) | [first_run.json](fixtures/first_run.json) | 한 초 안의 호가 20건, [데이터 DAG](fixtures/data_dag.json), 이력과 구독의 중복 2건, 스프레드 20개와 평균 18개. 공백·충돌·복구를 별도 대조한다. |
 | D2 [TagQuery](../docs/ko/architecture/computation.md) | [tag_query.json](fixtures/tag_query.json) | `any` 갱신 직후의 `all`, 후보 교체 뒤 고정과 변경 추종, 읽기 권한 철회, [구독의 윈도우와 생산권](fixtures/subscription.json) |
+| [여러 원천의 이력 인계](../docs/ko/architecture/time.md) | [observation_vector.json](fixtures/observation_vector.json) | 카탈로그 확장과 조회 실패, 원천별 이력 끝, 수신·적용 순서와 정정 |
 | [학습·판단·사후 평가](../docs/ko/contracts/forecast.md) | [forecast.json](fixtures/forecast.json) | 모형 완성·라벨 이용 시각, 지연 의존성 전파, 정정 전후의 점수·방향, 미결 잔량과 정확한 제곱 오차 |
 | [지연 원천 위치](../docs/ko/contracts/forecast.md) | [forecast_ports.json](fixtures/forecast_ports.json) | 중첩된 최댓값·저장·변환 경로의 첫 위반과 허용한 피처, 상승 확률 양끝 |
 | [주문 계획](../docs/ko/architecture/decision_algebra.md) | [order_plans.json](fixtures/order_plans.json) | 부호·비중, 직접 지정가, 부분 체결, 여러 관리 슬롯의 대사·변경안 |

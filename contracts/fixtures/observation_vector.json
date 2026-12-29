@@ -1,0 +1,37 @@
+{
+  "concepts":["GRAPH-TAGQUERY","TIME-HISTORY-HANDOFF","TIME-OBSERVATION","CAP-OBSERVATION"],
+  "input":{
+    "plan":{
+      "scope":["study","recording",100,"east"],"operation":"published_spread_ticks@1",
+      "port":["spread@1","ticks","event"],
+      "queries":[["pair","all","many","following",["quote"]]],
+      "catalog":[["X",3,["quote"],[],"collection"]]
+    },
+    "first":{"kind":"snapshot","scope":["study","recording",100,"east"],"revision":1,
+      "visible":[["X",3]],"allowed":[["X",3]]},
+    "expand":{"kind":"catalog","scope":["study","recording",100,"east"],"revision":2,
+      "visible":[["X",3],["Y",2]],"allowed":[["X",3],["Y",2]],
+      "add":[["Y",2,["quote"],[],"collection",["spread@1","ticks","event"]]]},
+    "published":[["X",3,1,1,2],["X",3,2,2,4],["Y",2,1,1,5]],
+    "begin":{"kind":"protect","name":"pair","revision":2,"clock":"mono_us","policy":7,"at":10,
+      "capacity":2,"sources":[["X",3,1,1,2],["Y",2,1,1,1]]},
+    "order":[["Y",2,1],["X",3,1],["X",3,2]],
+    "queued":{"kind":"receive","member":["X",3],"writer":1,"n":3,"time":11,"ticks":8,
+      "at":20,"clock":"mono_us","policy":7},
+    "first_cut":{"kind":"freeze","trigger":"a","state":12,"at":20,"clock":"mono_us","policy":7},
+    "correction":{"kind":"receive","member":["Y",2],"writer":1,"n":2,"time":1,"ticks":7,
+      "corrects":1,"at":20,"clock":"mono_us","policy":7}
+  },
+  "expected":{
+    "start":[["pair",[["X",3,2]],[["X",3,3],["Y",2,1]]]],
+    "failed":"lookup_failed","empty":"waiting_input","incompatible":["schema_mismatch","unit_mismatch","timing_mismatch"],
+    "history":[["X",3,2],["Y",2,1]],
+    "before":[["X",3,3,2],["Y",2,1,1]],
+    "selected":[["X",3,2,2,4,10,20,3,null],["Y",2,1,1,5,10,20,1,null]],
+    "after":[["X",3,3,3],["Y",2,2,2]],
+    "corrected":[["X",3,3,11,8,20,20,5,null],["Y",2,2,1,7,20,20,4,1]],
+    "missing":[["X",3,3,3]],
+    "duplicate":"duplicate","wrong_session":"session_changed","conflict":"quarantined",
+    "overrun":"overflow","renew":"eligibility_changed","wrong_clock":"invalid_clock","wrong_policy":"wrong_policy"
+  }
+}

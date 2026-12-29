@@ -77,3 +77,7 @@ The runtime owns publication rights and subscriptions per shared computation key
 
 [Replay verification](../verification/replay.md) compares independent and shared runs of A and B for values, input positions, readiness times, rejection reasons and missing results. Pure results using the pinned sources can arrive after the cut. Distinguish a delivery delay causing a consumer deadline miss from use of different lineage.
 In a healthy shared interval, expect one computation per input position and one application by each consumer. Count recovery recomputation separately from publication and application.
+
+## Extending a catalog during a subscription
+
+The [recorded subscription inputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/observation_vector.json) declare the spread operation’s port as `spread@1`, ticks and event timing. These also serve as defaults for older declarations. Hold decisions with the reason if any authorized tag match has incompatible schema, units or timing. Add new sources with a complete snapshot. Refuse changes to immutable versions, self-references and cycles. Distinguish `lookup_failed` from a successful empty result (`waiting_input`). Deliver no prior value in either state. Record the first position of the new set alongside the last position of the old set.
