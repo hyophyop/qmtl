@@ -2,6 +2,8 @@
 
 Use the [resume command](progress.md) to compare evidence in the current worktree with each milestone's integration PR on GitHub. Fetch both branches in a new checkout. Preserve any local edits and use a separate worktree to check a verified commit.
 
+See [outstanding reviews and query recovery](roadmap_reviews.md) for the status and link read times, their costs and recovery checks.
+
 ## Reading the result
 
 `matching records` counts stages where both languages link to the integration PR and merge commit and have evidence files at matching relative paths. Check the evidence for each stage to assess document contents and execution results. A matching record may still have a Git history warning.

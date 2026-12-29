@@ -1,0 +1,48 @@
+{
+  "before": "6dd4fbc8cf6d1264a6568c33ef864a8a8ba066c7",
+  "first": "c7e6f07b3bc4d71ed53c90f69b5084917524fde3",
+  "current": "70da260270fcbcf7bbe8702f0e749ea1b2a1f549",
+  "requests": [
+    {
+      "variant": "full",
+      "start": "2026-12-29T07:06:46.086672+00:00",
+      "cost": 891,
+      "stages": 42,
+      "threads": 16,
+      "pending": 0,
+      "query_utf8": 2501,
+      "request_json": 2543,
+      "response_stdout": 298428,
+      "elapsed_ns": 2582277750,
+      "query_sha256": "881af3246fb467745738bd8581b35bab654712ccd9b324e26348dc1b62aef836",
+      "stdout_sha256": "294b5883f25a3d0f961471120c9899925ee97931f1c73c4c7148b5e4009d861c"
+    },
+    {
+      "variant": "compact",
+      "start": "2026-12-29T07:06:48.671831+00:00",
+      "cost": 51,
+      "stages": 42,
+      "threads": 16,
+      "pending": 0,
+      "query_utf8": 2468,
+      "request_json": 2510,
+      "response_stdout": 297306,
+      "elapsed_ns": 2182611083,
+      "query_sha256": "3184cf17959a4ef15a8c3c5757b6326fbbbcaf76c6ef81166e1700e1bc743fcb",
+      "stdout_sha256": "40c0114c167005faccb5ba90022ffcc1aecbc10439a59ab9aee50f40bc1e8a7c"
+    },
+    {
+      "variant": "optional_details",
+      "start": "2026-12-29T07:08:40.018663+00:00",
+      "cost": 1,
+      "threads": 16,
+      "pending": 0,
+      "query_utf8": 223,
+      "request_json": 651,
+      "response_stdout": 2965,
+      "elapsed_ns": 662522834,
+      "query_sha256": "afae27fbd989ef624f6e9c6a93aa863235bb1c025c3e7fd86ad3c6e52b1af722",
+      "stdout_sha256": "099ca5dc7c3140ab1bfc2dbe42f26ede6ce5c84715ea86f58e95f0c68202ca97"
+    }
+  ]
+}
