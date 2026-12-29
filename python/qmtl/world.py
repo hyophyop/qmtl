@@ -16,7 +16,7 @@ from qmtl_runtime.config import COMPARISON
 from qmtl_runtime.operation_rules import Spec, used
 from qmtl_runtime.transport import Failure, decode, encode, identifier
 
-from . import references, run_progress
+from . import recording_summary, references, run_progress
 from .authoring import draft
 from .operations import Operation, Registry
 from .run_reference import RunReference, receipt_bytes
@@ -270,6 +270,7 @@ def _observed(world: World, response: dict, expected: _Accepted | dict | None) -
         or report["measured_pnl"] is not None
         or not run_progress.evidence_matches(current["action"], status, report)
         or not first_result.consistent(report, status)
+        or not recording_summary.consistent(status, report)
     ):
         raise _invalid()
     return Run(world, accepted, encode(report), status)

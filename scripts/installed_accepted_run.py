@@ -14,6 +14,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from installed_rechecked_commands import check_rechecked
+from installed_recording_summary import verify as check_recording_summary
 from installed_comparison_state import check_comparison_state
 from installed_run_commands import check_commands
 from installed_run_progress import check_progress
@@ -157,6 +158,7 @@ def restart(owner, path, rust, expected):
         folder.mkdir(mode=0o700)
         check_waits(folder, rust, owner.client(), originals[:2], paused)
         check_rechecked(folder, rust, owner.client(), session.world("paper"))
+        check_recording_summary(folder, rust, owner, session.world("paper"))
         check_progress(
             folder,
             rust,

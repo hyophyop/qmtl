@@ -468,6 +468,7 @@ fn validate(run: Run, expected: Expected<'_>) -> Result<Run> {
         || summary["data"] != receipt["binding"]["data"]
         || !super::run_progress::evidence_matches(&receipt["action"], progress, summary)
         || !super::first_result::consistent(summary, progress)
+        || !super::recording_summary::consistent(progress, summary)
         || summary.get("requested") != Some(&receipt["binding"]["requested"])
         || summary.get("placement") != Some(&receipt["plan"]["placement"])
         || summary["live"] != false
