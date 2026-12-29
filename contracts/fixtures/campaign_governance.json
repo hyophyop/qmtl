@@ -12,6 +12,7 @@
     "boundary":[["policy","institutional@2"],["account","other"],["author_role","operator"],["model","other"]],
     "rollback":["commit","apply","reconcile","partial","policy_change","rollback","restore_inputs","approve","restore_inputs","activate","apply","reconcile"],
     "pause":["first_record","stop","apply","reconcile","late_fill"],
+    "max_events":1024,"drain":[["stop","operator","world"],["apply"],["reconcile"]],
     "operators":["researcher","operator"],
     "stop_scopes":["strategy","account","world"]
   },
@@ -22,6 +23,7 @@
     "retry":"same_receipt","conflict":"request_conflict","stale_cut":"stale_evidence",
     "stop_status":[["awaiting_apply",1],["awaiting_reconciliation",1],["acknowledged",1],["acknowledged",0]],
     "after_expiry":"expired","new_tick_after_expiry":"reapproval_required",
+    "at_capacity":"buffer_limit","drained":["committed","propagated","reconciled"],
     "approval_outside":"outside_approval","self_approval":"self_approval","trade":false
   }
 }
