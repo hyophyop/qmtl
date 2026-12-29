@@ -18,6 +18,14 @@ Freeze performance, volatility, correlation, common risk factors, available cash
 
 Record plan approval and limit application separately. [Reservations and fills](execution.md), position changes and settlement each need further evidence. If a limit falls from 6 to 3 while an order for 4 remains open, report an excess of 1. After a late fill of 1, usage of 1 and a reservation of 3 still total 4. Only confirmed cancellation of the remaining 3 restores available capacity to 2.
 
+### Successive allocation control
+
+The [allocation history](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/allocation_series.json) computes two strategy targets and applies the aggregate gross limit for one account and one market. The manual target in the single-plan rehearsal is checked separately from policy output. The initial order in the series belongs to A. A change to B’s limit never reallocates that order.
+
+1. Pin all observations and policy inputs, units, currency, attribution rules, strategy order and baseline allocation and account versions per plan ID. Match holdings and reservations against existing obligations in this account. Preserve the inputs for a given source revision. Preserve both signed strategy targets and propose the sum of absolute values as the gross limit.
+2. Approval checks the same scope, versions and target and fixes the cap. Installation is a separate event. Recheck current evidence and both baseline versions. Require replanning after an account change following approval. Neither approval nor installation sends orders.
+3. Store the ID, limit and obligations immediately after installation and the account version in each receipt. On retry return the original receipt separately from current state. Do not restore old limits after applying a new plan. Reject different content under the same ID. Verify both input and result history on restart.
+
 ## Versions and attribution rules
 
 Concept ID: `CTRL-REBALANCING-SCHEMA-HANDSHAKE`

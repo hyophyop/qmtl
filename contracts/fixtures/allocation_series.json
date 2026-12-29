@@ -1,0 +1,25 @@
+{
+  "concepts":["CTRL-WORLD-ALLOCATION-TWO-STEP","CTRL-REBALANCING-SCHEMA-HANDSHAKE","PORTFOLIO-CONTRIBUTION"],
+  "input":{
+    "plan":{"operation":"allocation@1","allocation_version":7,"account_version":11,"limit":6,"reserved":4,
+            "binding":{"schema":{"account":"desk","world":"paper","market":"X","currency":"USD","scale":100,
+                                  "lot":1,"schema":1,"rule":1,"round":"per_lot"},
+                       "owners":["A","B"],"cut":100,"source_revision":8,"policy":1}},
+    "sample":{"window":[20,90],"observed":95,"ttl":5,"desk":10,"outside_pending":1,"liquid":8000,"unit_cost":1000,
+              "cost_per_change":10,"risk_budget":12,"factor_limit":3,"correlation_bps":8000,"high_correlation_bps":7500,
+              "owners":[{"owner":"A","factor":"btc","target":4,"performance":24,"volatility":3,"holding":0,"reserved":4},
+                        {"owner":"B","factor":"btc","target":4,"performance":14,"volatility":2,"holding":0,"reserved":0}]},
+    "first":["P",7,11,3],"second":["Q",8,15,6],
+    "next":{"cut":110,"source_revision":9,"observed":109,"factor_limit":6,"holding":1,"reserved":0},
+    "cancel":{"kind":"cancel"},"trade":{"kind":"trade","id":"F","size":1},"confirm":{"kind":"confirm","cumulative":1}
+  },
+  "expected":{
+    "allocations":[{"A":3,"B":0},{"A":4,"B":2}],
+    "receipts":[{"id":"P","summary":[8,3,0,4,0,1],"account_version":12},{"id":"Q","summary":[9,6,1,0,5,0],"account_version":16}],
+    "after_trade":[8,3,1,3,0,1],"after_cancel":[8,3,1,0,2,0],
+    "versions":[11,11,12,13,14,14,15,15,15,16,16],
+    "receipts_after_retry":["P","Q"],
+    "holds":["request_conflict","outside_approval","missing_plan","missing_approval","version_conflict",
+             "incompatible_schema","obligation_mismatch","stale_input","target_mismatch"]
+  }
+}

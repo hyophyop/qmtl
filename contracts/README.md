@@ -63,6 +63,7 @@
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
 | [호가 재동기화와 늦은 접수](../docs/ko/architecture/execution.md) | [순서와 만료](fixtures/dispatch_ordering.json) | 예약 뒤 재동기화·세션 교체·만료, 접수와 체결 순서에 따른 활성화·잔량·추가 발행 |
 | [공유 자원 예약](../docs/ko/architecture/execution.md) | [account_resources.json](fixtures/account_resources.json) | 현금·시장별 재고·수수료와 체결별 미정산 의무, 취소와 정산 |
+| [연속 배분과 원래 적용 결과](../docs/ko/architecture/portfolio.md) | [allocation_series.json](fixtures/allocation_series.json) | 목표 산출·상한 승인·기준 버전 재확인, 늦은 체결과 이전 계획 재시도 |
 
 ## 읽는 법
 
