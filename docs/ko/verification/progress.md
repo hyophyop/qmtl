@@ -59,6 +59,7 @@ bash scripts/run_ci_local.sh
 | M30 | [#2224](https://github.com/hyophyop/qmtl/pull/2224) | [c69528c7](https://github.com/hyophyop/qmtl/commit/c69528c797dafa8c2fd08325e0062a5e56304075) | [접수한 실행에 한정한 조회와 재개](accepted_run.md) |
 | M31 | [#2225](https://github.com/hyophyop/qmtl/pull/2225) | [f2d8c10e](https://github.com/hyophyop/qmtl/commit/f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b) | [세션을 닫은 뒤 원래 실행 다시 열기](run_reference.md) |
 | M32 | [#2226](https://github.com/hyophyop/qmtl/pull/2226) | [7fc5fd2a](https://github.com/hyophyop/qmtl/commit/7fc5fd2a60f3ac4d004615832abb8afe732bef89) | [설치한 클라이언트의 전략 작성과 복구 검증](portable_authoring.md) |
+| M33 | [#2227](https://github.com/hyophyop/qmtl/pull/2227) | [26121634](https://github.com/hyophyop/qmtl/commit/261216347af0d4ca577ad12606bf228250de2092) | [틱과 로트를 기억하는 전략 상태](amount_state.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -372,3 +373,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2213](https://github.com/hyophyop/qmtl/issues/2213)에서 [설치한 두 언어의 전략 교환과 복구](portable_authoring.md)를 확인했다. M26에서 Python 클라이언트의 실행 서비스 의존성을 없앤 뒤 패키지 설치 시험에 비교 동작을 추가했다. 두 SDK는 잘못된 입력 26건을 거절했다. 정상 실행으로 같은 월드 원장에 접수 4건, 작업 4건, 24행, 모의 명령 2건이 늘었다. 조회로 생긴 실행은 없었다.
 
 로컬 전체 검사(Python 1,715건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 12개 입력의 오프라인 검사 중앙값은 두 회차에서 약 1초에서 84ms로 줄었다. 외부 실측은 생략했다.
+
+## M33 · 틱과 로트를 기억하는 전략 상태
+
+[가격과 수량 상태](amount_state.md)를 추가한 [#2215](https://github.com/hyophyop/qmtl/issues/2215)에서 2행의 호가가 5틱일 때 직전 4틱·2로트를 사용했다. 한 상태의 갱신식만 바꿔 1행의 첫 차이를 양방향으로 8회 확인했다. 네 번의 복구에서 13행과 모의 명령 4건을 보존했다. 중간 상태의 단위나 판본이 손상된 기록은 거절했다.
+
+로컬 전체 검사(Python 1,753건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 검증된 행과 명령을 재사용해 두 회차 모두 96행 처리 중앙값을 줄였다. 13행의 p95는 늘었다. 전송량은 같았다. 실주문과 외부 실측은 생략했다.
