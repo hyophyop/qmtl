@@ -1,5 +1,7 @@
 # 같은 입력에서 두 실행의 최초 차이 확인
 
+두 전략의 초기값이 다르면 [첫 상태 차이와 판본](comparison_state.md)에서 비교할 수 있는 범위를 확인한다.
+
 [기록 비교](../contracts/strategy_authoring.md)에 필요한 값은 같은 세션의 두 실행이다. [Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/compare_recordings.py)과 [Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/compare_recordings.rs) 예제는 프로젝트와 두 요청 ID를 받아 현재 읽을 수 있는 구간을 조회한다. `left.compare(right)`의 `first`를 확인하고, 행 번호에서 1을 뺀 위치를 두 `trace()["rows"]`에서 찾아 상세 근거를 읽는다.
 
 ## 관측한 범위

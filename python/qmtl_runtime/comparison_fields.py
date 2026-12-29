@@ -2,7 +2,7 @@
 
 import re
 
-from .private_state import unit
+from .private_state import continuous, unit
 from .transport import IDENTIFIER, Failure
 
 _NAME = re.compile(r"[0-9a-zA-Z_-]{1,80}")
@@ -158,9 +158,6 @@ def same_command(item, listed):
     return True
 
 
-VALID = {"decision": decision, "private": private, "command": command}
-
-
 COMMANDS = {"evaluate": "hypothetical", "simulate": "simulated"}
 
 
@@ -213,3 +210,14 @@ def valid_row(row):
         return observation(row) and private(project_private(row)) and command(row["command"])
     except (KeyError, TypeError):
         return False
+
+
+def valid_history(strategy, rows):
+    """The state transition already checks every snapshot against its declared units."""
+    try:
+        for row in rows:
+            if not observation(row) or not command(row["command"]):
+                return False
+    except (KeyError, TypeError):
+        return False
+    return continuous(strategy, rows)

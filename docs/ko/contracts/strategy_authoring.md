@@ -512,6 +512,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 | 대사와 기록 완료·현재 권한을 구별하기 | [모순된 진행 정보 거부와 재조회](../verification/run_progress.md) |
 | 평가·모사의 명령을 확인하기 | [행과 목록의 첫 차이 및 재조회](../verification/run_commands.md) |
 | 첫 판단 뒤의 사건·수량·전용 상태를 확인하기 | [중간·완료 결과 대조와 거절 후 복구](../verification/run_rows.md) |
+| 초기값이 달라도 첫 행의 상태가 같을 수 있는가 | [판본과 첫 차이 대조](../verification/comparison_state.md) |
 | 세션과 언어를 바꾼 뒤 원본 다시 열기 | [접수증 참조의 대조와 조회 비용](../verification/run_reference.md) |
 | 기존 월드에 연결하는 클라이언트 | [실행 서비스 없는 설치판과 네 사용자 시험](../verification/portable_authoring.md) |
 | 제출 전후 대조하기 | [필요한 기능과 첫 위치](../verification/feature_sites.md), [공통 구간의 첫 차이](../verification/trace_comparison.md), [두 시장의 심사와 계정 한도](../verification/market_review.md) |

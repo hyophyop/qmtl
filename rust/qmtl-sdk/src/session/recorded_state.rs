@@ -48,14 +48,49 @@ fn consistent(slots: &mut Slots<'_>, current: &Value, write: bool) -> Option<()>
     Some(())
 }
 
-pub(super) fn slots_match(value: &Value, receipt: &Value) -> bool {
-    let Some(mut slots) = seeds(&receipt["plan"]["strategy"]) else {
+fn projected(slots: &mut Slots<'_>, current: &Value, row: u64) -> Option<u64> {
+    if slots.is_empty() {
+        return current.is_null().then_some(0);
+    }
+    let version = current["version"].as_u64()?;
+    if version > row || current.as_object()?.len() != 2 {
+        return None;
+    }
+    consistent(slots, current, version != 0)?;
+    Some(version)
+}
+
+fn same_units(a: &Slots<'_>, b: &Slots<'_>) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|((x, left), (y, right))| {
+            x == y && std::mem::discriminant(left) == std::mem::discriminant(right)
+        })
+}
+
+/// The sides must agree on every aligned row before the first reported difference.
+pub(super) fn first_difference(left: &Value, right: &Value, item: &Value) -> bool {
+    let (Some(mut a), Some(mut b)) = (seeds(left), seeds(right)) else {
         return false;
     };
-    if value.is_null() {
-        return slots.is_empty();
+    if item.is_null() {
+        return same_units(&a, &b);
     }
-    consistent(&mut slots, value, true).is_some()
+    let Some(row) = item["row"].as_u64() else {
+        return false;
+    };
+    if row > 1 && !same_units(&a, &b) {
+        return false;
+    }
+    let same_initial = row > 1 && a == b;
+    let (Some(x), Some(y)) = (
+        projected(&mut a, &item["left"], row),
+        projected(&mut b, &item["right"], row),
+    ) else {
+        return false;
+    };
+    // Divergence from an equal predecessor takes one write. Different seeds
+    // required a prior write on each side to reach that predecessor.
+    row == 1 || (x.abs_diff(y) <= 1 && (x.max(y) > 1 || same_initial))
 }
 
 fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
@@ -126,21 +161,52 @@ mod tests {
 
     #[test]
     fn comparisons_project_empty_state_to_null_but_rows_retain_it() {
-        let receipt = |op, ir| json!({"plan":{"strategy":{"ir":ir,"decision":{"op":op}}}});
-        let empty = receipt("compose@1", 3);
-        assert!(slots_match(&Value::Null, &empty));
-        assert!(slots_match(&Value::Null, &receipt("cross@1", 2)));
-        assert!(!continuous(
-            &empty["plan"]["strategy"],
-            &[json!({"private":null})]
-        ));
-        let with_state = json!({"plan":{"strategy":{"ir":3,"decision":{
-            "op":"handle@1","state":["ready",false]}}}});
-        assert!(!slots_match(&Value::Null, &with_state));
-        assert!(slots_match(
-            &json!({"version":1,"values":{"ready":true}}),
-            &with_state
-        ));
+        let empty = json!({"ir":3,"decision":{"op":"compose@1"}});
+        let older = json!({"ir":2,"decision":{"op":"cross@1"}});
+        let flag = json!({"ir":3,"decision":{"op":"handle@1","state":["ready",false]}});
+        let snapshot = |v, x| json!({"version":v,"values":{"ready":x}});
+        let change = |row, left: Value, right: Value| json!({"row":row,"left":left,"right":right});
+        assert!(!continuous(&empty, &[json!({"private":null})]));
+        assert!(first_difference(&empty, &older, &Value::Null));
+        assert!(!first_difference(&empty, &flag, &Value::Null));
+        for plan in [empty, older] {
+            let changed = |row, left, v, x| {
+                first_difference(&plan, &flag, &change(row, left, snapshot(v, x)))
+            };
+            assert!(changed(1, Value::Null, 1, true));
+            assert!(changed(1, Value::Null, 0, false));
+            assert!(!changed(1, json!({"version":1,"values":{}}), 1, true));
+            assert!(!changed(1, Value::Null, 2, true));
+            assert!(!changed(1, Value::Null, 0, true));
+            assert!(!changed(2, Value::Null, 1, true));
+            let extra = json!({"version":1,"values":{"ready":true},"other":false});
+            assert!(!first_difference(
+                &plan,
+                &flag,
+                &change(1, Value::Null, extra)
+            ));
+        }
+    }
+
+    #[test]
+    fn the_first_difference_has_one_common_predecessor() {
+        let left = json!({"ir":3,"decision":{"op":"handle@1","state":["ready",false]}});
+        let mut right = left.clone();
+        let change = |a: u64, b: u64| {
+            json!({
+                "row":10,
+                "left":{"version":a,"values":{"ready":false}},
+                "right":{"version":b,"values":{"ready":true}}
+            })
+        };
+        assert!(first_difference(&left, &right, &change(3, 4)));
+        assert!(first_difference(&left, &right, &change(0, 1)));
+        assert!(!first_difference(&left, &right, &change(3, 5)));
+        assert!(!first_difference(&left, &right, &change(9, u64::MAX)));
+        right["decision"]["state"][1] = json!(true);
+        assert!(!first_difference(&left, &right, &change(0, 1)));
+        assert!(!first_difference(&left, &right, &change(1, 1)));
+        assert!(first_difference(&left, &right, &change(1, 2)));
     }
 
     #[test]

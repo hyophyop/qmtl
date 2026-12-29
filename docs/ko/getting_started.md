@@ -94,7 +94,7 @@ qmtl-rs ready --profile .qmtl/operator.json
 
 ## 전략 검토와 대사
 
-이어서 [Python·Rust로 전략을 작성하고 제출](contracts/strategy_authoring.md)한다. [실행 결과 확인](verification/run_rows.md)에서는 입력을 받은 시장과 주문 대상이 다른 행, 명령을 내지 않은 판단, 같은 실행을 다시 읽는 방법을 확인한다.
+이어서 [Python·Rust로 전략을 작성하고 제출](contracts/strategy_authoring.md)한다. [실행 결과 확인](verification/run_rows.md)에서는 입력을 받은 시장과 주문 대상이 다른 행, 명령을 내지 않은 판단, 같은 실행을 다시 읽는 방법을 확인한다. 전략을 바꾼 뒤에는 [두 실행의 첫 상태 차이](verification/comparison_state.md)를 확인한다.
 
 같은 연구용 휠로 [B1을 평가하고 승인·중단하기](verification/campaign.md)를 실행한다. 작성자와 운영자가 다른 요청을 사용하며 외부 주문은 전송하지 않는다.
 

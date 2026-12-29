@@ -2,23 +2,20 @@
 
 전략 작성자는 **무엇을 관측하고 어떤 결과를 원하는지** 한 번 정의한다. QMTL은 연산을 어디서 수행할지 정하고, 전략을 평가해 허용한 범위에서 실행하며, 여러 전략이 함께 사용한 자본과 그 결과를 설명한다.
 
-새 구현의 설계 기준은 `v2.0`이다. 첫 구현에서는 [Haskell 코어와 LiquidHaskell 검증](design/README.md#haskell-liquidhaskell)을 주력으로 삼는다. 첫 공개 SDK 언어는 Python과 Rust로 잠정 고정한다. 구현 완료와 지연 보장은 각각 [구현 추적표](architecture/implementation_traceability.md)와 [실행 시험](verification/replay.md)에서 근거를 확인한다.
+설계 기준은 `v2.0`이다. [Phase 2 결정 기록](design/README.md)에서 승인한 D1~D5와 [Haskell 코어·LiquidHaskell 검증의 선택 근거](design/README.md#haskell-liquidhaskell)를 확인한다. Python과 Rust SDK는 연구와 기록용 실행을 지원한다. 실계정 주문은 지원하지 않는다.
 
-[Phase 2 결정 기록](design/README.md)에서 승인된 D1~D5의 정본, 이슈별 계약과 구현 중 검증할 가설을 확인한다.
+[구현 로드맵](roadmap.md)에서 단계별 목표와 GitHub 이슈를 찾는다. 작업을 이어가려면 [구현과 검증 기록](verification/progress.md) 맨 위의 명령으로 두 브랜치, 이슈와 병합 이력을 대조한다. [구현 추적표](architecture/implementation_traceability.md)에서 설계 규칙마다 시험한 범위와 추가 근거가 필요한 조건을 확인한다.
 
-[구현 로드맵](roadmap.md)에서 M1~M13의 진행 순서, 단계별 검증과 GitHub 이슈를 확인한다.
+## 무엇을 확인하고 싶은가
 
-[수신·전송 경로](architecture/network.md)와 [기법별 추가 비용](verification/network_cost.md)은 M11~M13의 설계와 검증 계획이다.
-
-[설치와 실행 명령](getting_started.md)으로 로컬 표본과 복구를 직접 확인한다.
-
-[제품 검토](verification/product.md)에서 두 SDK의 설치 결과와 [학습·판단](verification/forecast.md), [B1 승인·대사](verification/campaign.md), 부하별 기한과 복구 범위를 확인한다. 연구용 표본과 기록 전용 실행을 지원한다. 실계정 주문은 지원하지 않는다.
-
-[M8 검증](verification/consistency.md)에서 계정 평가, 분석 완료, 중단 재시도와 이전 결과를 확인한다.
-
-[M9 전송 지연](verification/dispatch.md)에서 첫 기한 초과와 기록 전용 개선의 효과를 확인한다.
-
-[M10 공개 시세](verification/receiver.md)에서 두 SDK의 수신·복구 절차와 연결 수에 따른 시간·비용을 확인한다.
+| 질문 | 시작할 곳 |
+| --- | --- |
+| 처음 설치하고 중단한 실행을 다시 열려면? | [설치와 실행](getting_started.md) · [원래 실행 다시 열기](verification/run_reference.md) |
+| 같은 전략을 Python이나 Rust로 작성하고 수정하려면? | [전략 작성과 제출](contracts/strategy_authoring.md) · [처음부터 실행하는 예제](verification/authoring_guide.md) · [월드 심사와 복구](verification/market_review.md) |
+| 전략을 바꾼 뒤 무엇이 먼저 달라졌는가? | [판단과 명령 비교](verification/trace_comparison.md) · [첫 상태 차이와 판본](verification/comparison_state.md) · [실행별 원본 행](verification/run_rows.md) |
+| 평가부터 자본 대사까지 어디를 검증했는가? | [제품 검토](verification/product.md) · [학습과 판단](verification/forecast.md) · [B1 승인과 대사](verification/campaign.md) · [중단 후 계정 평가](verification/consistency.md) |
+| 어떤 부하와 장애에서 기한을 넘겼는가? | [실행 시험](verification/replay.md) · [전송 지연](verification/dispatch.md) · [공개 시세 수신](verification/receiver.md) |
+| 수신·전송 경로를 바꿀 근거가 있는가? | [경로 설계](architecture/network.md) · [기법별 추가 비용](verification/network_cost.md) · [경로 비교](verification/network_measurements.md) · [모의 송신과 예약](verification/send_paths.md) · [채널별 판정과 실측 범위](verification/path_experiments.md) |
 
 ## 처음에는 두 DAG를 제출한다
 
