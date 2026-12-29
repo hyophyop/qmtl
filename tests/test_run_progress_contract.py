@@ -47,7 +47,10 @@ def test_permission_and_completion_vary_independently_after_review():
     }
     for action, state, stage, done, allowed, decision, _ in reviews:
         phase, goal, reason, active = decision
-        assert action == "campaign" and allowed is active
+        assert action == "campaign"
+        if allowed is not active:
+            assert active and not done and not allowed
+            assert state in {"different_result", "recovery_required"}
         assert stage == ("evaluation" if phase == "held" else phase)
         assert active is (stage == "reconciled" and goal == "record" and reason is None)
         if goal == "stop":
@@ -56,6 +59,17 @@ def test_permission_and_completion_vary_independently_after_review():
     assert CASES["record_permitted"][:3] == CASES["record_done"][:3]
     assert CASES["record_permitted"][4:] == CASES["record_done"][4:]
     assert CASES["record_permitted"][3] is False and CASES["record_done"][3] is True
+
+
+def test_recording_failure_preserves_the_world_decision_and_explains_the_hold():
+    recording = CASES["record_permitted"]
+    for name in ("replay_failed", "record_failed"):
+        assert name in WANT["observe"] and DATA["guidance"][name].strip()
+        assert CASES[name][2:5] == ["reconciled", False, False]
+        assert CASES[name][5:] == recording[5:]
+    for name in ("hold_missing_next", "hold_blank_next", "hold_numeric_next"):
+        assert CASES[name] == CASES["replay_failed"] and name in WANT["invalid_response"]
+    assert DATA["evidence"]["changed_recovery"][2]["next"] != DATA["guidance"]["replay_failed"]
 
 
 def test_a_matching_count_cannot_authorize_a_command():

@@ -3,6 +3,21 @@
   "input": {
     "columns": ["action", "state", "stage", "complete", "allowed", "decision", "phase"],
     "decision_columns": ["phase", "goal", "reason", "active"],
+    "guidance": {
+      "replay_failed": "Reconcile records and resume the original request.",
+      "record_failed": "Keep unresolved obligations and compare the recorded prefix with its owner.",
+      "hold_grants": "Review.",
+      "hold_done": "Review.",
+      "hold_blank_next": "  ",
+      "hold_numeric_next": 2,
+      "hold_is_progress": "Review.",
+      "hold_is_stop": "Review.",
+      "hold_is_pending": "Review.",
+      "hold_is_lost": "Review.",
+      "hold_wrong_stage": "Review.",
+      "hold_wrong_goal": "Review.",
+      "hold_wrong_reason": "Review."
+    },
     "cases": {
       "accepted": ["evaluate", "accepted", "accepted", false, false, null, null],
       "committed": ["simulate", "committed", "committed", false, false, null, null],
@@ -21,6 +36,20 @@
       "record_commit": ["campaign", "committed", "committed", false, false, ["committed", "record", null, false], null],
       "record_apply": ["campaign", "propagated", "propagated", false, false, ["propagated", "record", null, false], null],
       "record_permitted": ["campaign", "reconciled", "reconciled", false, true, ["reconciled", "record", null, true], null],
+      "replay_failed": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "record_failed": ["campaign", "recovery_required", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_grants": ["campaign", "different_result", "reconciled", false, true, ["reconciled", "record", null, true], null],
+      "hold_done": ["campaign", "different_result", "reconciled", true, false, ["reconciled", "record", null, true], null],
+      "hold_missing_next": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_blank_next": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_numeric_next": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_is_progress": ["campaign", "propagated", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_is_stop": ["campaign", "withdrawn", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_is_pending": ["campaign", "missing_approval", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_is_lost": ["campaign", "outcome_unknown", "reconciled", false, false, ["reconciled", "record", null, true], null],
+      "hold_wrong_stage": ["campaign", "different_result", "propagated", false, false, ["propagated", "record", null, true], null],
+      "hold_wrong_goal": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "stop", null, true], null],
+      "hold_wrong_reason": ["campaign", "different_result", "reconciled", false, false, ["reconciled", "record", "recheck_required", true], null],
       "record_done": ["campaign", "reconciled", "reconciled", true, true, ["reconciled", "record", null, true], null],
       "needs_review": ["campaign", "recheck_required", "reconciled", false, false, ["reconciled", "record", "recheck_required", false], null],
       "past_owner": ["campaign", "authority_changed", "reconciled", true, false, ["reconciled", "record", "authority_changed", false], null],
@@ -57,6 +86,7 @@
       "stop_wrong_reason": ["campaign", "expired", "reconciled", true, false, ["reconciled", "stop", "expired", false], null]
     },
     "evidence": {
+      "changed_recovery": ["replay_failed",{},{"next":"Retry without a review."}],
       "boolean_projection_count": ["accepted",{},{"hypothetical":false}],
       "projection_text": ["accepted",{"hypothetical":""},{}],
       "commands_text": ["accepted",{"orders":""},{}],
@@ -79,6 +109,7 @@
   },
   "expected": {
     "invalid_evidence": [
+      "changed_recovery",
       "boolean_projection_count", "projection_text", "commands_text",
       "premature_order", "premature_projection", "premature_record",
       "evaluation_order", "simulated_projection", "withdrawal_order",
@@ -90,7 +121,7 @@
       "accepted", "committed", "applied", "fenced", "lost", "failure_site", "evaluated",
       "recorded", "withdraw_ack", "no_review", "old_review", "held", "candidate",
       "approved", "record_commit", "record_apply", "record_permitted", "record_done",
-      "needs_review", "past_owner", "stop_sent", "stop_ack"
+      "replay_failed", "record_failed", "needs_review", "past_owner", "stop_sent", "stop_ack"
     ],
     "invalid_response": [
       "false_reconciliation", "false_propagation", "false_regression", "invented_stage",
@@ -99,7 +130,9 @@
       "numeric_stage", "numeric_done", "wrong_review", "phase_disagrees", "reason_disagrees",
       "phase_unknown", "no_goal", "premature_goal", "held_as_stage", "skip_review",
       "record_inactive", "different_permission", "stop_active", "stop_early",
-      "stop_incomplete", "stop_wrong_reason"
+      "stop_incomplete", "stop_wrong_reason", "hold_grants", "hold_done", "hold_missing_next",
+      "hold_blank_next", "hold_numeric_next", "hold_is_progress", "hold_is_stop", "hold_is_pending",
+      "hold_is_lost", "hold_wrong_stage", "hold_wrong_goal", "hold_wrong_reason"
     ],
     "effects": {"resubmissions": 0, "resumes": 0, "orders": 0, "approvals": 0}
   }
