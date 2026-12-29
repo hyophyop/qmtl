@@ -9,6 +9,7 @@ from qmtl_runtime.authoring import summary
 from qmtl_runtime.transport import encode
 from run_command_cases import invalid
 from run_row_cases import row_cases
+from summary_observation_cases import cases as summary_cases
 
 
 def prefixes(spec, name, action, actual):
@@ -48,7 +49,11 @@ def command_cases(spec, name, action, actual):
 
 
 def check_commands(folder, rust, channel, world):
-    for stage, cases in (("run_commands", command_cases), ("run_rows", row_cases)):
+    for stage, cases in (
+        ("run_commands", command_cases),
+        ("run_rows", row_cases),
+        ("summary_observations", summary_cases),
+    ):
         spec = json.loads(Path(__file__).with_name(f"{stage}.json").read_bytes())
         check_recordings(folder, rust, channel, world, stage, spec, cases)
 
@@ -93,7 +98,8 @@ def check_recordings(folder, rust, channel, world, stage, spec, cases):
             observe(actual)
             valid += len(good)
             refused += len(errors)
-        planned = [*spec["input"]["edits"], *spec["input"].get("other", [])]
+        plan = spec["input"]
+        planned = [*plan["edits"], *plan.get("other", []), *plan.get("prefix_edits", [])]
         assert sorted(labels) == sorted(planned)
     check_batches(
         folder,

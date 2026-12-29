@@ -26,7 +26,6 @@ def recordings(session, spec):
             actual = channel.call(lookup)
             progress = actual["progress"]
             assert progress["complete"]
-            verify_rows(spec, name, progress["rows"])
             yield name, str(handle.reference()), lookup, actual
 
 
@@ -76,6 +75,8 @@ def main():
     with client(args.tools.resolve()) as session:
         health = session._target.channel.call(dict(op="health"))
         examples = list(recordings(session, spec))
+    for name, _, _, actual in examples:
+        verify_rows(spec, name, actual["progress"]["rows"])
     # The original project is closed before any altered response is served.
     if args.sweep:
         for name, _, request, reply in examples:
@@ -83,7 +84,9 @@ def main():
         return
     batches, script, labels = inputs(spec, health, examples)
     with tempfile.TemporaryDirectory() as tmp:
-        for results, details in read_batches(Path(tmp), args.reader.resolve(), batches, script):
+        for results, details in read_batches(
+            Path(tmp), args.reader.resolve(), batches, script, allow_prior=True
+        ):
             print(json.dumps(dict(**details, altered=summarize(results, labels))), flush=True)
 
 

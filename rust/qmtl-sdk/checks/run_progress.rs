@@ -11,15 +11,7 @@ fn cases() -> Result<Vec<(RunReference, usize)>> {
 
 fn report<S>(result: Result<WorldRun<'_, S>>) -> Value {
     match result {
-        Ok(observed) => {
-            let data = observed.summary();
-            json!([
-                observed.run().as_str(),
-                data["state"],
-                data["stage"],
-                data["complete"]
-            ])
-        }
+        Ok(observed) => json!([observed.run().as_str(), observed.summary()]),
         Err(error) => json!(error.error),
     }
 }

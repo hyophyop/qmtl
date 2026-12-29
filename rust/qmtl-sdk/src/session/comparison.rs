@@ -77,7 +77,7 @@ struct Report {
     first: First,
 }
 
-fn name(value: &Value) -> bool {
+pub(super) fn name(value: &Value) -> bool {
     value.as_str().is_some_and(|s| {
         !s.is_empty()
             && s.len() <= 80
@@ -86,7 +86,7 @@ fn name(value: &Value) -> bool {
     })
 }
 
-fn positive(value: &Value) -> bool {
+pub(super) fn positive(value: &Value) -> bool {
     value.as_u64().is_some_and(|n| n > 0)
 }
 

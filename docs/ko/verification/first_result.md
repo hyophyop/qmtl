@@ -1,5 +1,7 @@
 # 첫 결과와 실행 기록 대조
 
+입력을 기다린 첫 시도도 기록한다. [두 시장의 순번과 수신 구간](summary_observations.md)에서 첫 유효 판단과 구분한다.
+
 [첫 결과를 읽는 법](../contracts/strategy_authoring.md) · [독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/first_result.json) · [M28 #2208](https://github.com/hyophyop/qmtl/issues/2208)
 
 ## 판단은 언제 가능했나

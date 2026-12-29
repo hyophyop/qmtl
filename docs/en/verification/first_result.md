@@ -1,5 +1,7 @@
 # Checking first results against run records
 
+A first attempt can wait for input. [Read the sequences and receipt times across two markets](summary_observations.md) to distinguish it from the first valid decision.
+
 [Reading a first result](../contracts/strategy_authoring.md) · [Independent expectations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/first_result.json) · [M28 #2208](https://github.com/hyophyop/qmtl/issues/2208)
 
 ## When did the strategy have enough information?

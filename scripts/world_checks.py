@@ -8,7 +8,7 @@ import subprocess
 
 from .first_result_cases import check_summary
 from .market_cases import sample
-from . import comparison_state_cases, run_command_cases, run_row_cases
+from . import comparison_state_cases, run_command_cases, run_row_cases, summary_observation_cases
 from .sdk_conformance import (
     FIXTURES,
     ROOT,
@@ -75,6 +75,10 @@ def accepted_run_checks(install: Installed):
     for name, cases in (("command", run_command_cases), ("row", run_row_cases)):
         shutil.copy2(ROOT / f"scripts/run_{name}_cases.py", install.root)
         (install.root / f"run_{name}s.json").write_text(json.dumps(cases.bundle()))
+    shutil.copy2(ROOT / "scripts/summary_observation_cases.py", install.root)
+    (install.root / "summary_observations.json").write_text(
+        json.dumps(summary_observation_cases.bundle())
+    )
     for name in ("comparison_state_cases", "installed_comparison_state"):
         shutil.copy2(ROOT / f"scripts/{name}.py", install.root)
     (install.root / "comparison_state.json").write_text(json.dumps(comparison_state_cases.bundle()))

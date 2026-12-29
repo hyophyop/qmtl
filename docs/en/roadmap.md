@@ -311,7 +311,7 @@ Check each side against its own state declaration when explaining the first diff
 
 **[Checking the first attempt and observed interval in run summaries](https://github.com/hyophyop/qmtl/milestone/50)** · [#2243](https://github.com/hyophyop/qmtl/issues/2243)
 
-In [run summaries](contracts/strategy_authoring.md), distinguish requested and selected placement and the first attempt from the first valid decision. Check the receipt interval and preparation rows against the recording, then reopen the same run after a refusal.
+In [run summaries](contracts/strategy_authoring.md#summary-observations), distinguish requested and selected placement and the first attempt from the first valid decision. Check the receipt interval and preparation rows against the recording, then reopen the same run after a refusal.
 
 ## Shared receive checks from M10 onward
 
