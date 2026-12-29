@@ -79,3 +79,16 @@ With an initial residence of one window and a minimum of two, keep the plan in t
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
 cabal test all
 ```
+
+## M51
+
+With `resources` the [shared recording account](https://github.com/hyophyop/qmtl/issues/2257) checks cash, inventory, maximum fees and gross traded quantity together. In the [spot control](../architecture/execution.md), out of 100 reserve 78 for six X purchases and two in fees for two Y sales. The sale reserves only Y inventory. After partial fills and final cancellation, cash is 100, payable 24, receivable 11 and available 76. After both settlements cash is 87, X inventory five, Y inventory one and gross fills three. Issuing a command does not change filled quantity.
+
+- A contradictory fill at price 13 followed by cancellation reporting zero cumulative fills initially released 78. The reservation now persists pending reconciliation across handoff and restart. If the current generation confirms two fills and reconciles the remaining cancellation, available cash is 77. Confirming absence and final cancellation restores 100.
+- The [execution boundary](https://github.com/hyophyop/qmtl/issues/2258) review uncovered an implementation gap in the adapter initially marked for verification. Distinguish an unsupported revision from a profile permitting new orders and cancellations without amendments. Check cancellation separately after an amendment refusal. A sale interrupted after 12 bytes on a local socket cannot be reissued. Following inquiry, a late fill and its settlement apply once.
+- Keep only outstanding payments in the settlement index. When 40 partial fills on one order settle immediately in sequence, enumerating pending payments visits 40 entries across all steps, down from 1,640. In 585 histories with 6,120 steps without conflicts, the new disputes list was empty and prior fields matched. These are structural work counts. External venue costs, settlement and latency were not measured.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
+cabal test all --test-show-details=direct
+```

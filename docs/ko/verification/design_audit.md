@@ -51,6 +51,8 @@
 
 ## M51 · 계정 자원 예약과 실행 경계
 
+상세 대조에서 `CAP-EXECUTION-ADAPTERS`는 구현 보완이 필요한 것으로 정정했다. [정정 미지원 제품과 전송 중단의 대조](design_results.md#m51)에 판정 근거가 있다. 아래 표는 착수 당시 분류를 보존한다.
+
 | 규칙 | 착수 판정 | 기준 코드와 확인한 범위 | 남은 완료 조건 |
 | --- | --- | --- | --- |
 | [`CAP-EXECUTION-STATE`](../architecture/architecture.md) | 검증 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) 계정이 잔량·예약·사용량과 소유 세대를 관리한다. | 체결과 취소 확인 순서, 재전달·인계 후 같은 계정의 잔여 의무를 검산한다. |

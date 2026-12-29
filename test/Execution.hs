@@ -210,7 +210,7 @@ projection = do
         expect "sum of remaining risk" (sum (map leaves allOrders)) (reserved book)
         forM_ [a,b] $ \s -> do
           let byScope = [filled o | o<-allOrders,scopeOf (offer o)==s]
-          expect "private total" (sum byScope) (positionDelta s book)
+          expect "private total" (toInteger (sum byScope)) (positionDelta s book)
       cycleOrder book i = do
         let owner = if even i then a else b
             suffix = T.pack (show i)

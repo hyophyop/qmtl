@@ -62,7 +62,7 @@ ledger :: Replay -> Account
 ledger = book
 
 inventory :: Replay -> Natural
-inventory r = initialInventory (settings r) + positionDelta (owner r) (book r)
+inventory r = initialInventory (settings r) + purchases (owner r) (book r)
 
 slot :: Replay -> Maybe Order
 slot r = currentOrder r >>= (\k -> order k (book r))
@@ -81,7 +81,7 @@ marketViews r = case peer r of
     name k = let (_,_,_,m) = coordinates k in m
     pair y outstanding =
       [(name (owner r),inventory r,activeOrder (slot r)),
-       (name y,positionDelta y (book r),activeOrder (outstanding >>= (\k -> order k (book r))))]
+       (name y,purchases y (book r),activeOrder (outstanding >>= (\k -> order k (book r))))]
 
 launch :: Evaluation -> Program -> Config -> [Candle] -> Either Text Replay
 launch = launchFor "instance"

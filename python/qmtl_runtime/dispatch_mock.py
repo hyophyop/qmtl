@@ -205,7 +205,7 @@ def reconcile(journal: Journal, issued: Issued, key: str, notice: dict):
     if not isinstance(notice, dict):
         raise Failure("invalid_input", stage="dispatch")
     kind = notice.get("type")
-    if kind in ("trade", "accepted"):
+    if kind in ("trade", "accepted", "settle"):
         matches = notice.get("order") == issued.order
         if kind == "accepted":
             matches = matches and issued.attempt.command == issued.order

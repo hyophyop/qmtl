@@ -32,12 +32,13 @@ data Fact = Change !Change
           | Reserve !Natural !Cut !Submission
           | Send !Natural !Cut !Command
           | Check !Scope !Activity !Cut
+          | Resolve !Text !Text !Claim !Cut
           | Transfer !Natural
           | Limit !Natural
           | Release !Natural !Text
           | Response !Notice
           | Accepted !Text !Style
-          | Stage !Side !Text !Text !Natural
+          | Stage !Side !Text !Text !Natural !(Maybe Charge)
           | Finish !Text !Text
           | Target !Text !Natural
           | Inspect deriving (Eq,Show)
@@ -64,8 +65,19 @@ projected s = case partial s of
 transition :: State -> (Integer,Fact) -> Step
 transition s (now,event)
   | now < nextAt s = Step s (Blocked "invalid_time")
-  | otherwise = either (Step advanced . Blocked) id (apply now advanced event)
-  where advanced = s {nextAt=now}
+  | otherwise = either deny id (apply now advanced event)
+  where
+    advanced = s {nextAt=now}
+    deny reason = Step advance (Blocked reason)
+      where
+        flag k ident = advanced {current=dispute (k,ident) (current s)}
+        advance
+          | mixed s = advanced
+          | otherwise = case event of
+              Response (Trade k ident _) -> flag k ident
+              Response (PricedTrade k ident _ _) -> flag k ident
+              Stage _ k ident _ _ -> flag k ident
+              _ -> advanced
 
 replay :: State -> [(Integer,Fact)] -> [Step]
 replay state = snd . mapAccumL step state
@@ -91,6 +103,13 @@ apply now s event = case event of
   Reserve expected cut request -> do
     preview env now (generation a) (scopeOf request) Exposure cut
     store (reserve expected (expectedEpoch cut) request a)
+  Resolve k ident claim cut -> do
+    o <- locate k
+    preview env now (generation a) (scopeOf (offer o)) Reconciliation cut
+    case claim of
+      Absent -> pure ()
+      Confirm _ _ -> requireActive k
+    applyMatch k ident (reconcile (k,ident) claim a)
   Check owner action cut -> case action of
     Inquiry -> inspectGrant owner action cut
     Reconciliation -> inspectGrant owner action cut
@@ -111,27 +130,25 @@ apply now s event = case event of
           receipt <- accepted rule now style
           (updated,result) <- applyNotice (Acknowledged k) a
           pure (Step (storeReceipt receipt s {current=updated}) (applied result))
-  Stage side k ident size -> do
-    (staged,result) <- trade k ident size
+  Stage side k ident size terms -> do
+    (staged,result) <- trade k ident size terms
     case result of
       AppliedFill _ _ -> pure (Step s {partial=Just (Pending side k ident staged)} (Awaiting side))
       Duplicate -> pure (Step s NoChange)
       Changed -> Left "invalid_fill"
-  Response (Trade k ident size) -> do
-    (updated,result) <- trade k ident size
-    let effect = case result of
-          AppliedFill _ _ -> FillDecision k ident
-          _ -> applied result
-    pure (Step s {current=updated} effect)
+  Response (Trade k ident size) -> confirm k ident size Nothing
+  Response (PricedTrade k ident size priceFee) -> confirm k ident size (Just priceFee)
   Response notice -> do
     (updated,result) <- applyNotice notice a
     pure (Step s {current=updated} (applied result))
   Target k goal -> do
     o <- locate k
     let owner = scopeOf (offer o)
-        owned = positionDelta owner a
+        owned = purchases owner a
         members = filter ((==owner) . scopeOf . offer) (orderList a)
     when (any unresolved members) (Left "pending_order")
+    -- This legacy long-only target has no allocation of opening stock.
+    when (any ((==Sale) . direction . offer) members) (Left "missing_attribution")
     pure (Step s (Proposed (targetChange goal owned (sum (map leaves members)))))
   where
     env = context s
@@ -153,9 +170,16 @@ apply now s event = case event of
     requireActive k = case M.lookup k (receipts s) of
       Just receipt -> unless (effectiveWhilePending receipt now) (Left "not_active")
       Nothing -> pure ()
-    trade k ident size = do
+    trade k ident size terms = do
       requireActive k
-      applyNotice (Trade k ident size) a
+      applyNotice (maybe (Trade k ident size) (PricedTrade k ident size) terms) a
+    confirm k ident size terms = applyMatch k ident (trade k ident size terms)
+    applyMatch k ident report = do
+      (updated,result) <- report
+      let effect = case result of
+            AppliedFill _ _ -> FillDecision k ident
+            _ -> applied result
+      pure (Step s {current=updated} effect)
     issue expected cut command = do
       let k = commandOrder command
       o <- locate k

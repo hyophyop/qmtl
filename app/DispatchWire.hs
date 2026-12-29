@@ -24,9 +24,17 @@ coverage _ = fail "unsupported_rule"
 
 settings :: Object -> Parser State
 settings o = do
-  strict o ["account","limit","required","rules"]
+  strict o ["account","limit","required","rules","resources"]
   key <- o .: "account"
-  a <- o .: "limit" >>= reason . account key
+  base <- o .: "limit" >>= reason . account key
+  a <- if KM.member "resources" o then do
+        spec <- o .: "resources"
+        strict spec ["cash","inventory","fee_per_lot"]
+        cash <- spec .: "cash"
+        stock <- spec .: "inventory"
+        fee <- spec .: "fee_per_lot"
+        reason (withResources cash stock fee base)
+       else pure base
   required <- o .: "required" >>= coverage
   markets <- o .: "rules" >>= mapM (\(m,p,api,rev) -> reason (rules m p api rev))
   start a <$> reason (initial required markets)
@@ -58,11 +66,16 @@ cut o = do
 
 submission :: Object -> Parser Submission
 submission o = do
-  strict o ["id","scope","price","quantity"]
+  strict o ["id","scope","price","quantity","side"]
   s <- owner o
   k <- o .: "id"
   p <- o .: "price"
-  o .: "quantity" >>= reason . buy k s p
+  make <- case KM.lookup "side" o of
+    Nothing -> pure buy
+    Just (String "buy") -> pure buy
+    Just (String "sell") -> pure sell
+    _ -> fail "invalid_order"
+  o .: "quantity" >>= reason . make k s p
 
 command :: Object -> Parser Command
 command o = do
@@ -97,6 +110,8 @@ event o = do
       book constructor = via ["market","session","n","expires"] $
         Change <$> (constructor <$> market <*> o .: "session" <*> o .: "n" <*> o .: "expires")
       notice keys parser = via keys (Response <$> parser)
+      fee = if KM.member "price" o || KM.member "fee" o
+            then Just <$> (Charge <$> o .: "price" <*> o .: "fee") else pure Nothing
   fact <- case name of
     "grant" -> via ["scope","purpose","epoch","expires","bound","committed","revision"] $ do
       grant <- Permit <$> owner o <*> activity o <*> epochNo <*> o .: "expires"
@@ -120,19 +135,37 @@ event o = do
       Accepted <$> target <*> (o .: "post_only" >>= \post -> pure (if post then PostOnly else Ordinary))
     "ack" -> notice ["id"] (Acknowledged <$> ident)
     "deny" -> notice ["id"] (Denied <$> ident)
-    "trade" -> notice ["id","order","size"] (Trade <$> target <*> ident <*> o .: "size")
+    "trade" -> notice ["id","order","size","price","fee"] $ do
+      k <- target
+      fillId <- ident
+      n <- o .: "size"
+      maybe (Trade k fillId n) (PricedTrade k fillId n) <$> fee
+    "settle" -> notice ["id","order"] (Settle <$> target <*> ident)
+    "reconcile_trade" -> via ["id","order","fill","cut"] $ do
+      value <- o .: "fill"
+      claim <- case value of
+        Null -> pure Absent
+        _ -> do
+          (size,price',paid) <- parseJSON value
+          pure (Confirm size (Charge price' paid))
+      Resolve <$> target <*> ident <*> pure claim <*> required
     "cancel_final" -> notice ["id","cumulative"] (CancelFinal <$> ident <*> o .: "cumulative")
     "amend_final" -> notice ["id"] (AmendFinal <$> ident)
-    "stage" -> via ["side","order","id","size"] $
-      Stage <$> side <*> target <*> ident <*> o .: "size"
+    "stage" -> via ["side","order","id","size","price","fee"] $
+      Stage <$> side <*> target <*> ident <*> o .: "size" <*> fee
     "finish" -> via ["order","id"] (Finish <$> target <*> ident)
     "target" -> via ["order","goal"] (Target <$> target <*> o .: "goal")
     "inspect" -> via [] (pure Inspect)
     _ -> fail "invalid_action"
   pure (now,fact)
 
-orderRow :: Order -> Value
-orderRow item = object
+sideOf :: Submission -> [Pair]
+sideOf request = ["side" .= case direction request of
+                    Purchase -> String "buy"
+                    Sale -> String "sell"]
+
+orderRow :: Bool -> Order -> Value
+orderRow funded item = object $ (if funded then sideOf request else []) ++
   ["id" .= orderId request, "scope" .= coordinates (scopeOf request),
    "price" .= fst (working item),"quantity" .= quantity request,"filled" .= filled item,
    "reserved" .= leaves item,"status" .= label,"pending" .= pending]
@@ -146,23 +179,26 @@ orderRow item = object
       Amending k _ -> (String "amending",Just k)
       Closed ending -> (String (T.toLower (T.pack (show ending))),Nothing)
 
-receipt :: Issued -> Maybe Natural -> Value
-receipt issued size = object
+receipt :: Account -> Issued -> Maybe Natural -> Value
+receipt a issued size = object $ directionField ++
   ["id" .= commandId cmd,"order" .= commandOrder cmd,"version" .= issuedVersion issued,
    "action" .= action,"quantity" .= size,"price" .= p]
   where
     cmd = instruction issued
+    directionField = case balances a of
+      Nothing -> []
+      Just _ -> maybe [] (sideOf . offer) (order (commandOrder cmd) a)
     (action,p) = case cmd of
       Open r -> (String "new",Just (price r))
       Cancel _ _ -> (String "cancel",Nothing)
       Reprice _ _ ticks -> (String "amend",Just ticks)
 
-result :: Effect -> [Pair]
-result effect = case effect of
+result :: Account -> Effect -> [Pair]
+result a effect = case effect of
   Stored -> [label "stored"]
   NoChange -> [label "unchanged"]
   Blocked why -> [label "blocked","reason" .= why]
-  Dispatch issued size -> [label "consumed","command" .= receipt issued size]
+  Dispatch issued size -> [label "consumed","command" .= receipt a issued size]
   FillDecision k ident -> [label "fill","trigger" .= (k,ident)]
   Proposed n -> [label "candidate","quantity" .= n]
   Awaiting side -> [label "incomplete","applied" .= case side of
@@ -171,11 +207,17 @@ result effect = case effect of
   where label name = "result" .= String name
 
 frame :: Step -> Value
-frame (Step state effect) = object $ result effect ++
+frame (Step state effect) = object $ resources ++ result a effect ++
   ["version" .= version a,"epoch" .= generation a,"at" .= nextAt state,
    "used" .= used a,"reserved" .= reserved a,"available" .= available a,
-   "mixed" .= mixed state,"projection" .= projected state,"orders" .= map orderRow (orderList a)]
-  where a = current state
+   "mixed" .= mixed state,"projection" .= projected state,"orders" .= map (orderRow funded) (orderList a)]
+  where
+    a = current state
+    (funded,resources) = case balances a of
+      Nothing -> (False,[])
+      Just (cash,inventory) -> (True,["resources" .= object [
+        "cash" .= cash,"inventory" .= inventory,"unsettled" .= unsettled a,"disputed" .= disputed a,
+        "positions" .= [(coordinates s,n) | (s,n) <- changes a]]])
 
 history :: Object -> Parser (State,[Step])
 history o = do

@@ -58,8 +58,9 @@ class Prefix:
 def recoverable(frame: dict) -> dict:
     """A compact reconciliation view. This function cannot grant a send."""
     pending = [o for o in frame["orders"] if o["pending"] is not None]
+    disputed = frame.get("resources", {}).get("disputed")
     return {
-        "action": "reconcile" if frame["mixed"] or pending else "inspect",
+        "action": "reconcile" if frame["mixed"] or pending or disputed else "inspect",
         "pending": pending,
         "epoch": frame["epoch"],
         "version": frame["version"],
@@ -67,6 +68,7 @@ def recoverable(frame: dict) -> dict:
         "reserved": frame["reserved"],
         "used": frame["used"],
         "mixed": frame["mixed"],
+        **({"resources": frame["resources"]} if "resources" in frame else {}),
     }
 
 
