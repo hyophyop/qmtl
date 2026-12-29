@@ -10,15 +10,31 @@ from importlib import util
 from pathlib import Path
 from unittest.mock import patch
 
-from qmtl import Quotes, campaign
+from qmtl import Quotes, Recording, campaign, evaluate, read_strategy, simulate
+from qmtl_runtime.transport import encode
 
 from .request_recovery_probe import client, prepare, timed
+from .run_command_cases import bundle
 from .study_probe import traffic
 from .trace_comparison_probe import volume
 from .wait_deadline_probe import baseline
 
 
 def prepare_run(session, name):
+    if name in ("amount", "pair"):
+        spec = bundle()
+        program, tape = spec["recordings"][name]
+        action = simulate if name == "amount" else evaluate
+        run = (
+            session.world("paper")
+            .submit(
+                read_strategy(encode(program)), data=Recording(tape), action=action, request_id=name
+            )
+            .wait()
+        )
+        key = "orders" if name == "amount" else "hypothetical"
+        assert run.result()[key] == [cmd for _, cmd in spec["expected"]["rows"][name]]
+        return run
     if name == "review":
         run = session.world("paper").submit(
             Quotes("X", 5, 12, 2, 1), action=campaign("probe", "review"), request_id=name
@@ -56,6 +72,8 @@ def measure(session, previous, name, args, log):
     return dict(
         case=name,
         rows=held.summary()["rows"],
+        commands=held.summary()["commands"],
+        hypothetical=held.summary()["hypothetical"],
         python=platform.python_version(),
         system=platform.system(),
         release=platform.release(),
@@ -77,6 +95,7 @@ def main():
         "--before", type=Path, required=True, help="Trusted prior python/qmtl directory"
     )
     parser.add_argument("--reverse", action="store_true")
+    parser.add_argument("--commands", action="store_true", help="Include orders and amendments")
     parser.add_argument("--groups", type=int, default=384)
     parser.add_argument("--replays", type=int, default=4096)
     args = parser.parse_args()
@@ -95,7 +114,10 @@ def main():
         prior(session._target, None, session._references) as previous,
         tempfile.TemporaryFile() as log,
     ):
-        for name in ("q7", "window", "review"):
+        cases = (
+            ("amount", "pair", "window", "review") if args.commands else ("q7", "window", "review")
+        )
+        for name in cases:
             print(json.dumps(measure(session, previous, name, args, log)), flush=True)
 
 
