@@ -480,7 +480,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 
 ### 첫 차이의 전용 상태를 확인하는 범위
 
-[첫 차이 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json)에서 비교할 양쪽은 각자의 접수증을 사용한다. 비교를 위해 읽은 전체 구간에는 [행별 검사](#실행-결과의-모든-행-확인하기)의 전용 상태 규칙을 적용한다. 첫 차이 뒤의 행도 확인한다. 같은 실행을 양쪽에 지정하거나 입력이 달라도 저장된 상태의 모순은 `invalid_response`다.
+[첫 차이 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json)에서 비교할 양쪽은 각자의 접수증을 사용한다. 비교를 위해 읽은 전체 구간에는 [행별 검사](#observed-run-rows)의 전용 상태 규칙을 적용한다. 첫 차이 뒤의 행도 확인한다. 같은 실행을 양쪽에 지정하거나 입력이 달라도 저장된 상태의 모순은 `invalid_response`다.
 
 첫 차이만 받는 쪽에서는 두 실행의 공통 구간 안에서 다음을 확인한다.
 

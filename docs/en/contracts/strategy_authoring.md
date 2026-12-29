@@ -480,7 +480,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 
 ### Checking private state at the first difference
 
-In the [first difference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json), each side uses its own receipt. Apply the private state rules for [recorded rows](#check-every-row-in-a-run-result) to the entire observed prefix used for comparison, including rows after the first difference. Contradictory recorded state yields `invalid_response` even for the same run on both sides or for different inputs.
+In the [first difference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json), each side uses its own receipt. Apply the private state rules for [recorded rows](#observed-run-rows) to the entire observed prefix used for comparison, including rows after the first difference. Contradictory recorded state yields `invalid_response` even for the same run on both sides or for different inputs.
 
 A reader with only the first difference checks the following within the aligned prefix.
 
