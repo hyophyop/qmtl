@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::{task::spawn_blocking, time::Instant};
 
+mod wait;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DataRef {
     name: Id,
@@ -628,32 +630,9 @@ impl AsyncSession {
         stage: Option<Stage>,
         timeout: Duration,
     ) -> Result<Run> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .ok_or_else(Failure::invalid)?;
-        loop {
-            let observed = self.refresh(original, Refresh::Lookup).await?;
-            let status = &observed.data["summary"];
-            let reached = Stage::from_wire(&status["stage"])
-                .zip(stage)
-                .is_some_and(|(current, want)| current >= want);
-            if status["complete"] == true || Stage::from_wire(&status["state"]).is_none() || reached
-            {
-                return Ok(observed);
-            }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Err(Failure::at(
-                    "wait",
-                    "timeout",
-                    "Look up this run. Waiting did not cancel it.",
-                )
-                .with(
-                    json!({"request_id":original.request.as_str(),"run":original.run.as_str()}),
-                ));
-            }
-            tokio::time::sleep(remaining.min(Duration::from_millis(50))).await;
-        }
+        wait::Wait::new(original, stage, timeout, Instant::now())?
+            .observe(self)
+            .await
     }
 }
 
@@ -739,6 +718,7 @@ impl<'a> WorldRun<'a, AsyncSession> {
     pub async fn wait(&self) -> Result<Self> {
         self.wait_until(None, Duration::from_secs(10)).await
     }
+    /// Count lookup and validation within the deadline. A zero duration samples once.
     pub async fn wait_until(&self, stage: Option<Stage>, timeout: Duration) -> Result<Self> {
         Ok(WorldRun {
             session: self.session,
@@ -859,6 +839,7 @@ impl<'a> WorldRun<'a, Session> {
     pub fn wait(&self) -> Result<Self> {
         self.wait_until(None, Duration::from_secs(10))
     }
+    /// Count lookup and validation within the deadline. A zero duration samples once.
     pub fn wait_until(&self, stage: Option<Stage>, timeout: Duration) -> Result<Self> {
         Ok(WorldRun {
             session: self.session,

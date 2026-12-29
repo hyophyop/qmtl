@@ -14,6 +14,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from installed_run_reference import Readers
+from installed_wait_deadline import check_waits
 from qmtl import AsyncSession, Failure, Quotes, Session, simulate, worker
 from qmtl_runtime.deployment import Deployment, Project
 from qmtl_runtime.owner import kernel_path, profile
@@ -124,6 +125,7 @@ def restart(owner, path, rust, expected):
     # Use separate runs for the four explicit resumption attempts.
     with Session.connect(path) as session:
         originals = submissions(owner, session.world("paper"), [f"retry{i}" for i in range(8)])
+        paused = owner.client().call(dict(op="lookup", run=originals[0].run))
         with (
             held_clients(path, rust, originals[:4]) as ready,
             held_clients(path, rust, originals[4:]) as lost,
@@ -147,6 +149,9 @@ def restart(owner, path, rust, expected):
                     assert counts["matches"] == expected["manual_resumes"]
                 assert handle.status()["stage"] == final
                 assert session.world("paper").lookup(handle.request_id).receipt == handle.receipt
+        folder = path.parent / "waits"
+        folder.mkdir(mode=0o700)
+        check_waits(folder, rust, owner.client(), originals[:2], paused)
 
 
 def assert_unchanged(owner, handle, before, expected):

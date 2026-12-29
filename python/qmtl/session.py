@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from contextvars import copy_context
 from functools import partial
 import math
 import os
 from importlib.util import find_spec
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
 import subprocess
@@ -239,6 +240,8 @@ class Session:
         self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported
         self._has_paper = all(f in supported for f in ("strategy@2", "recording@1"))
+        # Threads start on demand and are never shared across sessions.
+        self._observations = ThreadPoolExecutor(thread_name_prefix="qmtl-observe")
         # Register only after validation. On failure the local factory retains ownership.
         self._owner = owner
         self._release = weakref.finalize(self, _release_abandoned, owner) if owner is not None else None
@@ -285,13 +288,16 @@ class Session:
     def project(self) -> str:
         return self._target.channel.project
 
-    def _call(self, body: dict) -> dict:
+    def _call(self, body: dict, *, read_limit: float | None = None) -> dict:
         if self._closed:
             raise Failure("session_closed", stage="session")
         if self._missing and (refusal := strategy_features.unsupported(self._missing, body)):
             raise Failure("unsupported_capability", stage=refusal.stage, context=refusal.context)
         try:
-            response = self._target.channel.call(body)
+            channel = self._target.channel
+            if read_limit is not None and read_limit < channel.timeout:
+                channel = replace(channel, timeout=read_limit)
+            response = channel.call(body)
             if body["op"] in ("submit", "resume", "lookup", "trace", "unsubscribe"):
                 return _validated_run(response, body, self.project)
             return response
@@ -404,6 +410,7 @@ class Session:
     def close(self):
         if not self._closed:
             self._closed = True
+            self._observations.shutdown(wait=False)
             if self._release is not None and self._release.detach() is not None:
                 _close_owner(self._owner)
 
