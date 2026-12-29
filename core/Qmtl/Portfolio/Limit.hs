@@ -4,7 +4,8 @@
 -- cancellation. There is no order submission effect.
 module Qmtl.Portfolio.Limit
   ( Binding(..), Proposal(..), Action(..), State, begin, advance
-  , summary, accountVersion, stage, applied, capacity
+  , summary, accountVersion, stage, applied, capacity, refresh, basis, obligations
+  , Authorization, review, install, maximumRisk
   ) where
 
 import Control.Monad (unless,when)
@@ -28,7 +29,8 @@ data Action = Plan !Proposal | Approve !Binding !Natural | Apply !Proposal
             | RequestCancel | Late !Text !Natural | Confirm !Natural
   deriving (Eq,Show)
 
-data Decision = Empty | Planned !Proposal | Approved !Proposal !Natural
+data Authorization = Authorization !Proposal !Natural deriving (Eq,Show)
+data Decision = Empty | Planned !Proposal | Approved !Authorization
               | Applied !Proposal !Natural ![Natural] deriving (Eq,Show)
 data State = State !Binding !Scope !Natural !Natural !Decision !A.Account deriving (Eq,Show)
 
@@ -46,6 +48,22 @@ begin boundary version ledger limit locked = do
            else A.buy "old" owner 1 locked >>= (\request -> A.restoreWorking request initial)
   pure (State boundary owner version ledger Empty prior)
 
+basis :: State -> Binding
+basis (State binding' _ _ _ _ _) = binding'
+
+obligations :: State -> (Natural,Natural)
+obligations (State _ _ _ _ _ book) = (A.used book,A.reserved book)
+
+-- Change only the observation cut. The same account owns earlier orders
+-- and carries their fills, reservations and cancellation authority forward.
+refresh :: Binding -> State -> Either Text State
+refresh next (State old owner v ledger _ book) = do
+  unless (destination next==destination old && members next==members old && policy next==policy old)
+    (Left "incompatible_schema")
+  when (source next<source old || asOf next<asOf old) (Left "stale_input")
+  when (source next==source old && asOf next/=asOf old) (Left "request_conflict")
+  pure (State next owner v ledger Empty book)
+
 summary :: State -> [Natural]
 summary (State _ _ v _ _ a) =
   [v,A.capacity a,A.used a,A.reserved a,positive (A.available a),positive (negate (A.available a))]
@@ -61,42 +79,67 @@ stage :: State -> Text
 stage (State _ _ _ _ status _) = case status of
   Empty -> "initial"
   Planned _ -> "planned"
-  Approved _ _ -> "approved"
+  Approved _ -> "approved"
   Applied {} -> "applied"
 
 applied :: State -> Maybe [Natural]
 applied (State _ _ _ _ (Applied _ _ receipt) _) = Just receipt
 applied _ = Nothing
 
+-- A grant can only be created by reviewing the exact proposal at the
+-- observed versions. Installation must still recheck the latest ledger.
+maximumRisk :: Authorization -> Natural
+maximumRisk (Authorization _ n) = n
+
+check :: State -> Proposal -> Either Text ()
+check (State boundary _ version ledger _ _) plan = do
+  unless (binding plan==boundary) (Left "incompatible_schema")
+  unless (version==expectedVersion plan && ledger==expectedAccount plan)
+    (Left "version_conflict")
+
+review :: State -> Proposal -> Natural -> Either Text Authorization
+review book plan cap = do
+  unless (validName (ident plan)) (Left "invalid_scope")
+  check book plan
+  withinCap plan cap
+
+withinCap :: Proposal -> Natural -> Either Text Authorization
+withinCap plan cap = do
+  when (target plan>cap) (Left "outside_approval")
+  pure (Authorization plan cap)
+
+install :: State -> Authorization -> Either Text State
+install book@(State boundary owner version ledger _ account) (Authorization plan cap) = do
+  check book plan
+  let resized=A.resize (target plan) account
+      changed decision=State boundary owner (version+1) (ledger+1) decision resized
+  pure (changed (Applied plan cap (summary (changed Empty))))
+
 advance :: State -> Action -> Either Text State
 advance before@(State boundary owner version ledger decision account) action = case action of
   Plan plan -> do
     unless (validName (ident plan)) (Left "invalid_scope")
     case decision of
-      Empty -> check plan >> pure (decide (Planned plan))
+      Empty -> check before plan >> pure (decide (Planned plan))
       Planned prior -> retry plan prior
-      Approved prior _ -> retry plan prior
+      Approved (Authorization prior _) -> retry plan prior
       Applied prior _ _ -> retry plan prior
-  Approve allowed maximumRisk -> do
+  Approve allowed cap -> do
     unless (allowed==boundary) (Left "outside_approval")
     case decision of
       Planned plan -> do
-        when (target plan>maximumRisk) (Left "outside_approval")
-        check plan
-        pure (decide (Approved plan maximumRisk))
-      Approved _ n | n==maximumRisk -> pure before
-      Applied _ n _ | n==maximumRisk -> pure before
+        grant <- withinCap plan cap
+        check before plan
+        pure (decide (Approved grant))
+      Approved grant | maximumRisk grant==cap -> pure before
+      Applied _ n _ | n==cap -> pure before
       Empty -> Left "missing_plan"
       _ -> Left "request_conflict"
   Apply plan -> case decision of
     Applied prior _ _ -> retry plan prior
-    Approved prior maximumRisk -> do
+    Approved grant@(Authorization prior _) -> do
       unless (prior==plan) (Left "request_conflict")
-      check plan
-      let newAccount=A.resize (target plan) account
-          changed=State boundary owner (version+1) (ledger+1) decision newAccount
-      pure (State boundary owner (version+1) (ledger+1)
-            (Applied plan maximumRisk (summary changed)) newAccount)
+      install before grant
     _ -> Left "missing_approval"
   RequestCancel
     | A.consumed "reduce" account -> pure before
@@ -117,7 +160,3 @@ advance before@(State boundary owner version ledger decision account) action = c
     observe notice=do
       (after,result)<-A.applyNotice notice account
       pure (if result==A.Duplicate then before else update after)
-    check plan=do
-      unless (binding plan==boundary) (Left "incompatible_schema")
-      unless (version==expectedVersion plan && ledger==expectedAccount plan)
-        (Left "version_conflict")

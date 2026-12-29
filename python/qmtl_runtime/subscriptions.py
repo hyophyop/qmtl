@@ -1,6 +1,6 @@
-"""DAG owner's recorded subscriptions. The input alphabet contains publications,
-never source quotes or executable functions. All read decisions come from the
-recorded authoritative snapshots. The service exposes this to operators only.
+"""Verified operator journals. Only the DAG owner handles publications and
+placement. The world owner handles recorded allocations in its own database.
+Each operation accepts inert facts and returns the authoritative current view.
 """
 
 from __future__ import annotations
@@ -27,7 +27,10 @@ def chain(prior: bytes, request: str, event: bytes, result: bytes) -> bytes:
     return sha256(prior + request.encode() + b"\0" + event + b"\0" + result).digest()
 
 
-class Subscriptions:
+_OPERATIONS = {"subscription": "subscriptions", "placement": "placementHandoff", "allocation": "allocationSeries"}
+
+
+class Recordings:
     def __init__(self, db: sqlite3.Connection, kernel: Kernel):
         self.db, self.kernel = db, kernel
         db.executescript(DDL)
@@ -39,9 +42,11 @@ class Subscriptions:
         fields(body, {"op", "run"}, {"plan", "request", "event", "evict"})
         run = identifier(body["run"])
         # The reserved separator cannot occur in a public run name.
-        operation = "subscriptions"
-        if body["op"] == "placement":
-            run, operation = f"placement:{run}", "placementHandoff"
+        kind = identifier(body["op"])
+        if kind not in _OPERATIONS:
+            raise Failure("invalid_action")
+        if kind != "subscription":
+            run = f"{kind}:{run}"
         saved = self.db.execute("select * from subscription_runs where run=?", (run,)).fetchone()
         append = "event" in body
         if append:
@@ -49,7 +54,7 @@ class Subscriptions:
             request = identifier(body["request"])
             event = encode(body["event"])
             if len(event) > 8192:
-                raise Failure("message_limit", stage="subscription")
+                raise Failure("message_limit", stage=kind)
         else:
             fields(body, {"op", "run"}, {"evict"})
             if type(body.get("evict", False)) is not bool:
@@ -59,17 +64,17 @@ class Subscriptions:
 
         if saved is None:
             if "plan" not in body:
-                raise Failure("not_found", stage="subscription")
+                raise Failure("not_found", stage=kind)
             plan = encode(body["plan"])
             if len(plan) > 32768:
-                raise Failure("message_limit", stage="subscription")
+                raise Failure("message_limit", stage=kind)
             total, proof = 0, sha256(plan).digest()
         else:
             plan, total, proof = saved["plan"], saved["total"], saved["proof"]
+            if not (isinstance(plan, bytes) and isinstance(total, int) and total > 0 and isinstance(proof, bytes)):
+                raise Failure("invalid_checkpoint", stage=kind)
             if "plan" in body and encode(body["plan"]) != plan:
-                raise Failure("request_conflict", stage="subscription")
-        if not append and self.cached and self.cached[:2] == (run, proof):
-            return {"frame": decode(self.cached[2]), "total": total, "cache": "hit"}
+                raise Failure("request_conflict", stage=kind)
 
         rows = self.db.execute(
             "select * from subscription_log where run=? order by pos", (run,)
@@ -77,29 +82,38 @@ class Subscriptions:
         current = sha256(plan).digest()
         old = None
         for n, row in enumerate(rows, 1):
-            if row["pos"] != n:
-                raise Failure("invalid_checkpoint", stage="subscription")
+            if (
+                row["pos"] != n or not isinstance(row["request"], str)
+                or not isinstance(row["event"], bytes) or not isinstance(row["result"], bytes)
+            ):
+                raise Failure("invalid_checkpoint", stage=kind)
             current = chain(current, row["request"], row["event"], row["result"])
             if append and request == row["request"]:
                 old = row
-        if current != proof or len(rows) != total or (not append and total == 0):
-            raise Failure("invalid_checkpoint", stage="subscription")
+        if current != proof or len(rows) != total:
+            raise Failure("invalid_checkpoint", stage=kind)
         if old and old["event"] != event:
-            raise Failure("request_conflict", stage="subscription")
-        # A retry names a prior request. The caller can only see the current
-        # view, which was checked against this exact journal head. Keep the
-        # prefix and request checks above even when no kernel replay is needed.
-        if old and self.cached and self.cached[:2] == (run, proof):
-            return {"frame": decode(self.cached[2]), "total": total, "cache": "replay"}
+            raise Failure("request_conflict", stage=kind)
+
+        def reply(frame, cache):
+            result = {"frame": frame, "total": total, "cache": cache}
+            if kind == "allocation" and old is not None and old["pos"] != total:
+                # Only historical allocation receipts are returned. Never
+                # expose an old publication view or reinstate a read grant.
+                result["original"] = decode(old["result"])
+            return result
+
+        if (old or not append) and self.cached and self.cached[:2] == (run, proof):
+            return reply(decode(self.cached[2]), "replay" if old else "hit")
         add = append and old is None
         entries = [decode(r["event"]) for r in rows]
         if add:
             entries.append(body["event"])
-        frames = self.kernel(operation, plan=decode(plan), events=entries)["frames"]
+        frames = self.kernel(_OPERATIONS[kind], plan=decode(plan), events=entries)["frames"]
         if len(frames) != len(entries) or any(
             encode(frames[i]) != r["result"] for i, r in enumerate(rows)
         ):
-            raise Failure("invalid_checkpoint", stage="subscription")
+            raise Failure("invalid_checkpoint", stage=kind)
         result = encode(frames[-1])
         if add:
             proof = chain(current, request, event, result)
@@ -115,5 +129,4 @@ class Subscriptions:
                     (run, total, request, event, result),
                 )
         self.cached = (run, proof, result)
-        # Even a repeated request returns only the latest authorized view.
-        return {"frame": frames[-1], "total": total, "cache": "append" if add else "replay"}
+        return reply(frames[-1], "append" if add else "replay")

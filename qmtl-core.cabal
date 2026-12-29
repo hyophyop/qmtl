@@ -22,7 +22,7 @@ library
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Intent, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
                    Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget, Qmtl.Control.Review, Qmtl.Control.Assessment, Qmtl.Control.Campaign,
-                   Qmtl.Portfolio.Policy, Qmtl.Portfolio.Limit, Qmtl.Portfolio.Comparison, Qmtl.Portfolio.Book, Qmtl.Portfolio.Positions
+                   Qmtl.Portfolio.Policy, Qmtl.Portfolio.Limit, Qmtl.Portfolio.Series, Qmtl.Portfolio.Comparison, Qmtl.Portfolio.Book, Qmtl.Portfolio.Positions
   other-modules: Qmtl.Strategy.Types, Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity, Qmtl.Execution.Feed, Qmtl.Execution.Resources
 
 test-suite contracts

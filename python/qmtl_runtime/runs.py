@@ -12,7 +12,7 @@ from .markets import Markets
 from .forecast import Studies
 from .paper import Paper
 from .campaign import Campaigns
-from .subscriptions import Subscriptions
+from .subscriptions import Recordings
 from .recording import stage_control
 from .evidence import Applications, reconcile
 from .transport import Failure, REMEDIES, decode, encode, fields, identifier
@@ -90,7 +90,7 @@ class Runs:
         self.apps = Applications(db)
         self.paper = Paper(settings, db, kernel)
         self.campaigns = Campaigns(settings, db, kernel)
-        self.subscriptions = Subscriptions(db, kernel)
+        self.subscriptions = Recordings(db, kernel)
         self.markets = Markets(db, settings.artifact, admit)
         self.pause_ack = False
 

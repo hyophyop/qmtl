@@ -314,3 +314,47 @@ def test_imported_flows_cross_zero_without_changing_profit_or_forgiving_holds(bo
     assert final["reconciled"] and final["cash_available"] == 0
     assert final["nav"] == 0 and final["world"][-1] == -1010
     assert final["book"][7] == 10
+
+
+def test_fixed_order_before_and_after_a_late_notice_matches_each_ledger_cut(book):
+    shared, want = case("joint_order")
+    ledger, _ = case("world_book")
+    reserve = ledger["events"][1]
+    assert reserve[3] == shared["orders"]
+    first, late = shared["fills"]
+    first_fill = ["fill", first[0], "O1", first[1], 1000, first[1] * 10]
+    for split in range(late[1] + 1):
+        parts = [["fill", f"L{i}", "O1", n, 1000, 10 * n] for i, n in enumerate([split, late[1] - split]) if n]
+        events = [reserve, first_fill, *parts, *parts]
+        pending = book(events)["ledger"]
+        a, b, locked_a, locked_b, _ = want["cancel"][1]
+        assert pending["book"][1:3] == [a + b, locked_a + locked_b]
+        assert pending["cash_available"] == 100000 - 12 * 1010
+        with pytest.raises(Failure, match="unreconciled"):
+            book(events + [["cancel", "C", "O1", 6]])
+        closed = book(events + [["cancel", "C", "O1", 8], ["mark", "M", 1050]])["ledger"]
+        assert closed["cash_available"] == 100000 - 8 * 1010
+        assert closed["book"][1:3] == [8, 0]
+        for who, qty in [("A", a), ("B", b)]:
+            assert closed["by_owner"][who] == [qty, -1010 * qty, 0, 50 * qty, 10 * qty, 40 * qty]
+        assert closed["nav"] == 100320
+
+
+def test_imported_fee_correction_changes_only_the_unassigned_lot(book):
+    feed, _ = case("world_book")
+    cuts = []
+    for pos in [4, 6]:
+        history = feed["events"] + feed["unassigned"][:pos]
+        ledger = book(history, domain="statement")["ledger"]
+        cuts.append(ledger)
+        sums = [sum(parts) for parts in zip(*ledger["by_owner"].values(), strict=True)]
+        assert sums == ledger["world"]
+        assert ledger["nav"] == 110000 + sums[-1]
+        assert not ledger["can_reserve"] and not ledger["reconciled"]
+        assert ledger["outstanding"] == {"U0": 1}
+    prior, fixed = cuts
+    for who in ("A", "B", "common"):
+        assert prior["by_owner"][who] == fixed["by_owner"][who]
+    assert prior["by_owner"]["unassigned"] == [1, -1103, 0, 50, 3, 47]
+    assert fixed["by_owner"]["unassigned"] == [1, -1104, 0, 50, 4, 46]
+    assert prior["nav"] - fixed["nav"] == 1

@@ -8,6 +8,7 @@ import time
 
 from .kernel import Kernel
 from .recording import fingerprint
+from .subscriptions import Recordings
 from .transport import Failure, decode, encode, fields, identifier, natural
 
 DDL = """
@@ -135,6 +136,7 @@ class Portfolio:
     def __init__(self, db: sqlite3.Connection, kernel: Kernel):
         self.db, self.kernel = db, kernel
         db.executescript(DDL)
+        self.allocations = Recordings(db, kernel)
 
     def _load(self, account: str) -> History:
         rows = self.db.execute(
@@ -195,6 +197,19 @@ class Portfolio:
         if actor != "operator":
             raise Failure("forbidden", stage="portfolio")
         action = identifier(request.get("action"))
+        if action == "allocation":
+            keys = {"plan", "request", "event", "evict"}
+            fields(request, {"op", "action", "account"}, keys)
+            account = identifier(request["account"])
+            if "plan" in request:
+                try:
+                    destination = request["plan"]["binding"]["schema"]["account"]
+                except (TypeError, KeyError):
+                    raise Failure("incompatible_schema", stage="allocation") from None
+                if account != destination:
+                    raise Failure("wrong_scope", stage="allocation")
+            recording = {key: request[key] for key in keys if key in request}
+            return self.allocations.handle(dict(op="allocation", run=account, **recording))
         if action == "statement":
             return self._intake(actor, request)
         if action == "inspect":

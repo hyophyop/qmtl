@@ -83,3 +83,63 @@ def test_omission_binding_and_malformed_tape(experiment):
     ]:
         with pytest.raises(Failure, match=why):
             experiment(**change)
+
+
+@pytest.mark.parametrize("capital", [1009, 3030, 6060, 10100])
+@pytest.mark.parametrize("delay", [5, 6])
+@pytest.mark.parametrize("exit_a", [860, 1270])
+def test_each_exclusion_has_its_own_cash_curve_and_missed_opportunities(experiment, capital, delay, exit_a):
+    # B arrives first. Lots cost 1010 before the mark. Selling a lot of A
+    # nets exit_a - 10 and B's exit nets 1190. Late offers never fund entry.
+    data, _ = case("contribution")
+    b_offer, a_offer = data["offers"]
+    result = experiment(cash=capital, offers=[
+        b_offer | {"delay_ms": delay}, a_offer | {"exit": exit_a}
+    ])
+    budget = capital // 1010
+    first = min(budget, 4) if delay == 5 else 0
+    second = min(budget - first, 2)
+    amounts = {
+        "included": (second, first),
+        "without_A_cash": (0, first),
+        "without_B_cash": (min(budget, 2), 0),
+        "without_A_reassign": (0, first),
+        "without_B_reassign": (min(budget, 6), 0),
+    }
+    profit = {}
+    for name, (a, b) in amounts.items():
+        short = []
+        late = []
+        if "without_A" not in name:
+            short.append(6 - a)
+            late.append(230)
+        if "without_B" not in name:
+            if delay > 5:
+                late.append(720)
+            else:
+                short.append(4 - b)
+        profit[name] = a * (exit_a - 1020) + 180 * b
+        middle = capital - 210 * a - 60 * b
+        closing = capital + profit[name]
+        drawdowns = (capital - middle, max(0, capital - closing))
+        assert result["nav"][name] == [capital, middle, closing]
+        assert result["runs"][name] == [
+            a, b, 20 * (a + b), profit[name], closing, max(drawdowns),
+            100 * sum(d > 600 for d in drawdowns), sum(n > 0 for n in short),
+            sum(short), len(late), sum(late),
+        ]
+    for owner, other, net in [("A", "B", second * (exit_a - 1020)), ("B", "A", first * 180)]:
+        assert result["by_owner"][owner] == [
+            profit[f"without_{other}_reassign"], net,
+            profit["included"] - profit[f"without_{owner}_cash"],
+            profit["included"] - profit[f"without_{owner}_reassign"],
+        ]
+
+
+def test_attribution_does_not_create_authority_to_trade(experiment):
+    result = experiment()
+    legs = result["by_owner"]
+    total = result["runs"]["included"][3]
+    assert sum(v[1] for v in legs.values()) == total
+    assert sum(v[3] for v in legs.values()) == 220 != total
+    assert not result["automatic_reallocation"] and not result["trade"]

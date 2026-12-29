@@ -94,3 +94,15 @@ Before both owners confirm the same fill, a change in the fee for `buy1` from 1 
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
 cabal test all --test-show-details=direct
 ```
+
+## M52
+
+- [#2259](https://github.com/hyophyop/qmtl/issues/2259) A world operator records plans, approvals and installations through the `allocation` action of `portfolio`. The gross policy target, obligations, source and both base versions must agree. P cuts capacity from six to three while retaining four reserved lots. One fills pending cancellation. Once the remainder is cancelled Q restores six. A retry returns historical proof separately from current account revision 16. Both modes restart the world just after approval. Invalid storage types, broken proofs and conflicting retries fail.
+- [#2260](https://github.com/hyophyop/qmtl/issues/2260) Each of nine schema fields including units and attribution rule changes individually at all three steps. The original joint attribution holds over 28 splits into two late notices totalling up to six lots pending cancellation. A one-unit unassigned fee correction reduces NAV by one while preserving A, B and common costs. Sixteen combinations of cash, delay and exit price independently check all five runs for profit, drawdown, breach duration, missed opportunities and marginal contribution.
+- Keeping the reviewed proposal as an immutable value eliminates plan and approval reconstruction at installation while retaining the version check. Success and refusal replies match byte for byte over 4,955 synthetic histories before and after simplification. A verified retry over 11 entries drops one kernel round trip to zero. Full replay takes 3,270 + 2,475 bytes including newlines in this example. Operator traffic and storage checks remain. The exercise covers a finite history of two strategies on one account, with no external orders or field measurements.
+
+```sh
+cabal test all --test-show-details=direct
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
+```

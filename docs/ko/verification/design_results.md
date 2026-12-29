@@ -94,3 +94,15 @@ cabal test all
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
 cabal test all --test-show-details=direct
 ```
+
+## M52
+
+- [#2259](https://github.com/hyophyop/qmtl/issues/2259) 월드 운영자가 `portfolio`의 `allocation`에 계획·승인·적용을 순서대로 기록한다. 정책의 목표 총량, 계정 의무, 원천과 두 기준 버전을 대조한다. P를 적용해 한도를 6에서 3으로 줄여도 예약 4를 보존한다. 취소 중 1개가 체결되고 잔량 취소를 확정한 후 Q가 한도를 6으로 바꾼다. 과거 요청을 재시도하면 당시 증빙과 최신 계정 16을 구분한다. 두 모드에서 승인 직후 월드를 다시 시작했다. 손상된 저장 형식과 지문, 같은 요청의 다른 내용은 거부했다.
+- [#2260](https://github.com/hyophyop/qmtl/issues/2260) 계획·승인·적용 각각에서 단위와 귀속 규칙 등 스키마 아홉 필드를 하나씩 바꿨다. 공동 주문의 잔여 6개에서 취소 대기 중 두 조각으로 도달할 수 있는 28가지 조합의 원래 귀속을 대조했다. 외부 미배분 수수료 정정 1은 순자산을 1만큼 줄이고 A·B와 공통 비용을 보존했다. 16가지 자본·지연·매도 가격에서 각각 다섯 경로의 손익, 낙폭, 초과 시간, 기회 누락과 한계 기여를 따로 검산했다.
+- 승인된 계획을 불변 값으로 보관해 적용 때 계획과 승인을 재작성하지 않는다. 버전 재확인은 유지한다. 단순화 전후 4,955개 합성 이력의 성공·거절 응답이 바이트 단위로 일치했다. 11건의 기록에서 원래 입력과 결과를 대조한 뒤 같은 요청을 다시 읽으면 커널 왕복이 1회에서 0회로 줄었다. 이 사례의 전체 재생은 줄바꿈 포함 3,270 + 2,475바이트다. 운영자와 월드 사이의 전송 및 저장소 검사는 남는다. 이 실습은 계정 한 개와 두 전략의 유한 이력이며 외부 주문이나 실측이 없다.
+
+```sh
+cabal test all --test-show-details=direct
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
+```
