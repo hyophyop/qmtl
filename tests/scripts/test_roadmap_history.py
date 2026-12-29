@@ -283,3 +283,53 @@ def test_identical_tips_share_a_single_query(monkeypatch, tmp_path):
 def test_merged_pull_without_commit_is_not_a_pending_implementation():
     stage = dict(stage="M2", state="OPEN", pulls=[pull(102, None)])
     assert records.compare_records(stage, {}, {}) == dict(issues=["missing_merge"], reachability={})
+
+def test_report_includes_remote_stages_even_when_their_issues_have_closed():
+    catalog = EXAMPLES["catalog"]
+    stages = [status.Stage(label, number, (number,)) for label, number in catalog["assigned"]]
+    empty = dict(pageInfo=dict(hasNextPage=False), nodes=[])
+    overview = dict(
+        issues=empty,
+        pullRequests=empty,
+        milestones=dict(
+            empty,
+            nodes=[
+                dict(number=number, title=title, state=state)
+                for number, state, title in catalog["remote"]
+            ],
+        ),
+    )
+    for s in stages:
+        overview[s.label] = dict(state="CLOSED", url=s.label, issues=empty, pullRequests=empty)
+    result = status.report(stages, overview)
+    assert result["unlisted"] == []
+    assert result["outside"] == CASES["expected"]["outside"]
+    display = list(status.lines(result))
+    for record in result["outside"]:
+        assert (
+            f"{record['stage']} {record['state']} outside local roadmap "
+            f"https://github.com/{status.REPO}/milestone/{record['number']}" in display
+        )
+    overview["milestones"]["pageInfo"] = dict(hasNextPage=True)
+    with pytest.raises(ValueError, match="Partial result"):
+        status.report(stages, overview)
+
+
+def test_one_query_covers_all_stages_and_milestone_states(monkeypatch):
+    calls = []
+
+    def answer(command, cwd):
+        calls.append(command)
+        assert cwd == ROOT
+        return b'{"data":{"repository":{"example":1}}}'
+
+    monkeypatch.setattr(status.subprocess, "check_output", answer)
+    stages = status.roadmap()
+    assert status.fetch(stages) == {"example": 1}
+    (command,) = calls
+    assert command[:4] == ["gh", "api", "graphql", "-f"]
+    query = command[-1]
+    assert "milestones(first:100,states:[OPEN,CLOSED])" in query
+    assert query.count("reviewThreads(") == 1
+    for stage in stages:
+        assert f"{stage.label}:milestone(number:{stage.number})" in query

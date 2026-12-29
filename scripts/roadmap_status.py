@@ -86,13 +86,15 @@ def fetch(stages):
         "{target{oid ... on Commit{statusCheckRollup{state}}}}"
         for alias, name in BRANCHES.items()
     )
-    data = "".join(f"{s.label}:milestone(number:{s.number}){{{DETAIL}}}" for s in stages)
+    data = "".join(f"{s.label}:milestone(number:{s.number}){{...Stage}}" for s in stages)
     extra = """
+        milestones(first:100,states:[OPEN,CLOSED]){pageInfo{hasNextPage} nodes{number title state}}
         issues(first:100,states:OPEN){pageInfo{hasNextPage} nodes{number url}}
         pullRequests(first:100,states:OPEN,baseRefName:"next"){pageInfo{hasNextPage} nodes{number url}}
     """
     owner, name = REPO.split("/")
     query = f'query{{repository(owner:"{owner}",name:"{name}"){{' + branches + data + extra + "}}"
+    query += "fragment Stage on Milestone{" + DETAIL + "}"
     raw = subprocess.check_output(["gh", "api", "graphql", "-f", "query=" + query], cwd=ROOT)
     return json.loads(raw)["data"]["repository"]
 
@@ -153,6 +155,16 @@ def status(stage, item):
     )
 
 
+def outside_stages(stages, milestones):
+    # Open issue queries cannot reveal stages completed after this checkout.
+    assigned = {(s.label, s.number) for s in stages}
+    for item in milestones:
+        stage = re.match(r"\s*(M[1-9][0-9]*)(?:\s|$)", item["title"])
+        number = item["number"]
+        if stage and (stage[1], number) not in assigned:
+            yield dict(stage=stage[1], number=number, state=item["state"])
+
+
 def report(stages, remote):
     progress = [status(s, remote[s.label]) for s in stages]
     known = {n for s in stages for n in s.issues}
@@ -163,6 +175,7 @@ def report(stages, remote):
             for alias, name in BRANCHES.items()
         },
         stages=progress,
+        outside=list(outside_stages(stages, nodes(remote["milestones"]))),
         unlisted=[i["url"] for i in nodes(remote["issues"]) if i["number"] not in known]
         + [p["url"] for p in nodes(remote["pullRequests"]) if p["number"] not in pulls],
     )
@@ -199,6 +212,11 @@ def lines(data):
         yield f"{name} {head['oid'][:12]} checks={checks['state'] if checks else 'unknown'}"
     if "history" in data:
         yield from history_lines(data["history"])
+    for stage in data["outside"]:
+        yield (
+            f"{stage['stage']} {stage['state']} outside local roadmap "
+            f"https://github.com/{REPO}/milestone/{stage['number']}"
+        )
     for s in data["stages"]:
         rows = s["issues"]
         open_count = sum(r["state"] == "OPEN" for r in rows)

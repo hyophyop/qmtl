@@ -47,7 +47,43 @@ Timing includes reading both documents, Git queries, rendering history in text a
 
 The median and total fell in all four rounds. The last p99 rose by 89.872 ms. Git stdout fell from 297,461 to 47 B on the matching checkout (three calls) and from 444,815 to 1,154 B on the older one (four calls). Both implementations produced byte-identical history output in all 512 pairs.
 
-The command sent one 20,074 B GraphQL query, unchanged from before history reporting. For the same tracker data, including history increased total text output from 9,215 to 9,263 B and JSON from 47,420 to 54,478 B. Git stdout measures local interprocess data. We draw no conclusions about network traffic, GitHub response time or trading latency.
+With a 40-stage roadmap at the time, the command sent one 20,074 B GraphQL query, unchanged from before history reporting. For the same tracker data, including history increased total text output from 9,215 to 9,263 B and JSON from 47,420 to 54,478 B. Git stdout measures local interprocess data. We draw no conclusions about network traffic, GitHub response time or trading latency.
+
+## When the roadmap itself is out of date
+
+We checked the two M13 roadmaps while waiting for M39 integration. The earlier query found four open issues and PRs outside that roadmap. M14 through M38 were all closed and absent from that list. Comparing [stage labels and numbers](progress.md) identified 28 missing stages, 25 of them closed. A title change after the label leaves the assignment unchanged if its number and label still match.
+
+If a stage appears under `outside local roadmap` or JSON `outside`, preserve working files and rerun the check on the latest `next`. Here `CLOSED` describes the GitHub milestone. Use a roadmap covering that stage to inspect ancestry and outstanding reviews. One query reads up to 100 milestones. It stops if another page remains because partial results cannot establish completion.
+
+### Query size and processing costs
+
+A single GraphQL fragment now defines the detail fields for 41 milestones. The query body shrank from 20,565 to 2,422 B. Including the list of states, titles and numbers increased the compact UTF-8 JSON representation of the repository response from 290,081 to 294,304 B. This compares one response with and without the list. With all stages assigned, text excluding history stayed at 9,414 B and JSON increased from 46,580 to 46,597 B.
+
+On the same machine, two rounds reversed starting order and compared 512 pairs each after 12 warmup pairs. Timing includes JSON decoding, evaluating the stages, rendering text and JSON, writing the log and flushing it. It excludes Git and network waits. In `catalog.jsonl`, time is in ns, sizes are in bytes and arrays give values before and after adding the list. The additional check cost time in both rounds.
+
+| Round | p50 ms | p99 ms | Total ms |
+| --- | ---: | ---: | ---: |
+| 1 | 2.443 → 2.497 | 4.827 → 4.712 | 1,283.508 → 1,304.105 |
+| 2 | 2.410 → 2.454 | 3.824 → 4.510 | 1,263.148 → 1,345.622 |
+
+### Checking older roadmaps
+
+This command reads the retained `milestones.json` and seven historical roadmaps. It prints the commit, count of unassigned stages and count of closed stages among them. The first line is `7fb35944 28 25` and the last is `c873700b 0 0`.
+
+```sh
+uv run --locked python - <<'PY'
+import json
+import subprocess
+from pathlib import Path
+from scripts.roadmap_status import assignments, nodes, outside_stages
+
+page = json.loads(Path("verification/m40-roadmap-history/milestones.json").read_bytes())
+for sha in ("7fb35944", "fca746e3", "768196c8", "784ef47d", "26121634", "8b17dfc8", "c873700b"):
+    doc = subprocess.check_output(["git", "show", f"{sha}:docs/ko/roadmap.md"])
+    outside = list(outside_stages(assignments(doc.decode()), nodes(page)))
+    print(sha, len(outside), sum(item["state"] == "CLOSED" for item in outside))
+PY
+```
 
 ## Reproduction
 
