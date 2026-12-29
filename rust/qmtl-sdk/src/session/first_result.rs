@@ -35,6 +35,10 @@ fn first(row: &Value, index: usize) -> Option<Value> {
     Some(output)
 }
 
+pub(super) fn original_format(report: &Value) -> bool {
+    EXTENSION.iter().all(|k| report.get(*k).is_none())
+}
+
 pub(super) fn consistent(report: &Value, progress: &Value) -> bool {
     check(report, progress) == Some(true)
 }
@@ -141,7 +145,7 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
         None => &[],
     };
     // Earlier authoring@1 responses have none of the extension, never a subset.
-    let legacy = EXTENSION.iter().all(|k| report.get(*k).is_none());
+    let legacy = original_format(report);
     let recording = matches!(report["action"].as_str(), Some("evaluate" | "simulate"));
     let seen = Prefix::read(rows, legacy, recording)?;
     let interval = match seen.interval {

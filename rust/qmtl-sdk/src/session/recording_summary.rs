@@ -47,63 +47,6 @@ fn simulation_matches(simulation: &Value, rows: &[Value], record: &Value) -> Opt
     )
 }
 
-fn effects_match(posted: &[Value], rows: &[Value], record: &Value) -> Option<bool> {
-    // Request IDs and row indices are already checked against the ordered journal.
-    let mut orders = HashSet::new();
-    let mut cancellations = HashSet::new();
-    let mut fills = HashSet::new();
-    let mut released = HashSet::new();
-    for post in posted {
-        let [index, op, key, fields @ ..] = post.as_array()?.as_slice() else {
-            return None;
-        };
-        match op.as_str()? {
-            "new" => {
-                orders.insert(key.as_str()?);
-            }
-            "cancel" => {
-                if !orders.contains(fields.first()?.as_str()?) {
-                    return None;
-                }
-                cancellations.insert(key.as_str()?);
-            }
-            "fill" | "released" => {
-                let row = rows.get(usize::try_from(index.as_u64()?).ok()?.checked_sub(1)?)?;
-                let event = &row["event"];
-                if !name(key) || key != &event["id"] || row.get("intent")? == "duplicate" {
-                    return None;
-                }
-                match fields {
-                    [order, size]
-                        if op == "fill"
-                            && event["type"] == "fill"
-                            && orders.contains(order.as_str()?)
-                            && order == &event["order"]
-                            && size.as_u64()? > 0
-                            && size == &event["lots"]
-                            && fills.insert((order.as_str()?, key.as_str()?)) => {}
-                    [total]
-                        if op == "released"
-                            && event["type"] == "cancel_final"
-                            && cancellations.contains(key.as_str()?)
-                            && total.is_u64()
-                            && total == &event["cumulative"]
-                            && released.insert(key.as_str()?) => {}
-                    _ => return None,
-                }
-            }
-            "amend" if orders.contains(fields.first()?.as_str()?) => {}
-            "mark" => {}
-            _ => return None,
-        }
-    }
-    Some(
-        record["recorded_fills"] == fills.len()
-            && record["cancel_requests"] == cancellations.len()
-            && record["cancel_confirmations"] == released.len(),
-    )
-}
-
 fn assigned(progress: &Value, members: &[Value]) -> Option<bool> {
     let mut runs = HashSet::new();
     let mut slots = HashSet::new();
@@ -178,15 +121,13 @@ fn check(progress: &Value, report: &Value) -> Option<bool> {
     if progress["decision"].is_null() {
         return None;
     }
-    // The first-result extension is either complete or absent on this path.
     let Some(record) = report.get("recording") else {
-        return Some(report.get("first_decision").is_none());
+        return Some(super::first_result::original_format(report));
     };
     let rows = progress["rows"].as_array()?;
     let journal = posted.as_array()?;
     Some(
         simulation_matches(progress.get("simulation")?, rows, record)?
-            && effects_match(journal, rows, record)?
             && account_matches(progress, journal, record)?
             && record.get("exclusion_estimate")?.is_null()
             && record.get("venue_responses")?.is_null(),

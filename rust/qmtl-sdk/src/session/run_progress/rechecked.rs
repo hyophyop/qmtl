@@ -1,7 +1,7 @@
 //! Earlier journal entries can survive a new instruction for the same review.
-use super::super::comparison::command;
+use super::super::comparison::{command, name};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 enum Phase {
     Candidate,
@@ -52,48 +52,116 @@ fn after_recheck(events: &[Value], proof: &Value, decision: &Value) -> bool {
         )
 }
 
-fn matches_journal(rows: &[Value], posted: &[Value], orders: &[Value]) -> bool {
-    let mut seen = HashSet::new();
-    let mut last = 0;
-    for entry in posted {
-        let Some([index, op, key, fields @ ..]) = entry.as_array().map(Vec::as_slice) else {
-            return false;
-        };
-        let Some(i) = index.as_u64().and_then(|n| usize::try_from(n).ok()) else {
-            return false;
-        };
-        if i == 0 || i > rows.len() {
-            return false;
-        }
-        // A mark can share a row with a request. A fill is not another request.
-        if matches!(op.as_str(), Some("mark" | "fill" | "released")) {
-            continue;
-        }
-        let Some(item) = orders.get(seen.len()) else {
-            return false;
-        };
-        let Some(id) = key.as_str() else {
-            return false;
-        };
-        if i <= last
-            || !seen.insert(id)
-            || item[0] != *key
-            || item[1] != *op
-            || rows[i - 1]["command"] != *item
-            || !command(item)
-        {
-            return false;
-        }
-        let offset = if op == "new" { 3 } else { 2 };
-        if item.as_array().and_then(|v| v.get(offset..)) != Some(fields) {
-            return false;
-        }
-        last = i;
-    }
-    seen.len() == orders.len()
+/// Request IDs span a run, whereas a fill ID is local to its order.
+enum Notice<'a> {
+    Fill(&'a str, &'a str),
+    Released(&'a str),
 }
 
-pub(super) fn retained(progress: &Value) -> bool {
+fn notice<'a>(
+    entry: &'a [Value],
+    row: &Value,
+    requests: &HashMap<&str, &str>,
+) -> Option<Notice<'a>> {
+    let [_, op, key, fields @ ..] = entry else {
+        return None;
+    };
+    let event = &row["event"];
+    if !name(key) || key != &event["id"] || row.get("intent")? == "duplicate" {
+        return None;
+    }
+    let id = key.as_str()?;
+    match fields {
+        [order, size]
+            if op == "fill"
+                && event["type"] == "fill"
+                && requests.get(order.as_str()?) == Some(&"new")
+                && order == &event["order"]
+                && size.as_u64()? > 0
+                && size == &event["lots"] =>
+        {
+            Some(Notice::Fill(order.as_str()?, id))
+        }
+        [total]
+            if op == "released"
+                && event["type"] == "cancel_final"
+                && requests.get(id) == Some(&"cancel")
+                && total.is_u64()
+                && total == &event["cumulative"] =>
+        {
+            Some(Notice::Released(id))
+        }
+        _ => None,
+    }
+}
+
+fn matches_journal(
+    rows: &[Value],
+    posted: &[Value],
+    orders: &[Value],
+    record: Option<&Value>,
+) -> Option<bool> {
+    let mut requests = HashMap::new();
+    let mut fills = HashSet::new();
+    let mut released = HashSet::new();
+    let mut cancels = 0_usize;
+    let mut last = 0;
+    for entry in posted {
+        let data = entry.as_array()?.as_slice();
+        let [index, op, key, fields @ ..] = data else {
+            return None;
+        };
+        let i = usize::try_from(index.as_u64()?).ok()?;
+        let row = rows.get(i.checked_sub(1)?)?;
+        let kind = op.as_str()?;
+        match kind {
+            "mark" => continue,
+            "fill" | "released" => {
+                if record.is_some() {
+                    let unique = match notice(data, row, &requests)? {
+                        Notice::Fill(order, id) => fills.insert((order, id)),
+                        Notice::Released(id) => released.insert(id),
+                    };
+                    if !unique {
+                        return None;
+                    }
+                }
+                continue;
+            }
+            _ => {}
+        }
+        let item = orders.get(requests.len())?;
+        if i <= last
+            || item[0] != *key
+            || item[1] != *op
+            || row["command"] != *item
+            || !command(item)
+        {
+            return None;
+        }
+        let offset = if kind == "new" { 3 } else { 2 };
+        if item.as_array()?.get(offset..)? != fields
+            || (record.is_some()
+                && kind != "new"
+                && requests.get(item[2].as_str()?) != Some(&"new"))
+            || requests.insert(key.as_str()?, kind).is_some()
+        {
+            return None;
+        }
+        cancels += usize::from(kind == "cancel");
+        last = i;
+    }
+    Some(
+        requests.len() == orders.len()
+            && record.is_none_or(|r| {
+                r["recorded_fills"] == fills.len()
+                    && r["cancel_requests"] == cancels
+                    && r["cancel_confirmations"] == released.len()
+            }),
+    )
+}
+
+pub(super) fn retained(progress: &Value, record: Option<&Value>) -> bool {
     let Some(orders) = progress["orders"].as_array() else {
         return false;
     };
@@ -103,13 +171,12 @@ pub(super) fn retained(progress: &Value) -> bool {
         let Some(entries) = journal.as_array() else {
             return false;
         };
-        if entries.is_empty() {
-            return orders.is_empty();
-        }
-        let Some(rows) = progress["rows"].as_array() else {
-            return false;
+        let rows = match progress.get("rows") {
+            Some(Value::Array(rows)) => rows.as_slice(),
+            _ if entries.is_empty() => &[],
+            _ => return false,
         };
-        if !matches_journal(rows, entries, orders) {
+        if matches_journal(rows, entries, orders, record) != Some(true) {
             return false;
         }
     }

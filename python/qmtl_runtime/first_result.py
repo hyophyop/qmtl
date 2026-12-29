@@ -129,9 +129,13 @@ def _campaign_row(row):
     )
 
 
+def original_format(report):
+    return _EXTENSION.isdisjoint(report)
+
+
 def consistent(report, progress):
     """Check all new evidence together while still reading earlier authoring@1 reports."""
-    legacy = _EXTENSION.isdisjoint(report)
+    legacy = original_format(report)
     rows = progress.get("rows", [])
     missing = progress.get("history", {}).get("missing", [])
     if not isinstance(rows, list) or not isinstance(missing, list):
