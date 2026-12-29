@@ -19,6 +19,13 @@ import importlib.util
 import sys
 sys.path.insert(0, sys.argv[1])
 from qmtl import AsyncSession, Quotes, Session, explain
+from qmtl.order_preview import matches
+from qmtl.references import fingerprint
+snapshot, intent = {"slots": ["buy"]}, {"kind": "target", "lots": 0}
+binding = fingerprint([snapshot, intent])
+preview = {"binding": binding, "target": 0, "plan": {"kind": "keep"}}
+assert matches(preview, snapshot, intent, binding)
+assert not matches(preview, {"slots": ["sell"]}, intent, binding)
 assert explain(Quotes("X", 5, 12, 2, 1))["history"] == 60
 for module in ("trace_comparison", "recording", "gateway", "owner"):
     assert importlib.util.find_spec("qmtl_runtime." + module) is None, module

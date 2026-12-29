@@ -13,6 +13,7 @@ from . import (
     forecast_checks,
     forecast_repair,
     forecast_windows,
+    order_checks,
     permission_checks,
     receipt_checks,
     response_checks,
@@ -339,6 +340,7 @@ def matrix(install: Installed):
                     version=application["binding"]["version"],
                 )
                 functional["paper"] = verify_paper(install, c, mode)
+                functional["preview"] = order_checks.exercise(c, ready)
                 study = forecast_checks.exercise(c, ready)
                 completed[sdk, mode] = functional
                 emit(

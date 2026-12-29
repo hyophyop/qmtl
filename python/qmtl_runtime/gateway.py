@@ -363,9 +363,19 @@ class Gateway:
             if registering:
                 return self.operations.register(subject, request["package"])
             return {"operations": self.operations.entries(subject)}
-        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references", "compare"):
+        if op not in ("lookup", "submit", "resume", "trace", "unsubscribe", "explain", "references", "compare", "preview_orders"):
             raise Failure("unsupported_operation")
         access = admitted(self.admit(subject, "research", "lookup"))
+        if op == "preview_orders":
+            fields(request, {"op", "snapshot", "intent"}, {"previous"})
+            cut = request["snapshot"]
+            intent = request["intent"]
+            binding = recording.fingerprint([cut, intent])
+            if "previous" in request and request["previous"] != binding:
+                raise Failure("stale_plan", stage=op)
+            proposal = self.kernel("orderPlan", snapshot=cut, intent=intent)
+            require_current(access, self.admit(subject, "research", "lookup"))
+            return {**proposal, "binding": binding}
         if op == "compare":
             return self._compare(subject, request, access)
         if op == "references":

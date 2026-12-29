@@ -30,6 +30,7 @@ FEATURES = (
     AMOUNT_STATE,
     "authoring@1",
     "recording@1",
+    "order-preview@1",
     "campaign@1",
     "portfolio@1",
     "forecast@1",

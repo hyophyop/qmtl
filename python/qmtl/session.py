@@ -29,7 +29,7 @@ from qmtl_runtime.transport import Address, Channel, Failure, LIMIT, decode, fie
 from .graph import DataDag, ObserveThree, PublishDemo
 from .world import AsyncWorld, World
 from .strategy import Trial
-from . import forecast, market_response, run_progress, strategy_features
+from . import forecast, market_response, order_preview, run_progress, strategy_features
 from .campaign import Campaign, response_matches
 
 
@@ -235,6 +235,7 @@ class Session:
         self._missing = frozenset(f for f in STRATEGY_FEATURES if f not in supported)
         self._has_authoring = "authoring@1" in supported
         self._has_comparison = COMPARISON in supported
+        self._has_preview = "order-preview@1" in supported
         self._has_forecast = "forecast@1" in supported
         self._has_market = "market-receive@1" in supported
         self._has_campaign = "campaign@1" in supported
@@ -304,6 +305,18 @@ class Session:
             if error.code == "connection_failed" and body["op"] in ("submit", "resume", "unsubscribe"):
                 raise Failure("outcome_unknown", stage="gateway", context=_request_ref(body)) from None
             raise
+
+    def preview_orders(self, snapshot: dict, intent: dict, *, previous: str | None = None) -> dict:
+        """Preview a supplied snapshot without accepting, reserving or issuing orders."""
+        if not self._has_preview:
+            raise Failure("unsupported_capability", stage="preview_orders")
+        body = {"op": "preview_orders", "snapshot": snapshot, "intent": intent}
+        if previous is not None:
+            body["previous"] = previous
+        reply = self._call(body)
+        if not order_preview.matches(reply, snapshot, intent, previous):
+            raise Failure("invalid_response", stage="preview_orders")
+        return reply
 
     def ready(self) -> dict:
         return self._call({"op": "ready"})
@@ -509,6 +522,9 @@ class AsyncSession:
 
     async def resume(self, request_id=None, *, run=None) -> dict:
         return await asyncio.to_thread(self.session.resume, request_id, run=run)
+
+    async def preview_orders(self, snapshot: dict, intent: dict, *, previous: str | None = None) -> dict:
+        return await asyncio.to_thread(self.session.preview_orders, snapshot, intent, previous=previous)
 
     async def ready(self) -> dict:
         return await asyncio.to_thread(self.session.ready)

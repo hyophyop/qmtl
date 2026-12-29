@@ -17,6 +17,7 @@ mod comparison;
 mod first_result;
 #[cfg(unix)]
 mod handshake;
+mod order_preview;
 mod recorded_state;
 mod recording_summary;
 mod references;
@@ -405,6 +406,7 @@ pub struct AsyncSession {
     paper: bool,
     authoring: bool,
     comparison: bool,
+    preview: bool,
     strategies: StrategyFeatures,
     references: std::path::PathBuf,
     campaign: bool,
@@ -444,6 +446,7 @@ impl AsyncSession {
             paper: false,
             authoring: false,
             comparison: false,
+            preview: false,
             strategies: StrategyFeatures::default(),
             references,
             campaign: false,
@@ -487,6 +490,7 @@ impl AsyncSession {
         session.strategies = StrategyFeatures::advertised(features);
         session.authoring = features.iter().any(|x| x == "authoring@1");
         session.comparison = features.iter().any(|x| x == comparison::FEATURE);
+        session.preview = features.iter().any(|x| x == "order-preview@1");
         session.forecast = features.iter().any(|x| x == "forecast@1");
         session.market = features.iter().any(|x| x == "market-receive@1");
         session.campaign = features.iter().any(|x| x == "campaign@1");
@@ -569,6 +573,30 @@ impl AsyncSession {
             return Err(Failure::broken());
         }
         Ok(value)
+    }
+    /// Compare supplied orders against one snapshot without accepting an instruction.
+    pub async fn preview_orders(
+        &self,
+        snapshot: &Value,
+        intent: &Value,
+        previous: Option<&str>,
+    ) -> Result<Value> {
+        if !self.preview {
+            return Err(Failure::at(
+                "preview_orders",
+                "unsupported_capability",
+                "Check gateway support for order-preview@1.",
+            ));
+        }
+        let mut body = json!({"op":"preview_orders","snapshot":snapshot,"intent":intent});
+        if let Some(binding) = previous {
+            body["previous"] = json!(binding);
+        }
+        let reply = self.message(&body).await?;
+        if !order_preview::matches(&reply, snapshot, intent, previous) {
+            return Err(Failure::broken());
+        }
+        Ok(reply)
     }
     pub async fn ready(&self) -> Result<Value> {
         self.message(&json!({"op":"ready"})).await
@@ -772,6 +800,15 @@ impl Session {
     }
     pub fn project(&self) -> &str {
         self.client.project()
+    }
+    pub fn preview_orders(
+        &self,
+        snapshot: &Value,
+        intent: &Value,
+        previous: Option<&str>,
+    ) -> Result<Value> {
+        self.runtime
+            .block_on(self.client.preview_orders(snapshot, intent, previous))
     }
     pub fn ready(&self) -> Result<Value> {
         self.runtime.block_on(self.client.ready())
