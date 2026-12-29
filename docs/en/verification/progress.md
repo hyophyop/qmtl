@@ -76,6 +76,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [Rebinding market roles in both SDKs](market_roles.md) |
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [Checking per-row commands in evaluation and simulation](run_commands.md) |
 | M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [Running the strategy authoring guide from the beginning](authoring_guide.md) |
+| M40 | [#2236](https://github.com/hyophyop/qmtl/pull/2236) | [2ca83bde](https://github.com/hyophyop/qmtl/commit/2ca83bdecf483ee590cfabd18ccb12c251b670d8) | [Checking integration history when resuming work](roadmap_history.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -431,3 +432,9 @@ The local suite (1,972 Python tests, Haskell, Rust, docs and installed packages)
 For [#2223](https://github.com/hyophyop/qmtl/issues/2223), both SDKs ran the [strategy authoring guide](authoring_guide.md) in fresh projects. The first evaluation identified one duplicate and five decisions in six rows. Each project had one receipt, one job and no hypothetical or recorded commands. Only `lab.watch` was registered separately. The 15 exported strategies matched byte for byte, totalling 8,314 B per SDK.
 
 The local suite (1,980 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Both examples emitted 778 B to stdout. With reused and rebuilt installations, total elapsed time fell for Python and rose for Rust. External measurements and live orders were omitted.
+
+## M40 · Checking integration history when resuming work
+
+For [#2232](https://github.com/hyophyop/qmtl/issues/2232), the [history check](roadmap_history.md) compares PRs and merge commits assigned to milestones with both sets of records and checks the local checkout and two GitHub branches separately. Using the tracker state after M37, it found the first discrepancy at M35 in a checkout with records through M34. An archive matched 37 records and left 111 Git checks unknown. A separate query identified 25 closed milestones among 28 stages missing from the M13 roadmap. Retained M7 evidence can be verified independently of current source comparison.
+
+The local suite (2,002 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. The two implementations produced identical output for all 512 pairs. Median and total local query time fell in all four rounds, while p99 rose in one. With the milestone list added, median status processing time increased by 0.054 and 0.044 ms. GitHub response times and trading latency were outside this measurement.
