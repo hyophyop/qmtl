@@ -1,0 +1,516 @@
+{
+  "branches": {
+    "next": {
+      "oid": "8b17dfc8134ec96b7f02ff310621cbf6d07a36e2"
+    },
+    "codex/next-core": {
+      "oid": "e863307f66965f09a651198c8120caee937cc08d"
+    }
+  },
+  "stages": [
+    {
+      "stage": "M1",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2132,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "1cd3bab6e05d7df5580be954dce141e0556a3032"
+        }
+      ]
+    },
+    {
+      "stage": "M2",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2133,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "79b2543783e5e3ce7c1869c8762c5cb57eded646"
+        }
+      ]
+    },
+    {
+      "stage": "M3",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2134,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "26c588a04b331bc75605d4a416fdc3caa75f3ed1"
+        }
+      ]
+    },
+    {
+      "stage": "M4",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2135,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "31d0532a3ed8647a9562b51bcfce3cab38d46f32"
+        }
+      ]
+    },
+    {
+      "stage": "M5",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2136,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "276cfb1a03346feee1f628afe948bfa2067c6011"
+        }
+      ]
+    },
+    {
+      "stage": "M6",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2138,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "b69f8f60875bac2e01b169100a133881ac3c5920"
+        }
+      ]
+    },
+    {
+      "stage": "M7",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2151,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "fc497900a21e7e6b2b736f8ee44f324ef6ab45ac"
+        }
+      ]
+    },
+    {
+      "stage": "M8",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2164,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "e14a7809c7e585755c3b20f497b4b42b347f8ea8"
+        }
+      ]
+    },
+    {
+      "stage": "M9",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2165,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "2959774c9fe82e9a9ae11a44b4e7c18328ba82a4"
+        }
+      ]
+    },
+    {
+      "stage": "M10",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2166,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "95b02ca39e9a8484b9ddf871d65e46c0b9f35432"
+        }
+      ]
+    },
+    {
+      "stage": "M11",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2175,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "ae9a0e7d8d0848e109752d554121a3b60eff5ad0"
+        }
+      ]
+    },
+    {
+      "stage": "M12",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2176,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "878ae11113b1719d98e2fff08251fb12acd6fa96"
+        }
+      ]
+    },
+    {
+      "stage": "M13",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2177,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "7fb3594425408b70ede064b24d3bcffbc2976755"
+        }
+      ]
+    },
+    {
+      "stage": "M14",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2186,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "6ddc829f888905c91e3137bc7d4ad040bea9a5d5"
+        }
+      ]
+    },
+    {
+      "stage": "M15",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2187,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "6ff6b5353fd2c590c8daca306b6e653275a3e7ee"
+        }
+      ]
+    },
+    {
+      "stage": "M16",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2188,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "69334190d5dae832f3308d1514ffbd5d42d87d63"
+        }
+      ]
+    },
+    {
+      "stage": "M17",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2189,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "cc2e4cfc361c64acf78009bdcd18f13781e856e9"
+        }
+      ]
+    },
+    {
+      "stage": "M18",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2192,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "fca746e3c6a37e994a99bab67218aaf6d1948ac4"
+        }
+      ]
+    },
+    {
+      "stage": "M19",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2193,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "ad2b974c541b2ecd48c3c972c16abd5b589dae63"
+        }
+      ]
+    },
+    {
+      "stage": "M20",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2196,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "744f40ad97858b09707947896d747a1d5b88c494"
+        }
+      ]
+    },
+    {
+      "stage": "M21",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2198,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "7c0265d2f1e890583755b76a551f66688d8d7435"
+        }
+      ]
+    },
+    {
+      "stage": "M22",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2200,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "4708e3d67dea3514c6a345fc5dbc805d83b3b939"
+        }
+      ]
+    },
+    {
+      "stage": "M23",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2203,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "768196c822ea13a85ba8eb7966a35941ecd94c20"
+        }
+      ]
+    },
+    {
+      "stage": "M24",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2205,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "ecc67cd751337a132ab3f779f57d6f5e65ea2500"
+        }
+      ]
+    },
+    {
+      "stage": "M25",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2207,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "d823396bcdb7db57367915adf30634ef2536878d"
+        }
+      ]
+    },
+    {
+      "stage": "M26",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2210,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "f489f3cf441bb5e91f85d6fb44926ac598bac491"
+        }
+      ]
+    },
+    {
+      "stage": "M27",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2214,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "784ef47d29c119b2d7243da1e637511d3ca72aaf"
+        }
+      ]
+    },
+    {
+      "stage": "M28",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2216,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "c6304141c55636013624ea25e138b9893abb35b6"
+        }
+      ]
+    },
+    {
+      "stage": "M29",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2219,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "8e46f01e73d3850f34d727662595a2a6bcdda793"
+        }
+      ]
+    },
+    {
+      "stage": "M30",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2224,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "c69528c797dafa8c2fd08325e0062a5e56304075"
+        }
+      ]
+    },
+    {
+      "stage": "M31",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2225,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b"
+        }
+      ]
+    },
+    {
+      "stage": "M32",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2226,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "7fc5fd2a60f3ac4d004615832abb8afe732bef89"
+        }
+      ]
+    },
+    {
+      "stage": "M33",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2227,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "261216347af0d4ca577ad12606bf228250de2092"
+        }
+      ]
+    },
+    {
+      "stage": "M34",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2228,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "c35f1d04d0bab9d1395af312729bb8f5ab620b8c"
+        }
+      ]
+    },
+    {
+      "stage": "M35",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2229,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "40781a27e82c2f2f22debbc4b3acc07d4d76ab0f"
+        }
+      ]
+    },
+    {
+      "stage": "M36",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2230,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "3b3daeb790fc55af7db4fca45f8df616e31da052"
+        }
+      ]
+    },
+    {
+      "stage": "M37",
+      "state": "CLOSED",
+      "pulls": [
+        {
+          "number": 2231,
+          "state": "MERGED",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": "62d46bd0046209be42ada2efed2bf7c4b0c2d7f6"
+        }
+      ]
+    },
+    {
+      "stage": "M38",
+      "state": "OPEN",
+      "pulls": [
+        {
+          "number": 2233,
+          "state": "OPEN",
+          "head": "codex/next-core",
+          "base": "next",
+          "merge": null
+        }
+      ]
+    },
+    {
+      "stage": "M39",
+      "state": "OPEN",
+      "pulls": []
+    },
+    {
+      "stage": "M40",
+      "state": "OPEN",
+      "pulls": []
+    }
+  ]
+}

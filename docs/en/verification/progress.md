@@ -25,7 +25,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 
 ### Checking integration history
 
-The [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_history.json) for the [M40](../roadmap.md#m40) extension of the resume command use the following rules.
+See the [history checks and reproduction steps](roadmap_history.md) for [M40](../roadmap.md#m40) examples. The [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_history.json) follow these rules.
 
 - For each milestone compare the PR, merge commit and evidence document in the Korean and English tables. Both documents must exist at matching relative paths. The PR must have merged `codex/next-core` into `next` for that milestone. The displayed number and short commit ID must match the links.
 - An open stage without a merge is in progress. A merge may be awaiting its record. Flag missing, duplicate or inconsistent records for closed stages. Show the stage and reason for each discrepancy in text and JSON. Check PR and issue states, CI and design coverage independently.

@@ -25,7 +25,7 @@ bash scripts/run_ci_local.sh
 
 ### 통합 이력 판정
 
-[M40](../roadmap.md#m40)에서 재개 명령에 추가할 [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_history.json)는 아래 규칙을 따른다.
+[M40](../roadmap.md#m40)의 [이력 조회와 재현 방법](roadmap_history.md)에서 판정 예시를 확인한다. [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_history.json)는 아래 규칙을 따른다.
 
 - 한국어와 영어의 단계별 통합 이력에서 같은 단계가 가리키는 PR, 병합 커밋과 각 언어의 검증 문서를 대조한다. 두 문서는 같은 상대 경로에 있어야 한다. 각 단계의 근거는 해당 마일스톤에서 `codex/next-core`를 `next`에 병합한 PR이다. 표시한 번호와 짧은 커밋 ID도 링크와 일치해야 한다.
 - 열린 단계에 아직 병합이 없으면 진행 중이다. 병합 직후 기록이 없으면 기록 대기, 닫힌 단계의 누락·중복·불일치는 확인할 차이로 표시한다. 하나라도 어긋나면 해당 단계와 원인을 텍스트와 JSON에 함께 남긴다. PR과 이슈 상태, CI, 설계의 검증 범위는 각자 확인한다.
