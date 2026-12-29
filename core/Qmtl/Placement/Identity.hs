@@ -2,12 +2,13 @@
 -- | Physical placement is deliberately absent from execution identity.
 -- Build digests and resolved source versions come from the deployment owner.
 module Qmtl.Placement.Identity
-  ( Context, context, Work(..), SourceVersion, sourceVersion, Snapshot, snapshot
+  ( Context, context, Work(..), SourceVersion, sourceVersion, validateInputs, Lineage, pin, extend, Snapshot, snapshot
   , Rights(..), Access(..), Eligibility, reuse, recompute, deliver, subscribers
   , Accounted(..), compareSubscription
   ) where
 
-import Control.Monad (unless)
+import Control.Monad (foldM,unless)
+import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Data.Text (Text)
 import Numeric.Natural (Natural)
@@ -29,13 +30,39 @@ sourceVersion name version position digest
   | not (validName name && validName digest) || version==0 || position==0 = Left "invalid_lineage"
   | otherwise = Right (Input name version position digest)
 
+validateInputs :: [SourceVersion] -> Either Text ()
+validateInputs inputs =
+  let keys = [(name,position) | Input name _ position _ <- inputs]
+  in unless (not (null keys) && length keys==S.size (S.fromList keys)) (Left "invalid_lineage")
+
+-- Positions are immutable within a source revision. A rolling window
+-- may leave and later revisit a position. Retain the original fingerprint.
+newtype Lineage = Lineage (M.Map (Text,Natural,Natural) Text)
+pin :: [[SourceVersion]] -> Either Text Lineage
+pin = remember (Lineage M.empty) . concat
+
+extend :: [SourceVersion] -> [SourceVersion] -> Lineage -> Either Text Lineage
+extend before after ledger = do
+  let keys xs = S.fromList [(name,version) | Input name version _ _ <- xs]
+  unless (keys before==keys after) (Left "review_required")
+  remember ledger after
+
+remember :: Lineage -> [SourceVersion] -> Either Text Lineage
+remember = foldM check
+  where
+    check original@(Lineage known) (Input name version position digest) =
+      let key = (name,version,position)
+      in case M.lookup key known of
+        Nothing -> Right (Lineage (M.insert key digest known))
+        Just prior | prior==digest -> Right original
+                   | otherwise -> Left "lineage_conflict"
+
 data Snapshot = Snapshot !Context ![SourceVersion] !Integer !Natural !Work deriving (Eq,Show)
 
 snapshot :: Context -> [SourceVersion] -> Integer -> Natural -> Work -> Either Text Snapshot
 snapshot c@(Context _ _ _ _ asOf _ _) inputs observed order work = do
-  let keys = [(name,position) | Input name _ position _ <- inputs]
-  unless (not (null keys) && length keys==S.size (S.fromList keys) &&
-          observed<=asOf && order>0) (Left "invalid_lineage")
+  validateInputs inputs
+  unless (observed<=asOf && order>0) (Left "invalid_lineage")
   -- The order within the resolved observation vector is significant.
   pure (Snapshot c inputs observed order work)
 

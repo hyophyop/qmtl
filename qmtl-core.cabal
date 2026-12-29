@@ -17,7 +17,7 @@ library
                    Qmtl.Forecast.Training, Qmtl.Forecast.Decision,
                    Qmtl.Subscription, Qmtl.Strategy.Definition, Qmtl.Strategy.Composition, Qmtl.Strategy.Input,
                    Qmtl.Strategy.BarWindow,
-                   Qmtl.Placement.Pair, Qmtl.Placement.Identity, Qmtl.Placement.Buffer, Qmtl.Placement.Choice, Qmtl.Placement.Feature,
+                   Qmtl.Placement.Pair, Qmtl.Placement.Identity, Qmtl.Placement.Buffer, Qmtl.Placement.Choice, Qmtl.Placement.Controller, Qmtl.Placement.Feature,
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Intent, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
@@ -37,7 +37,7 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, CampaignWire, SubscriptionWire, HandoffWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
+  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, CampaignWire, SubscriptionWire, HandoffWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, ControllerWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   build-depends: stm, unix, array
   ghc-options: -rtsopts -threaded
