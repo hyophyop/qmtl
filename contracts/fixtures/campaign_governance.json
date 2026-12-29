@@ -1,0 +1,27 @@
+{
+  "concepts":["CTRL-CAMPAIGN-TICK","CTRL-LIVE-PROMOTION-GOVERNANCE"],
+  "input":{
+    "source":"campaign.json","case":"normal","account":"desk","maximum":2,
+    "coordinates":["project","run","world","author","slot","account","graph","input","artifact","policy","placement","load","execution","assessment","revision","model","author_role","approver","approver_role","custody","maximum","expires"],
+    "ticks":[
+      [1,"continuous",false],[2,"continuous",true],
+      [3,"qualified",false],[4,"qualified",true],
+      [5,"ledger",false],[6,"ledger",true],
+      [7,"authority",false],[8,"authority",true]
+    ],
+    "boundary":[["policy","institutional@2"],["account","other"],["author_role","operator"],["model","other"]],
+    "rollback":["commit","apply","reconcile","partial","policy_change","rollback","restore_inputs","approve","restore_inputs","activate","apply","reconcile"],
+    "pause":["first_record","stop","apply","reconcile","late_fill"],
+    "operators":["researcher","operator"],
+    "stop_scopes":["strategy","account","world"]
+  },
+  "expected":{
+    "after_ticks":["gap","recheck_required","unqualified","recheck_required","unreconciled","recheck_required","revoked","reapproval_required"],
+    "rollback":["committed","propagated","reconciled","reconciled","scope_changed","reapproval_required","reapproval_required","approved","approved","committed","propagated","reconciled"],
+    "scope_changes":"scope_changed","restored_scope":"reapproval_required","restored_input":"recheck_required",
+    "retry":"same_receipt","conflict":"request_conflict","stale_cut":"stale_evidence",
+    "stop_status":[["awaiting_apply",1],["awaiting_reconciliation",1],["acknowledged",1],["acknowledged",0]],
+    "after_expiry":"expired","new_tick_after_expiry":"reapproval_required",
+    "approval_outside":"outside_approval","self_approval":"self_approval","trade":false
+  }
+}
