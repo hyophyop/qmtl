@@ -102,6 +102,8 @@ If two markets request the final 5 concurrently, only one ledger transition succ
 
 ### Cash, inventory and fees in the recording ledger
 
+The [new and cancel control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_resources.json) uses revision 1 of the spot recording API `recording_new_cancel`. Preserve new orders, cancellations, acceptance and fill handling. Reject repricing with `unsupported_amendment` before consuming issue authority. Keep the original order and reservation. Do not cancel and replace automatically.
+
 The [independent control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_resources.json) uses two markets on one account. Cash and each inventory row give settled balance, open reservation, payable, receivable and available, in order. Available equals settled balance less open reservation and payable. The risk row gives cumulative fills, open quantity and remaining gross allowance. The allowance in this control limits cumulative traded quantity. Sales and settlement do not replenish it.
 
 - A funded account fixes a positive limit price per order, direction and maximum fee per lot. Amounts and quantities are integral. Reserve limit consideration for buys and market inventory for sales. Both reserve maximum cash fees and gross quantity in the same transition. Until an amendment takes effect cover the larger obligation across old and proposed prices. If any resource falls short, withhold the entire request. Existing quantity-only controls without a resource specification cannot sell.

@@ -102,6 +102,8 @@ Concept ID: `EXEC-RESERVATION`
 
 ### 기록 원장의 현금·재고·수수료
 
+[신규·취소 전용 대조군](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_resources.json)은 현물 기록 API `recording_new_cancel` 판본 1이다. 신규와 취소, 접수·체결 통지는 동일하게 처리한다. 가격 정정은 전송 권한을 소비하기 전에 `unsupported_amendment`로 거부한다. 원래 주문과 예약을 유지하고 임의로 취소·재주문하지 않는다.
+
 [독립 대조군](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_resources.json)은 같은 계정의 두 시장을 사용한다. 각 현금·시장 재고 행은 정산 잔액, 미체결 예약, 지급할 양, 받을 양, 가용량 순이다. 가용량은 정산 잔액에서 미체결 예약과 지급할 양을 뺀 값이다. 위험 행은 누적 체결량, 미결 수량, 남은 총량 한도 순이다. 수량 한도는 이 대조군의 누적 거래 한도이므로 매도와 정산으로 늘지 않는다.
 
 - 계정에 자원 명세를 고정하면 양수 지정가, 매수·매도 방향과 로트당 최대 수수료를 적용한다. 금액과 수량 단위는 정수다. 매수는 지정가 대금, 매도는 해당 시장 재고, 양쪽 모두 최대 현금 수수료와 수량 한도를 함께 예약한다. 대체 가격이 확정될 때까지 정정 전후 중 더 큰 의무를 유지한다. 한 항목이라도 부족하면 모두 보류한다. 자원 명세를 생략한 기존 수량 대조군에는 매도를 허용하지 않는다.

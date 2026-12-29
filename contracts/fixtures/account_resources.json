@@ -2,6 +2,7 @@
   "concepts":["EXEC-RESERVATION","CAP-EXECUTION-STATE","CAP-EXECUTION-ADAPTERS","SEM-COMMAND-VALUE","SEM-MUTABLE-EXECUTION-STATE"],
   "input":{
     "limit":12,
+    "new_cancel_only":["X","spot","recording_new_cancel",1],
     "resources":{"cash":100,"inventory":[["X",3],["Y",2]],"fee_per_lot":1},
     "buy":{"id":"BX","quantity":6,"price":12,"scope":["W1","B1","cash","X"],"side":"buy"},
     "second":{"id":"BY","quantity":3,"price":10,"scope":["W2","B2","cash","Y"],"side":"buy"},
@@ -10,6 +11,7 @@
     "sales":["SY","sell1",1,11,1]
   },
   "expected":{
+    "amend_block":"unsupported_amendment",
     "cash_block":"insufficient_cash","stock_block":"insufficient_inventory","lots_block":"insufficient_limit",
     "reserved":{"cash":[100,78,0,0,22],"risk":[0,6,6]},
     "both":{"cash":[100,80,0,0,20],"Y":[2,2,0,0,0],"risk":[0,8,4]},
