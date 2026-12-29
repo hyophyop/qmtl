@@ -129,7 +129,7 @@ def check_progress(folder, rust, channel, world, fixture):
     )
 
 
-def check_batches(folder, rust, batches, script, expected, **metrics):
+def read_batches(folder, rust, batches, script):
     profile = folder / "progress.json"
     for language in ("python", "rust"):
         for asynchronous in (False, True):
@@ -146,24 +146,30 @@ def check_batches(folder, rust, batches, script, expected, **metrics):
                         timeout=60,
                     )
                     report = json.loads(result.stdout)
-            assert len(report) == len(expected)
-            for n, (outcome, wanted) in enumerate(zip(report, expected, strict=True)):
-                assert outcome == wanted, (language, asynchronous, n, outcome, wanted)
             assert not list(folder.glob(".qmtl-requests-*"))
-            print(
-                json.dumps(
-                    dict(
-                        **metrics,
-                        language=language,
-                        asynchronous=asynchronous,
-                        additional_refusals=2 * len(batches),
-                        restored=len(batches),
-                        lookups=len(calls) - 1,
-                        request_bytes=sum(x for x, _, _ in calls),
-                        response_bytes=sum(y for _, y, _ in calls),
-                        changes=0,
-                        trade=False,
-                    )
-                ),
-                flush=True,
+            yield report, dict(
+                language=language,
+                asynchronous=asynchronous,
+                lookups=len(calls) - 1,
+                request_bytes=sum(x for x, _, _ in calls),
+                response_bytes=sum(y for _, y, _ in calls),
+                changes=0,
+                trade=False,
             )
+
+
+def check_batches(folder, rust, batches, script, expected, **metrics):
+    for report, details in read_batches(folder, rust, batches, script):
+        for n, (outcome, wanted) in enumerate(zip(report, expected, strict=True)):
+            assert outcome == wanted, (details, n, outcome, wanted)
+        print(
+            json.dumps(
+                dict(
+                    **metrics,
+                    **details,
+                    additional_refusals=2 * len(batches),
+                    restored=len(batches),
+                )
+            ),
+            flush=True,
+        )
