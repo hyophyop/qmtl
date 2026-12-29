@@ -1,0 +1,46 @@
+{
+  "input": {
+    "review_columns": ["pull", "id", "resolved"],
+    "reviews": [
+      [101, "done", true],
+      [101, "first", false],
+      [102, "missing", false],
+      [101, "changed", false],
+      [102, "other_pull", false],
+      [102, "empty", false],
+      [102, "last", false]
+    ],
+    "detail_columns": ["id", "pull", "resolved", "first_comment"],
+    "details": [
+      ["last", 102, false, "https://github.com/hyophyop/qmtl/pull/102#discussion_r8"],
+      null,
+      ["other_pull", 101, false, "https://github.com/hyophyop/qmtl/pull/101#discussion_r7"],
+      ["empty", 102, false, null],
+      ["changed", 101, true, "https://github.com/hyophyop/qmtl/pull/101#discussion_r4"],
+      ["first", 101, false, "https://github.com/hyophyop/qmtl/pull/101#discussion_r3"]
+    ]
+  },
+  "expected": {
+    "requested": ["first", "changed", "missing", "other_pull", "empty", "last"],
+    "pulls": {
+      "101": {
+        "unresolved": [
+          "https://github.com/hyophyop/qmtl/pull/101#discussion_r3",
+          "https://github.com/hyophyop/qmtl/pull/101"
+        ],
+        "unlinked": 1
+      },
+      "102": {
+        "unresolved": [
+          "https://github.com/hyophyop/qmtl/pull/102",
+          "https://github.com/hyophyop/qmtl/pull/102",
+          "https://github.com/hyophyop/qmtl/pull/102",
+          "https://github.com/hyophyop/qmtl/pull/102#discussion_r8"
+        ],
+        "unlinked": 3
+      }
+    },
+    "on_detail_failure": [[101, 2], [102, 4]],
+    "on_status_failure": {"exit": 1, "stdout": ""}
+  }
+}
