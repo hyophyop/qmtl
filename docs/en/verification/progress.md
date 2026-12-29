@@ -2,6 +2,8 @@
 
 The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../architecture/implementation_traceability.md) links rules to code and tests. Results below apply to the stated stage. Check [PRs into next](https://github.com/hyophyop/qmtl/pulls?q=is%3Apr+base%3Anext) for integration status.
 
+The [design audit](design_audit.md) separates implementation gaps and verification work for M47–M56.
+
 ## Resuming work
 
 Start on `next` or its development branch. The repository default points elsewhere. This read-only query compares both roadmaps with GitHub. Check open issues, unchecked items on closed issues, unresolved PR reviews and differences between milestones and the documents. `--json` includes the latest comment for completed issues and full merge commit IDs. Each stage links to the evidence collected at that revision.

@@ -15,6 +15,8 @@
 3. 이슈에 검증한 기준, 커밋 또는 PR, 재현 방법과 다음 미완료 동작을 남긴다. 추적표에는 해당 Concept ID에 구현과 시험을 연결한다. 통합 중 드러난 공백은 관련 이슈를 보완하거나 별도 이슈로 연결한다.
 4. [브랜치 운영 지침](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md)에 따라 설계 변경은 `next`에서 확정하고 구현은 `codex/next-core`에서 검증한다. 단계별 결과와 배정 이슈의 완료 근거를 확인한 뒤 `next` 대상 PR로 통합한다. 다음 단계에 걸친 이슈는 남은 기준을 보존하고 계속 진행한다.
 
+[설계 대조표](verification/design_audit.md)에서 M47~M56의 구현 누락과 검증 과제를 구분한다.
+
 ## M1
 
 **[코어와 시간 계약](https://github.com/hyophyop/qmtl/milestone/6)** · [#2122](https://github.com/hyophyop/qmtl/issues/2122) · [#2125](https://github.com/hyophyop/qmtl/issues/2125)
@@ -318,6 +320,66 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 **[기록 심사 요약과 계정 원장 대조](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
 
 [기록 심사](contracts/strategy_authoring.md#recording-summary)에서 모사와 기록, 취소 요청과 확인을 구분한다. 다른 전략의 예약이 남아 있을 때와 대사한 뒤의 슬롯별 귀속을 같은 실행에서 확인한다. [두 슬롯 사례](verification/recording_summary.md)에서 계정 합계와 각 실행의 귀속을 대조한다.
+
+## M47
+
+**[예측 입력과 판단의 인과성](https://github.com/hyophyop/qmtl/milestone/52)** · [#2248](https://github.com/hyophyop/qmtl/issues/2248) · [#2249](https://github.com/hyophyop/qmtl/issues/2249)
+
+예측식의 지연 원천을 찾고, 고정한 관측에서 학습·추론·판단까지 같은 시점과 계보를 보존한다.
+
+## M48
+
+**[부호 있는 목표와 슬롯별 주문 계획](https://github.com/hyophyop/qmtl/milestone/53)** · [#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251)
+
+수량·비중·직접 주문·호가 집합을 같은 관측에 대조해 예약 전의 계획과 대사 조건을 반환한다.
+
+## M49
+
+**[동적 입력과 여러 원천의 이력 인계](https://github.com/hyophyop/qmtl/milestone/54)** · [#2252](https://github.com/hyophyop/qmtl/issues/2252) · [#2253](https://github.com/hyophyop/qmtl/issues/2253) · [#2254](https://github.com/hyophyop/qmtl/issues/2254)
+
+입력 교체의 경계와 수신·적용 순서를 기록해 이력 끝부터 같은 관측을 재현한다.
+
+## M50
+
+**[소비자별 계산 공유와 배치 전환](https://github.com/hyophyop/qmtl/milestone/55)** · [#2255](https://github.com/hyophyop/qmtl/issues/2255) · [#2256](https://github.com/hyophyop/qmtl/issues/2256)
+
+소비자별 권한·기한·연속성과 전환 비용을 확인한 뒤 준비한 배치를 적용하거나 보류한다.
+
+## M51
+
+**[계정 자원 예약과 실행 경계](https://github.com/hyophyop/qmtl/milestone/56)** · [#2257](https://github.com/hyophyop/qmtl/issues/2257) · [#2258](https://github.com/hyophyop/qmtl/issues/2258)
+
+현금·매도 가능 재고·위험 한도에 미결 의무를 한 번씩 반영하고 발행과 체결을 분리한다.
+
+## M52
+
+**[연속 배분과 전략별 성과 대사](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260)
+
+계획·승인·적용의 이력을 계정에 연결하고 확정 귀속과 제외 재생을 검산한다.
+
+## M53
+
+**[거래·증분 호가 복구와 경로 교체](https://github.com/hyophyop/qmtl/milestone/58)** · [#2261](https://github.com/hyophyop/qmtl/issues/2261) · [#2262](https://github.com/hyophyop/qmtl/issues/2262)
+
+격리된 입력에서 거래와 증분 호가의 순서를 복원하고 세대 전환 중 중복과 공백을 처리한다.
+
+## M54
+
+**[두 시장의 완료 봉과 조합 전략](https://github.com/hyophyop/qmtl/milestone/59)** · [#2263](https://github.com/hyophyop/qmtl/issues/2263) · [#2264](https://github.com/hyophyop/qmtl/issues/2264)
+
+두 SDK에서 시점이 다른 입력과 전용 상태·출력을 조합해 같은 전략을 제출하고 재개한다.
+
+## M55
+
+**[월드 재평가와 승인 범위](https://github.com/hyophyop/qmtl/milestone/60)** · [#2265](https://github.com/hyophyop/qmtl/issues/2265) · [#2266](https://github.com/hyophyop/qmtl/issues/2266)
+
+근거가 변경되면 다시 심사하고 승인 범위·행동별 한도·실행기별 중단 상태를 확인한다.
+
+## M56
+
+**[월드 전 과정과 설치판 복구 검증](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268)
+
+같은 실행에서 평가·후보·모사·승인·중단의 근거를 확인하고 두 모드에서 전체 경로를 복원한다.
 
 ## M10 이후의 공통 수신 검증
 

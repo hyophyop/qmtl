@@ -33,6 +33,8 @@ spec_version: v2.0
 
 ## 규칙별 상태
 
+[설계 대조표](../verification/design_audit.md)는 M46 직후의 부분 구현 42개를 코드와 설계에 대조한 기록이다. 아래 상태는 현재 체크아웃을 기준으로 한다.
+
 `normative-only`는 설계 검토 원칙, `planned`는 구현 예정, `partial`은 일부 코드가 연결된 상태, `implemented`는 구현과 시험이 연결된 상태다. 상태는 계약의 승인 여부와 독립적이다. 자동 검사는 식별자, 출처, 상태와 경로의 일치만 확인한다.
 
 [제품 검토](../verification/product.md)로 두 연구용 계약을 끝까지 확인했다. `CONTRACT-FIRST-RUN`은 두 DAG의 설치·제출·복구, `CONTRACT-FORECAST-REPLAY`는 고정 호가의 학습·판단·평가와 원천 복구까지다. `partial` 항목에는 [공개 호가 수신](../verification/receiver.md)을 포함해 실제로 시험한 하위 동작을 연결했다.

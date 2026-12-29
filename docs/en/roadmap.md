@@ -15,6 +15,8 @@ See the [verification record](verification/progress.md) for resume commands and 
 3. Record verified criteria, commit or PR, reproduction steps and the next unfinished behavior in the issue. Link code and tests to the Concept ID in the coverage table. Expand the relevant issue or link a follow-up for gaps found during integration.
 4. Follow the [branch workflow](https://github.com/hyophyop/qmtl/blob/next/AGENTS.md). Settle design changes on `next` and verify implementations on `codex/next-core`. Check stage outcomes and evidence for assigned issues before integrating through a PR targeting `next`. Carry outstanding criteria into later stages and continue.
 
+The [design audit](verification/design_audit.md) separates implementation gaps and verification work for M47–M56.
+
 ## M1
 
 **[Core and time contracts](https://github.com/hyophyop/qmtl/milestone/6)** · [#2122](https://github.com/hyophyop/qmtl/issues/2122) · [#2125](https://github.com/hyophyop/qmtl/issues/2125)
@@ -318,6 +320,66 @@ In [run summaries](contracts/strategy_authoring.md#summary-observations), distin
 **[Checking campaign summaries against the account ledger](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
 
 In [campaign reviews](contracts/strategy_authoring.md#recording-summary), distinguish simulation from recorded effects and a cancellation request from its confirmation. Read the same run while another strategy holds a reservation and again after account reconciliation. The [two-slot example](verification/recording_summary.md) compares the account total with each run’s contribution.
+
+## M47
+
+**[Causality of forecast inputs and decisions](https://github.com/hyophyop/qmtl/milestone/52)** · [#2248](https://github.com/hyophyop/qmtl/issues/2248) · [#2249](https://github.com/hyophyop/qmtl/issues/2249)
+
+Locate delayed inputs in forecast expressions and preserve cuts and lineage through fitting, inference and decisions.
+
+## M48
+
+**[Signed targets and per-slot order plans](https://github.com/hyophyop/qmtl/milestone/53)** · [#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251)
+
+Compare quantities, weights, direct orders and quotes to a consistent snapshot before reservation.
+
+## M49
+
+**[Dynamic discovery and multi-source handoff](https://github.com/hyophyop/qmtl/milestone/54)** · [#2252](https://github.com/hyophyop/qmtl/issues/2252) · [#2253](https://github.com/hyophyop/qmtl/issues/2253) · [#2254](https://github.com/hyophyop/qmtl/issues/2254)
+
+Reproduce membership changes and receipt and application order at the history boundary.
+
+## M50
+
+**[Sharing and placement changes by consumer](https://github.com/hyophyop/qmtl/milestone/55)** · [#2255](https://github.com/hyophyop/qmtl/issues/2255) · [#2256](https://github.com/hyophyop/qmtl/issues/2256)
+
+Check rights, deadlines, continuity and switching cost before applying a prepared placement.
+
+## M51
+
+**[Account reservations and execution boundaries](https://github.com/hyophyop/qmtl/milestone/56)** · [#2257](https://github.com/hyophyop/qmtl/issues/2257) · [#2258](https://github.com/hyophyop/qmtl/issues/2258)
+
+Include obligations once in cash, available inventory and risk limits and separate issuance from fills.
+
+## M52
+
+**[Successive allocations and contribution reconciliation](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260)
+
+Link proposal, approval and installation history to the account and verify postings and counterfactuals.
+
+## M53
+
+**[Trade and depth recovery and route replacement](https://github.com/hyophyop/qmtl/milestone/58)** · [#2261](https://github.com/hyophyop/qmtl/issues/2261) · [#2262](https://github.com/hyophyop/qmtl/issues/2262)
+
+Recover trades and depth from isolated inputs and handle duplicates and gaps during replacement.
+
+## M54
+
+**[Composed strategies with bars across markets](https://github.com/hyophyop/qmtl/milestone/59)** · [#2263](https://github.com/hyophyop/qmtl/issues/2263) · [#2264](https://github.com/hyophyop/qmtl/issues/2264)
+
+Compose inputs, private state and outputs in both SDKs and resume the same definition.
+
+## M55
+
+**[World reevaluation and approval scope](https://github.com/hyophyop/qmtl/milestone/60)** · [#2265](https://github.com/hyophyop/qmtl/issues/2265) · [#2266](https://github.com/hyophyop/qmtl/issues/2266)
+
+Reassess changed evidence and report approval scope, action limits and executor stops.
+
+## M56
+
+**[World lifecycle and installed recovery checks](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268)
+
+Trace evaluation, nomination, simulation, approval and suspension and recover the complete path in both modes.
 
 ## Shared receive checks from M10 onward
 

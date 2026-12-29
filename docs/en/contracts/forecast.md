@@ -60,6 +60,10 @@ The sample uses `ir` 1. Quote fields are sequence, event, receipt and applicatio
 - Forecast on the same 50ms grid after the training window. Decide after application of the current quote and account and before the target time. Divide the number of rises by the sample count at the matching feature. Report `no_estimate` when the bucket is empty. Return the score as a reduced fraction from 0 to 1 with positive denominator, target, horizon and unit. Callers cannot override scores or model coefficients.
 - Grading requires the immediate successor sequence and exact target time. Read its label only after application. Square the difference between the score and 1 for a rise or 0 otherwise. Keep the label out of the original decision.
 
+### Locating a delayed source
+
+A delayed label in a well-formed feature of depth at most eight gives `noncausal_input` before receipt. In both SDKs, `context.source` is `bidRise@1` and `context.port` traces the path from `feature` to the input connected to that source. A unary operator adds `.input`. Maximum adds `.left` or `.right`. Return only the first location in left-to-right depth-first order. Do not echo requests or arbitrary strings. A corrected expression may use the same key. [Expressions and expected locations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/forecast_ports.json)
+
 ## From score to proposal
 
 `threshold@1` uses three boundaries with `0 ≤ flatten_bps < decrease_bps < increase_bps ≤ 10000`. Multiply probability by 10,000 and compare without rounding. Flatten at or below the first threshold, decrease above it through the second, increase at or above the third, and hold otherwise.

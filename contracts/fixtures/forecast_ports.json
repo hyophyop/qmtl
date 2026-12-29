@@ -1,0 +1,30 @@
+{
+  "concepts": ["SEM-DELAYED-STREAM","CAP-FEATURE-EXTRACTION","CAP-LABELING","CAP-INFERENCE","CAP-DECISION","DEC-SCORE","DEC-DIRECTION","SEM-IMMUTABLE-ARTIFACT","SEM-DECISION-VALUE","SEM-CAUSAL-STREAM","PRIN-LANGUAGE-GUARANTEES"],
+  "input": {
+    "base": "forecast.json",
+    "expressions": [
+      ["bidRise@1"],
+      ["integer@1",["bidRise@1"]],
+      ["stored@1",["integer@1",["bidRise@1"]]],
+      ["maximum@1",["spread@1"],["integer@1",["stored@1",["bidRise@1"]]]],
+      ["maximum@1",["stored@1",["bidRise@1"]],["bidRise@1"]],
+      ["maximum@1",["ticks@1",0],["maximum@1",["bidRise@1"],["spread@1"]]]
+    ],
+    "legal": ["maximum@1",["ticks@1",0],["integer@1",["stored@1",["spread@1"]]]],
+    "extremes": [
+      [[1,100,101,102,100,101],[2,150,151,152,101,102]],
+      [[1,100,101,102,101,102],[2,150,151,152,100,101]]
+    ],
+    "application_ms":152,
+    "completion_ms":152
+  },
+  "expected": {
+    "error":"noncausal_input",
+    "source":"bidRise@1",
+    "ports":["feature","feature.input","feature.input.input","feature.right.input.input","feature.left.input","feature.right.left"],
+    "receipts":0,
+    "legal_rate":[2,3],
+    "extremes":[[[1,1],"increase",8],[[0,1],"flatten",0]],
+    "orders":[]
+  }
+}
