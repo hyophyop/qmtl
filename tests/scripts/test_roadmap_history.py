@@ -150,13 +150,13 @@ def test_local_tip_remote_tips_and_shallow_boundary(tmp_path):
     git(root, "checkout", "-q", "--detach", first)
     (root / "local.md").write_text("keep")
     before = git(root, "status", "--porcelain")
-    here, full = records.read_histories(root, tips)
+    here, full = records.read_histories(root, tips, frozenset({first, second}))
     assert here == first
     assert [full[t].contains(second) for t in TIPS] == ["absent", "included", "absent"]
     assert full["HEAD"].contains(first) == "included"
     assert git(root, "rev-parse", "HEAD") == first
     assert git(root, "status", "--porcelain") == before
-    here, limited = records.read_histories(shallow, tips)
+    here, limited = records.read_histories(shallow, tips, frozenset({first, second}))
     assert here == second
     assert limited["HEAD"].contains(second) == "included"
     assert [limited[t].contains(first) for t in TIPS] == ["unknown"] * 3
@@ -206,3 +206,59 @@ def test_quick_start_verifies_retained_results_before_optional_source_comparison
         assert "scripts.verify_product --summary" in instructions
         assert "--compare-source" not in instructions
     assert "scripts.verify_product --compare-source" in ko[1]
+
+
+def test_record_on_a_merged_branch_and_later_sibling_tip(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "next")
+    git(tmp_path, "commit", "--allow-empty", "-qm", "base")
+    git(tmp_path, "checkout", "-qb", "side")
+    git(tmp_path, "commit", "--allow-empty", "-qm", "side")
+    side = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "checkout", "-q", "next")
+    git(tmp_path, "commit", "--allow-empty", "-qm", "other")
+    other = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "merge", "-q", "--no-ff", "side", "-m", "merge")
+    head = git(tmp_path, "rev-parse", "HEAD")
+    tips = {"next": {"oid": other}, "codex/next-core": {"oid": side}}
+    here, refs = records.read_histories(tmp_path, tips, frozenset({side, other, head}))
+    assert here == head
+    assert [refs[t].contains(side) for t in TIPS] == ["included", "absent", "included"]
+    assert [refs[t].contains(other) for t in TIPS] == ["included", "included", "absent"]
+    assert [refs[t].contains(head) for t in TIPS] == ["included", "absent", "absent"]
+
+
+def test_missing_or_invalid_object_does_not_turn_into_a_git_option(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "next")
+    git(tmp_path, "commit", "--allow-empty", "-qm", "local")
+    commit = git(tmp_path, "rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="Invalid merge"):
+        records.read_histories(tmp_path, {}, frozenset(["--all"]))
+    tips = {"next": {"oid": "--all"}, "codex/next-core": {"oid": OID["M2"]}}
+    _, refs = records.read_histories(tmp_path, tips, frozenset({commit, OID["M1"]}))
+    assert refs["HEAD"].contains(OID["M1"]) == "absent"
+    assert refs["HEAD"].contains(commit) == "included"
+    assert refs["next"].contains(commit) == "unknown"
+    assert refs["codex/next-core"].contains(commit) == "unknown"
+
+
+def test_unreadable_links_do_not_hide_other_milestones(tmp_path):
+    same = tmp_path / "verification/cases.md"
+    loop = tmp_path / "verification/loop.md"
+    write_table(
+        tmp_path,
+        [
+            row(path=str(same)),
+            row("M2", path="loop.md"),
+            row("M3", path="a" * 1500 + ".md"),
+            row("M4").replace("101", "1" * 5000),
+            row("M5"),
+        ],
+    )
+    loop.symlink_to(loop.name)
+    assert records.read_records(tmp_path) == {
+        "M1": "document",
+        "M2": "document",
+        "M3": "document",
+        "M4": "invalid",
+        "M5": records.Record(101, OID["M1"], "cases.md"),
+    }

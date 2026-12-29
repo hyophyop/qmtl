@@ -136,7 +136,7 @@ def status(stage, item):
                 url=p["url"],
                 head=p["headRefName"],
                 base=p["baseRefName"],
-                merge=p["mergeCommit"]["oid"] if p["state"] == "MERGED" else None,
+                merge=p["mergeCommit"]["oid"] if p["state"] == "MERGED" and p["mergeCommit"] else None,
                 unresolved=open_reviews,
             )
         )
