@@ -478,6 +478,18 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 - Stop at the first event mismatch or an extra row past the end of a completed side with `misaligned`. In `timeline` retain the one-based row number and both events. Stop at the end of an incomplete prefix. Report `complete` if both runs have ended with aligned rows, or `prefix` when more observations are needed. These labels describe coverage.
 - The `decision`, `private` and `command` entries in `first` each show the first differing row number, event and both values. Use `null` where no difference was observed within coverage. A decision compares `judged`, `intent` and applicable market, target, bid, size, partial flag, unavailability reason and missing position. Private state compares version and values. Empty state at version zero equals absent state. Compare the entire command payload on each row. This infers no cause, fill or performance. Inspect the row in `trace()` for more inputs and calculations.
 
+### Checking private state at the first difference
+
+In the [first difference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json), each side uses its own receipt. Apply the private state rules for [recorded rows](#check-every-row-in-a-run-result) to the entire observed prefix used for comparison, including rows after the first difference. Contradictory recorded state yields `invalid_response` even for the same run on both sides or for different inputs.
+
+A reader with only the first difference checks the following within the aligned prefix.
+
+- Different names or units imply different states on row one. An empty aligned prefix reports no difference. A side without state is represented only by `null`.
+- A state version is at least zero and at most its row number. Version zero has exactly the declared names, units and initial values.
+- Before the first difference both sides had the same state, so two reported versions can differ by at most one. After row one, if either side is still at version zero, both initial states must have been equal.
+
+Both SDKs reject a contradictory comparison with `invalid_response`. Neither fetches the remaining rows. The first difference alone cannot confirm whether an unreported row actually updated a value.
+
 <a id="sdk-evidence"></a>
 
 ## SDK evidence
