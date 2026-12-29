@@ -1,5 +1,8 @@
 //! Check a first-difference report against both original receipts and the aligned range.
-use super::{AsyncSession, Failure, Result, recorded_state::first_difference};
+use super::{
+    AsyncSession, Failure, Result,
+    recorded_state::{first_difference, reports_match},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -188,6 +191,13 @@ pub(super) fn observation(row: &Value) -> bool {
             .is_none_or(|v| v.as_str().is_some_and(|s| !s.is_empty()))
 }
 
+fn reported_decision(value: &Value, strategy: &Value) -> bool {
+    value.as_object().is_some_and(|obj| {
+        let fields = obj.len() - usize::from(obj.contains_key("outputs"));
+        fields_match(value, fields) && reports_match(strategy, value)
+    })
+}
+
 fn fields_match(value: &Value, n: usize) -> bool {
     let market = name(&value["market"]);
     match (value["judged"].as_bool(), value["intent"].as_str()) {
@@ -259,14 +269,16 @@ impl Report {
                 && item["left"] != item["right"])
     }
 
-    fn aligned(&self) -> bool {
+    fn aligned(&self, left: &Value, right: &Value) -> bool {
         let (a, b, n, f) = (&self.left, &self.right, self.aligned, &self.first);
         let count = a.rows.min(b.rows);
         if n > count
             || !self.covers(&f.decision)
             || !self.covers(&f.private)
             || !self.covers(&f.command)
-            || !both(&f.decision, decision)
+            || (!f.decision.is_null()
+                && (!reported_decision(&f.decision["left"], left)
+                    || !reported_decision(&f.decision["right"], right)))
             || !both(&f.command, command)
         {
             return false;
@@ -324,7 +336,7 @@ pub(super) fn verify(value: &Value, left: &Value, right: &Value) -> Result<()> {
         && (1..=i64::MAX as u64).contains(&report.read_version)
         && report.left.matches(left)
         && report.right.matches(right)
-        && report.aligned()
+        && report.aligned(&left["plan"]["strategy"], &right["plan"]["strategy"])
         && (report.aligned == 0
             || first_difference(
                 &left["plan"]["strategy"],

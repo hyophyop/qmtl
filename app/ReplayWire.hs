@@ -165,6 +165,10 @@ barWindow (spec,report'@(W.Report required finding)) = object
       W.Gap anchor _ -> located "gap" anchor
       W.Ready anchor _ -> located "ready" anchor
 
+observed :: Either (Text,Maybe Integer) Cell -> Value
+observed (Right x) = toJSON [String "emit",encodeCell x]
+observed (Left (why,end)) = toJSON [String "unavailable",String why,toJSON end]
+
 frame :: Frame -> Value
 frame r = object $
   ["event" .= eventRow (event r),"automatic" .= automatic r,
@@ -172,6 +176,7 @@ frame r = object $
    "timer" .= alarm r,"ledger" .= ledgerVersion r,"used" .= using r,
    "reserved" .= locked r,"available" .= free r,"working" .= openOrder r,"signal" .= signalAt r]
   ++ privateFields (privateState r)
+  ++ ["outputs" .= fmap observed (observations r) | not (null (observations r))]
   ++ ["calls" .= map invocation (operationCalls r) | not (null (operationCalls r))]
   ++ ["bar_windows" .= map barWindow (selectedWindows r) | not (null (selectedWindows r))]
   ++ intentFields (result r) ++ receipt (report r)

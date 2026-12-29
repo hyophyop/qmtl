@@ -93,10 +93,82 @@ pub(super) fn first_difference(left: &Value, right: &Value, item: &Value) -> boo
     row == 1 || (x.abs_diff(y) <= 1 && (x.max(y) > 1 || same_initial))
 }
 
+type Outputs<'a> = BTreeMap<&'a str, &'a str>;
+
+fn output_units(strategy: &Value) -> Option<Outputs<'_>> {
+    let mut outputs = Outputs::new();
+    if let Some(items) = strategy["decision"].get("outputs") {
+        let items = items.as_array()?;
+        if items.is_empty() || items.len() > 32 {
+            return None;
+        }
+        for spec in items {
+            let [id, kind, _] = spec.as_array()?.as_slice() else {
+                return None;
+            };
+            let key = id.as_str()?;
+            let kind = kind.as_str()?;
+            if !identifier(key)
+                || key == "buy"
+                || !matches!(kind, "bool" | "ticks" | "lots")
+                || outputs.insert(key, kind).is_some()
+            {
+                return None;
+            }
+        }
+    }
+    Some(outputs)
+}
+
+fn outcome(key: &str, unit: &str, item: &Value) -> Option<()> {
+    match item.as_array()?.as_slice() {
+        [tag, value] if tag == "emit" => {
+            let kind = match Seed::read(key, value).ok()? {
+                Seed::Flag(_) => "bool",
+                Seed::Price(_) => "ticks",
+                Seed::Size(_) => "lots",
+            };
+            (kind == unit).then_some(())
+        }
+        [tag, why, end] if tag == "unavailable" => match why.as_str()? {
+            "alignment" | "quote" if end.is_null() => Some(()),
+            "closed.minute" if end.is_i64() => Some(()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn reported(outputs: &Outputs<'_>, row: &Value) -> Option<()> {
+    if outputs.is_empty()
+        || !row["judged"].as_bool()?
+        || row["intent"] == "withdraw"
+        || row["reason"] == "stale_quote"
+    {
+        return row.get("outputs").is_none().then_some(());
+    }
+    let actual = row["outputs"].as_object()?;
+    if actual.len() != outputs.len() {
+        return None;
+    }
+    for (key, unit) in outputs {
+        outcome(key, unit, actual.get(*key)?)?;
+    }
+    Some(())
+}
+
+pub(super) fn reports_match(strategy: &Value, row: &Value) -> bool {
+    output_units(strategy)
+        .and_then(|units| reported(&units, row))
+        .is_some()
+}
+
 fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
     let mut slots = seeds(strategy)?;
+    let outputs = output_units(strategy)?;
     let mut version = 0;
     for row in rows {
+        reported(&outputs, row)?;
         let state = &row["private"];
         let number = state["version"].as_u64()?;
         let write = number != version;
@@ -111,7 +183,9 @@ fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
 
 pub(super) fn continuous(strategy: &Value, rows: &[Value]) -> bool {
     match strategy["ir"].as_u64() {
-        Some(2) => rows.iter().all(|r| r.get("private").is_none()),
+        Some(2) => rows
+            .iter()
+            .all(|r| r.get("private").is_none() && r.get("outputs").is_none()),
         Some(3) => history(strategy, rows).is_some(),
         _ => false,
     }
@@ -124,6 +198,35 @@ mod tests {
 
     fn state(version: u64, values: Value) -> Value {
         json!({"private":{"version":version, "values":values}})
+    }
+
+    #[test]
+    fn typed_output_belongs_to_a_judgment_and_its_own_receipt() {
+        let program = json!({"ir":3,"decision":{"op":"compose@1","updates":[],
+            "outputs":[["n","ticks",["ticks",1]],["ok","bool",["bool",true]]]}});
+        let mut row = state(0, json!({}));
+        row["judged"] = json!(true);
+        row["intent"] = json!("empty");
+        row["outputs"] = json!({"n":["emit",["ticks",-3]],"ok":["unavailable","alignment",null]});
+        assert!(continuous(&program, std::slice::from_ref(&row)));
+        for wrong in [
+            json!(["emit", ["lots", -3]]),
+            json!(["emit", ["ticks", true]]),
+            json!(["emit", -3]),
+            json!(["unavailable", "alignment", 0]),
+            json!(["unavailable", "closed.minute", null]),
+            json!(["unavailable", "other", null]),
+        ] {
+            let mut bad = row.clone();
+            bad["outputs"]["n"] = wrong;
+            assert!(!continuous(&program, &[bad]));
+        }
+        row["judged"] = json!(false);
+        assert!(!continuous(&program, std::slice::from_ref(&row)));
+        row.as_object_mut().unwrap().remove("outputs");
+        assert!(continuous(&program, std::slice::from_ref(&row)));
+        row["judged"] = json!(true);
+        assert!(!continuous(&program, &[row]));
     }
 
     #[test]

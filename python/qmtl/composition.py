@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from itertools import chain
 
 from qmtl_runtime.operation_rules import Port, Spec
-from qmtl_runtime.transport import decode, encode, fields, identifier
+from qmtl_runtime.transport import IDENTIFIER, decode, encode, fields, identifier
 
 from .expressions import (
     PORTS,
@@ -65,6 +65,8 @@ class Rule:
     updates: tuple[tuple[State, Expr], ...] = ()
     peer: Quote | None = None
     resets: tuple[str, ...] | None = None
+    _per_input: bool = field(default=False, kw_only=True)
+    outputs: tuple[tuple[str, Expr], ...] = field(default=(), kw_only=True)
 
     def __post_init__(self):
         if (
@@ -74,6 +76,8 @@ class Rule:
             and not isinstance(self.expiry, Expiry)
         ):
             refuse("unsupported_trigger", "triggers")
+        if type(self._per_input) is not bool or (self._per_input and self.peer is None):
+            refuse("unsupported_alignment", "markets")
         if self.peer is not None and (
             not isinstance(self.peer, Quote)
             or self.peer == self.source
@@ -92,6 +96,24 @@ class Rule:
                 refuse("conflicting_write", slot.name)
             keys.add(slot.name)
             require(value, slot.unit, slot.name)
+        if not isinstance(self.outputs, tuple):
+            refuse("invalid_port", "outputs")
+        if len(self.outputs) > 32:
+            refuse("buffer_limit", "outputs")
+        if self.outputs:
+            names = {"buy"}
+            for item in self.outputs:
+                if not isinstance(item, tuple) or len(item) != 2:
+                    refuse("invalid_port", "outputs")
+                key, expr = item
+                if not isinstance(key, str) or not IDENTIFIER.fullmatch(key):
+                    refuse("invalid_port", key if isinstance(key, str) else "outputs")
+                if key in names:
+                    refuse("conflicting_write", key)
+                if not isinstance(expr, Expr) or expr.unit not in ("bool", "ticks", "lots"):
+                    refuse("type_mismatch", key)
+                names.add(key)
+            object.__setattr__(self, "outputs", tuple(sorted(self.outputs)))
         if self.resets is not None:
             if not self.expiry:
                 refuse("unsupported_trigger", "expiry")
@@ -124,10 +146,21 @@ class Rule:
     def choose(self, guard, yes, no):
         return self.emit(choose(guard, yes, no))
 
-    def aligned(self, peer: Quote):
+    def _align(self, peer: Quote, *, per_input: bool):
         if self.peer is not None or not isinstance(peer, Quote):
             refuse("unsupported_alignment", "markets")
-        return replace(self, peer=peer)
+        return replace(self, peer=peer, _per_input=per_input)
+
+    def aligned(self, peer: Quote):
+        return self._align(peer, per_input=False)
+
+    def aligned_inputs(self, peer: Quote):
+        """Require a matching occurrence time only when reading this peer."""
+        return self._align(peer, per_input=True)
+
+    def observe(self, name: str, value: Expr):
+        """Report a scalar result without writing state or requesting an order."""
+        return replace(self, outputs=(*self.outputs, (name, value)))
 
     def handle(self, f, *, state, inputs, slots):
         if slots != ("buy",):
@@ -316,6 +349,8 @@ class Program:
             if isinstance(self.rule, Rule):
                 for slot, value in self.rule.updates:
                     parse_expr(value.wire(), slot.name)
+                for key, value in self.rule.outputs:
+                    parse_expr(value.wire(), key)
             if isinstance(self.output, Handler):
                 parse_expr(self.output.eligible.wire(), "eligible")
                 parse_expr(self.output.price.wire(), "price")
@@ -328,6 +363,8 @@ class Program:
         if not isinstance(self.rule, Rule):
             refuse("invalid_input", "triggers")
         if isinstance(self.output, Handler):
+            if self.rule.outputs:
+                refuse("invalid_port", "outputs")
             if self.rule.updates:
                 refuse("conflicting_write", self.output.slot.name)
             if self.rule.triggers != ["quote"] or self.rule.peer:
@@ -340,7 +377,7 @@ class Program:
         peer_consumed = False
         has_call = False
         required = set()
-        for node in self._walk(include_constant_writes=False):
+        for node in self._walk(for_validation=True):
             if node.tag == "op":
                 has_call = True
             if node.tag == "is_fill" and not self.rule.on_fill:
@@ -360,12 +397,14 @@ class Program:
                 required.add((name, *PORTS[field]))
                 if market == self.market:
                     continue
+                if self.rule._per_input and field == "minute":
+                    refuse("invalid_port", name)
                 if field == "inventory":
                     refuse("foreign_state", "inventory")
                 if not peer or market != peer.market or field not in ("ask", "bid"):
                     refuse("unsupported_alignment", "markets")
                 peer_consumed = True
-            if peer and node.tag in ("rangeTicks@1", "rangeTicks@2"):
+            if peer and not self.rule._per_input and node.tag in ("rangeTicks@1", "rangeTicks@2"):
                 refuse("unsupported_alignment", "markets")
         if self._shared and not has_call:
             refuse("missing_port", "edge")
@@ -417,6 +456,7 @@ class Program:
                 source=quote(primary),
                 peer=quote(peer) if peer is not None else None,
                 updates=tuple((s, rebind(e)) for s, e in self.rule.updates),
+                outputs=tuple((k, rebind(e)) for k, e in self.rule.outputs),
             )
         output = self.output
         if isinstance(output, Handler):
@@ -426,18 +466,21 @@ class Program:
         return replace(self, rule=rule, output=output)
 
     def expressions(self):
-        return self._walk(include_constant_writes=True)
+        return self._walk(for_validation=False)
 
-    def _walk(self, *, include_constant_writes: bool):
+    def _walk(self, *, for_validation: bool):
+        yield from self.output.walk()
         if not isinstance(self.rule, Rule):
-            return self.output.walk()
-        # A constant assignment cannot read markets, private state, triggers or calls.
-        writes = (
-            e.walk()
-            for _, e in self.rule.updates
-            if include_constant_writes or e.tag not in ("bool", "ticks", "lots")
-        )
-        return chain(self.output.walk(), *writes)
+            return
+        # Reusing the same immutable expression cannot add a port or a call
+        # requirement. Public traversal still exposes every occurrence.
+        seen = set()
+        for _, expr in chain(self.rule.updates, self.rule.outputs):
+            if for_validation:
+                if expr.tag in ("bool", "ticks", "lots") or id(expr) in seen:
+                    continue
+                seen.add(id(expr))
+            yield from expr.walk()
 
     def expand(self):
         return self
@@ -445,13 +488,13 @@ class Program:
     def window(self, bars):
         if not any(
             x.tag in ("rangeTicks@1", "rangeTicks@2")
-            for x in self._walk(include_constant_writes=False)
+            for x in self._walk(for_validation=True)
         ):
             refuse("missing_port", "range.bars")
         updates = tuple((s, e.window(bars)) for s, e in self.rule.updates)
-        return replace(
-            self, rule=replace(self.rule, updates=updates), output=self.output.window(bars)
-        )
+        outputs = tuple((k, e.window(bars)) for k, e in self.rule.outputs)
+        rule = replace(self.rule, updates=updates, outputs=outputs)
+        return replace(self, rule=rule, output=self.output.window(bars))
 
     def _editable(self, site: str) -> tuple[Rule, Expr]:
         if not isinstance(self.rule, Rule) or not isinstance(self.output, Expr):
@@ -593,7 +636,9 @@ class Program:
             if self.rule.resets:
                 d["reset_on_expiry"] = list(self.rule.resets)
         if self.rule.peer:
-            d["alignment"] = "same_time"
+            d["alignment"] = "same_time_inputs" if self.rule._per_input else "same_time"
+        if self.rule.outputs:
+            d["outputs"] = [[k, e.unit, e.wire()] for k, e in self.rule.outputs]
         return dict(
             ir=3,
             markets=list(self.markets()),
@@ -635,7 +680,7 @@ class Program:
             fields(
                 d,
                 {"op", "slot", "output", "updates"},
-                {"ttl_ms", "expiry", "alignment", "reset_on_expiry", "share_calls"},
+                {"ttl_ms", "expiry", "alignment", "reset_on_expiry", "share_calls", "outputs"},
             )
         elif d.get("op") in ("target@1", "quotes@1", "cross@1"):
             refuse("unsupported_schema", "ir")
@@ -656,6 +701,8 @@ class Program:
             refuse("unsupported_trigger", "triggers")
         if len(markets) == 2 and d.get("alignment") == "same_time":
             rule = rule.aligned(quote(markets[1]))
+        elif len(markets) == 2 and d.get("alignment") == "same_time_inputs":
+            rule = rule.aligned_inputs(quote(markets[1]))
         elif len(markets) != 1 or "alignment" in d:
             refuse("unsupported_alignment", "markets")
         if d["op"] == "handle@1":
@@ -688,8 +735,20 @@ class Program:
             if not isinstance(d["reset_on_expiry"], list):
                 refuse("invalid_port", "reset_on_expiry")
             resets = tuple(d["reset_on_expiry"])
-        if updates or resets is not None:
-            rule = replace(rule, updates=tuple(updates), resets=resets)
+        outputs = []
+        if "outputs" in d:
+            entries = d["outputs"]
+            if not isinstance(entries, list) or not entries:
+                refuse("invalid_port", "outputs")
+            if len(entries) > 32:
+                refuse("buffer_limit", "outputs")
+            for row in entries:
+                if not isinstance(row, list) or len(row) != 3 or not isinstance(row[0], str):
+                    refuse("invalid_port", "outputs")
+                key, unit, expr = row
+                outputs.append((key, require(parse_expr(expr, key), unit, key)))
+        if updates or resets is not None or outputs:
+            rule = replace(rule, updates=tuple(updates), resets=resets, outputs=tuple(outputs))
         return cls(rule, parse_expr(d["output"], "buy"), _shared="share_calls" in d)
 
     def _ports(self, inputs):

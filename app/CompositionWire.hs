@@ -51,7 +51,7 @@ parseBody policy o = do
       (ok,px) <- o .: "inputs"
       Right <$> (Handle <$> o .: "slot" <*> o .: "handler" <*> o .: "state" <*> term 0 ok <*> term 0 px)
     "compose@1" -> do
-      allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry","share_calls"]
+      allowed ["slot","updates","output","expiry","ttl_ms","alignment","reset_on_expiry","share_calls","outputs"]
       expiry <- case (KM.lookup "ttl_ms" o,KM.lookup "expiry" o) of
         (Nothing,Nothing) -> pure Nothing
         (Just t,Just effect) -> Just <$> ((,) <$> parseJSON t <*> parseJSON effect)
@@ -61,14 +61,36 @@ parseBody policy o = do
       slot <- o .: "slot"
       output <- o .: "output" >>= term 0
       alignment <- traverse parseJSON (KM.lookup "alignment" o)
+      outputs <- case KM.lookup "outputs" o of
+        Nothing -> pure (Right [])
+        Just raw -> case parseMaybe parseJSON raw :: Maybe [(Text,Text,Value)] of
+          Nothing -> pure (Left (Refusal "invalid_port" "outputs"))
+          Just [] -> pure (Left (Refusal "invalid_port" "outputs"))
+          Just rows | length rows>32 -> pure (Left (Refusal "buffer_limit" "outputs"))
+                    | otherwise -> sequence <$> traverse readOutput rows
       let update (k,v,t) = do
             expr <- term 0 t
             pure ((\initialValue -> (k,initialValue,expr)) <$> seed k v)
           build rows = Body slot rows output (Expiry expiry resets) alignment policy
       buildRows <- traverse update changes
-      pure (build <$> sequence buildRows)
+      pure (build <$> sequence buildRows <*> outputs)
     _ | op `elem` ["target@1","quotes@1","cross@1"] -> fail "unsupported_schema"
       | otherwise -> fail "unsupported_operation"
+
+readOutput :: (Text,Text,Value) -> Parser (Either Refusal (Text,CellUnit,Term))
+readOutput (key,unit,raw) = do
+  expression <- term 0 raw
+  let named u = Right (key,u,expression)
+  pure $ case unit of
+    "bool" -> named Logical
+    "ticks" -> named InTicks
+    "lots" -> named InLots
+    _ -> Left (Refusal "type_mismatch" key)
+
+outputUnit :: CellUnit -> Text
+outputUnit Logical = "bool"
+outputUnit InTicks = "ticks"
+outputUnit InLots = "lots"
 
 term :: Int -> Value -> Parser Term
 term depth value = do
@@ -114,9 +136,10 @@ encodeBody (OnEither slot ttlMs result) = object
 encodeBody (Handle slot spec cell ok px) = object
   ["op" .= String "handle@1","slot" .= slot,"handler" .= spec,"state" .= cell,
    "inputs" .= [encodeTerm ok,encodeTerm px]]
-encodeBody (Body slot changes result (Expiry expiry resets) alignment policy) = object $
+encodeBody (Body slot changes result (Expiry expiry resets) alignment policy outputs) = object $
   ["op" .= String "compose@1","slot" .= slot,
    "updates" .= [(k,encodeCell v,encodeTerm t) | (k,v,t)<-changes],"output" .= encodeTerm result]
+  ++ ["outputs" .= [(k,outputUnit u,encodeTerm e) | (k,u,e)<-outputs] | not (null outputs)]
   ++ ["alignment" .= label | Just label <- [alignment]]
   ++ ["share_calls" .= String "identical@1" | policy==Identical]
   ++ ["reset_on_expiry" .= names | Just names <- [resets]]

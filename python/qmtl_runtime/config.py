@@ -7,7 +7,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-from .requirements import AMOUNT_STATE, OBSERVED
+from .requirements import AMOUNT_STATE, OBSERVED, OUTPUTS
 from .review_capabilities import ReviewCapabilities
 from .tls import ServerCertificate
 from .transport import Address, Channel, Failure, fields, identifier
@@ -28,6 +28,7 @@ FEATURES = (
     "operations@1",
     OBSERVED,
     AMOUNT_STATE,
+    OUTPUTS,
     "authoring@1",
     "recording@1",
     "order-preview@1",

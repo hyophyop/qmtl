@@ -46,6 +46,7 @@ pub(super) fn quantity(node: &Value, minimum: i64, site: &str) -> Result<()> {
 struct Scope<'a> {
     feeds: Feeds,
     on_fill: bool,
+    per_input: bool,
     market: &'a str,
     peer: Option<&'a str>,
     keys: BTreeMap<String, Unit>,
@@ -76,6 +77,9 @@ impl Scope<'_> {
         match self.feeds {
             Feeds::Close if primary && field == "close" => {}
             Feeds::Pair if (primary || peer) && matches!(field, "bid" | "ask") => {}
+            Feeds::Regular if self.per_input && !primary && unit == Unit::Bars => {
+                return Err(refusal("invalid_port", key));
+            }
             Feeds::Regular if field != "close" => {
                 if !primary && !(peer && unit == Unit::Ticks) {
                     return Err(if unit == Unit::Lots {
@@ -253,6 +257,36 @@ pub(super) fn check_resets(d: &mut Value) -> Result<()> {
     Ok(())
 }
 
+fn check_outputs(scope: &mut Scope<'_>, value: &mut Value) -> Result<()> {
+    let invalid = || refusal("invalid_port", "outputs");
+    let rows = value
+        .as_array_mut()
+        .filter(|a| !a.is_empty())
+        .ok_or_else(invalid)?;
+    if rows.len() > 32 {
+        return Err(refusal("buffer_limit", "outputs"));
+    }
+    let mut names = BTreeSet::from(["buy"]);
+    for row in rows.iter() {
+        let [Value::String(k), unit, expr] = row.as_array().ok_or_else(invalid)?.as_slice() else {
+            return Err(invalid());
+        };
+        Id::validate(k).map_err(|_| refusal("invalid_port", k))?;
+        if !names.insert(k.as_str()) {
+            return Err(refusal("conflicting_write", k));
+        }
+        let want = match unit.as_str() {
+            Some("ticks") => Unit::Ticks,
+            Some("lots") => Unit::Lots,
+            Some("bool") => Unit::Bool,
+            _ => return Err(refusal("type_mismatch", k)),
+        };
+        scope.infer(expr, k, 0)?.require(want, k)?;
+    }
+    rows.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
+    Ok(())
+}
+
 pub(super) fn declared(
     market: Id,
     peer: Option<Id>,
@@ -267,6 +301,7 @@ pub(super) fn declared(
     };
     let mut scope = Scope {
         feeds,
+        per_input: d["alignment"] == "same_time_inputs",
         on_fill: triggers
             .as_array()
             .is_some_and(|ts| ts.iter().any(|t| t == "fill")),
@@ -362,6 +397,9 @@ pub(super) fn declared(
         }
         updates.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
         check_resets(&mut d)?;
+        if let Some(outputs) = d.get_mut("outputs") {
+            check_outputs(&mut scope, outputs)?;
+        }
         scope
             .infer(&d["output"], "buy", 0)?
             .require(Unit::Full, "buy")?;
@@ -373,8 +411,8 @@ pub(super) fn declared(
     if let Some(other) = &peer {
         let prefix = format!("{}.", other.as_str());
         if other == &market
-            || (feeds != Feeds::Pair && d["alignment"] != "same_time")
-            || scope.history != 0
+            || (!scope.per_input && feeds != Feeds::Pair && d["alignment"] != "same_time")
+            || (!scope.per_input && scope.history != 0)
             || !scope.inputs.keys().any(|k| k.starts_with(&prefix))
             || triggers != json!(["quote"])
         {
@@ -448,6 +486,7 @@ pub(super) fn read(mut raw: Value) -> Result<Strategy> {
             "op",
             "slot",
             "updates",
+            "outputs",
             "output",
             "expiry",
             "reset_on_expiry",

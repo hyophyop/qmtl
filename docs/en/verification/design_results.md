@@ -151,3 +151,26 @@ source, _ = case('market_recovery')
 print(json.dumps(dict(**source['scope'], channel='depth', rows=source['depth'][:7])))
 PY
 ```
+
+## M54
+
+- [#2263](https://github.com/hyophyop/qmtl/issues/2263) In [per-input alignment](../architecture/sdk.md), an X quote triggers a decision. An absent Y quote at the same occurrence time or a late closed X bar holds each expression that reads it. Private writes, `buy` and the five named outputs read one previous state. Row 1 is preparation, X 42 is first valid at row 3, the 60,000ms bar is missing at row 5, and cancellation is pending at row 14. Reversing only the subtraction in `basis` originally left every first difference empty. Including outputs in comparison lets both SDKs locate 3 ticks versus −3 at row 3 in sync and async reads. Private state and commands agree.
+- [#2264](https://github.com/hyophyop/qmtl/issues/2264) The [installed examples](../contracts/strategy_authoring.md) compare declarations across languages, refusal sites for 11 malformed bindings, missing capability before submission and all 18 rows on local and worker placements. After DAG interruptions at rows 1 and 3 the other SDK recovers the original receipt. The late fill for O8 and confirmation of cancellation C9 reduce reservations from 2 to 1 to 0. The duplicate fill has no effect. The review with missing inputs fails evaluation. The prepared variant becomes a candidate.
+- Input validation walks an immutable expression just once when multiple writes and outputs share that object. For 733 paired cases the canonical declarations or errors and public traversal counts matched. With 32 writes and 32 outputs below, internal visits dropped from 32,705 to 512. Public traversal still visits 32,705 nodes and the declaration still takes 393,911 bytes. These counts describe authoring work and do not establish a processing deadline.
+
+```sh
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
+uv run --locked python - <<'PY'
+from qmtl import full, on, quote, state, ticks
+x = quote("X")
+g = x.bid >= ticks(4)
+for _ in range(7):
+    g = g & g
+r = on(x)
+for i in range(32):
+    r = r.update(state("state" + str(i), False), g).observe("value" + str(i), g)
+p = r.emit(full())
+print(sum(1 for _ in p.expressions()), sum(1 for _ in p._walk(for_validation=True)), len(p.export()))
+PY
+```

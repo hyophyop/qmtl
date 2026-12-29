@@ -3,7 +3,7 @@
 -- An evaluator cannot read next state, an action capability, or an untyped port.
 module Qmtl.Strategy.Composition
   ( Term(..), Cell(..), CellUnit(..), Body(..), Expiry(..), CallPolicy(..), Update, Checked, check, primary, markets, triggers, normalized, Template(..), legacy, windows, limits, freshness
-  , Signature, Call(..), Eligibility(..), eligibleValue, Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), step, closeStep
+  , Signature, Call(..), Eligibility(..), eligibleValue, Cause(..), ttl, expire, Private, initial, snapshot, Request(..), Patch(..), Outcome(..), Named, Transition(..), primaryHistory, step, closeStep
   ) where
 
 import Control.Monad (unless, when)
@@ -45,7 +45,8 @@ type Update = (Text,Cell,Term)
 type Signature = (Text,Integer,Text,Integer)
 data Expiry = Expiry !(Maybe (Natural,[Text])) !(Maybe [Text]) deriving (Eq,Show)
 data CallPolicy = Separate | Identical deriving (Eq,Show)
-data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text) !CallPolicy
+type OutputPort = (Text,CellUnit,Term)
+data Body = Body !Text ![Update] !Term !Expiry !(Maybe Text) !CallPolicy ![OutputPort]
           | Handle !Text !Signature !(Text,Bool) !Term !Term
           | OnClose !Term | OnEither !Text !Natural !Term
           deriving (Eq,Show)
@@ -61,7 +62,10 @@ eligibleValue (Plain ok) = ok
 eligibleValue (Ready ok) = ok
 eligibleValue (MissingMinute _) = False
 
-data Method = Graph !Validity !(M.Map Text (Expr Cell)) !(Expr Request)
+-- The declaration compiler establishes unique destinations and freezes
+-- evaluation order, including the distinction between a write and a report.
+data Destination = Write !Text | Report !Text deriving (Eq,Show)
+data Method = Graph !Validity ![(Destination,Expr Cell)] !(Expr Request)
             | Handler !Signature !Presence !Text !(Expr Bool) !(Expr (Amount Tick))
             | Closing !(Expr (Amount Lot)) | Paired !Natural !(Expr Patch)
             deriving (Eq,Show)
@@ -105,14 +109,23 @@ deriving instance Show (Expr a)
 
 data Some = PriceValue !(Expr (Amount Tick)) | SizeValue !(Expr (Amount Lot))
           | Test !(Expr Bool) | Output !(Expr Request) | Adjustment !(Expr Patch) | Bars
+data Alignment = Alone | Whole !Text | AtRead !Text deriving (Eq,Show)
 data Checked = Checked
   { primary :: !Text, triggers :: ![Trigger], normalized :: !Body
-  , peer :: !(Maybe Text), defaults :: !Cells, method :: !Method, windows :: !(S.Set Natural)
+  , alignmentMode :: !Alignment, defaults :: !Cells, method :: !Method, windows :: !(S.Set Natural)
   , limits :: !(S.Set W.Query)
   } deriving (Eq,Show)
 
 markets :: Checked -> [Text]
-markets p = primary p : maybe [] pure (peer p)
+markets p = primary p : case alignmentMode p of
+  Alone -> []
+  Whole y -> [y]
+  AtRead y -> [y]
+
+primaryHistory :: Checked -> Bool
+primaryHistory p = case alignmentMode p of
+  Whole _ -> False
+  _ -> True
 
 ttl :: Checked -> Maybe Natural
 ttl program = case method program of
@@ -144,7 +157,7 @@ legacy c
   , PartialBid "buy" (Read px) (Lots n) <- yes, px==x<>".bid", n>0
   = Just (Pair fields cutoff (fromInteger n) lifetime)
   | [m] <- markets c
-  , Body "buy" [] (Choose condition yes Empty) _ _ Separate <- normalized c
+  , Body "buy" [] (Choose condition yes Empty) _ _ Separate [] <- normalized c
   , Bid "buy" (Read px) (Lots n) <- yes
   , Binary "and@1" (Binary "and@1" a b) cap <- condition
   , Binary "ge@1" edge (Ticks floor') <- a, Just fields <- fieldsFor m edge
@@ -178,7 +191,7 @@ signature at kinds (name,version,shape,n) = do
     [(version,"version"),(n,"parameter")]
   pure kind
 
-data Sources = Quotes | SameTime | LatestPair | FinalBar deriving (Eq, Show)
+data Sources = Quotes | SameTime | PerInput | LatestPair | FinalBar deriving (Eq, Show)
 
 -- A pair's freshness never admits a fill or timer trigger. The old
 -- alignment checks occurrence equality and only the primary triggers.
@@ -191,11 +204,12 @@ scope names events declaration = do
       positive age
       pure (LatestPair,[("quote",OnQuote)])
     Handle slot _ _ _ _ -> buy slot >> pure (Quotes,[("quote",OnQuote)])
-    Body slot _ _ expiry alignment _ -> do
+    Body slot _ _ expiry alignment _ _ -> do
       buy slot
       kind <- case alignment of
         Nothing -> pure Quotes
         Just "same_time" -> pure SameTime
+        Just "same_time_inputs" -> pure PerInput
         _ -> deny "unsupported_alignment" "markets"
       case expiry of
         Expiry (Just (t,["invalidate","withdraw"])) _ | "timer" `elem` events -> positive t
@@ -204,7 +218,7 @@ scope names events declaration = do
       let extra = [("fill",OnFill) | "fill" `elem` events] ++ [("timer",OnTimer) | "timer" `elem` events]
       pure (kind,("quote",OnQuote):extra)
   unless (sort events == sort (map fst allowed)) (deny "unsupported_trigger" "triggers")
-  case (kind `elem` [SameTime,LatestPair], names) of
+  case (kind `elem` [SameTime,PerInput,LatestPair], names) of
     (False,[x]) | identifier x -> pure (kind,x,Nothing,map snd allowed)
     (True,[x,y]) | identifier x && identifier y && x/=y -> pure (kind,x,Just y,map snd allowed)
     _ -> deny "unsupported_alignment" "markets"
@@ -232,7 +246,7 @@ validity cells (Expiry schedule@(Just (ttlMs,_)) names) = do
 -- Number repeated call trees once at preparation. Identity includes the
 -- complete ordered argument, even if distinct arguments yield equal ticks.
 callSlots :: Body -> [Term] -> Either Refusal (M.Map Term Int)
-callSlots (Body _ _ _ _ _ Identical) terms = do
+callSlots (Body _ _ _ _ _ Identical _) terms = do
   let uses = M.fromListWith (+) [(t,1::Int) | t@Invoke{} <- terms]
   when (M.null uses) (deny "missing_port" "edge")
   let repeated = M.keys (M.filter (>1) uses)
@@ -243,7 +257,8 @@ check :: [Text] -> [Text] -> [Port] -> Body -> Either Refusal Checked
 check names events refs declaration = do
   (sources,market,other,eventsToRun) <- scope names events declaration
   let (slots,roots) = case declaration of
-        Body _ changes result _ _ _ -> ([(k,b) | (k,b,_) <- changes],result:[expr | (_,_,expr)<-changes])
+        Body _ changes result _ _ _ outputs ->
+          ([(k,b) | (k,b,_) <- changes],result : [t | (_,_,t)<-changes] ++ [t | (_,_,t)<-outputs])
         Handle _ _ (k,v) ok px -> ([(k,Flag v)],[ok,px])
         OnClose target -> ([],[target])
         OnEither _ _ result -> ([],[result])
@@ -254,23 +269,31 @@ check names events refs declaration = do
   when (any ((>8192) . length) terms) (deny "buffer_limit" "expression")
   sharing <- callSlots declaration (concat terms)
   let infer = lower eventsToRun cells inputs sharing
-      update (k,seed,expr) = do
+      scalar destination k unit expr = do
         value <- infer k expr
-        write <- case seed of
-          Flag _ -> SaveFlag <$> truth k value
-          TickCount _ -> SavePrice <$> price k value
-          LotCount _ -> SaveSize <$> size k value
-        pure (k,write)
+        checked <- case unit of
+          Logical -> SaveFlag <$> truth k value
+          InTicks -> SavePrice <$> price k value
+          InLots -> SaveSize <$> size k value
+        pure (destination k,checked)
       needed = S.fromList [k | Read k <- concat terms]
       uses m = any (T.isPrefixOf (m<>".")) needed
       ranges = S.fromList [fromInteger n | Width _ n <- concat terms]
   (body,action) <- case declaration of
-    Body slot changes result life paired policy -> do
+    Body slot changes result life paired policy outputs -> do
+      when (length outputs>32) (deny "buffer_limit" "outputs")
       let ordered = sortOn (\(k,_,_) -> k) changes
+          ports' = sortOn (\(k,_,_) -> k) outputs
+          named seen (k,_,_) = do
+            unless (identifier k) (deny "invalid_port" k)
+            when (S.member k seen) (deny "conflicting_write" k)
+            pure (S.insert k seen)
+      _ <- foldlM named (S.singleton slot) outputs
       (life',schedule) <- validity cells life
-      setters <- M.fromList <$> traverse update ordered
+      setters <- traverse (\(k,v,t) -> scalar Write k (cellUnit v) t) ordered
+      reports <- traverse (\(k,u,t) -> scalar Report k u t) ports'
       choice <- infer slot result >>= desire slot
-      pure (Body slot ordered result schedule paired policy,Graph life' setters choice)
+      pure (Body slot ordered result schedule paired policy ports',Graph life' (setters++reports) choice)
     Handle _ spec (key,_) ok px -> do
       presence <- signature "handler" [("confirm_bid",Required),("confirm_observed",Observed)] spec
       eligible <- infer "eligible" ok >>= truth "eligible"
@@ -286,13 +309,16 @@ check names events refs declaration = do
       unless (uses market) (deny "unsupported_alignment" "markets")
       pure (declaration,Paired age output)
   case other of
-    Just y -> unless (eventsToRun==[OnQuote] && S.notMember (market<>".minute") needed && uses y) (deny "unsupported_alignment" "markets")
+    Just y -> unless (eventsToRun==[OnQuote] && uses y &&
+                      (sources==PerInput || S.notMember (market<>".minute") needed))
+                     (deny "unsupported_alignment" "markets")
     Nothing -> pure ()
   case S.lookupMin (M.keysSet inputs S.\\ needed) of
     Just field -> deny "invalid_port" field
     Nothing ->
       let requests = S.fromList [spec | LimitedWidth _ spec <- concat terms]
-      in pure (Checked market eventsToRun body other cells action ranges requests)
+          link = maybe Alone (if sources==PerInput then AtRead else Whole) other
+      in pure (Checked market eventsToRun body link cells action ranges requests)
   where
     addCell seen (k,v) = do
       unless (identifier k) (deny "invalid_port" k)
@@ -446,10 +472,12 @@ data Private = Private !Natural !Cells deriving (Eq, Show)
 data Outcome = Unready !Text !(Maybe Integer) | Proposed !Request
              | Requoted !Patch deriving (Eq,Show)
 type Missing = (Text,Maybe Integer)
+type Named = M.Map Text (Either Missing Cell)
+data Transition = Transition !Private !Outcome !(Maybe Integer) !(Maybe Integer) ![Call] !Evidence !Named
 type Metrics = (First Integer,First Integer,[Call])
 -- In the pair rule the left and right spreads are inputs to the gap.
 data Edge = FirstSpread | OuterGap
-data Observed = Prices !Cause !Edge !(M.Map Text (Integer,Integer)) | Final !Integer
+data Observed = Prices !Cause !Edge !Alignment !(M.Map Text (Integer,Integer)) | Final !Integer
 data Observations = Observations
   { observed :: !Observed, held :: Natural
   , window :: Natural -> Either Integer Integer, limited :: Maybe (W.Query -> W.Report)
@@ -551,10 +579,11 @@ execute obs = go
       Final value -> number mempty value
       Prices {} -> fault "missing_bar"
     go FromFill = case observed obs of
-      Prices cause _ _ -> pure (cause==AppliedFill)
+      Prices cause _ _ _ -> pure (cause==AppliedFill)
       Final _ -> fault "unsupported_trigger"
     go (Price m ask) = case observed obs of
-      Prices _ _ ps | Just (b,a) <- M.lookup m ps -> number mempty (if ask then a else b)
+      Prices _ _ _ ps | Just (b,a) <- M.lookup m ps -> number mempty (if ask then a else b)
+      Prices _ _ (AtRead y) _ | m==y -> missingValue "alignment" Nothing
       _ -> missingValue "quote" Nothing
     go Inventory = number mempty (toInteger (held obs))
     go (Prior k) = case M.lookup k (prior obs) of
@@ -585,7 +614,7 @@ execute obs = go
       where
         -- Only the current metric changes priority. Operands and calls still run left to right.
         priority = case observed obs of
-          Prices _ OuterGap _ -> flip (<>)
+          Prices _ OuterGap _ _ -> flip (<>)
           _ -> (<>)
     go (Once key expression) = once key (go expression)
     go (Apply spec@(_,_,_,divisor) arg) = selected (go arg) $ \(Amount x) ->
@@ -618,33 +647,32 @@ closeStep program close = case method program of
   _ -> Left "unsupported_trigger"
 
 evaluateMethod :: Observations -> Method
-               -> Either Text (Cells,Evidence,Metrics,Either Missing Outcome)
-evaluateMethod obs (Graph _ writes output) = do
-  (answers,applied,invoked) <- foldlM update (emptyAnswers,M.empty,[]) (M.toAscList writes)
-  (final, (edge,width,calls),choice) <- atEvent (execute obs output) answers
-  pure (applied,inspected final,(edge,width,concat (reverse invoked)++calls),Proposed <$> choice)
+               -> Either Text (Cells,Named,Evidence,Metrics,Either Missing Outcome)
+evaluateMethod obs (Graph _ bindings output) = do
+  (answers,applied,reports,invoked) <- foldlM update (emptyAnswers,M.empty,M.empty,[]) bindings
+  (final,(edge,width,calls),choice) <- atEvent (execute obs output) answers
+  pure (applied,reports,inspected final,(edge,width,concat (reverse invoked)++calls),Proposed <$> choice)
   where
-    -- Every write reads the same previous state. Only pure answers flow
-    -- between expressions, never the provisional values of other slots.
-    update (answers,applied,calls) (key,expression) = do
+    -- All bindings read prior state. Only pure answers flow between them.
+    update (answers,applied,reports,calls) (destination,expression) = do
       (later,(_,_,invoked),choice) <- atEvent (execute obs expression) answers
-      let changed = case choice of
-            Left _ -> applied
-            Right value -> M.insert key value applied
-      pure (later,changed,invoked:calls)
+      let history = if null invoked then calls else invoked:calls
+      pure $ case destination of
+        Report k -> (later,applied,M.insert k choice reports,history)
+        Write k -> (later,either (const applied) (\v -> M.insert k v applied) choice,reports,history)
 evaluateMethod obs (Handler spec@(_,_,_,quantity) presence key checkInput quote) = do
   let inputs = (,,) <$> execute obs (Prior key) <*> eligibility presence (execute obs checkInput) <*> execute obs quote
   (evidence,metrics,ready) <- runEval inputs
   case ready of
-    Left missing -> pure (M.empty,evidence,metrics,Left missing)
+    Left missing -> pure (M.empty,M.empty,evidence,metrics,Left missing)
     Right (prev,argument,Amount px) ->
       let ok = eligibleValue argument
           request = if prev && ok then Want px (fromInteger quantity) else Clear
           call = Confirm spec prev argument px request
-      in pure (M.singleton key (Flag ok),evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
+      in pure (M.singleton key (Flag ok),M.empty,evidence,metrics<>(mempty,mempty,[call]),Right (Proposed request))
 evaluateMethod obs (Paired _ output) = do
   (evidence,metrics,result) <- runEval (execute obs output)
-  pure (M.empty,evidence,metrics,Requoted <$> result)
+  pure (M.empty,M.empty,evidence,metrics,Requoted <$> result)
 evaluateMethod _ Closing {} = Left "unsupported_trigger"
 
 applyWrites :: Private -> Cells -> Private
@@ -659,7 +687,7 @@ expire program state = case method program of
 
 step :: Checked -> Cause -> Private -> M.Map Text (Integer,Integer) -> Natural
      -> (Natural -> Either Integer Integer) -> (W.Query -> W.Report)
-     -> Either Text (Private,Outcome,Maybe Integer,Maybe Integer,[Call],Evidence)
+     -> Either Text Transition
 step program cause state@(Private _ values) quotes inventory range select = do
   unless (M.size values == M.size (defaults program) &&
           M.isSubmapOfBy (\x y -> cellUnit x == cellUnit y) values (defaults program))
@@ -667,13 +695,17 @@ step program cause state@(Private _ values) quotes inventory range select = do
   let edgeView = case method program of
         Paired {} -> OuterGap
         _ -> FirstSpread
-      obs = Observations (Prices cause edgeView quotes) inventory range (Just select) values
-  -- Alignment belongs to the whole event, before writes or lazy selection.
-  (changed,evidence,(edge,width,calls),choice) <- case peer program of
-    Just y | M.notMember y quotes ||
-             (freshness program/=Nothing && M.notMember (primary program) quotes)
-           -> pure (M.empty,M.empty,mempty,Left ("alignment",Nothing))
+      mode = alignmentMode program
+      obs = Observations (Prices cause edgeView mode quotes) inventory range (Just select) values
+  (changed,reports,evidence,(edge,width,calls),choice) <- case mode of
+    Whole y | M.notMember y quotes ||
+              (freshness program/=Nothing && M.notMember (primary program) quotes) ->
+      let reason = ("alignment",Nothing)
+          heldOutputs = case method program of
+            Graph _ bindings _ -> M.fromDistinctAscList [(k,Left reason) | (Report k,_) <- bindings]
+            _ -> M.empty
+      in pure (M.empty,heldOutputs,M.empty,mempty,Left reason)
     _ -> evaluateMethod obs (method program)
   let next = applyWrites state changed
       intent = either (uncurry Unready) id choice
-  pure (next,intent,getFirst edge,getFirst width,calls,evidence)
+  pure (Transition next intent (getFirst edge) (getFirst width) calls evidence reports)

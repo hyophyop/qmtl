@@ -51,7 +51,7 @@ data Frame = Frame
   , alarm :: !(Maybe (Natural,Integer)), ledgerVersion :: !Natural
   , using :: !Natural, locked :: !Natural, free :: !Integer
   , privateState :: !(Maybe (Natural,Map Text C.Cell)), operationCalls :: ![C.Call]
-  , selectedWindows :: ![(W.Query,W.Report)]
+  , selectedWindows :: ![(W.Query,W.Report)], observations :: !C.Named
   , openOrder :: !(Maybe Working), signalAt :: !(Maybe Natural), marketsState :: ![MarketView]
   } deriving (Eq,Show)
 
@@ -239,7 +239,8 @@ commit (Prepared synthetic e r output change pending) = do
       row = Frame e synthetic output change record (inventory next) (positions (state next))
             (expiry (state next)) (version after) (used after) (reserved after) (available after)
             (privateView (state next)) (invocations (state next))
-            (M.toAscList (barWindows (state next))) active (signalPosition (state next)) (marketViews next)
+            (M.toAscList (barWindows (state next))) (namedOutputs (state next))
+            active (signalPosition (state next)) (marketViews next)
   pure (next,[row])
 
 -- Optional probes force observations explicitly, without traversing the

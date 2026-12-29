@@ -67,10 +67,13 @@ def _consistent(reply, left, right):
             and item["left"] != item["right"]
         ):
             return False
-        if key != "private":
-            valid = decision if key == "decision" else command
-            if not valid(item["left"]) or not valid(item["right"]):
+        if key == "decision":
+            if not decision(item["left"], left["plan"]["strategy"]) or not decision(
+                item["right"], right["plan"]["strategy"]
+            ):
                 return False
+        elif key == "command" and not (command(item["left"]) and command(item["right"])):
+            return False
     if n and not first_difference(
         left["plan"]["strategy"], right["plan"]["strategy"], first["private"]
     ):

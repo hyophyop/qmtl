@@ -27,6 +27,30 @@ fn pair() -> Result<Strategy> {
     Ok(rule)
 }
 
+fn aligned_outputs() -> Result<Strategy> {
+    let x = quote("X")?;
+    let y = quote("Y")?;
+    let seen = state("seen", false)?;
+    let width = minutes("X")?.closed(1)?.range_ticks();
+    let calm = width.clone().le(ticks(7));
+    let joined = y.bid().ge(x.bid());
+    on(&x)
+        .aligned_inputs(&y)?
+        .update(&seen, &x.bid().ge(ticks(4)))
+        .update(&state("joined", false)?, &joined)
+        .update(&state("calm", false)?, &calm)
+        .observe("probe", &choose(seen.value(), y.bid(), ticks(-1)))
+        .observe("basis", &(y.bid() - x.bid()))
+        .observe("prior", &seen.value())
+        .observe("width", &width)
+        .observe("owned", &inventory("X")?)
+        .choose(
+            joined & (seen.value() & calm),
+            full([bid("buy", x.bid(), lots(2))?]),
+            full([]),
+        )
+}
+
 fn bar_age(limit: Option<u64>) -> Result<Strategy> {
     let x = quote("X")?;
     let previous = state("previous", false)?;
@@ -204,6 +228,9 @@ async fn submit_async(
 }
 
 fn perform(profile: &str, action: &str, source: &str, tape: &str, key: &str) -> Result<Value> {
+    if action == "aligned_outputs" {
+        return Ok(aligned_outputs()?.wire());
+    }
     if action == "bar_age" {
         return Ok(bar_age(Some(62_000))?.wire());
     }

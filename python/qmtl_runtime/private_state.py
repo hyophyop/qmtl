@@ -103,6 +103,57 @@ def first_difference(left: dict, right: dict, item: dict | None) -> bool:
     return abs(vx - vy) <= 1 and (max(vx, vy) > 1 or a == b)
 
 
+def output_units(strategy: dict) -> dict[str, Unit]:
+    if "outputs" not in strategy["decision"]:
+        return {}
+    ports = strategy["decision"]["outputs"]
+    if not isinstance(ports, list) or not 1 <= len(ports) <= 32:
+        raise ValueError("invalid output list")
+    units = {}
+    for key, kind, _ in ports:
+        if (
+            not isinstance(key, str)
+            or not IDENTIFIER.fullmatch(key)
+            or key == "buy"
+            or key in units
+            or kind not in ("bool", "ticks", "lots")
+        ):
+            raise ValueError("invalid output declaration")
+        units[key] = kind
+    return units
+
+
+def _outcome(kind: Unit, value: object) -> bool:
+    if not isinstance(value, list):
+        return False
+    match value:
+        case ["emit", item]:
+            return unit(item) == kind
+        case ["unavailable", "alignment" | "quote", None]:
+            return True
+        case ["unavailable", "closed.minute", end]:
+            return type(end) is int and -(1 << 63) <= end < 1 << 63
+        case _:
+            return False
+
+
+def reported(outputs: dict[str, Unit], row: dict) -> bool:
+    if (
+        not outputs
+        or row.get("judged") is False
+        or row.get("intent") == "withdraw"
+        or row.get("reason") == "stale_quote"
+    ):
+        return "outputs" not in row
+    reported = row.get("outputs")
+    return (
+        row.get("judged") is True
+        and isinstance(reported, dict)
+        and len(reported) == len(outputs)
+        and all(_outcome(kind, reported.get(key)) for key, kind in outputs.items())
+    )
+
+
 def continuous(strategy: dict, rows: list[dict]) -> bool:
     """Start at the declared seeds. Each row retains the entire state or advances once."""
     try:
@@ -112,11 +163,14 @@ def continuous(strategy: dict, rows: list[dict]) -> bool:
         if type(ir) is not int or ir not in (2, 3):
             return False
         if ir == 2:
-            return all("private" not in row for row in rows)
+            return all("private" not in row and "outputs" not in row for row in rows)
         previous = seeds(strategy)
         units = _units(previous)
+        outputs = output_units(strategy)
         version = 0
         for row in rows:
+            if not reported(outputs, row):
+                return False
             current = row["private"]
             if not isinstance(current, dict) or len(current) != 2 or not matches(units, current):
                 return False

@@ -2,7 +2,7 @@
 
 import re
 
-from .private_state import continuous, unit
+from .private_state import continuous, output_units, reported, unit
 from .transport import IDENTIFIER, Failure
 
 _NAME = re.compile(r"[0-9a-zA-Z_-]{1,80}")
@@ -105,8 +105,9 @@ _INTENTS = {
 }
 
 
-def decision(value):
-    return _decision(value, len(value))
+def decision(value, strategy):
+    fields = len(value) - int("outputs" in value)
+    return _decision(value, fields) and reported(output_units(strategy), value)
 
 
 def _decision(value, size):
