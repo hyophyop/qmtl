@@ -74,6 +74,7 @@ The [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roa
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [Reusing closed-bar targets and two-market changes](event_outputs.md) |
 | M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [Rebinding market roles in both SDKs](market_roles.md) |
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [Checking per-row commands in evaluation and simulation](run_commands.md) |
+| M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [Running the strategy authoring guide from the beginning](authoring_guide.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -423,3 +424,9 @@ The local suite (1,964 Python tests, Haskell, Rust, docs and installed packages)
 For [#2222](https://github.com/hyophyop/qmtl/issues/2222), [per-row command checks](run_commands.md) in both SDKs rejected a four-tick order on row two listed at five ticks. Each installed path made 98 reads and reopened the same run after errors without a mutation request. Identical valid edits to both copies still require reconciliation with the original journal.
 
 The local suite (1,972 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. We reran tests affected by the pause and repeated a comparison that had used identical binaries. HTTP sizes stayed constant. Python median validation time for a 13-row simulation rose by 4.124 and 4.333 µs. External measurements and live orders were omitted. After rebuilding from the published commits, the 13-row validation median rose by 4.333 and 4.250µs over baseline. The one-tick counterexample remained reproducible.
+
+## M39 · Running the strategy authoring guide from the beginning
+
+For [#2223](https://github.com/hyophyop/qmtl/issues/2223), both SDKs ran the [strategy authoring guide](authoring_guide.md) in fresh projects. The first evaluation identified one duplicate and five decisions in six rows. Each project had one receipt, one job and no hypothetical or recorded commands. Only `lab.watch` was registered separately. The 15 exported strategies matched byte for byte, totalling 8,314 B per SDK.
+
+The local suite (1,980 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Both examples emitted 778 B to stdout. With reused and rebuilt installations, total elapsed time fell for Python and rose for Rust. External measurements and live orders were omitted.

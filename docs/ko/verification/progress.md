@@ -74,6 +74,7 @@ bash scripts/run_ci_local.sh
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [완료 봉과 두 시장 전략의 출력 재사용](event_outputs.md) |
 | M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [전략의 시장 입력 교체와 왕복](market_roles.md) |
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [평가와 모사의 행별 명령 대조](run_commands.md) |
+| M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [전략 작성 가이드를 처음부터 실행하기](authoring_guide.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -423,3 +424,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2222](https://github.com/hyophyop/qmtl/issues/2222)의 [행별 명령 대조](run_commands.md)에서는 수량 전략 2행의 4틱을 목록에서만 5틱으로 바꾼 경우를 두 SDK가 거절했다. 설치판 네 경로는 각각 98회 조회했다. 오류 후 원래 실행을 다시 읽었고 추가 변경 요청은 없었다. 양쪽이 똑같이 다른 유효한 값이면 원본 저널 대사가 필요하다.
 
 로컬 전체 검사(Python 1,972건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 중단으로 시간에 영향을 받은 시험과 실행 파일이 같은 비교를 제외하고 재검증했다. HTTP 크기를 유지했고 모사 13행의 Python 검증 중앙값은 4.124·4.333µs 늘었다. 외부 실측과 실계좌 주문은 생략했다. 공개 커밋 재빌드에서도 1틱 반례가 재현됐다. 13행 검증 중앙값은 검사 전보다 4.333·4.250µs 늘었다.
+
+## M39 · 전략 작성 가이드를 처음부터 실행하기
+
+[#2223](https://github.com/hyophyop/qmtl/issues/2223)의 [전략 작성 가이드](authoring_guide.md)를 새 프로젝트에서 두 언어로 실행했다. 첫 평가는 6행 중 중복 1행과 판단 5건으로 접수증·작업을 한 건씩 만들었다. 가상·기록 명령은 없었다. 별도 연산은 `lab.watch`만 등록했다. 두 언어의 선언 15쌍이 합계 8,314B로 일치했다.
+
+로컬 전체 검사(Python 1,980건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 두 언어의 표준 출력은 각각 778B다. 기존 설치판과 다시 빌드한 설치판에서 전체 실행 합계는 두 번 모두 Python에서 줄고 Rust에서 늘었다. 외부 실측과 실계좌 주문은 생략했다.
