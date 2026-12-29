@@ -2,6 +2,7 @@
 
 import pytest
 
+from scripts.roadmap_github import Review
 from scripts.roadmap_status import REPO, Stage, assignments, design_coverage, lines, nodes, report, roadmap
 
 
@@ -45,8 +46,8 @@ def test_a_merged_pr_and_closed_milestone_can_still_have_work():
         mergeCommit=dict(oid="a" * 40),
         url="integration",
         reviewThreads=page(
-            dict(isResolved=False, comments=page(dict(url="thread"))),
-            dict(isResolved=True, comments=page(dict(url="done"))),
+            dict(isResolved=False, id="open"),
+            dict(isResolved=True, id="done"),
         ),
     )
     stage = dict(
@@ -64,6 +65,7 @@ def test_a_merged_pr_and_closed_milestone_can_still_have_work():
             pullRequests=page(),
             baseline={"target": dict(oid="a" * 40, statusCheckRollup=None)},
         ),
+        {Review(3, "open"): "thread"},
     )
     assert data["unlisted"] == ["more"]
     assert data["stages"][0]["missing"] == [2] and data["stages"][0]["added"] == [4]

@@ -166,7 +166,8 @@ def test_local_tip_remote_tips_and_shallow_boundary(tmp_path):
 def test_roadmap_query_runs_once_and_never_for_design_only(monkeypatch, capsys):
     calls = []
     data = dict(stages=[], branches={}, unlisted=[])
-    monkeypatch.setattr(status, "fetch", lambda _: calls.append("github"))
+    monkeypatch.setattr(status, "fetch", lambda _: calls.append("github") or {})
+    monkeypatch.setattr(status, "pending_reviews", lambda *_: [])
     monkeypatch.setattr(status, "report", lambda *_: data)
     monkeypatch.setattr(
         status,
@@ -318,17 +319,15 @@ def test_report_includes_remote_stages_even_when_their_issues_have_closed():
 def test_one_query_covers_all_stages_and_milestone_states(monkeypatch):
     calls = []
 
-    def answer(command, cwd):
-        calls.append(command)
+    def answer(command, cwd, input, **kwargs):
+        calls.append(json.loads(input)["query"])
         assert cwd == ROOT
         return b'{"data":{"repository":{"example":1}}}'
 
-    monkeypatch.setattr(status.subprocess, "check_output", answer)
+    monkeypatch.setattr(subprocess, "check_output", answer)
     stages = status.roadmap()
     assert status.fetch(stages) == {"example": 1}
-    (command,) = calls
-    assert command[:4] == ["gh", "api", "graphql", "-f"]
-    query = command[-1]
+    (query,) = calls
     assert "milestones(first:100,states:[OPEN,CLOSED])" in query
     assert query.count("reviewThreads(") == 1
     for stage in stages:

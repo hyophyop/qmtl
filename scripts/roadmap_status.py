@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 if __name__ == "__main__" and not __package__:
@@ -18,6 +17,7 @@ from scripts.check_design_drift import (
     _collect_traceability_docs,
     check_design_drift,
 )
+from scripts.roadmap_github import ReadError, fetch, nodes, pending, pending_reviews, review_links
 from scripts.roadmap_history import BRANCHES, REPO, URL, history, history_lines
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,52 +61,6 @@ def roadmap():
     return ko
 
 
-DETAIL = """
-    state url
-    issues(first:100) {
-      pageInfo { hasNextPage }
-      nodes { number state stateReason body url comments(last:1) { nodes { url } } }
-    }
-    pullRequests(first:20) {
-      pageInfo { hasNextPage }
-      nodes {
-        number headRefName baseRefName state url mergeCommit { oid }
-        reviewThreads(first:100) {
-          pageInfo { hasNextPage }
-          nodes { isResolved comments(first:1) { nodes { url } } }
-        }
-      }
-    }
-"""
-
-
-def fetch(stages):
-    branches = "".join(
-        f'{alias}:ref(qualifiedName:"refs/heads/{name}")'
-        "{target{oid ... on Commit{statusCheckRollup{state}}}}"
-        for alias, name in BRANCHES.items()
-    )
-    data = "".join(f"{s.label}:milestone(number:{s.number}){{...Stage}}" for s in stages)
-    extra = """
-        milestones(first:100,states:[OPEN,CLOSED]){pageInfo{hasNextPage} nodes{number title state}}
-        issues(first:100,states:OPEN){pageInfo{hasNextPage} nodes{number url}}
-        pullRequests(first:100,states:OPEN,baseRefName:"next"){pageInfo{hasNextPage} nodes{number url}}
-    """
-    owner, name = REPO.split("/")
-    query = f'query{{repository(owner:"{owner}",name:"{name}"){{' + branches + data + extra + "}}"
-    query += "fragment Stage on Milestone{" + DETAIL + "}"
-    raw = subprocess.check_output(["gh", "api", "graphql", "-f", "query=" + query], cwd=ROOT)
-    return json.loads(raw)["data"]["repository"]
-
-
-def nodes(page):
-    if page["pageInfo"]["hasNextPage"]:
-        raise ValueError(
-            "Partial result from GitHub. Inspect the full list with gh api before resuming."
-        )
-    return page["nodes"]
-
-
 def issue_progress(row):
     pending = re.findall(r"^- \[ \] (.+)$", row["body"], flags=re.M)
     comments = row["comments"]["nodes"]
@@ -120,17 +74,15 @@ def issue_progress(row):
     )
 
 
-def status(stage, item):
+def status(stage, item, links):
     if not item:
         raise ValueError(f"Missing milestone {stage.number}")
     issues = {r["number"]: issue_progress(r) for r in nodes(item["issues"])}
     pulls = []
     for p in nodes(item["pullRequests"]):
-        open_reviews = [
-            (t["comments"]["nodes"][0]["url"] if t["comments"]["nodes"] else p["url"])
-            for t in nodes(p["reviewThreads"])
-            if not t["isResolved"]
-        ]
+        reviews = pending(p)
+        open_reviews = [links.get(review, p["url"]) for review in reviews]
+        unlinked = sum(review not in links for review in reviews)
         pulls.append(
             dict(
                 number=p["number"],
@@ -140,6 +92,7 @@ def status(stage, item):
                 base=p["baseRefName"],
                 merge=p["mergeCommit"]["oid"] if p["state"] == "MERGED" and p["mergeCommit"] else None,
                 unresolved=open_reviews,
+                **({"unlinked": unlinked} if unlinked else {}),
             )
         )
     missing = sorted(set(stage.issues) - issues.keys())
@@ -165,8 +118,8 @@ def outside_stages(stages, milestones):
             yield dict(stage=stage[1], number=number, state=item["state"])
 
 
-def report(stages, remote):
-    progress = [status(s, remote[s.label]) for s in stages]
+def report(stages, remote, links=None):
+    progress = [status(s, remote[s.label], links or {}) for s in stages]
     known = {n for s in stages for n in s.issues}
     pulls = {p["number"] for s in progress for p in s["pulls"]}
     return dict(
@@ -228,6 +181,8 @@ def lines(data):
             yield f"  {p['state']} {p['head']} → {p['base']} {merge} {p['url']}"
             for review in p["unresolved"]:
                 yield f"  unresolved {review}"
+            if p.get("unlinked"):
+                yield f"  {p['unlinked']} unresolved review links unavailable. Check the PR or retry."
         for r in rows:
             if r["state"] != "CLOSED" or r["unchecked"] or r["reason"] != "COMPLETED":
                 yield f"  {r['reason'] or r['state']} {r['latest'] or r['url']}"
@@ -249,7 +204,16 @@ def main():
     data = {"design": design_coverage()}
     if not opts.design_only:
         stages = roadmap()
-        data.update(report(stages, fetch(stages)))
+        try:
+            remote = fetch(stages)
+            links = review_links(pending_reviews(stages, remote))
+            data.update(report(stages, remote, links))
+        except (ReadError, ValueError, TypeError, KeyError) as error:
+            detail = str(error) if isinstance(error, (ReadError, ValueError)) else "Invalid GitHub status."
+            sys.exit(
+                f"{detail} GitHub status and integration history unavailable. "
+                "Check gh access and quota, then retry. Run with --design-only for local design."
+            )
         data["history"] = history(ROOT, data)
     print(json.dumps(data, ensure_ascii=False, indent=2) if opts.json else "\n".join(lines(data)))
 
