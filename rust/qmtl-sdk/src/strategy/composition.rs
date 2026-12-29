@@ -2,6 +2,7 @@
 use super::{Decision, Failure, Id, Result, Strategy, decode_message};
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     marker::PhantomData,
     num::NonZeroU64,
     ops::{Add, BitAnd, Sub},
@@ -371,6 +372,18 @@ impl Strategy {
             _ => Err(Failure::invalid()),
         }
     }
+    /// Readers only need to own the subtree handed to the caller.
+    fn form(&self, op: &str, site: &str) -> Result<Cow<'_, Value>> {
+        let wire = match &self.decision {
+            Decision::Composed(p) => Cow::Borrowed(&p.wire),
+            _ => Cow::Owned(self.expanded_wire()?),
+        };
+        if wire["decision"]["op"] != op {
+            return Err(refusal("invalid_port", site));
+        }
+        Ok(wire)
+    }
+
     fn revised(&self, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<Self> {
         let mut wire = self.expanded_wire()?;
         let mut d = wire["decision"].take();

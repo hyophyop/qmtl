@@ -1,6 +1,6 @@
 //! Separate completed-bar targets from either-market partial changes.
 use super::{Expr, Lots, Quote, Ticks, check, choose, input, refusal};
-use crate::{Id, Result, Strategy};
+use crate::{Failure, Id, Result, Strategy};
 use serde_json::{Value, json};
 use std::num::NonZeroU64;
 
@@ -43,8 +43,8 @@ pub fn partial_bid(slot: &str, price: Expr<Ticks>, size: Expr<Lots>) -> Result<E
 
 #[derive(Clone, Debug)]
 pub struct EitherQuotes {
-    primary: Id,
-    peer: Id,
+    primary: Quote,
+    peer: Quote,
     ttl: NonZeroU64,
 }
 pub fn on_either(primary: &Quote, peer: &Quote, ttl_ms: u64) -> Result<EitherQuotes> {
@@ -53,12 +53,24 @@ pub fn on_either(primary: &Quote, peer: &Quote, ttl_ms: u64) -> Result<EitherQuo
     }
     let ttl = crate::strategy::lots(ttl_ms).map_err(|_| refusal("invalid_size", "ttl_ms"))?;
     Ok(EitherQuotes {
-        primary: primary.0.clone(),
-        peer: peer.0.clone(),
+        primary: primary.clone(),
+        peer: peer.clone(),
         ttl,
     })
 }
 impl EitherQuotes {
+    pub fn primary(&self) -> &Quote {
+        &self.primary
+    }
+
+    pub fn peer(&self) -> &Quote {
+        &self.peer
+    }
+
+    pub fn ttl_ms(&self) -> u64 {
+        self.ttl.get()
+    }
+
     pub fn choose(
         &self,
         guard: Expr<bool>,
@@ -70,8 +82,8 @@ impl EitherQuotes {
     pub fn emit(&self, output: Expr<Partial>) -> Result<Strategy> {
         let d = json!({"op":"on_either@1","slot":"buy","ttl_ms":self.ttl.get(),"output":output.0});
         check::declared(
-            self.primary.clone(),
-            Some(self.peer.clone()),
+            self.primary.0.clone(),
+            Some(self.peer.0.clone()),
             d,
             json!(["quote"]),
             None,
@@ -80,6 +92,35 @@ impl EitherQuotes {
 }
 
 impl Strategy {
+    /// Reuse the confirmed bar and its complete target, including zero.
+    ///
+    /// ```compile_fail,E0308
+    /// use qmtl::Strategy;
+    /// fn wrong_unit(p: Strategy) -> qmtl::Result<()> {
+    ///     let (bar, _) = p.closed_target()?;
+    ///     bar.target(bar.close())?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn closed_target(&self) -> Result<(ClosedBar, Expr<Lots>)> {
+        let wire = self.form("on_close@1", "target")?;
+        Ok((
+            ClosedBar(self.market.clone()),
+            Expr::new(wire["decision"]["output"].clone()),
+        ))
+    }
+
+    /// Reuse the original market roles, lifetime and partial change.
+    pub fn either_change(&self) -> Result<(EitherQuotes, Expr<Partial>)> {
+        let wire = self.form("on_either@1", "buy")?;
+        let peer = wire["markets"][1].as_str().ok_or_else(Failure::broken)?;
+        let ttl = wire["decision"]["ttl_ms"]
+            .as_u64()
+            .ok_or_else(Failure::broken)?;
+        let rule = on_either(&Quote(self.market.clone()), &super::quote(peer)?, ttl)?;
+        Ok((rule, Expr::new(wire["decision"]["output"].clone())))
+    }
+
     /// Keep the two branches, replacing only the outer choice's condition.
     pub fn with_condition(&self, condition: Expr<bool>) -> Result<Self> {
         self.revised(|d| {
