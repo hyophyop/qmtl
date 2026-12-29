@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -24,12 +25,15 @@ query($ids:[ID!]!) {
 """
 
 
-class ReadError(Exception):
+class ReadError(ValueError):
     pass
 
 
 def graphql(query, **variables):
-    request = json.dumps(dict(query=query, variables=variables), separators=(",", ":")).encode()
+    payload = {"query": query}
+    if variables:
+        payload["variables"] = variables
+    request = json.dumps(payload, separators=(",", ":")).encode()
     try:
         output = subprocess.check_output(
             ["gh", "api", "graphql", "--input", "-"],
@@ -45,9 +49,11 @@ def graphql(query, **variables):
         raise ReadError("GitHub request failed.") from error
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         raise ReadError("Cannot read GitHub response.") from error
-    if not isinstance(response, dict) or response.get("errors") or not isinstance(response.get("data"), dict):
-        raise ReadError("Incomplete GitHub response.")
-    return response["data"]
+    match response:
+        case {"data": dict(data)} if not response.get("errors"):
+            return data
+        case _:
+            raise ReadError("Incomplete GitHub response.")
 
 
 DETAIL = """
@@ -84,12 +90,15 @@ def fetch(stages):
     owner, name = REPO.split("/")
     query = f'query{{repository(owner:"{owner}",name:"{name}"){{' + branches + data + extra + "}}"
     query += "fragment Stage on Milestone{" + DETAIL + "}"
-    return graphql(query)["repository"]
+    repository = graphql(query)["repository"]
+    if not isinstance(repository, dict):
+        raise ReadError("Missing GitHub repository.")
+    return repository
 
 
 def nodes(page):
-    if page["pageInfo"]["hasNextPage"]:
-        raise ValueError(
+    if page["pageInfo"]["hasNextPage"] is not False or not isinstance(page["nodes"], list):
+        raise ReadError(
             "Partial result from GitHub. Inspect the full list with gh api before resuming."
         )
     return page["nodes"]
@@ -102,27 +111,14 @@ class Review:
 
 
 def pending(pull) -> tuple[Review, ...]:
-    result = []
-    for thread in nodes(pull["reviewThreads"]):
-        thread_id, resolved = thread["id"], thread["isResolved"]
-        if not isinstance(thread_id, str) or not thread_id or not isinstance(resolved, bool):
+    reviews = []
+    for row in nodes(pull["reviewThreads"]):
+        key, resolved = row["id"], row["isResolved"]
+        if not isinstance(key, str) or not key or not isinstance(resolved, bool):
             raise ReadError("Invalid GitHub review status.")
         if not resolved:
-            result.append(Review(pull["number"], thread_id))
-    return tuple(result)
-
-
-def pending_reviews(stages, remote):
-    reviews = []
-    for stage in stages:
-        item = remote[stage.label]
-        if not item:
-            raise ReadError(f"Missing milestone {stage.number}.")
-        for pull in nodes(item["pullRequests"]):
-            reviews.extend(pending(pull))
-    if len({r.thread for r in reviews}) != len(reviews):
-        raise ReadError("Repeated GitHub review ID.")
-    return reviews
+            reviews.append(Review(pull["number"], key))
+    return tuple(reviews)
 
 
 def comment_links(batch, rows):
@@ -130,30 +126,31 @@ def comment_links(batch, rows):
     if not isinstance(rows, list):
         return {}
     expected = {r.thread: r for r in batch}
-    seen = set()
+    counts = Counter(
+        r["id"] for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)
+    )
     links = {}
     for row in rows:
-        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
-            continue
-        review = expected.get(row["id"])
-        if review is None:
-            continue
-        if review in seen:
-            links.pop(review, None)
-            continue
-        seen.add(review)
         match row:
             case {
+                "id": str(key),
                 "isResolved": False,
                 "pullRequest": {"number": number},
                 "comments": {"nodes": [{"url": str(link)}]},
-            } if number == review.pull:
-                if re.fullmatch(rf"{URL}/pull/{review.pull}#discussion_r[1-9][0-9]*", link):
+            } if key in expected and counts[key] == 1:
+                review = expected[key]
+                if (
+                    type(number) is int
+                    and review.pull == number
+                    and re.fullmatch(rf"{URL}/pull/{number}#discussion_r[1-9][0-9]*", link)
+                ):
                     links[review] = link
     return links
 
 
-def review_links(reviews):
+def review_links(reviews: list[Review]) -> dict[Review, str]:
+    if len({r.thread for r in reviews}) != len(reviews):
+        raise ReadError("Repeated GitHub review ID.")
     links = {}
     for start in range(0, len(reviews), 100):
         batch = reviews[start : start + 100]

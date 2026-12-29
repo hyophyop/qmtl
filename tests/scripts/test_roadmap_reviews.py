@@ -58,6 +58,7 @@ def cli(monkeypatch):
 
     def respond(*responses):
         requests = []
+
         def answer(command, *, cwd, input, stderr, timeout):
             assert command == ["gh", "api", "graphql", "--input", "-"] and cwd == ROOT
             assert stderr == subprocess.PIPE and timeout > 0
@@ -71,6 +72,7 @@ def cli(monkeypatch):
 
         monkeypatch.setattr(subprocess, "check_output", answer)
         return requests
+
     return respond
 
 
@@ -128,26 +130,31 @@ def test_failed_status_does_not_print_a_report_or_echo_the_query(cli, capsys, fa
     with pytest.raises(SystemExit) as exc:
         status.main()
     expected = EXPECTED["on_status_failure"]
-    message = str(exc.value)
-    assert len(calls) == 1 and capsys.readouterr().out == expected["stdout"]
+    assert exc.value.code == expected["exit"]
+    out, message = capsys.readouterr()
+    assert len(calls) == 1 and out == expected["stdout"]
     assert "--design-only" in message and "retry" in message and "private" not in message
     if isinstance(failure, subprocess.CalledProcessError):
         assert "rate limit" in message
 
 
-def test_partial_review_page_does_not_start_link_lookup(cli):
+def test_partial_review_page_does_not_start_link_lookup(cli, capsys):
     primary = snapshot()
-    primary["repository"]["M1"]["pullRequests"]["nodes"][1]["reviewThreads"]["pageInfo"]["hasNextPage"] = True
+    pulls = primary["repository"]["M1"]["pullRequests"]["nodes"]
+    pulls[1]["reviewThreads"]["pageInfo"]["hasNextPage"] = True
     calls = cli(primary)
-    with pytest.raises(SystemExit, match="Partial result"):
+    with pytest.raises(SystemExit):
         status.main()
+    assert "Partial result" in capsys.readouterr().err
     assert len(calls) == 1
 
 
 def test_detail_batches_are_limited_and_do_not_retry_after_a_failure(cli, capsys):
     rows = [(101 + i // 100, f"R{i}", False) for i in range(201)]
-    first = [comment(key, n, False, f"https://github.com/hyophyop/qmtl/pull/{n}#discussion_r1")
-             for n, key, _ in rows[:100]]
+    first = [
+        comment(key, n, False, f"https://github.com/hyophyop/qmtl/pull/{n}#discussion_r{i}")
+        for i, (n, key, _) in enumerate(rows[:100], 1)
+    ]
     calls = cli(snapshot(rows), dict(nodes=first), FileNotFoundError())
     status.main()
     _, one, two = calls
@@ -164,9 +171,55 @@ def test_ambiguous_or_untrusted_links_cannot_be_attached_to_another_review():
     row = comment("first", 101, False, valid)
     assert github.comment_links([review], [row]) == {review: valid}
     for response in [
-        [row, row], [dict(row, id="other")], [dict(row, comments=None)], None,
+        None,
+        [row, row],
+        [dict(row, id="other")],
+        [dict(row, comments=None)],
         [comment("first", 101, False, valid.replace("/101", "/999"))],
         [comment("first", 101, False, valid.replace("github.com", "elsewhere.invalid"))],
         [comment("first", 101, False, valid + "\x1b")],
     ]:
         assert not github.comment_links([review], response)
+
+
+@pytest.mark.parametrize("kind", ["duplicate", "url", "page", "issues"])
+def test_ambiguous_status_never_triggers_a_follow_up_lookup(cli, kind):
+    primary = snapshot()
+    repo = primary["repository"]
+    first, second = repo["M1"]["pullRequests"]["nodes"]
+    if kind == "duplicate":
+        second["reviewThreads"]["nodes"][0]["id"] = "first"
+    if kind == "url":
+        second["url"] = first["url"]
+    if kind == "page":
+        repo["milestones"]["pageInfo"]["hasNextPage"] = None
+    if kind == "issues":
+        repo["issues"]["pageInfo"]["hasNextPage"] = True
+    calls = cli(primary)
+    with pytest.raises(SystemExit):
+        status.main()
+    assert len(calls) == 1
+
+
+def test_an_id_is_passed_as_data_and_the_next_run_can_recover(cli, capsys):
+    key = 'quote"\\newline\n{opaque}'
+    primary = snapshot([(101, key, False)])
+    url = EXPECTED["pulls"]["101"]["unresolved"][0]
+    calls = cli(primary, FileNotFoundError(), primary, dict(nodes=[comment(key, 101, False, url)]))
+    status.main()
+    assert "unlinked" in capsys.readouterr().out
+    status.main()
+    (pull,) = json.loads(capsys.readouterr().out)["stages"][0]["pulls"]
+    assert pull["unresolved"] == [url] and "unlinked" not in pull
+    assert calls[1] == calls[3] == dict(query=github.LINKS, variables=dict(ids=[key]))
+
+
+def test_completed_issues_are_still_checked_for_pending_work():
+    row = dict(number=1, state="CLOSED", stateReason="COMPLETED", url="issue", comments=page())
+    for body, pending in [
+        ("- [x] done", []),
+        ("inline - [ ] not a task", []),
+        ("closed\n- [ ] one\n- [x] two\n- [ ] 세 번째", ["one", "세 번째"]),
+        ("- [ ] ", []),
+    ]:
+        assert status.issue_progress(dict(row, body=body))["unchecked"] == pending

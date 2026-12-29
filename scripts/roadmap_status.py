@@ -17,7 +17,7 @@ from scripts.check_design_drift import (
     _collect_traceability_docs,
     check_design_drift,
 )
-from scripts.roadmap_github import ReadError, fetch, nodes, pending, pending_reviews, review_links
+from scripts.roadmap_github import ReadError, Review, fetch, nodes, pending, review_links
 from scripts.roadmap_history import BRANCHES, REPO, URL, history, history_lines
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +62,11 @@ def roadmap():
 
 
 def issue_progress(row):
-    pending = re.findall(r"^- \[ \] (.+)$", row["body"], flags=re.M)
+    body = row["body"]
+    if not isinstance(body, str):
+        raise ReadError("Invalid GitHub issue body.")
+    # Avoid a multiline scan of closed checklists that have no unchecked marker.
+    pending = re.findall(r"^- \[ \] (.+)$", body, flags=re.M) if "- [ ] " in body else []
     comments = row["comments"]["nodes"]
     return dict(
         number=row["number"],
@@ -74,27 +78,55 @@ def issue_progress(row):
     )
 
 
-def status(stage, item, links):
-    if not item:
-        raise ValueError(f"Missing milestone {stage.number}")
-    issues = {r["number"]: issue_progress(r) for r in nodes(item["issues"])}
-    pulls = []
-    for p in nodes(item["pullRequests"]):
-        reviews = pending(p)
-        open_reviews = [links.get(review, p["url"]) for review in reviews]
-        unlinked = sum(review not in links for review in reviews)
-        pulls.append(
-            dict(
-                number=p["number"],
-                state=p["state"],
-                url=p["url"],
-                head=p["headRefName"],
-                base=p["baseRefName"],
-                merge=p["mergeCommit"]["oid"] if p["state"] == "MERGED" and p["mergeCommit"] else None,
-                unresolved=open_reviews,
-                **({"unlinked": unlinked} if unlinked else {}),
-            )
+@dataclass(frozen=True)
+class Pull:
+    number: int
+    state: str
+    url: str
+    head: str
+    base: str
+    merge: str | None
+    reviews: tuple[Review, ...]
+
+    @classmethod
+    def parse(cls, row):
+        number = row["number"]
+        if type(number) is not int or number <= 0:
+            raise ReadError("Invalid GitHub pull request number.")
+        if row["url"] != f"https://github.com/{REPO}/pull/{number}":
+            raise ReadError("Mismatched GitHub pull request link.")
+        commit = row["mergeCommit"] if row["state"] == "MERGED" else None
+        return cls(
+            number=number,
+            state=row["state"],
+            url=row["url"],
+            head=row["headRefName"],
+            base=row["baseRefName"],
+            merge=commit["oid"] if commit else None,
+            reviews=pending(row),
         )
+
+    def render(self, links: dict[Review, str]):
+        result = dict(
+            number=self.number,
+            state=self.state,
+            url=self.url,
+            head=self.head,
+            base=self.base,
+            merge=self.merge,
+            unresolved=[links.get(r, self.url) for r in self.reviews],
+        )
+        missing = sum(r not in links for r in self.reviews)
+        if missing:
+            result["unlinked"] = missing
+        return result
+
+
+def status(stage, item):
+    if not item:
+        raise ReadError(f"Missing milestone {stage.number}.")
+    issues = {r["number"]: issue_progress(r) for r in nodes(item["issues"])}
+    pulls = [Pull.parse(p) for p in nodes(item["pullRequests"])]
     missing = sorted(set(stage.issues) - issues.keys())
     added = sorted(issues.keys() - set(stage.issues))
     return dict(
@@ -118,10 +150,10 @@ def outside_stages(stages, milestones):
             yield dict(stage=stage[1], number=number, state=item["state"])
 
 
-def report(stages, remote, links=None):
-    progress = [status(s, remote[s.label], links or {}) for s in stages]
+def snapshot(stages, remote):
+    progress = [status(s, remote[s.label]) for s in stages]
     known = {n for s in stages for n in s.issues}
-    pulls = {p["number"] for s in progress for p in s["pulls"]}
+    pulls = {p.number for s in progress for p in s["pulls"]}
     return dict(
         branches={
             name: remote[alias]["target"] if remote.get(alias) else None
@@ -132,6 +164,18 @@ def report(stages, remote, links=None):
         unlisted=[i["url"] for i in nodes(remote["issues"]) if i["number"] not in known]
         + [p["url"] for p in nodes(remote["pullRequests"]) if p["number"] not in pulls],
     )
+
+
+def pending_reviews(state) -> list[Review]:
+    return [r for stage in state["stages"] for p in stage["pulls"] for r in p.reviews]
+
+
+def report(state, links):
+    stages = [
+        dict(stage, pulls=[p.render(links) for p in stage["pulls"]])
+        for stage in state["stages"]
+    ]
+    return dict(state, stages=stages)
 
 
 def design_coverage(root: Path = ROOT):
@@ -205,15 +249,17 @@ def main():
     if not opts.design_only:
         stages = roadmap()
         try:
-            remote = fetch(stages)
-            links = review_links(pending_reviews(stages, remote))
-            data.update(report(stages, remote, links))
-        except (ReadError, ValueError, TypeError, KeyError) as error:
-            detail = str(error) if isinstance(error, (ReadError, ValueError)) else "Invalid GitHub status."
-            sys.exit(
+            state = snapshot(stages, fetch(stages))
+            links = review_links(pending_reviews(state))
+        except (ReadError, KeyError, TypeError) as error:
+            detail = str(error) if isinstance(error, ReadError) else "Invalid GitHub status."
+            print(
                 f"{detail} GitHub status and integration history unavailable. "
-                "Check gh access and quota, then retry. Run with --design-only for local design."
+                "Check gh access and quota, then retry. Run with --design-only for local design.",
+                file=sys.stderr,
             )
+            raise SystemExit(1) from error
+        data.update(report(state, links))
         data["history"] = history(ROOT, data)
     print(json.dumps(data, ensure_ascii=False, indent=2) if opts.json else "\n".join(lines(data)))
 

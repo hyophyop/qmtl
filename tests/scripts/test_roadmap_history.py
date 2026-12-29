@@ -167,7 +167,7 @@ def test_roadmap_query_runs_once_and_never_for_design_only(monkeypatch, capsys):
     calls = []
     data = dict(stages=[], branches={}, unlisted=[])
     monkeypatch.setattr(status, "fetch", lambda _: calls.append("github") or {})
-    monkeypatch.setattr(status, "pending_reviews", lambda *_: [])
+    monkeypatch.setattr(status, "snapshot", lambda *_: data)
     monkeypatch.setattr(status, "report", lambda *_: data)
     monkeypatch.setattr(
         status,
@@ -302,7 +302,7 @@ def test_report_includes_remote_stages_even_when_their_issues_have_closed():
     )
     for s in stages:
         overview[s.label] = dict(state="CLOSED", url=s.label, issues=empty, pullRequests=empty)
-    result = status.report(stages, overview)
+    result = status.report(status.snapshot(stages, overview), {})
     assert result["unlisted"] == []
     assert result["outside"] == CASES["expected"]["outside"]
     display = list(status.lines(result))
@@ -313,7 +313,7 @@ def test_report_includes_remote_stages_even_when_their_issues_have_closed():
         )
     overview["milestones"]["pageInfo"] = dict(hasNextPage=True)
     with pytest.raises(ValueError, match="Partial result"):
-        status.report(stages, overview)
+        status.snapshot(stages, overview)
 
 
 def test_one_query_covers_all_stages_and_milestone_states(monkeypatch):
