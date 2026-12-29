@@ -512,6 +512,7 @@ Both SDKs reject a contradictory comparison with `invalid_response`. Neither fet
 | Distinguish reconciliation, recording completion and current authority | [Reject inconsistent progress and read again](../verification/run_progress.md) |
 | Check evaluation and simulation commands | [The first difference between rows and lists, then a new read](../verification/run_commands.md) |
 | Check events, lots and private state after the first decision | [Partial and complete results and recovery after a refusal](../verification/run_rows.md) |
+| Can different seeds yield the same first row? | [Versions and the first differing state](../verification/comparison_state.md) |
 | Reopen after changing sessions and languages | [Verifying a portable receipt reference and its read cost](../verification/run_reference.md) |
 | Clients connecting to an existing world | [Client-only installation and four acceptance scenarios](../verification/portable_authoring.md) |
 | Compare before and after submission | [Required features and their first use](../verification/feature_sites.md), [first differences on the common prefix](../verification/trace_comparison.md), [two-market review and account limits](../verification/market_review.md) |

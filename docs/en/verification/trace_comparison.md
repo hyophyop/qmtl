@@ -1,5 +1,7 @@
 # First differences between two runs of one recording
 
+If the strategies start with different seeds, see [how to read the first state difference and its versions](comparison_state.md).
+
 [Recording comparison](../contracts/strategy_authoring.md) takes two runs from one session. The [Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/compare_recordings.py) and [Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/compare_recordings.rs) examples take a project profile and two request IDs. Inspect `first` in `left.compare(right)`, then subtract one from the row number to inspect both `trace()["rows"]` entries.
 
 ## Observed coverage
