@@ -26,6 +26,7 @@
     },
     "config":{"cut":1000,"inventory":1,"capacity":6,"first_order":8,"max_age":100,"policy_end":100000000},
     "history":[[0,1000,1000,1,true,10,4,6]],
+    "candidate_after_3":[["quote","Y",91,2000,2000,6,9],["quote","X",43,2000,2000,4,8]],
     "events":[
       ["quote","X",41,1000,1000,4,8],
       ["quote","Y",90,1000,1001,7,9],
@@ -63,6 +64,10 @@
       [14,3,1,true,7,6],
       [18,"alignment",2,true,"alignment",6]
     ],
+    "preparation":[1], "first_valid":["X",42,3],
+    "first_input_hold":{"row":5,"reason":"closed.minute","missing_end_ms":60000},
+    "first_command_hold":{"row":14,"reason":"cancel_pending"},
+    "review":"evaluation_failed", "aligned_review":"candidate",
     "invalid":[
       ["duplicate","conflicting_write","basis"],["order","conflicting_write","buy"],
       ["wrong_unit","type_mismatch","owned"],["effect","type_mismatch","probe"],

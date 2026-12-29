@@ -133,6 +133,8 @@ As in the [run reference cases](https://github.com/hyophyop/qmtl/blob/next/contr
 - `first_command_hold` gives the first `row` and `reason` for a blocked plan or admission after a valid decision. `hold_row` and `hold` keep the earlier of the two holds. Absent first records are `null`. Read the trace for subsequent recovery and cancellation confirmation. The first hold cannot establish current outstanding quantity.
 - `next` prioritizes world instructions and withdrawal obligations. For a command hold, reconcile order and quote evidence and remaining obligations. When there is also an input hold, inspect it as well. A pending cancellation or absent command quote alone cannot warrant supplying more strategy data or resubmitting. Reading conveys no order or approval rights.
 
+For [two markets with independent outputs](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json), alignment at row 1 counts as preparation even as primary-only state advances. Row 3 has the first valid decision. The first input hold is the missing bar at row 5. The first command hold is a pending cancel at row 14. The review fails evaluation. Appending only a matching quote pair to the first three rows yields a candidate. Neither review grants execution authority.
+
 <a id="summary-observations"></a>
 
 ### Check the first attempt and observed interval
