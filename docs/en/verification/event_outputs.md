@@ -41,6 +41,12 @@ With the same edited declarations, 512 pairs compared reference and incremental 
 | 2 | target | 892 / 894 | 2381 / 2381 | 0.265 / 0.272 | 1.975 / 1.549 | 13.375 / 12.912 | 145.554 / 316.791 | 565.683 / 729.882 |
 | 2 | pair | 1347 / 1349 | 4130 / 4130 | 0.579 / 0.546 | 3.636 / 3.245 | 43.814 / 31.682 | 126.864 / 115.195 | 1039.629 / 959.968 |
 
+## Repeat measurements from published commits
+
+Run observation and journal checks for reapproval were added during integration after the initial timings. The strategy editing sources in the two SDKs were unchanged. For the [second comparison](https://github.com/hyophyop/qmtl/blob/next/verification/m36-event-outputs/rebuilt.jsonl) we rebuilt `0a319fb5` and `6c29e736` from the reproduction steps below in separate directories. We used the same sample counts, ordering and logging costs. One-minute load averages were 23.3–23.9. Declaration sizes and both replay modes' request and response sizes were unchanged from the previous comparison. Reference and incremental replay matched on every pair.
+
+All eight edit p50 values, six p99 values and seven totals fell. Two-market p99 rose in Rust in the first round and in Python in the second. Target totals fell in three of four comparisons and rose from 81.038 to 100.418ms in the first Rust round. Load and builds differed across experiments, so we cannot generalize a reduction in total time.
+
 ## Reproduction
 
 ```sh

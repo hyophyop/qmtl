@@ -62,6 +62,7 @@ bash scripts/run_ci_local.sh
 | M33 | [#2227](https://github.com/hyophyop/qmtl/pull/2227) | [26121634](https://github.com/hyophyop/qmtl/commit/261216347af0d4ca577ad12606bf228250de2092) | [틱과 로트를 기억하는 전략 상태](amount_state.md) |
 | M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [실행 대기의 기한과 조회 범위](wait_deadline.md) |
 | M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [실행 단계와 완료 상태의 일관성](run_progress.md) |
+| M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [완료 봉과 두 시장 전략의 출력 재사용](event_outputs.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -393,3 +394,9 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2218](https://github.com/hyophyop/qmtl/issues/2218)의 [접수와 완료 대조](run_progress.md)에서는 두 SDK가 접수와 대사 도달을 함께 주장하는 응답을 거절했다. 정상 재승인에서 이미 대사한 명령과 1로트 예약을 보존했다. DAG와 월드를 따로 재시작한 뒤 10개 입력에서 기록 명령 3건과 모의 체결 1건씩을 확인했다.
 
 로컬 전체 검사(Python 1,914건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 추가 검토에서 원장에 O8이 남아도 명령 목록과 요약이 모두 0이면 읽던 오류를 고쳤다. 기록 실패 시 활성 결정과 복구 안내를 보존하고 먼저 확정된 중단을 우선한다. 설치판 네 경로에서 각각 진행 100건과 재승인 32건을 조회했다. 같은 사례의 전송량은 유지했고 검증 p99는 줄었으나 96행과 심사의 왕복 p99는 늘었다. 실계좌 주문과 외부 실측은 생략했다.
+
+## M36 · 완료 봉과 두 시장 전략의 출력 재사용
+
+[#2220](https://github.com/hyophyop/qmtl/issues/2220)의 [전략 출력 재사용](event_outputs.md)에서는 다른 SDK에서 받은 완료 봉 목표와 두 시장의 변경 식에 조건을 추가했다. 1로트를 보유한 상태에서 목표 3로트에 필요한 2로트만 요청했고 취소 확인 전까지 예약을 보존했다. 도착 순서와 기한에 따라 첫 명령이 3행과 4행으로 갈렸다.
+
+로컬 전체 검사(Python 1,934건, Haskell, Rust, 문서, 설치판)와 브랜치·PR 검사가 통과했다. 제출 전 거부 24건과 다른 언어에서의 재개 4건을 확인했다. 편집 중앙값은 여덟 비교 모두 줄었다. 목표 편집 합계는 처음엔 네 번 모두 늘었고 공개 커밋 재빌드에서는 세 번 줄고 한 번 늘었다. 외부 실측과 실계좌 주문은 생략했다.

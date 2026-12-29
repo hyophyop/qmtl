@@ -62,6 +62,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M33 | [#2227](https://github.com/hyophyop/qmtl/pull/2227) | [26121634](https://github.com/hyophyop/qmtl/commit/261216347af0d4ca577ad12606bf228250de2092) | [Strategy state in ticks and lots](amount_state.md) |
 | M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [Deadlines for waiting on an accepted run](wait_deadline.md) |
 | M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [Consistent stages and completion of accepted runs](run_progress.md) |
+| M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [Reusing closed-bar targets and two-market changes](event_outputs.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -393,3 +394,9 @@ The local suite (1,784 Python tests, Haskell, Rust, docs and installed packages)
 For [#2218](https://github.com/hyophyop/qmtl/issues/2218), [run progress checks](run_progress.md) in both SDKs rejected responses claiming both initial acceptance and reconciliation. Reapproval retained the reconciled command and one reserved lot. Restarting the DAG and world separately reproduced three recorded commands and one simulated fill over ten inputs each time.
 
 The local suite (1,914 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. A further review caught an empty command list and zero count hiding O8 in a reported journal. A recording failure now preserves its recovery guidance when the decision is active. A concurrent stop takes priority. Each installed path performed 100 progress reads plus 32 reapproval reads. Transfer sizes for matched cases stayed constant and validation p99 fell, while round-trip p99 rose for 96 rows and review. External measurements and live orders were omitted.
+
+## M36 · Reusing closed-bar targets and two-market changes
+
+For [#2220](https://github.com/hyophyop/qmtl/issues/2220), [reusing outputs](event_outputs.md) let authors extend a closed-bar target and a two-market change expression from the other SDK. A target of three lots with one already held requested two lots and kept them reserved until cancellation was confirmed. Arrival order and the deadline moved the first command between rows three and four.
+
+The local suite (1,934 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. The clients rejected 24 invalid edits before submission and resumed four runs across languages. Median edit times fell in all eight comparisons. All four target totals rose in the first measurement. When rebuilt from the published commits, three fell and one rose. External measurements and live orders were omitted.
