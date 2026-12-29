@@ -9,7 +9,7 @@ import time
 import pytest
 
 from qmtl.run_progress import consistent
-from qmtl_runtime.campaign import Campaigns
+from qmtl_runtime.campaign import Campaigns, recording_failure
 from qmtl_runtime.config import Settings
 from qmtl_runtime.deployment import Deployment
 from qmtl_runtime.recording import parse
@@ -746,5 +746,6 @@ def test_failed_recording_observes_the_latest_decision(tmp_path, kernel_path, en
         campaigns.kernel = engine
         restored = run()["progress"]
         assert restored["complete"] and consistent("campaign", restored)
+        assert recording_failure(restored, "version_conflict") == restored
         assert len(restored["orders"]) == (0 if stop else 1)
         assert run()["progress"]["posted"] == restored["posted"]

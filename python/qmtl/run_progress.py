@@ -8,12 +8,14 @@ STAGES = ("accepted", "committed", "propagated", "reconciled")
 _IN_FLIGHT = STAGES[:-1]
 _REVIEW = ("candidate", "approved", "held")
 _RESERVED = frozenset((*STAGES, *_REVIEW, "complete", "evaluation", "history_ready", "following"))
-
-
-_NOT_RECORD_FAILURE = _RESERVED.union((
-    "withdrawn", "missing_approval", "connection_failed", "read_revoked", "unauthorized",
+_NOT_RECORD_FAILURE = _RESERVED | {
+    "withdrawn",
+    "missing_approval",
+    "connection_failed",
+    "read_revoked",
+    "unauthorized",
     "outcome_unknown",
-))
+}
 
 
 def _reviewed(progress: dict, state: str, stage: str, done: bool, allowed: bool) -> bool:
@@ -21,11 +23,14 @@ def _reviewed(progress: dict, state: str, stage: str, done: bool, allowed: bool)
     phase, goal, reason = decision["phase"], decision["goal"], decision["reason"]
     if stage != ("evaluation" if phase == "held" else phase):
         return False
-    if decision["active"] is True and not allowed:
+    active = decision["active"]
+    if active is not allowed:
         # An active world decision can outlast a failed recording attempt.
         guidance = progress.get("next")
         return (
-            phase == "reconciled"
+            active is True
+            and not allowed
+            and phase == "reconciled"
             and goal == "record"
             and reason is None
             and not done
@@ -43,7 +48,7 @@ def _reviewed(progress: dict, state: str, stage: str, done: bool, allowed: bool)
         if reason in _RESERVED:
             return False
         expected = reason
-    if state != expected or decision["active"] is not allowed:
+    if state != expected:
         return False
     if phase in _REVIEW:
         return (
@@ -126,9 +131,12 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
     if proposed and action != "evaluate":
         return False
     if action == "campaign":
-        decision = progress.get("decision")
-        if decision and decision.get("active") is True and progress.get("allowed") is False:
-            if report.get("next") != progress["next"]:
-                return False
+        if (
+            stage == "reconciled"
+            and progress.get("allowed") is False
+            and progress["decision"].get("active") is True
+            and report.get("next") != progress["next"]
+        ):
+            return False
         return retained(progress)
     return not orders or action == "simulate"

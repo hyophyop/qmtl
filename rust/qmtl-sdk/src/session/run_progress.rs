@@ -57,17 +57,22 @@ impl Observation<'_> {
     }
 
     fn reviewed(&self, decision: &Value, progress: &Value) -> bool {
-        let (Some(phase), Some(goal), Some(reason)) = (
+        let (Some(phase), Some(goal), Some(reason), Some(active)) = (
             decision["phase"].as_str(),
             decision.get("goal"),
             decision.get("reason"),
+            decision["active"].as_bool(),
         ) else {
             return false;
         };
-        if decision["active"] == true && !self.allowed {
+        let stage = if phase == "held" { "evaluation" } else { phase };
+        if self.stage != stage {
+            return false;
+        }
+        if active != self.allowed {
             // An active world decision can outlast a failed recording attempt.
-            return phase == "reconciled"
-                && self.stage == phase
+            return active
+                && phase == "reconciled"
                 && goal == "record"
                 && reason.is_null()
                 && !self.complete
@@ -91,8 +96,7 @@ impl Observation<'_> {
             Value::String(r) if r != "missing_approval" && !reserved(r) => r.as_str(),
             _ => return false,
         };
-        let stage = if phase == "held" { "evaluation" } else { phase };
-        if self.stage != stage || self.state != expected || decision["active"] != self.allowed {
+        if self.state != expected {
             return false;
         }
         match phase {
@@ -214,7 +218,8 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
         return false;
     }
     if action == "campaign" {
-        if progress["allowed"] == false
+        if stage == "reconciled"
+            && progress["allowed"] == false
             && progress["decision"]["active"] == true
             && summary["next"] != progress["next"]
         {
