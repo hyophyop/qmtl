@@ -6,6 +6,7 @@ import sqlite3
 import time
 
 from .assessment import CASH, FEE, MAX_LOTS, PRICE_SCALE
+from .campaign_lifecycle import obligations
 from .campaign_prices import Hold, Quote, latest
 from .campaign_store import File, require, retained
 from .kernel import Kernel
@@ -292,27 +293,5 @@ def reconcile(view: View, kernel: Kernel, account: str) -> dict:
 
 
 def exposure(view: View, file: File, account: dict) -> dict:
-    """Bind the ledger's global reservation keys to one run's local orders."""
-    slot = file.slot
-    if not any(member["run"] == file.run for member in account["members"]):
-        return dict(charged=0, owned=0, orders=[])
-    pending = account["ledger"]["outstanding"]
-    owned = file.evidence["opening"]
-    orders = {}
-    cancellations = {}
-    for row in view.records(file):
-        _, action, *values = row["record"]
-        if action == "new":
-            orders[values[0]] = pending.get(f"R{row['seq']}", 0)
-        elif action == "fill":
-            owned += values[2]
-        elif action == "cancel":
-            cancellations[values[0]] = values[1]
-        elif action == "released":
-            cancellations.pop(values[0], None)
-    closing = set(cancellations.values())
-    return dict(
-        charged=account["allocation"]["by_slot"][slot],
-        owned=owned,
-        orders=[[key, n, key in closing] for key, n in orders.items() if n],
-    )
+    position = obligations(file.evidence["binding"], account, (r["record"] for r in view.records(file)))
+    return position if position is not None else dict(charged=0, owned=0, orders=[])

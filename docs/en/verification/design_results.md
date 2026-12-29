@@ -202,3 +202,18 @@ cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,_governance}.py
 ```
+
+## M56
+
+- [#2267](https://github.com/hyophyop/qmtl/issues/2267) We followed [one run](../contracts/core_loop.md) from data readiness through stop reconciliation and a late fill. Six inputs include insufficient history, changed rules or build, and replay without nomination. Simulated fills remain separate from ledger postings. After stop reconciliation O8 still has one unit open. Receipt of F8 raises owned units from one to two and clears the open unit.
+- The earlier Python reader accepted seven edits to nomination evidence. Both SDKs now check the original hold, approval and delivery revisions, and open quantity per slot. Each synchronous and asynchronous reader in Python and Rust rejected 27 contradictions among 72 replies derived from 14 states across restarts. Valid replies from older producers still work.
+- [#2268](https://github.com/hyophyop/qmtl/issues/2268) Two projects used the same definition and request key in each of the local and distributed modes. After losing the final byte of a submission reply and restarting the gateway, the reader recovered the receipt. Concurrent project reads, distributed guests reading one run, revocation and restoration of read access, DAG and World restarts, and reopening from the other language left one receipt per project, zero resubmissions and zero live orders.
+- Python now compares decoded evidence with strict array, object, numeric and boolean types. Nine stages and 2,020 cases varying values, field presence and key order retained their earlier decisions. Temporary comparison encodings for the nine stages fell from 18 JSON buffers totaling 6,044 bytes to zero. This comparison excludes transport bytes, elapsed time and backlog.
+
+```sh
+cabal build exe:qmtl-kernel
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py
+uv run --locked python -m scripts.roadmap_status --design-only --audit
+bash scripts/check_install.sh
+```

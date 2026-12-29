@@ -202,3 +202,18 @@ cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,_governance}.py
 ```
+
+## M56
+
+- [#2267](https://github.com/hyophyop/qmtl/issues/2267) [한 실행의 근거](../contracts/core_loop.md)를 자료 준비부터 중단 대사와 뒤늦은 체결까지 확인했다. 여섯 입력에서 이력 부족, 규칙·빌드 변경, 재생만 허용된 경우를 구별한다. 모사에서 체결을 가정한 결과와 원장에 반영된 체결도 나눴다. 중단 대사 뒤 미결 주문 O8이 1개 남은 상태에서 F8을 받으면 보유는 1에서 2로 바뀌고 미결은 0이 된다.
+- 기존 Python 조회는 변형한 후보 근거 7개를 받아들였다. 새 응답을 읽을 때는 원래 후보 보류 사유와 현재의 승인·전달 판본, 슬롯별 미결 수량을 다시 대조한다. Python과 Rust의 동기·비동기 조회가 각각 재기동 전후 상태 14개로 만든 응답 72건에서 모순 27건을 거부했다. 이전 형식의 정상 응답도 읽는다.
+- [#2268](https://github.com/hyophyop/qmtl/issues/2268) 같은 정의와 요청 키로 로컬과 분산 모드에서 각각 두 프로젝트를 열었다. 제출 응답 마지막 바이트를 유실하고 게이트웨이를 재시작한 뒤 접수증을 다시 찾았다. 프로젝트 간 동시 조회, 분산 게스트 간 같은 실행 조회, 읽기 철회·복구, DAG·월드 재시작과 다른 언어에서 다시 열기까지 프로젝트당 접수 1건을 유지했다. 재제출·실주문은 0건이다.
+- Python이 요약을 대조할 때 배열·객체·숫자·참거짓의 형식을 직접 확인한다. 아홉 단계와 값·필드 유무·키 순서를 바꾼 2,020건에서 기존 판정과 일치했다. 아홉 단계의 비교용 임시 JSON 인코딩은 18회 6,044바이트에서 0이 됐다. 실제 전송량, 시간, 처리 적체에 대한 측정은 포함하지 않는다.
+
+```sh
+cabal build exe:qmtl-kernel
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py
+uv run --locked python -m scripts.roadmap_status --design-only --audit
+bash scripts/check_install.sh
+```

@@ -19,6 +19,7 @@ from qmtl import (
     Session,
     Target,
 )
+from scripts.lifecycle_cases import SCENARIO
 from qmtl.session import _validated_run
 from qmtl_runtime.transport import encode
 from scripts.campaign_cases import body
@@ -82,6 +83,13 @@ def test_campaign_run_lookup_and_corrupt_response(tmp_path, kernel_path, monkeyp
             (("binding", "graph"), "other"),
             (("decision", "trade"), True),
             (("allowed",), True),
+            *((("lifecycle", key), value) for key, value in SCENARIO["edits"]),
+            (("lifecycle", "simulation", "assumed_fills"), True),
+            (("lifecycle", "nomination", "selected"), 1),
+            (("lifecycle",), None),
+            (("decision", "target_version"), 9),
+            (("history", "missing"), {}),
+            (("simulation", "orders"), "x"),
         ]:
             bad = deepcopy(run)
             item = bad["progress"]

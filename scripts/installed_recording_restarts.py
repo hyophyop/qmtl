@@ -1,5 +1,6 @@
 """Read a single campaign across service changes, authority checks and withdrawal."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 
@@ -70,6 +71,7 @@ def observe_restarts(owner, world, spec):
 
 def check_restarts(folder, rust, owner, world):
     spec = json.loads(Path(__file__).with_name("recording_summary.json").read_bytes())
+    contract = json.loads(Path(__file__).with_name("world_lifecycle.json").read_bytes())
     reference, history = observe_restarts(owner, world, spec)
     first, last = history[0], history[-1]
     health = dict(op="health")
@@ -81,7 +83,7 @@ def check_restarts(folder, rust, owner, world):
         script.append((dict(op="lookup", run=run), dict(ok=True, value=body), 0))
         status = body["progress"]
         seen = [run, status["state"], status["stage"], status["complete"]]
-        expected.append(seen if valid else "invalid_response")
+        expected.append(seen if valid else contract["expected"]["mismatch"])
 
     add(first)
     script.append(script[-1])  # Reopen once more to establish the handle for all waits.
@@ -90,11 +92,33 @@ def check_restarts(folder, rust, owner, world):
         add(earlier(body))
         add(earlier(body, omit=True))
         add(edit(body, "summary.recording.recorded_fills", [1]), valid=False)
+    # Preserve pre-lifecycle replies. Once supplied, the trail must be backed
+    # by this run's evidence, including its original nomination and its order.
+    legacy = deepcopy(first)
+    del legacy["progress"]["lifecycle"]
+    del legacy["progress"]["decision"]["candidate_hold"]
+    add(legacy)
+    for field, value in contract["input"]["edits"]:
+        altered = deepcopy(first)
+        trail = altered["progress"]["lifecycle"]
+        assert trail[field] != value, field
+        trail[field] = value
+        add(altered, valid=False)
+    divergent = deepcopy(last)
+    divergent["progress"]["decision"]["target_version"] += 1
+    add(divergent, valid=False)
+    for field in ("approval", "application", "obligations"):
+        altered = deepcopy(last)
+        trail = altered["progress"]["lifecycle"]
+        assert trail[field] is not None
+        trail[field] = None
+        add(altered, valid=False)
     add(edit(last, "summary.recording.confirmed_slot_net", [0]), valid=False)
     add(last)
-    batches = [[reference, 4 * len(history)]]
+    batches = [[reference, len(expected) - 3]]
     for report, details in read_batches(folder, rust, batches, script):
-        assert report == expected
+        for index, (seen, target) in enumerate(zip(report, expected, strict=True)):
+            assert seen == target, (details, index, seen, target)
         print(json.dumps(dict(
             stage="recording_restarts", observations=len(history), outcomes=len(report),
             refusals=report.count("invalid_response"), **details,

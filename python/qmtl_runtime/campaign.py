@@ -8,6 +8,7 @@ import sqlite3
 import time
 
 from .assessment import evaluate
+from .campaign_lifecycle import lifecycle
 from .operation_journal import checked_recording
 from .config import Settings
 from .kernel import Kernel
@@ -92,7 +93,7 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
         account=evidence["binding"]["account"],
         external=False,
     )
-    return {
+    progress = {
         "stage": stage,
         "state": state,
         "complete": complete,
@@ -126,6 +127,8 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
             "head": world["head"],
         },
     }
+    progress["lifecycle"] = lifecycle(progress)
+    return progress
 
 
 class Campaigns:

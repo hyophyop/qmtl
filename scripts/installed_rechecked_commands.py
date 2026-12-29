@@ -31,8 +31,13 @@ def check_rechecked(folder, rust, channel, world):
             [handle.run, current["state"], current["stage"], False] if valid else "invalid_response"
         )
 
-    def wire(case):
+    def wire(case, *, legacy=True):
         p = observation(base["progress"], data, case)
+        if legacy:
+            # These historical prefixes predate the trail. Mixing a later
+            # review with the original candidate's trail is a separate refusal.
+            del p["lifecycle"]
+            del p["decision"]["candidate_hold"]
         return {**base, "progress": p, "summary": summary(base["receipt"], p)}
 
     add(wire("too_early"), False)
@@ -40,15 +45,16 @@ def check_rechecked(folder, rust, channel, world):
     script.append((lookup, dict(ok=True, value=base), 0))
     for case in data["cases"]:
         add(wire(case), case in expected["retain"])
+    add(wire("first", legacy=False), False)
     add(wire("no_post"), False)
     add(base, True)
     check_batches(
         folder,
         rust,
-        [[str(handle.reference()), len(data["cases"])]],
+        [[str(handle.reference()), len(outcomes) - 3]],
         script,
         outcomes,
         stage="rechecked_commands",
         retained=len(expected["retain"]),
-        refused=len(expected["refuse"]),
+        refused=len(expected["refuse"]), stale_trail=1,
     )

@@ -2,7 +2,9 @@
 
 [d4c2fd54](https://github.com/hyophyop/qmtl/commit/d4c2fd54c30bc8ded93f80bd25535c74981d23f7)의 [추적표](../architecture/implementation_traceability.md)에서 `partial`이었던 42개를 대조했다. 설계상 필요한 입력·전이·거부·복구 중 하나라도 빠진 **구현** 21개와 동작이 있어 추가 근거가 필요한 **검증** 21개다. 구현 항목도 검증을 거친다. 검증 중 새로 발견한 결함은 해당 단계의 기록에 남긴다.
 
-아래는 착수 시점의 판정이다. 각 규칙은 설계 원문, 당시 코드와 [로드맵](../roadmap.md) 이슈로 연결된다. 지금 지원하는 범위와 회귀 시험은 추적표, 병합과 재현 절차는 [검증 기록](progress.md)에서 확인한다. 외부 실측은 생략한다. 기록·합성 사례로 거래소 지연, 실계정 체결이나 실전 적격성을 주장하지 않는다.
+상세 검토를 마친 결과 **구현 보완 22개, 검증 보완 20개**였다. 아래의 화살표는 착수 후 판정이 바뀐 한 건을 표시한다. 조회의 `initial`은 착수 판정, `required`는 상세 검토에서 확인한 작업, `current`는 현재 추적표 상태다. `--json`에서는 `audit_totals`로 세 집계를 함께 확인할 수 있다.
+
+아래는 착수 시점의 판정과 수정 내역이다. 각 규칙은 설계 원문, 당시 코드와 [로드맵](../roadmap.md) 이슈로 연결된다. 지금 지원하는 범위와 회귀 시험은 추적표, 병합과 재현 절차는 [검증 기록](progress.md)에서 확인한다. 외부 실측은 생략한다. 기록·합성 사례로 거래소 지연, 실계정 체결이나 실전 적격성을 주장하지 않는다.
 
 `uv run --locked python -m scripts.roadmap_status --design-only --audit`로 처음 판정과 현재 상태를 이슈별로 대조한다. `--design-only`를 빼면 GitHub도 조회한다. [단계별 대조 결과](design_results.md)에서 반례와 재현 방법을 확인한다.
 
@@ -56,7 +58,7 @@
 | 규칙 | 착수 판정 | 기준 코드와 확인한 범위 | 남은 완료 조건 |
 | --- | --- | --- | --- |
 | [`CAP-EXECUTION-STATE`](../architecture/architecture.md) | 검증 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) 계정이 잔량·예약·사용량과 소유 세대를 관리한다. | 체결과 취소 확인 순서, 재전달·인계 후 같은 계정의 잔여 의무를 검산한다. |
-| [`CAP-EXECUTION-ADAPTERS`](../architecture/architecture.md) | 검증 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) 기록 어댑터가 기능 판본과 불명확한 전송 결과를 구분한다. | 지원하지 않는 정정과 부분 쓰기 뒤 재발행 금지, 조회와 늦은 통지를 확인한다. |
+| [`CAP-EXECUTION-ADAPTERS`](../architecture/architecture.md) | 검증→구현 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) 기록 어댑터가 기능 판본과 불명확한 전송 결과를 구분한다. | 지원하지 않는 정정과 부분 쓰기 뒤 재발행 금지, 조회와 늦은 통지를 확인한다. |
 | [`EXEC-RESERVATION`](../architecture/execution.md) | 구현 [#2257](https://github.com/hyophyop/qmtl/issues/2257) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) 로트 한도와 공동 주문 검산은 있지만 가격·수수료·매도 가능 재고를 함께 예약할 수 없다. | 계정별 현금·재고와 비용을 원자적으로 확인하고 취소·체결·대사·인계 때 보존한다. |
 | [`SEM-MUTABLE-EXECUTION-STATE`](../architecture/semantic_types.md) | 검증 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) 계정과 전략 소유자의 전용 상태를 분리한다. | 공유 피처, 다른 전략과 격리 재생이 예약이나 상태 판본을 덮지 못하는지 확인한다. |
 | [`SEM-COMMAND-VALUE`](../architecture/semantic_types.md) | 검증 [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) 실행기의 일회성 허가와 별도 체결 통지가 있다. | 예약 뒤 철회·기한·세대 변경과 통지 재전달 시 명령 수량을 체결로 기록하지 않는다. |

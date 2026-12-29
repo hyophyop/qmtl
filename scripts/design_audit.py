@@ -15,7 +15,7 @@ CATEGORIES = {
 }
 RULE = re.compile(
     r"^\| \[`([A-Z0-9-]+)`\]\((\.\./(?:architecture|contracts)/[a-z_]+\.md)\) "
-    rf"\| (\w+) \[#(\d+)\]\({URL}/issues/\4\) "
+    rf"\| (\w+(?:→\w+)?) \[#(\d+)\]\({URL}/issues/\4\) "
     rf"\| \[[^]]+\]\({URL}/blob/{BASE}/([^()]+)\) [^|]+ \| [^|]+ \|$"
 )
 
@@ -28,13 +28,18 @@ def classification(text: str, locale: str, owners: dict[int, str]):
             stage = label[1]
         elif line.startswith("| [`"):
             match = RULE.fullmatch(line)
-            if not match or match[3] not in CATEGORIES[locale]:
+            if not match:
                 raise ValueError(f"Malformed audit row in {locale}")
             concept, doc, category, issue, source = match.groups()
+            initial, _, correction = category.partition("→")
+            labels = CATEGORIES[locale]
+            if initial not in labels or (correction and correction not in labels) or initial == correction:
+                raise ValueError(f"Unknown or redundant category for {concept}")
             if concept in rows or stage is None or owners.get(int(issue)) != stage:
                 raise ValueError(f"Wrong or repeated audit assignment for {concept}")
             rows[concept] = {
-                "initial": CATEGORIES[locale][category],
+                "initial": labels[initial],
+                "required": labels[correction or initial],
                 "stage": stage,
                 "issue": int(issue),
                 "design": doc,
@@ -57,6 +62,9 @@ def audit(root: Path, owners: dict[int, str], statuses: dict[str, list[str]]):
         "verification": 21,
     }:
         raise ValueError("Missing or inconsistent M46 design audit")
+    corrected = {rule for rule, row in ko.items() if row["initial"] != row["required"]}
+    if corrected != {"CAP-EXECUTION-ADAPTERS"}:
+        raise ValueError("Missing or unexpected change to the M46 findings")
     current = {rule: name for name, rules in statuses.items() for rule in rules}
     if not ko.keys() <= current.keys():
         raise ValueError("Unknown rule in M46 design audit")

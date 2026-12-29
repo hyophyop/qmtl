@@ -285,7 +285,7 @@ class CampaignAuthority:
             if op in book.COMMANDS:
                 commands.append(file.evidence["report"]["simulation"]["rows"][i - 1]["command"])
         return dict(
-            decision=authority,
+            decision=dict(authority, candidate_hold=file.evidence["finding"]),
             review_scope=review_scope(file, authority),
             missing=missing.consumer() if missing else None,
             reuse=self._reuse(file, view),

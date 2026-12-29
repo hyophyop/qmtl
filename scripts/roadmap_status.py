@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -197,10 +198,13 @@ def lines(data):
     if "design" in data:
         counts = (f"{key}={len(ids)}" for key, ids in data["design"].items())
         yield "local design " + " ".join(counts)
+        if "audit_totals" in data:
+            for phase, values in data["audit_totals"].items():
+                yield f"M46 {phase} " + " ".join(f"{k}={v}" for k, v in sorted(values.items()))
         for concept, entry in data.get("audit", {}).items():
             yield (
                 f"  {entry['stage']} #{entry['issue']} {concept} "
-                f"initial={entry['initial']} current={entry['current']}"
+                f"initial={entry['initial']} required={entry['required']} current={entry['current']}"
             )
         if "branches" not in data:
             for key, ids in data["design"].items():
@@ -261,6 +265,10 @@ def main():
     if opts.audit:
         owners = {n: stage.label for stage in stages for n in stage.issues}
         data["audit"] = audit(ROOT, owners, data["design"])
+        data["audit_totals"] = {
+            phase: Counter(entry[phase] for entry in data["audit"].values())
+            for phase in ("initial", "required", "current")
+        }
     if not opts.design_only:
         try:
             state = snapshot(stages, fetch(stages))

@@ -93,6 +93,7 @@ def accepted_run_checks(install: Installed):
     )
     shutil.copy2(ROOT / "scripts/installed_recording_summary.py", install.root)
     shutil.copy2(ROOT / "scripts/installed_recording_restarts.py", install.root)
+    shutil.copy2(FIXTURES / "world_lifecycle.json", install.root)
     (install.root / "recording_summary.json").write_text(
         json.dumps(recording_summary_cases.bundle())
     )
