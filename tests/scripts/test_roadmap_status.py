@@ -59,6 +59,7 @@ def test_a_merged_pr_and_closed_milestone_can_still_have_work():
         [Stage("M1", 6, (1, 2))],
         dict(
             M1=stage,
+            milestones=page(),
             issues=page(dict(number=5, url="more")),
             pullRequests=page(),
             baseline={"target": dict(oid="a" * 40, statusCheckRollup=None)},

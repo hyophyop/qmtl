@@ -37,6 +37,8 @@ The following check passed on a clean checkout of the [M7 merge](https://github.
 PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --compare-source --summary
 ```
 
+Source comparison requires a QMTL Git worktree. An archive inside a different repository cannot use the enclosing repository's ignore rules. For an archive, run the retained evidence checks above.
+
 `--compare-source` checks 259 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
 
 ## Comparison with earlier stages

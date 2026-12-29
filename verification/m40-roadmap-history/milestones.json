@@ -1,0 +1,237 @@
+{
+  "pageInfo": {
+    "hasNextPage": false
+  },
+  "nodes": [
+    {
+      "number": 1,
+      "title": "Phase 1 — Core P0",
+      "state": "OPEN"
+    },
+    {
+      "number": 2,
+      "title": "Phase 2 — Event Layer",
+      "state": "OPEN"
+    },
+    {
+      "number": 3,
+      "title": "Phase 3 — Observability & Hardening",
+      "state": "OPEN"
+    },
+    {
+      "number": 4,
+      "title": "Backtest/Live Isolation GA",
+      "state": "OPEN"
+    },
+    {
+      "number": 5,
+      "title": "Core loop stabilization",
+      "state": "OPEN"
+    },
+    {
+      "number": 6,
+      "title": "M1 — 코어와 시간 계약",
+      "state": "CLOSED"
+    },
+    {
+      "number": 7,
+      "title": "M2 — 전략 정의와 공통 실행 환경",
+      "state": "CLOSED"
+    },
+    {
+      "number": 8,
+      "title": "M3 — 두 DAG로 첫 실행과 복구",
+      "state": "CLOSED"
+    },
+    {
+      "number": 9,
+      "title": "M4 — 저장·복구와 분산 운영",
+      "state": "CLOSED"
+    },
+    {
+      "number": 10,
+      "title": "M5 — 전략 실행과 저지연 검증",
+      "state": "CLOSED"
+    },
+    {
+      "number": 11,
+      "title": "M6 — 전략 생애주기와 포트폴리오 운용",
+      "state": "CLOSED"
+    },
+    {
+      "number": 12,
+      "title": "M7 — 제품 완결성 검토",
+      "state": "CLOSED"
+    },
+    {
+      "number": 13,
+      "title": "M8 — 계정 평가와 복구 일관성",
+      "state": "CLOSED"
+    },
+    {
+      "number": 14,
+      "title": "M9 — 전송 지연 조사와 개선",
+      "state": "CLOSED"
+    },
+    {
+      "number": 15,
+      "title": "M10 — 멀티 웹소켓 시장 데이터 수신과 저지연 검증",
+      "state": "CLOSED"
+    },
+    {
+      "number": 16,
+      "title": "M11 — 수신·전송의 논리와 물리 경로 분리 및 처리 비용 절감",
+      "state": "CLOSED"
+    },
+    {
+      "number": 17,
+      "title": "M12 — 주문 전송 경로와 장애 대사",
+      "state": "CLOSED"
+    },
+    {
+      "number": 18,
+      "title": "M13 — 거래소와 실행 환경별 경로 검증",
+      "state": "CLOSED"
+    },
+    {
+      "number": 19,
+      "title": "M14 — 재동기화와 늦은 통지 후 발행·대사 일관성",
+      "state": "CLOSED"
+    },
+    {
+      "number": 20,
+      "title": "M15 — 두 SDK의 월드 제출과 요청 복구",
+      "state": "CLOSED"
+    },
+    {
+      "number": 21,
+      "title": "M16 — 조합 가능한 전략과 전용 상태 재생",
+      "state": "CLOSED"
+    },
+    {
+      "number": 22,
+      "title": "M17 — 등록 연산과 사건 처리기",
+      "state": "CLOSED"
+    },
+    {
+      "number": 23,
+      "title": "M18 — 월드 기능별 심사와 두 SDK 통합 검증",
+      "state": "CLOSED"
+    },
+    {
+      "number": 24,
+      "title": "M19 — 템플릿 확장과 기존 전략의 무손실 편집",
+      "state": "CLOSED"
+    },
+    {
+      "number": 25,
+      "title": "M20 — 호가·체결 판단과 만료 시 상태 복구",
+      "state": "CLOSED"
+    },
+    {
+      "number": 26,
+      "title": "M21 — 이름 있는 입력과 매개변수로 전략 조합",
+      "state": "CLOSED"
+    },
+    {
+      "number": 27,
+      "title": "M22 — 한 사건 안에서 같은 등록 계산 공유",
+      "state": "CLOSED"
+    },
+    {
+      "number": 28,
+      "title": "M23 — 허용한 나이 안에서 완료 봉 선택",
+      "state": "CLOSED"
+    },
+    {
+      "number": 29,
+      "title": "M24 — 저장한 전략의 전용 상태와 출력 편집",
+      "state": "CLOSED"
+    },
+    {
+      "number": 30,
+      "title": "M25 — 전략에 필요한 기능과 최초 사용 위치",
+      "state": "CLOSED"
+    },
+    {
+      "number": 31,
+      "title": "M26 — 같은 기록에서 두 실행의 최초 차이 확인",
+      "state": "CLOSED"
+    },
+    {
+      "number": 32,
+      "title": "M27 — 누락 사유를 받는 선택형 입력",
+      "state": "CLOSED"
+    },
+    {
+      "number": 33,
+      "title": "M28 — 전략 입력과 명령 보류를 구분하는 첫 결과",
+      "state": "CLOSED"
+    },
+    {
+      "number": 34,
+      "title": "M29 — 원래 요청과 일치하는 접수증 복구",
+      "state": "CLOSED"
+    },
+    {
+      "number": 35,
+      "title": "M30 — 접수한 실행에 한정한 조회와 재개",
+      "state": "CLOSED"
+    },
+    {
+      "number": 36,
+      "title": "M31 — 세션을 닫은 뒤 원래 실행 다시 열기",
+      "state": "CLOSED"
+    },
+    {
+      "number": 37,
+      "title": "M32 — 설치한 클라이언트의 전략 작성과 복구 검증",
+      "state": "CLOSED"
+    },
+    {
+      "number": 38,
+      "title": "M33 — 단위가 있는 전략 전용 상태",
+      "state": "CLOSED"
+    },
+    {
+      "number": 39,
+      "title": "M34 — 실행 대기의 기한과 조회 범위",
+      "state": "CLOSED"
+    },
+    {
+      "number": 40,
+      "title": "M35 — 실행 단계와 완료 상태의 일관성",
+      "state": "CLOSED"
+    },
+    {
+      "number": 41,
+      "title": "M36 — 완료 봉과 두 시장 전략의 출력 재사용",
+      "state": "CLOSED"
+    },
+    {
+      "number": 42,
+      "title": "M37 — 전략의 시장 입력 교체와 왕복",
+      "state": "CLOSED"
+    },
+    {
+      "number": 43,
+      "title": "M38 — 평가와 모사의 행별 명령 대조",
+      "state": "CLOSED"
+    },
+    {
+      "number": 44,
+      "title": "M39 — 전략 작성 가이드를 처음부터 실행하기",
+      "state": "OPEN"
+    },
+    {
+      "number": 45,
+      "title": "M40 — 작업 재개 시 통합 이력 대조",
+      "state": "OPEN"
+    },
+    {
+      "number": 46,
+      "title": "M41 — 등록 연산의 이름과 계산 의미 대조",
+      "state": "OPEN"
+    }
+  ]
+}

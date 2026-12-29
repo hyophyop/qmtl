@@ -694,6 +694,17 @@ def review(directory=REVIEW, *, seal=False, compare_source=False):
     return recorded
 
 
+def at_worktree_root(root: Path) -> bool:
+    """An archive may be nested in a different repository with its own ignore rules."""
+    try:
+        prefix = subprocess.run(
+            ["git", "rev-parse", "--show-prefix"], cwd=root, capture_output=True
+        )
+    except FileNotFoundError:
+        return False
+    return prefix.returncode == 0 and prefix.stdout == b"\n"
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Verification requires enabled assertions")
@@ -713,6 +724,11 @@ def main():
         help="Include counts, timing and eligibility per measurement boundary",
     )
     args = parser.parse_args()
+    if args.compare_source and not at_worktree_root(ROOT):
+        parser.error(
+            "--compare-source requires the QMTL Git worktree. "
+            "Omit --compare-source to verify the retained M7 evidence in an archive."
+        )
     record = review(args.directory, seal=args.seal, compare_source=args.compare_source)
     emit(
         stage="review_verified",

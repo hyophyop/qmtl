@@ -40,6 +40,25 @@ def check_matrix(archive, rows):
     product_evidence.installed(rows, archive["version"]["artifact"], archive["format"])
 
 
+def test_compare_source_needs_its_own_checkout(tmp_path, monkeypatch, capsys):
+    from subprocess import run
+    import sys
+    from scripts import verify_product
+
+    nested = tmp_path / "archive"
+    nested.mkdir()
+    monkeypatch.setattr(verify_product, "ROOT", nested)
+    monkeypatch.setattr(sys, "argv", ["verify_product", "--compare-source", "--summary"])
+    run(["git", "init", "--quiet", tmp_path], check=True)
+    assert verify_product.at_worktree_root(tmp_path)
+    with pytest.raises(SystemExit) as exit_code:
+        verify_product.main()
+    assert exit_code.value.code == 2
+    assert "Omit --compare-source" in capsys.readouterr().err
+    monkeypatch.setenv("PATH", "")
+    assert not verify_product.at_worktree_root(nested)
+
+
 def test_compare_source_reads_the_worktree_and_additions_even_in_a_shallow_clone(tmp_path):
     from subprocess import run
     from scripts.verify_product import source_files
