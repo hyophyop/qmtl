@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -106,11 +107,18 @@ def read_histories(
     state = _git(root, "rev-parse", "--is-shallow-repository", "HEAD") if repo else None
     shallow, head = state if state and len(state) == 2 else ("true", None)
     tips = {"HEAD": head, **{name: branch and branch["oid"] for name, branch in branches.items()}}
-    histories = {}
-    if head and requested:
-        for oid in set(tips.values()):
-            if oid and OID.fullmatch(oid):
-                histories[oid] = _reachable(root, oid, requested, shallow == "false")
+    available = {oid for oid in tips.values() if oid and OID.fullmatch(oid)}
+
+    def check(oid):
+        return oid, _reachable(root, oid, requested, shallow == "false")
+
+    if not head or not requested:
+        return head, dict.fromkeys(tips, UNAVAILABLE)
+    if len(available) == 1:
+        histories = dict(map(check, available))
+    else:
+        with ThreadPoolExecutor(max_workers=3) as workers:
+            histories = dict(workers.map(check, available))
     return head, {name: histories.get(oid, UNAVAILABLE) for name, oid in tips.items()}
 
 
@@ -131,17 +139,19 @@ def _differences(entries, number: int, merge: str) -> list[str]:
     return problems
 
 
-def compare_records(stage: dict, records: dict, histories: dict[str, History]) -> dict:
-    label = stage["stage"]
-    merged = {
+def _integrations(stage: dict) -> dict[int, str | None]:
+    return {
         pr["number"]: pr["merge"]
         for pr in stage["pulls"]
         if pr["state"] == "MERGED"
-        and pr["merge"]
         and pr["base"] == BRANCHES["baseline"]
         and pr["head"] == BRANCHES["development"]
     }
-    entries = {lang: rows.get(label) for lang, rows in records.items()}
+
+
+def compare_records(stage: dict, records: dict, histories: dict[str, History]) -> dict:
+    entries = {lang: rows.get(stage["stage"]) for lang, rows in records.items()}
+    merged = _integrations(stage)
     closed = stage["state"] == "CLOSED"
     if not merged:
         missing = closed or any(entries.values())
@@ -155,6 +165,8 @@ def compare_records(stage: dict, records: dict, histories: dict[str, History]) -
         return dict(issues=["ambiguous_merge"], reachability={})
     (number,) = candidates
     merge = merged[number]
+    if not merge:
+        return dict(issues=["missing_merge"], reachability={})
     issues = (
         ["record_pending"]
         if not closed and not any(entries.values())
@@ -166,7 +178,7 @@ def compare_records(stage: dict, records: dict, histories: dict[str, History]) -
 
 def history(root: Path, data: dict) -> dict:
     records = {lang: read_records(root / "docs" / lang) for lang in ("ko", "en")}
-    requested = frozenset(p["merge"] for s in data["stages"] for p in s["pulls"] if p["merge"])
+    requested = frozenset(sha for s in data["stages"] for sha in _integrations(s).values() if sha)
     head, histories = read_histories(root, data["branches"], requested)
     stages = {s["stage"]: compare_records(s, records, histories) for s in data["stages"]}
     extra = sorted(set().union(*records.values()) - stages.keys())

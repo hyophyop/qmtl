@@ -262,3 +262,24 @@ def test_unreadable_links_do_not_hide_other_milestones(tmp_path):
         "M4": "invalid",
         "M5": records.Record(101, OID["M1"], "cases.md"),
     }
+
+
+def test_identical_tips_share_a_single_query(monkeypatch, tmp_path):
+    (tmp_path / ".git").touch()
+    calls = []
+
+    def git_read(root, *args):
+        calls.append(args)
+        return ["false", OID["M2"]] if args[0] == "rev-parse" else []
+
+    monkeypatch.setattr(records, "_git", git_read)
+    tips = {tip: {"oid": OID["M2"]} for tip in TIPS[1:]}
+    _, refs = records.read_histories(tmp_path, tips, frozenset({OID["M1"], OID["M2"]}))
+    assert len(calls) == 2
+    assert all(refs[t].contains(OID["M1"]) == "included" for t in TIPS)
+    assert all(refs[t].contains(OID["M2"]) == "included" for t in TIPS)
+
+
+def test_merged_pull_without_commit_is_not_a_pending_implementation():
+    stage = dict(stage="M2", state="OPEN", pulls=[pull(102, None)])
+    assert records.compare_records(stage, {}, {}) == dict(issues=["missing_merge"], reachability={})
