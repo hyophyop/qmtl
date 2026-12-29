@@ -8,6 +8,7 @@ from qmtl import Recording, evaluate, read_strategy, simulate
 from qmtl_runtime.authoring import summary
 from qmtl_runtime.transport import encode
 from run_command_cases import invalid
+from run_row_cases import row_cases
 
 
 def prefixes(spec, name, action, actual):
@@ -33,8 +34,26 @@ def prefixes(spec, name, action, actual):
     assert len(status["rows"]) == stop
 
 
+def command_cases(spec, name, action, actual):
+    errors, labels = [], []
+    for label, wrong in invalid(spec, name, action, actual["progress"]):
+        report = dict(
+            actual["summary"],
+            commands=len(wrong["orders"]),
+            hypothetical=len(wrong["hypothetical"]),
+        )
+        errors.append({**actual, "progress": wrong, "summary": report})
+        labels.append(label)
+    return list(prefixes(spec, name, action, actual)), errors, labels
+
+
 def check_commands(folder, rust, channel, world):
-    spec = json.loads(Path(__file__).with_name("run_commands.json").read_bytes())
+    for stage, cases in (("run_commands", command_cases), ("run_rows", row_cases)):
+        spec = json.loads(Path(__file__).with_name(f"{stage}.json").read_bytes())
+        check_recordings(folder, rust, channel, world, stage, spec, cases)
+
+
+def check_recordings(folder, rust, channel, world, stage, spec, cases):
     health = dict(op="health")
     script = [(health, dict(ok=True, value=channel.call(health)), 0)]
     batches, expected = [], []
@@ -57,16 +76,8 @@ def check_commands(folder, rust, channel, world):
                 status = payload["progress"]
                 expected.append([handle.run, status["state"], status["stage"], status["complete"]])
 
-            errors = []
-            for label, wrong in invalid(spec, name, action, actual["progress"]):
-                report = dict(
-                    actual["summary"],
-                    commands=len(wrong["orders"]),
-                    hypothetical=len(wrong["hypothetical"]),
-                )
-                errors.append({**actual, "progress": wrong, "summary": report})
-                labels.append(label)
-            good = list(prefixes(spec, name, action, actual))
+            good, errors, tested = cases(spec, name, action, actual)
+            labels.extend(tested)
             batches.append([str(handle.reference()), len(good) + len(errors)])
             refusal = spec["expected"]["invalid"]
             add(errors[0])
@@ -82,14 +93,14 @@ def check_commands(folder, rust, channel, world):
             observe(actual)
             valid += len(good)
             refused += len(errors)
-        assert sorted(labels) == sorted(spec["expected"]["first_difference"])
+        assert sorted(labels) == sorted([*spec["input"]["edits"], *spec["input"].get("other", [])])
     check_batches(
         folder,
         rust,
         batches,
         script,
         expected,
-        stage="run_commands",
+        stage=stage,
         prefixes=valid,
         contradictions=refused,
     )

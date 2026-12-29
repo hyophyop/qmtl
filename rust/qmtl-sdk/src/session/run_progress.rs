@@ -162,6 +162,15 @@ fn commands_match(progress: &Value, journal: &str, other: &str) -> bool {
     ids.len() == expected.len()
 }
 
+fn rows_match(receipt: &Value, progress: &Value) -> bool {
+    let Some(rows) = list(progress, "rows") else {
+        return false;
+    };
+    rows.is_empty()
+        || (rows.iter().all(super::comparison::observation)
+            && super::recorded_state::continuous(&receipt["plan"]["strategy"], rows))
+}
+
 pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
     let observed = Observation {
         state: progress["state"]
@@ -177,8 +186,12 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
     };
     let campaign = receipt["action"] == "campaign";
     let matching = match receipt["action"].as_str() {
-        Some("evaluate") => commands_match(progress, "hypothetical", "orders"),
-        Some("simulate") => commands_match(progress, "orders", "hypothetical"),
+        Some("evaluate") => {
+            rows_match(receipt, progress) && commands_match(progress, "hypothetical", "orders")
+        }
+        Some("simulate") => {
+            rows_match(receipt, progress) && commands_match(progress, "orders", "hypothetical")
+        }
         _ => true,
     };
     if !observed.consistent(progress, campaign) || !matching {

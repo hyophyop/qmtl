@@ -6,12 +6,13 @@ import os
 import platform
 import sys
 import tempfile
+from copy import deepcopy
 from importlib import util
 from pathlib import Path
 from unittest.mock import patch
 
 from qmtl import Quotes, Recording, campaign, evaluate, read_strategy, simulate
-from qmtl_runtime.transport import encode
+from qmtl_runtime.transport import Failure, encode
 
 from .request_recovery_probe import client, prepare, timed
 from .run_command_cases import bundle
@@ -45,6 +46,19 @@ def prepare_run(session, name):
     return world.lookup(name)
 
 
+def altered_row(name, original):
+    """Use the same noninitial bid without changing either journal."""
+    if name not in ("amount", "pair", "window"):
+        return None
+    spec = json.loads((Path(__file__).resolve().parents[1] / "contracts/fixtures/run_rows.json").read_bytes())
+    index = spec["expected"]["bid"][name][0]
+    changed = deepcopy(original)
+    row = changed["progress"]["rows"][index - 1]
+    assert row["intent"] == "bid" and row["lots"] > 0
+    row["lots"] = -1
+    return changed
+
+
 def measure(session, previous, name, args, log):
     held = prepare_run(session, name)
     old = previous.world("paper").reopen(str(held.reference()))
@@ -67,6 +81,17 @@ def measure(session, previous, name, args, log):
         assert target is channel and body == lookup
         return captured
 
+    witness = {}
+    if args.rows and (bad := altered_row(name, captured)):
+        with patch.object(type(channel), "call", return_value=bad):
+            assert old._refresh().run == old.run
+            try:
+                held._refresh()
+            except Failure as error:
+                assert error.code == "invalid_response"
+            else:
+                raise AssertionError("accepted negative size")
+            witness["altered_lots"] = ["accepted", "invalid_response"]
     with patch.object(type(channel), "call", replay):
         validation = timed(variants, args.replays, args.reverse, log)
     return dict(
@@ -85,6 +110,7 @@ def measure(session, previous, name, args, log):
         traffic=volumes[0],
         roundtrip=roundtrip,
         validation=validation,
+        **witness,
     )
 
 
@@ -95,6 +121,7 @@ def main():
         "--before", type=Path, required=True, help="Trusted prior python/qmtl directory"
     )
     parser.add_argument("--reverse", action="store_true")
+    parser.add_argument("--rows", action="store_true", help="Check a later invalid bid first")
     parser.add_argument("--commands", action="store_true", help="Include orders and amendments")
     parser.add_argument("--groups", type=int, default=384)
     parser.add_argument("--replays", type=int, default=4096)
@@ -115,7 +142,7 @@ def main():
         tempfile.TemporaryFile() as log,
     ):
         cases = (
-            ("amount", "pair", "window", "review") if args.commands else ("q7", "window", "review")
+            ("amount", "pair", "window", "review") if args.commands or args.rows else ("q7", "window", "review")
         )
         for name in cases:
             print(json.dumps(measure(session, previous, name, args, log)), flush=True)

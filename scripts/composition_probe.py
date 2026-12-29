@@ -18,29 +18,7 @@ from qmtl_runtime.catalog import example
 from qmtl_runtime.kernel import Kernel
 
 from examples.python.composition import rules
-
-
-def age_sample(count):
-    from .bar_age_cases import candle, declaration, tape, verify
-
-    data = tape()
-    if count == 2:
-        return declaration(), data, verify
-    # Hold the same 512-bar window through the inclusive boundary.
-    data["history"] = [candle(t, t, t, 1, True, 11, 3, 6) for t in range(-511 * 60_000, 1, 60_000)]
-    price = data["events"][0]
-    data["events"] = [{**price, "seq": n + 41, "at": [61_906 + n] * 3} for n in range(96)]
-
-    def verify_long(rows):
-        assert len(rows) == 96
-        assert [row["intent"] for row in rows] == ["empty"] + ["bid"] * 94 + ["unavailable"]
-        for n, row in enumerate(rows):
-            (window,) = row["bar_windows"]
-            assert window["age_ms"] == 61906 + n and window["count"] == 512
-            assert window["width"] == (8 if n < 95 else None)
-            assert row["private"]["version"] == min(n + 1, 95)
-
-    return declaration(count=512), data, verify_long
+from .bar_age_cases import age_sample
 
 
 def samples(label, mode, pairs, kernels):

@@ -193,6 +193,7 @@ def _validated_run(value: dict, request: dict, project: str) -> dict:
                 progress["trading"] is False
                 and (request["op"] != "submit" or action == request["dag"]["kind"])
                 and run_progress.consistent(action, progress)
+                and run_progress.rows_match(receipt, progress)
                 and (action != "campaign" or response_matches(progress, receipt))
             )
         else:
