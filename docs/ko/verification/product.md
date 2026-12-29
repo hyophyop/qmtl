@@ -37,6 +37,8 @@
 PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --compare-source --summary
 ```
 
+소스 대조에는 QMTL의 Git 작업 트리가 필요하다. 다른 저장소 안에 압축을 풀었어도 해당 저장소의 제외 규칙을 사용하지 않는다. 압축본에서는 위의 보존 결과만 검산한다.
+
 `--compare-source`는 설치본, 측정 도구, 시세 추출기와 독립 집계, 입력 계약, 두 언어의 설치 안내 등 259개 파일을 현재 체크아웃과 대조한다. 검사 경로의 삭제·수정과 Git이 무시하지 않는 새 파일을 보고한다. 측정 후 만든 `scripts/verify_product.py` 자체와 설명 문서의 편집은 이 목록에 넣지 않는다.
 
 ## 이전 단계와 대조한 범위
