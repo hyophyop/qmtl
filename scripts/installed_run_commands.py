@@ -93,7 +93,8 @@ def check_recordings(folder, rust, channel, world, stage, spec, cases):
             observe(actual)
             valid += len(good)
             refused += len(errors)
-        assert sorted(labels) == sorted([*spec["input"]["edits"], *spec["input"].get("other", [])])
+        planned = [*spec["input"]["edits"], *spec["input"].get("other", [])]
+        assert sorted(labels) == sorted(planned)
     check_batches(
         folder,
         rust,

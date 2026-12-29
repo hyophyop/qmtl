@@ -161,10 +161,26 @@ pub(super) fn decision(value: &Value) -> bool {
 }
 
 pub(super) fn observation(row: &Value) -> bool {
-    const OUTPUT: [&str; 9] = [
-        "judged", "intent", "market", "target", "bid", "lots", "partial", "reason", "missing",
-    ];
-    let n = OUTPUT.iter().filter(|key| row.get(**key).is_some()).count();
+    let Some(fields) = row.as_object() else {
+        return false;
+    };
+    let n = fields
+        .keys()
+        .filter(|k| {
+            matches!(
+                k.as_str(),
+                "judged"
+                    | "intent"
+                    | "market"
+                    | "target"
+                    | "bid"
+                    | "lots"
+                    | "partial"
+                    | "reason"
+                    | "missing"
+            )
+        })
+        .count();
     position(row)
         && fields_match(row, n)
         && row

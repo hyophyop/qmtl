@@ -49,9 +49,13 @@ fn consistent(slots: &mut Slots<'_>, current: &Value, write: bool) -> Option<()>
 }
 
 pub(super) fn slots_match(value: &Value, receipt: &Value) -> bool {
-    seeds(&receipt["plan"]["strategy"])
-        .and_then(|mut slots| consistent(&mut slots, value, true))
-        .is_some()
+    let Some(mut slots) = seeds(&receipt["plan"]["strategy"]) else {
+        return false;
+    };
+    if value.is_null() {
+        return slots.is_empty();
+    }
+    consistent(&mut slots, value, true).is_some()
 }
 
 fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
@@ -118,6 +122,25 @@ mod tests {
         ));
         assert!(!continuous(&empty, &[state(1, json!({}))]));
         assert!(!continuous(&json!({"ir":2}), &[state(0, json!({}))]));
+    }
+
+    #[test]
+    fn comparisons_project_empty_state_to_null_but_rows_retain_it() {
+        let receipt = |op, ir| json!({"plan":{"strategy":{"ir":ir,"decision":{"op":op}}}});
+        let empty = receipt("compose@1", 3);
+        assert!(slots_match(&Value::Null, &empty));
+        assert!(slots_match(&Value::Null, &receipt("cross@1", 2)));
+        assert!(!continuous(
+            &empty["plan"]["strategy"],
+            &[json!({"private":null})]
+        ));
+        let with_state = json!({"plan":{"strategy":{"ir":3,"decision":{
+            "op":"handle@1","state":["ready",false]}}}});
+        assert!(!slots_match(&Value::Null, &with_state));
+        assert!(slots_match(
+            &json!({"version":1,"values":{"ready":true}}),
+            &with_state
+        ));
     }
 
     #[test]

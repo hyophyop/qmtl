@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from qmtl_runtime.comparison_fields import same_command, valid_row
+from qmtl_runtime.comparison_fields import observation, same_command
 from qmtl_runtime.private_state import continuous
 from .rechecked_commands import retained
 
@@ -103,11 +103,13 @@ def rows_match(receipt: dict, progress: dict) -> bool:
     rows = progress.get("rows", [])
     if not rows:
         return True
-    return (
-        all(valid_row(row) and ("blocked" not in row or
-            isinstance(row["blocked"], str) and bool(row["blocked"])) for row in rows)
-        and continuous(receipt["plan"]["strategy"], rows)
-    )
+    # The ordered journal and the state history already check commands and private values.
+    for row in rows:
+        if not observation(row):
+            return False
+        if "blocked" in row and (not isinstance(row["blocked"], str) or not row["blocked"]):
+            return False
+    return continuous(receipt["plan"]["strategy"], rows)
 
 
 def consistent(action: str, progress: dict) -> bool:

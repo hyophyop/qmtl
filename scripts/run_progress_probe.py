@@ -7,7 +7,7 @@ import platform
 import sys
 import tempfile
 from copy import deepcopy
-from importlib import util
+from importlib import import_module, util
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,7 +50,8 @@ def altered_row(name, original):
     """Use the same noninitial bid without changing either journal."""
     if name not in ("amount", "pair", "window"):
         return None
-    spec = json.loads((Path(__file__).resolve().parents[1] / "contracts/fixtures/run_rows.json").read_bytes())
+    source = Path(__file__).resolve().parents[1] / "contracts/fixtures/run_rows.json"
+    spec = json.loads(source.read_bytes())
     index = spec["expected"]["bid"][name][0]
     changed = deepcopy(original)
     row = changed["progress"]["rows"][index - 1]
@@ -131,18 +132,24 @@ def main():
     prior = baseline(args.before)
     # The projection belongs to both packages. Compare each SDK with its own
     # reader while keeping the transport, server and captured payload fixed.
-    reader = args.before.parent / "qmtl_runtime" / "first_result.py"
-    spec = util.spec_from_file_location("qmtl_runtime.prior_result", reader)
-    previous = util.module_from_spec(spec)
-    spec.loader.exec_module(previous)
-    sys.modules["prior_sdk.world"].first_result = previous
+    source = args.before.parent / "qmtl_runtime" / "__init__.py"
+    spec = util.spec_from_file_location("prior_runtime", source)
+    runtime = util.module_from_spec(spec)
+    sys.modules[spec.name] = runtime
+    spec.loader.exec_module(runtime)
+    sys.modules["prior_sdk.world"].first_result = import_module("prior_runtime.first_result")
+    if args.rows:
+        fields = import_module("prior_runtime.comparison_fields")
+        sys.modules["prior_sdk.run_progress"].same_command = fields.same_command
     with (
         client(args.tools.resolve()) as session,
         prior(session._target, None, session._references) as previous,
         tempfile.TemporaryFile() as log,
     ):
         cases = (
-            ("amount", "pair", "window", "review") if args.commands or args.rows else ("q7", "window", "review")
+            ("amount", "pair", "window", "review")
+            if args.commands or args.rows
+            else ("q7", "window", "review")
         )
         for name in cases:
             print(json.dumps(measure(session, previous, name, args, log)), flush=True)

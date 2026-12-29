@@ -45,6 +45,13 @@ _EVENTS = {
 }
 
 
+def _fields(value, schema):
+    for key, test in schema.items():
+        if not test(value[key]):
+            return False
+    return True
+
+
 def position(item):
     e = item["event"]
     kind, at = e["type"], e["at"]
@@ -62,7 +69,7 @@ def position(item):
         if not isinstance(sizes, list) or len(sizes) != 2 or not all(map(count, sizes)):
             return False
         extra = 1
-    if len(e) != len(schema) + 2 + extra or not all(test(e[k]) for k, test in schema.items()):
+    if len(e) != len(schema) + 2 + extra or not _fields(e, schema):
         return False
     if kind == "quote":
         return e["bid"] <= e["ask"]
@@ -99,13 +106,17 @@ _INTENTS = {
 
 
 def decision(value):
+    return _decision(value, len(value))
+
+
+def _decision(value, size):
     intent = value["intent"]
     if value["judged"] is False:
-        return intent in _SKIPS and len(value) == 2
+        return intent in _SKIPS and size == 2
     if value["judged"] is not True or intent not in _INTENTS:
         return False
     schema = _INTENTS[intent]
-    return len(value) == len(schema) + 2 and all(test(value[k]) for k, test in schema.items())
+    return size == len(schema) + 2 and _fields(value, schema)
 
 
 def private(value):
@@ -192,13 +203,13 @@ def project_private(row):
     return value
 
 
+def observation(row):
+    """Validate the recorded event and only the fields that describe its decision."""
+    return position(row) and _decision(row, len(row.keys() & _DECISION))
+
+
 def valid_row(row):
     try:
-        return (
-            position(row)
-            and decision(project_decision(row))
-            and private(project_private(row))
-            and command(row["command"])
-        )
+        return observation(row) and private(project_private(row)) and command(row["command"])
     except (KeyError, TypeError):
         return False

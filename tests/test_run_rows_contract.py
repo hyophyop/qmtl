@@ -52,7 +52,8 @@ def test_each_edit_targets_a_real_row_outside_the_command_journal():
     assert len(DATA["edits"]) == 30
     for name, numbers in WANT["bad_rows"].items():
         changes = [(n, key) for case, n, key, _ in DATA["edits"].values() if name == case]
-        assert len(changes) == len(set(changes)) + int(name == "amount")
+        repeated = {change for change in changes if changes.count(change) > 1}
+        assert repeated == ({(10, "private.version")} if name == "amount" else set())
         assert sorted({n for n, _ in changes}) == numbers
         assert all(1 < n <= WANT["counts"][name] and key != "command" for n, key in changes)
     assert WANT["effects"] == {"submissions": 0, "resumes": 0, "withdrawals": 0}
