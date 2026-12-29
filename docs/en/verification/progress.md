@@ -85,6 +85,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M43 | [#2242](https://github.com/hyophyop/qmtl/pull/2242) | [981c49d1](https://github.com/hyophyop/qmtl/commit/981c49d116f4cdd9703aa37fc3aeb5a14dd45f6a) | [Checking every recorded row and its private state](run_rows.md) |
 | M44 | [#2244](https://github.com/hyophyop/qmtl/pull/2244) | [832dce5a](https://github.com/hyophyop/qmtl/commit/832dce5a32fe52f4ea98aa6e3e5fbd56a75da9f2) | [Checking private state versions and initial values in recorded comparisons](comparison_state.md) |
 | M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [Checking the first attempt and observed interval in run summaries](summary_observations.md) |
+| M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [Checking campaign summaries against the account ledger](recording_summary.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -525,3 +526,17 @@ The local suite (2,078 Python tests, Haskell, Rust, docs and installed packages)
 In the [two-market example](summary_observations.md) for [#2243](https://github.com/hyophyop/qmtl/issues/2243), sequence 41 on row 1 is the first attempt while waiting for Y. Sequence 501 on row 2 triggers the first bid for X. The last event occurred at 9ms, arrived at 11ms and applied at 12ms. The summary reports the receipt interval of 0–11ms. A trailing automatic expiry leaves that interval unchanged.
 
 The local suite (2,100 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Each of four installed readers refused 132 contradictory replies and read the ten original runs again. We also checked output from the original M15 and M27 summary functions. All 16,748 Python boundary outcomes agreed after simplification. For 96 rows the median fell in the Python response and Rust summary checks. Transfer sizes stayed fixed. Some maxima rose and the short review cost more to check. We skipped venue measurements and live account orders.
+
+## M46 · Checking campaign summaries against the account ledger
+
+The [two-market review](recording_summary.md) for [#2246](https://github.com/hyophyop/qmtl/issues/2246) separates one simulated fill from zero recorded fills before approval. A completed run with a reservation outstanding has a confirmed net of `null`. Reopening after cancellation in the other slot showed 90 and 0 in their respective slots. A separate run marked one tick lower showed −100.
+
+The local suite (2,109 Python tests, Haskell, Rust, documentation and installed packages) and the GitHub branch and PR checks passed. Each installed reader refused 127 inconsistent replies and read the 14 original runs again. A separate test followed one receipt through both service restarts and withdrawal. Each reader preserved 44 valid observations and refused 15 contradictions. We also checked results from the M15 and M27 summary functions. Both sets of Python boundary outcomes agreed before and after simplification. Removing repeated comparisons reduced median Python validation time against the first implementation of the same checks. Validation cost more than before we added the checks. Transfer sizes stayed fixed and round-trip p99 varied by round. We skipped venue measurements and live account orders.
+
+We cloned only the implementation branch from GitHub and repeated the [M6 exercise](campaign.md) with the packages built at `efacdd7d`. Comparing the [eight trials](https://github.com/hyophyop/qmtl/tree/next/verification/m46-recording-summary/campaign) with M6 at `9b6a62c2` matched all 404 decision rows, orders and states across 24 runs. Net assets were 100,780 cents in the normal case and 100,790 cents with delay and withdrawal. The delayed run first diverged at decision 22.
+
+The ledger’s `audit_count` changed from 46 to 7 in the normal case and from 23 to 4 with delay and withdrawal. Reservations, fills and settlements still accounted for six and three entries respectively. Under the [M8 valuation rule](consistency.md), the ledger uses one mark at the latest source position Q60 (950 ms) in place of 40 or 20 individual marks. Use this command to check the summary against the new raw records.
+
+```sh
+uv run --locked python -m scripts.campaign_trial verify verification/m46-recording-summary/campaign
+```

@@ -85,6 +85,7 @@ bash scripts/run_ci_local.sh
 | M43 | [#2242](https://github.com/hyophyop/qmtl/pull/2242) | [981c49d1](https://github.com/hyophyop/qmtl/commit/981c49d116f4cdd9703aa37fc3aeb5a14dd45f6a) | [실행 결과의 모든 행과 전용 상태 대조](run_rows.md) |
 | M44 | [#2244](https://github.com/hyophyop/qmtl/pull/2244) | [832dce5a](https://github.com/hyophyop/qmtl/commit/832dce5a32fe52f4ea98aa6e3e5fbd56a75da9f2) | [기록 비교에서 전용 상태의 판본과 초기값 확인](comparison_state.md) |
 | M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [실행 요약의 첫 시도와 관측 구간 대조](summary_observations.md) |
+| M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [기록 심사 요약과 계정 원장 대조](recording_summary.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -525,3 +526,17 @@ M30~M39의 준비 브랜치는 `codex/m30-m39-sdk`다. `git fetch origin next co
 [#2243](https://github.com/hyophyop/qmtl/issues/2243)의 [두 시장 사례](summary_observations.md)에서 1행의 순번 41은 Y를 기다리는 첫 시도다. 2행의 순번 501에서 X를 사는 첫 판단을 했다. 마지막 사건은 9ms에 발생해 11ms에 도착했고 12ms에 적용했다. 요약에는 수신 구간 0–11ms를 남겼다. 자동 만료가 뒤따라도 수신 구간이 달라지지 않는다.
 
 로컬 전체 검사(Python 2,100건, Haskell, Rust, 문서와 설치판)와 브랜치·PR 검사가 통과했다. 설치한 네 경로는 각각 모순 132건을 거절하고 원래 실행 10개를 다시 읽었다. M15와 M27의 요약 함수가 각각 낸 결과도 확인했다. Python의 경계 판정 16,748개가 정리 전후 일치했다. 96행에서 Python 응답 검증과 Rust 요약 검사의 중앙값이 줄었다. 전송량은 같았다. 일부 최대 지연과 짧은 심사 사례의 검사 비용은 늘었다. 거래소 실측과 실계좌 주문은 생략했다.
+
+## M46 · 기록 심사 요약과 계정 원장 대조
+
+[#2246](https://github.com/hyophyop/qmtl/issues/2246)의 [두 시장 심사](recording_summary.md)에서 모사 체결 1건과 승인 전 기록 체결 0건을 구분했다. 실행이 끝나도 예약이 있으면 확정 귀속은 `null`이다. 다른 슬롯의 취소가 확인된 뒤 다시 읽으면 두 슬롯은 각각 90과 0을 보였다. 평가 호가가 내려간 별도 실행은 −100이었다.
+
+로컬 전체 검사(Python 2,109건, Haskell, Rust, 문서와 설치판)와 GitHub의 브랜치·PR 검사가 통과했다. 설치한 네 경로는 각각 모순 127건을 거절하고 원래 실행 14개를 다시 읽었다. 같은 접수증으로 두 번의 서비스 재시작과 전략 중단을 확인한 별도 시험에서도 경로별로 정상 44건을 보존하고 모순 15건을 거절했다. M15·M27 요약 함수의 결과도 확인했다. 정리 전후 Python 경계 판정 두 묶음이 일치했다. 같은 검사를 수행하는 첫 구현에서 반복 비교를 줄여 Python 검증 중앙값을 낮췄다. 검사를 추가하기 전보다 검증 비용이 늘었다. 전송량은 같았고 왕복 p99는 회차별로 달랐다. 거래소 실측과 실계좌 주문은 생략했다.
+
+GitHub에서 구현 브랜치만 새로 복제해 `efacdd7d`의 설치판으로 [M6 실습](campaign.md)을 다시 실행했다. [8조합의 원자료](https://github.com/hyophyop/qmtl/tree/next/verification/m46-recording-summary/campaign)와 M6의 `9b6a62c2`를 대조했다. 24개 실행에서 판단 404행과 주문·상태가 일치했다. 정상과 지연·철회 시 순자산은 각각 100,780센트와 100,790센트였다. 지연 시 첫 차이는 22번째 판단이었다.
+
+원장의 `audit_count`는 정상 46→7, 지연·철회 23→4로 달라졌다. 예약·체결·정산은 각각 6건과 3건 그대로다. [M8의 평가 규칙](consistency.md)에 따라 호가 40건 또는 20건을 각각 장부에 올리던 방식에서 마지막 원천 위치 Q60(950ms) 한 건으로 바뀌었다. 아래 명령으로 이번 원자료와 요약을 다시 대조할 수 있다.
+
+```sh
+uv run --locked python -m scripts.campaign_trial verify verification/m46-recording-summary/campaign
+```
