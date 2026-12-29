@@ -51,14 +51,14 @@ def driver(path, log):
             raise RuntimeError(f"{path} returned {code}")
 
 
-def rust_read(proc, kind, wire):
+def rust_read(proc, kind, wire, *, changed=None):
     query = kind.encode() + b" " + encode(wire) + b"\n"
 
     def measure():
         proc.stdin.write(query)
         proc.stdin.flush()
         ns, payload = proc.stdout.readline().split(b" ", 1)
-        assert json.loads(payload) == wire
+        assert json.loads(payload) == (wire if changed is None else changed)
         return int(ns)
 
     return measure
@@ -89,13 +89,18 @@ def python_edit(sdk, log, kind, wire):
 
 
 def replay(kernel, log, kind, wire, count, reverse):
-    data = recording(kind)
+    def check(rows):
+        verify(kind, rows, "with_quote" if kind == "target" else "edited")
 
+    return paired_replay(kernel, log, kind, wire, recording(kind), check, count, reverse)
+
+
+def paired_replay(kernel, log, kind, wire, data, check, count, reverse):
     def run(receiver, mode):
         return receiver("strategyReplay", strategy=wire, recording=data, evaluation=mode)
 
     reference = run(kernel, "reference")
-    verify(kind, reference["rows"], "with_quote" if kind == "target" else "edited")
+    check(reference["rows"])
 
     def sample(mode):
         meter = Meter(kernel, False)

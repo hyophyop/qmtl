@@ -311,6 +311,17 @@ class Program:
             if isinstance(self.rule, (ClosedBar, EitherQuotes))
             else self._quote_inputs()
         )
+        if "label" in self.markets():
+            # Report the same expression site on local construction and import.
+            if isinstance(self.rule, Rule):
+                for slot, value in self.rule.updates:
+                    parse_expr(value.wire(), slot.name)
+            if isinstance(self.output, Handler):
+                parse_expr(self.output.eligible.wire(), "eligible")
+                parse_expr(self.output.price.wire(), "price")
+            else:
+                site = "target" if isinstance(self.rule, ClosedBar) else "buy"
+                parse_expr(self.output.wire(), site)
         object.__setattr__(self, "_inputs", tuple(sorted(inputs)))
 
     def _quote_inputs(self):
@@ -342,14 +353,16 @@ class Program:
                     refuse("type_mismatch", name)
             if node.tag == "read":
                 name = node.args[0]
-                required.add(port(name))
-                if name.endswith(".close"):
+                market, _, field = name.partition(".")
+                if field == "close":
                     refuse("invalid_port", name)
-                if name.startswith(self.market + "."):
+                # Expr checked the port on construction. Check its owner once here.
+                required.add((name, *PORTS[field]))
+                if market == self.market:
                     continue
-                if name.endswith(".inventory"):
+                if field == "inventory":
                     refuse("foreign_state", "inventory")
-                if not peer or name not in (peer.market + ".ask", peer.market + ".bid"):
+                if not peer or market != peer.market or field not in ("ask", "bid"):
                     refuse("unsupported_alignment", "markets")
                 peer_consumed = True
             if peer and node.tag in ("rangeTicks@1", "rangeTicks@2"):
@@ -363,6 +376,54 @@ class Program:
     @property
     def market(self):
         return self.rule.source.market if isinstance(self.rule, Rule) else self.rule.market
+
+    def markets(self) -> tuple[str, ...]:
+        """Ordered primary and optional peer, including roles with no direct reads."""
+        if isinstance(self.rule, ClosedBar) or self.rule.peer is None:
+            return (self.market,)
+        return self.market, self.rule.peer.market
+
+    def with_markets(self, primary: str, peer: str | None = None) -> Program:
+        """Rebind input roles simultaneously without changing state or operation names."""
+        old = self.markets()
+        new = (primary,) if peer is None else (primary, peer)
+        for name in new:
+            identifier(name)
+        if len(old) != len(new) or primary == peer:
+            refuse("unsupported_alignment", "markets")
+        if old == new:
+            return self
+        names = dict(zip(old, new, strict=True))
+        reads = {}
+        for key, _, _ in self._inputs:
+            market, _, field = key.partition(".")
+            reads[key] = Expr("read", names[market] + "." + field)
+
+        def rebind(term: Expr) -> Expr:
+            if term.tag == "read":
+                return reads[term.args[0]]
+            # A constant or previous-state read never depends on a market.
+            if not term.depth:
+                return term
+            return Expr(term.tag, *(rebind(x) if isinstance(x, Expr) else x for x in term.args))
+
+        if isinstance(self.rule, ClosedBar):
+            rule = closed_bar(primary)
+        elif isinstance(self.rule, EitherQuotes):
+            rule = replace(self.rule, primary=quote(primary), peer=quote(peer))
+        else:
+            rule = replace(
+                self.rule,
+                source=quote(primary),
+                peer=quote(peer) if peer is not None else None,
+                updates=tuple((s, rebind(e)) for s, e in self.rule.updates),
+            )
+        output = self.output
+        if isinstance(output, Handler):
+            output = replace(output, eligible=rebind(output.eligible), price=rebind(output.price))
+        else:
+            output = rebind(output)
+        return replace(self, rule=rule, output=output)
 
     def expressions(self):
         return self._walk(include_constant_writes=True)
@@ -531,13 +592,11 @@ class Program:
             d.update(ttl_ms=self.rule.expiry.ttl_ms, expiry=["invalidate", "withdraw"])
             if self.rule.resets:
                 d["reset_on_expiry"] = list(self.rule.resets)
-        markets = [self.market]
         if self.rule.peer:
-            markets.append(self.rule.peer.market)
             d["alignment"] = "same_time"
         return dict(
             ir=3,
-            markets=markets,
+            markets=list(self.markets()),
             ports=ports,
             triggers=self.rule.triggers,
             decision=d,

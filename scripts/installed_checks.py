@@ -21,6 +21,7 @@ from .operation_checks import operation_checks
 from .market_review_checks import market_review_checks
 from .event_checks import event_checks
 from .event_output_checks import event_output_checks
+from .market_role_checks import market_role_checks
 from .bar_age_checks import bar_age_checks
 from .state_edit_checks import state_edit_checks
 from .feature_sites_checks import feature_sites_checks
@@ -76,6 +77,7 @@ def main():
     market_review_checks(install_env)
     event_checks(install_env)
     event_output_checks(install_env)
+    market_role_checks(install_env)
     reaction_checks(install_env)
     amount_state_checks(install_env)
     bar_age_checks(install_env)
