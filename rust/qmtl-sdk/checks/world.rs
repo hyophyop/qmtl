@@ -1,4 +1,5 @@
 //! Package verification driver. It has no operator credential or access to service state.
+mod comparison_state;
 mod operation_bindings;
 mod run_progress;
 mod run_reference;
@@ -232,17 +233,19 @@ fn main() -> Result<(), Failure> {
     };
     let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     let report = match action.as_str() {
+        "comparison" => comparison_state::sync(path)?,
         "bindings" => operation_bindings::verify(path)?,
         "progress" => run_progress::sync(path)?,
         "wait" => wait_deadline::sync(path)?,
         "references" => run_reference::sync(path)?,
         "local" | "connect" | "held_async" | "references_async" | "wait_async"
-        | "progress_async" => tokio::runtime::Builder::new_current_thread()
+        | "progress_async" | "comparison_async" => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| Failure::invalid())?
             .block_on(async {
                 match action.as_str() {
+                    "comparison_async" => comparison_state::asynchronous(path).await,
                     "progress_async" => run_progress::asynchronous(path).await,
                     "wait_async" => wait_deadline::asynchronous(path).await,
                     "references_async" => run_reference::asynchronous(path).await,

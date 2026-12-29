@@ -70,6 +70,39 @@ def matches(expected: dict[str, Unit], state: dict | None) -> bool:
     return True
 
 
+def first_difference(left: dict, right: dict, item: dict | None) -> bool:
+    """Check only what a nonempty aligned prefix and its first difference establish."""
+    a, b = seeds(left), seeds(right)
+    units_a, units_b = _units(a), _units(b)
+    if item is None:
+        return units_a == units_b
+    row = item["row"]
+    if row > 1 and units_a != units_b:
+        return False
+
+    def fits(state, initial, units):
+        if state is None:
+            return not units
+        if not units or not isinstance(state, dict) or len(state) != 2:
+            return False
+        version = state.get("version")
+        return (
+            type(version) is int
+            and 0 <= version <= row
+            and matches(units, state)
+            and (version != 0 or state["values"] == initial)
+        )
+
+    x, y = item["left"], item["right"]
+    if not (fits(x, a, units_a) and fits(y, b, units_b)):
+        return False
+    if row == 1:
+        return True
+    # If the seeds differed, agreeing first and then diverging takes at least two writes.
+    vx, vy = x["version"], y["version"]
+    return abs(vx - vy) <= 1 and (max(vx, vy) > 1 or a == b)
+
+
 def continuous(strategy: dict, rows: list[dict]) -> bool:
     """Start at the declared seeds. Each row retains the entire state or advances once."""
     try:

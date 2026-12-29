@@ -60,7 +60,7 @@ Python stopped copying decision fields on each row and shares the field checks. 
 
 Median validation time for 96 rows rose from 0.0683 ms to 0.4235 ms in the first implementation. The simplified reader took 0.2960–0.3033 ms in four rounds. This cut about 28–30% from the first implementation and still cost more than the earlier reader. One-minute load averages ranged from 15.1 to 89.2 at sample starts. Validation p99 for this input rose in all four rounds and reached 32.2601 ms. The Python round trip and Rust showed both increases and decreases in p99 and totals. Other work shared the host, so code alone cannot explain the differences between rounds.
 
-Checks cover the form of recorded rows and their state history within a single response. We did not rerun the strategy's decisions or verify fills, venue latency or real-time deadlines. [#2241](https://github.com/hyophyop/qmtl/issues/2241) covers the separate comparison path that only reports the first difference.
+Checks cover the form of recorded rows and their state history within a single response. We did not rerun the strategy's decisions or verify fills, venue latency or real-time deadlines. [The first state difference](comparison_state.md) covers the separate comparison path that only reports the first difference.
 
 ## Reproduction
 

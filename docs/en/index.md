@@ -2,23 +2,20 @@
 
 A strategy author defines **what to observe and what outcome to seek** once. QMTL chooses where to compute, evaluates and runs strategies within their grants, and accounts for capital used and results earned together.
 
-Design revision `v2.0` guides the new implementation. The first implementation targets [Haskell for the core and LiquidHaskell for verification](design/README.md#why-haskell-and-liquidhaskell). Python and Rust are the provisional choices for the first public SDKs. See [implementation coverage](architecture/implementation_traceability.md) and [execution trials](verification/replay.md) for the evidence required to claim delivery or latency support.
+Design revision `v2.0` is the baseline. See the [Phase 2 decision record](design/README.md) for approved D1–D5 and [the choice of Haskell and LiquidHaskell](design/README.md#why-haskell-and-liquidhaskell). The Python and Rust SDKs support research and recording runs. Live orders are unsupported.
 
-The [Phase 2 decision record](design/README.md) identifies the sources for approved D1–D5, the contracts by issue and the hypotheses to test during implementation.
+The [implementation roadmap](roadmap.md) links milestone goals to GitHub issues. To resume work, use the commands at the top of the [implementation and verification record](verification/progress.md) to compare the two branches, issues and merge history. [Implementation coverage](architecture/implementation_traceability.md) lists the scope tested for each rule and when further evidence is needed.
 
-The [implementation roadmap](roadmap.md) links the M1–M13 sequence to verification steps and GitHub issues.
+## What do you want to check?
 
-[Receive and send paths](architecture/network.md) and [technique overhead](verification/network_cost.md) describe the M11–M13 proposal and trials.
-
-Try the local sample and recovery using the [installation and run commands](getting_started.md).
-
-The [product review](verification/product.md) covers both SDK installations, [training and decisions](verification/forecast.md), [B1 approval and reconciliation](verification/campaign.md), deadlines by load and recovery boundaries. Research samples and recording runs are available. Live orders are unsupported.
-
-See the [M8 verification](verification/consistency.md) for account valuation, analysis completion, repeat stops and upgrade results.
-
-[M9 dispatch latency](verification/dispatch.md) shows where deadlines were first missed and how the recording change performed.
-
-[M10 public data](verification/receiver.md) covers subscription, recovery and the cost and latency of extra connections in both SDKs.
+| Question | Start here |
+| --- | --- |
+| How do I install QMTL and reopen an interrupted run? | [Installation and execution](getting_started.md) · [Reopen the original run](verification/run_reference.md) |
+| How do I author and edit the same strategy in Python or Rust? | [Author and submit](contracts/strategy_authoring.md) · [Runnable guide](verification/authoring_guide.md) · [World review and recovery](verification/market_review.md) |
+| What changed first after I edited a strategy? | [Compare decisions and commands](verification/trace_comparison.md) · [First state difference and versions](verification/comparison_state.md) · [Original rows for each run](verification/run_rows.md) |
+| What was tested from evaluation through capital reconciliation? | [Product review](verification/product.md) · [Training and decisions](verification/forecast.md) · [B1 approval and reconciliation](verification/campaign.md) · [Account valuation after a stop](verification/consistency.md) |
+| Which loads and failures caused missed deadlines? | [Execution trials](verification/replay.md) · [Dispatch latency](verification/dispatch.md) · [Public feeds](verification/receiver.md) |
+| What evidence supports a change in receive or send paths? | [Network design](architecture/network.md) · [Technique overhead](verification/network_cost.md) · [Path comparisons](verification/network_measurements.md) · [Simulated sends and reservations](verification/send_paths.md) · [Channel decisions and measurement scope](verification/path_experiments.md) |
 
 ## Start with two DAG submissions
 

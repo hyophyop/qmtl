@@ -94,7 +94,7 @@ On a remote host, install the operator-issued TLS profile at that private path. 
 
 ## Strategy review and reconciliation
 
-Next, [write and submit a strategy in Python or Rust](contracts/strategy_authoring.md). [Read a run](verification/run_rows.md) to see a quote on one market trigger a bid on another, inspect a decision without a command and reopen the same run.
+Next, [write and submit a strategy in Python or Rust](contracts/strategy_authoring.md). [Read a run](verification/run_rows.md) to see a quote on one market trigger a bid on another, inspect a decision without a command and reopen the same run. After editing a strategy, [find the first state difference](verification/comparison_state.md).
 
 Use the same research wheel to [evaluate, approve and stop B1](verification/campaign.md). Authors and operators use distinct requests and send no external orders.
 
