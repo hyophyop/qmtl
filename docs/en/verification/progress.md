@@ -60,6 +60,7 @@ Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next
 | M31 | [#2225](https://github.com/hyophyop/qmtl/pull/2225) | [f2d8c10e](https://github.com/hyophyop/qmtl/commit/f2d8c10e4c66c643b862d3a7b89a0fbfc7b8315b) | [Reopening the original run across sessions](run_reference.md) |
 | M32 | [#2226](https://github.com/hyophyop/qmtl/pull/2226) | [7fc5fd2a](https://github.com/hyophyop/qmtl/commit/7fc5fd2a60f3ac4d004615832abb8afe732bef89) | [Checking authoring and recovery with installed clients](portable_authoring.md) |
 | M33 | [#2227](https://github.com/hyophyop/qmtl/pull/2227) | [26121634](https://github.com/hyophyop/qmtl/commit/261216347af0d4ca577ad12606bf228250de2092) | [Strategy state in ticks and lots](amount_state.md) |
+| M34 | [#2228](https://github.com/hyophyop/qmtl/pull/2228) | [c35f1d04](https://github.com/hyophyop/qmtl/commit/c35f1d04d0bab9d1395af312729bb8f5ab620b8c) | [Deadlines for waiting on an accepted run](wait_deadline.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -379,3 +380,9 @@ The local suite (1,715 Python tests, Haskell, Rust, docs and installed clients) 
 In [#2215](https://github.com/hyophyop/qmtl/issues/2215), [price and quantity state](amount_state.md) kept the prior four ticks and two lots when row 2 quoted five ticks. Eight comparisons in both directions located the first change to one state update at row 1. Four recoveries preserved 13 rows and four simulated commands. Invalid units and versions in intermediate rows were rejected.
 
 Full local checks (1,753 Python tests, Haskell, Rust, docs and installed packages) and the branch and PR checks passed. Reusing validated rows and commands lowered the 96-row median in both rounds. The 13-row p95 increased. Transfer sizes stayed unchanged. Live orders and external measurements were omitted.
+
+## M34 · Deadlines for waiting on an accepted run
+
+In [#2217](https://github.com/hyophyop/qmtl/issues/2217), [waiting for a run](wait_deadline.md) stopped starting a read at the deadline. A result checked at 19 ms qualified under a 20 ms limit and one at 20 ms timed out. After a 750 ms wait, all four clients read a different run and then the original one. Cancelling either asynchronous wait triggered no resumption or withdrawal.
+
+The local suite (1,784 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Reusing a worker kept transfer sizes unchanged and lowered p99 for 96 rows in both rounds. The second round had higher p99 for six rows. External measurements and live orders were omitted.
