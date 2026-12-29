@@ -31,6 +31,13 @@ def verify(condition: bool, stage: str):
         raise Failure("recovery_required", stage=stage)
 
 
+def recording_failure(progress: dict, code: str) -> dict:
+    """A concurrent stop, change of authority or completion supersedes this attempt."""
+    if progress["complete"] or not progress["allowed"]:
+        return progress
+    return hold(progress, code)
+
+
 def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) -> dict:
     decision = world["decision"]
     phase, why = decision["phase"], decision["reason"]
@@ -305,5 +312,5 @@ class Campaigns:
             if exc.code in ("connection_failed", "read_revoked", "unauthorized", "outcome_unknown"):
                 raise
             claim = send("inspect")
-            return hold(status(), exc.code)
+            return recording_failure(status(), exc.code)
         return status()

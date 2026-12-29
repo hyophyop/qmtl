@@ -22,6 +22,8 @@ def reply(name):
         account="account", slot="buy", policy="v1", placement="worker", execution="paper", load={}
     )
     progress = dict(**fields, orders=[], trading=False)
+    if name in DATA["guidance"]:
+        progress["next"] = DATA["guidance"][name]
     if site is not None:
         progress["phase"] = site
     if decision is not None:
@@ -68,6 +70,8 @@ def test_impossible_counts_fail_before_exposing_an_observation(name):
     original = reply(source)
     report = dict(commands=0, rows=0, hypothetical=0)
     action = original["receipt"]["action"]
+    if source in DATA["guidance"]:
+        report["next"] = DATA["guidance"][source]
     assert evidence_matches(action, original["progress"], report)
     assert not evidence_matches(action, original["progress"] | changes, report | summary)
 
@@ -80,3 +84,10 @@ def test_stop_keeps_the_journal_but_withdrawal_has_none_of_its_own():
         assert evidence_matches(original["receipt"]["action"], progress, report) is (
             name != "withdraw_ack"
         )
+
+
+def test_a_recording_hold_cannot_give_replay_an_active_decision():
+    held = reply("replay_failed")
+    held["receipt"]["plan"]["execution"] = held["progress"]["binding"]["execution"] = "replay"
+    with pytest.raises(Failure, match="invalid_response"):
+        _validated_run(held, dict(op="lookup", run="R7"), "client")

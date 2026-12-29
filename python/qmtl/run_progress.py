@@ -10,10 +10,29 @@ _REVIEW = ("candidate", "approved", "held")
 _RESERVED = frozenset((*STAGES, *_REVIEW, "complete", "evaluation", "history_ready", "following"))
 
 
-def _reviewed(decision: dict, state: str, stage: str, done: bool, allowed: bool) -> bool:
+_NOT_RECORD_FAILURE = _RESERVED.union((
+    "withdrawn", "missing_approval", "connection_failed", "read_revoked", "unauthorized",
+    "outcome_unknown",
+))
+
+
+def _reviewed(progress: dict, state: str, stage: str, done: bool, allowed: bool) -> bool:
+    decision = progress["decision"]
     phase, goal, reason = decision["phase"], decision["goal"], decision["reason"]
     if stage != ("evaluation" if phase == "held" else phase):
         return False
+    if decision["active"] is True and not allowed:
+        # An active world decision can outlast a failed recording attempt.
+        guidance = progress.get("next")
+        return (
+            phase == "reconciled"
+            and goal == "record"
+            and reason is None
+            and not done
+            and state not in _NOT_RECORD_FAILURE
+            and isinstance(guidance, str)
+            and bool(guidance.strip())
+        )
     if reason is None:
         expected = phase
     elif reason == "missing_approval":
@@ -58,7 +77,7 @@ def consistent(action: str, progress: dict) -> bool:
         return (
             campaign
             and "phase" not in progress
-            and _reviewed(decision, state, stage, done, allowed)
+            and _reviewed(progress, state, stage, done, allowed)
         )
     if "phase" in progress:
         # Gateway failures carry their diagnostic site in stage.
@@ -107,5 +126,9 @@ def evidence_matches(action: str, progress: dict, report: dict) -> bool:
     if proposed and action != "evaluate":
         return False
     if action == "campaign":
+        decision = progress.get("decision")
+        if decision and decision.get("active") is True and progress.get("allowed") is False:
+            if report.get("next") != progress["next"]:
+                return False
         return retained(progress)
     return not orders or action == "simulate"

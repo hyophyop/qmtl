@@ -158,5 +158,5 @@ def response_matches(progress: dict, receipt: dict) -> bool:
         )
         and type(decision["revision"]) is int
         and decision["revision"] > 0
-        and (not progress["allowed"] or binding["execution"] == "paper")
+        and (not decision["active"] or binding["execution"] == "paper")
     )

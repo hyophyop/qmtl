@@ -34,12 +34,14 @@ def python_reads(profile, batches, asynchronous):
         return results
 
 
-def observation(base, case, columns):
+def observation(base, case, columns, guidance):
     """Preserve the receipt and grant, and let both reports carry the same fields."""
     _, state, stage, complete, allowed, decision, phase = case
     progress = dict(
         state=state, stage=stage, complete=complete, allowed=allowed, orders=[], trading=False
     )
+    if guidance is not None:
+        progress["next"] = guidance
     if phase is not None:
         progress["phase"] = phase
     if decision is not None:
@@ -64,7 +66,7 @@ def scenario(channel, handles, spec):
         assert actual["receipt"]["action"] == action
         cases = [(k, row) for k, row in data["cases"].items() if row[0] == action]
         invalid = [
-            (data["cases"][key], progress, report)
+            (key, progress, report)
             for key, progress, report in data["evidence"].values()
             if data["cases"][key][0] == action
         ]
@@ -73,21 +75,23 @@ def scenario(channel, handles, spec):
         def add(payload):
             script.append((lookup, dict(ok=True, value=payload), 0))
 
-        def synthetic(row):
-            return observation(actual, row, data["decision_columns"])
+        def synthetic(name):
+            return observation(
+                actual, data["cases"][name], data["decision_columns"], data["guidance"].get(name)
+            )
 
         # Try to promote acceptance at initial reopen and again during a targeted wait.
-        impossible = synthetic(data["cases"]["false_reconciliation"])
+        impossible = synthetic("false_reconciliation")
         add(impossible)
         expected.append("invalid_response")
         add(actual)
         for name, row in cases:
-            add(synthetic(row))
+            add(synthetic(name))
             expected.append(
                 [handle.run, *row[1:4]] if name in want["observe"] else "invalid_response"
             )
-        for row, progress, report in invalid:
-            payload = synthetic(row)
+        for name, progress, report in invalid:
+            payload = synthetic(name)
             payload["progress"].update(progress)
             payload["summary"].update(report)
             add(payload)

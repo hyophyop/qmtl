@@ -29,7 +29,9 @@ impl Observation<'_> {
     fn consistent(&self, progress: &Value, campaign: bool) -> bool {
         let decision = &progress["decision"];
         if !decision.is_null() {
-            return campaign && progress.get("phase").is_none() && self.reviewed(decision);
+            return campaign
+                && progress.get("phase").is_none()
+                && self.reviewed(decision, progress);
         }
         if let Some(phase) = progress.get("phase") {
             // On a gateway failure, stage identifies the failure site.
@@ -54,7 +56,7 @@ impl Observation<'_> {
         !reserved(self.state) && !self.allowed
     }
 
-    fn reviewed(&self, decision: &Value) -> bool {
+    fn reviewed(&self, decision: &Value, progress: &Value) -> bool {
         let (Some(phase), Some(goal), Some(reason)) = (
             decision["phase"].as_str(),
             decision.get("goal"),
@@ -62,6 +64,27 @@ impl Observation<'_> {
         ) else {
             return false;
         };
+        if decision["active"] == true && !self.allowed {
+            // An active world decision can outlast a failed recording attempt.
+            return phase == "reconciled"
+                && self.stage == phase
+                && goal == "record"
+                && reason.is_null()
+                && !self.complete
+                && !reserved(self.state)
+                && !matches!(
+                    self.state,
+                    "withdrawn"
+                        | "missing_approval"
+                        | "connection_failed"
+                        | "read_revoked"
+                        | "unauthorized"
+                        | "outcome_unknown"
+                )
+                && progress["next"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty());
+        }
         let expected = match reason {
             Value::Null => phase,
             Value::String(r) if r == "missing_approval" && phase == "candidate" => "candidate",
@@ -149,7 +172,7 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
         ]
         .iter()
         .any(|k| binding[*k] != receipt["plan"][*k] || binding[*k].is_null())
-        || (observed.allowed && binding["execution"] != "paper")
+        || (decision["active"] == true && binding["execution"] != "paper")
     {
         return Err(Failure::broken());
     }
@@ -191,6 +214,12 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
         return false;
     }
     if action == "campaign" {
+        if progress["allowed"] == false
+            && progress["decision"]["active"] == true
+            && summary["next"] != progress["next"]
+        {
+            return false;
+        }
         return rechecked::retained(progress);
     }
     orders == 0 || action == "simulate"
@@ -229,6 +258,29 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_attempt_can_keep_an_active_record_goal_but_never_grants_progress() {
+        let campaign = json!("campaign");
+        let mut p = json!({
+            "stage":"reconciled","state":"different_result","orders":[],
+            "allowed":false,"complete":false,"next":"Reconcile.",
+            "decision":{"phase":"reconciled","goal":"record","reason":null,"active":true}
+        });
+        let summary = json!({"commands":0,"rows":0,"hypothetical":0,"next":"Reconcile."});
+        let held = Observation {
+            state: "different_result",
+            stage: "reconciled",
+            complete: false,
+            allowed: false,
+        };
+        assert!(held.consistent(&p, true));
+        assert!(evidence_matches(&campaign, &p, &summary));
+        p["next"] = json!("Retry.");
+        assert!(!evidence_matches(&campaign, &p, &summary));
+        p["next"] = json!("  ");
+        assert!(!held.consistent(&p, true));
+    }
+
+    #[test]
     fn nullable_review_fields_are_still_required() {
         let approved = Observation {
             state: "approved",
@@ -237,11 +289,11 @@ mod tests {
             allowed: false,
         };
         let valid = json!({"phase":"approved","goal":null,"reason":null,"active":false});
-        assert!(approved.reviewed(&valid));
+        assert!(approved.reviewed(&valid, &Value::Null));
         for field in ["phase", "goal", "reason", "active"] {
             let mut invalid = valid.clone();
             invalid.as_object_mut().unwrap().remove(field);
-            assert!(!approved.reviewed(&invalid));
+            assert!(!approved.reviewed(&invalid, &Value::Null));
         }
     }
 
@@ -262,8 +314,8 @@ mod tests {
                 complete,
                 allowed: false,
             };
-            assert!(recording.reviewed(&record));
-            assert_eq!(stopping.reviewed(&stop), complete);
+            assert!(recording.reviewed(&record, &Value::Null));
+            assert_eq!(stopping.reviewed(&stop, &Value::Null), complete);
         }
     }
 }
