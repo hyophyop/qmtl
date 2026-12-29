@@ -1,0 +1,4 @@
+{"language": "python", "asynchronous": false, "lookups": 70, "request_bytes": 3935, "response_bytes": 875178, "changes": 0, "trade": false, "outcomes": {"normal": 28, "invalid_response": 28}, "accepted": [], "recording": 0}
+{"language": "python", "asynchronous": true, "lookups": 70, "request_bytes": 3935, "response_bytes": 875178, "changes": 0, "trade": false, "outcomes": {"normal": 28, "invalid_response": 28}, "accepted": [], "recording": 0}
+{"language": "rust", "asynchronous": false, "lookups": 70, "request_bytes": 3935, "response_bytes": 875178, "changes": 0, "trade": false, "outcomes": {"normal": 28, "invalid_response": 28}, "accepted": [], "recording": 0}
+{"language": "rust", "asynchronous": true, "lookups": 70, "request_bytes": 3935, "response_bytes": 875178, "changes": 0, "trade": false, "outcomes": {"normal": 28, "invalid_response": 28}, "accepted": [], "recording": 0}

@@ -530,6 +530,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 | 연산을 연결하고 검산하기 | [이름으로 입력 연결](../verification/named_inputs.md), [등록 연산과 빌드 검산](../verification/operations.md), [이름과 계산 의미 대조](../verification/operation_bindings.md), [한 사건에서 첫 호출 공유](../verification/call_sharing.md) |
 | 첫 결과 해석하기 | [입력 준비와 명령 보류, 응답 비용](../verification/first_result.md) |
 | 첫 시도의 순번과 첫 유효 판단의 순번이 다른 이유 | [두 시장의 첫 시도와 관측 구간](../verification/summary_observations.md) |
+| 대사가 끝난 뒤에도 슬롯의 귀속액이 계정 합계와 다른 이유 | [체결·예약과 두 슬롯의 귀속](../verification/recording_summary.md) |
 | 미확정 요청과 원래 접수증 | [두 저장소가 같은 ID를 쓴 경우와 응답 유실](../verification/request_recovery.md) |
 | 같은 요청 ID가 복구 뒤 다른 실행을 가리킨다 | [접수증으로 실행을 한정한 조회와 재개](../verification/accepted_run.md) |
 | 늦은 응답을 기다리는 동안 다른 실행을 확인하기 | [단계 대기와 기한·취소 뒤의 재조회](../verification/wait_deadline.md) |

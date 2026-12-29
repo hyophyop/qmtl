@@ -1,5 +1,7 @@
 # 두 시장의 월드 심사와 기록 복구
 
+두 전략이 계정을 함께 쓰면 한쪽의 예약이 다른 쪽의 [귀속액 확인 시점](recording_summary.md)에도 영향을 준다.
+
 [M18](../roadmap.md#m18)에서는 [전략 M](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_review.json)으로 세 가지 동작을 비교했다. [Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/market_review.py)과 [Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/market_review.rs)는 같은 선언을 사용한다. 권한·심사·정정의 기준은 [기록 월드 계약](../contracts/core_loop.md)이다. 네트워크 주문은 전송하지 않는다.
 
 ## 작성자가 확인할 결과

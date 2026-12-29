@@ -317,7 +317,7 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 **[기록 심사 요약과 계정 원장 대조](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
 
-[기록 심사](contracts/strategy_authoring.md#recording-summary)에서 모사와 기록, 취소 요청과 확인을 구분한다. 다른 전략의 예약이 남아 있을 때와 대사한 뒤의 슬롯별 귀속을 같은 실행에서 확인한다.
+[기록 심사](contracts/strategy_authoring.md#recording-summary)에서 모사와 기록, 취소 요청과 확인을 구분한다. 다른 전략의 예약이 남아 있을 때와 대사한 뒤의 슬롯별 귀속을 같은 실행에서 확인한다. [두 슬롯 사례](verification/recording_summary.md)에서 계정 합계와 각 실행의 귀속을 대조한다.
 
 ## M10 이후의 공통 수신 검증
 
