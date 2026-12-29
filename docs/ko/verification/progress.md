@@ -88,7 +88,7 @@ bash scripts/run_ci_local.sh
 | M44 | [#2244](https://github.com/hyophyop/qmtl/pull/2244) | [832dce5a](https://github.com/hyophyop/qmtl/commit/832dce5a32fe52f4ea98aa6e3e5fbd56a75da9f2) | [기록 비교에서 전용 상태의 판본과 초기값 확인](comparison_state.md) |
 | M45 | [#2245](https://github.com/hyophyop/qmtl/pull/2245) | [e656562e](https://github.com/hyophyop/qmtl/commit/e656562ed5162c578285faaa8a51fd6c554c3db3) | [실행 요약의 첫 시도와 관측 구간 대조](summary_observations.md) |
 | M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [기록 심사 요약과 계정 원장 대조](recording_summary.md) |
-| M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [예측 입력과 판단의 인과성](design_results.md#m47) |
+| M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [예측 입력과 판단의 인과성](design_results.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
