@@ -10,19 +10,17 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" and not __package__:
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.check_design_drift import (
     VALID_TRACEABILITY_STATUSES,
     _collect_traceability_docs,
     check_design_drift,
 )
+from scripts.roadmap_history import BRANCHES, REPO, URL, history, history_lines
 
-REPO = "hyophyop/qmtl"
-URL = re.escape(f"https://github.com/{REPO}")
-BRANCHES = {"baseline": "next", "development": "codex/next-core"}
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -199,6 +197,8 @@ def lines(data):
             continue
         checks = head["statusCheckRollup"]
         yield f"{name} {head['oid'][:12]} checks={checks['state'] if checks else 'unknown'}"
+    if "history" in data:
+        yield from history_lines(data["history"])
     for s in data["stages"]:
         rows = s["issues"]
         open_count = sum(r["state"] == "OPEN" for r in rows)
@@ -232,6 +232,7 @@ def main():
     if not opts.design_only:
         stages = roadmap()
         data.update(report(stages, fetch(stages)))
+        data["history"] = history(ROOT, data)
     print(json.dumps(data, ensure_ascii=False, indent=2) if opts.json else "\n".join(lines(data)))
 
 
