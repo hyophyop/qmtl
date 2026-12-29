@@ -22,3 +22,28 @@ bash scripts/check_language.sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_forecast_ports.py tests/runtime/test_forecast.py tests/scripts/test_design_audit.py
 bash scripts/check_install.sh
 ```
+
+## M48
+
+[수량과 직접 주문](https://github.com/hyophyop/qmtl/issues/2250)의 추가 매수 후보는 보유 3·미결 2와 보유 4·미결 1에서 모두 3이다. 체결 반영 위치를 한쪽만 바꾸면 대사한다. 매도와 음수 목표, 배분 1,000에서 −2,500bp를 로트당 60으로 환산한 목표 −4를 함께 검사한다.
+
+[호가 편집](https://github.com/hyophyop/qmtl/issues/2251)은 [주문 계획](../architecture/decision_algebra.md)과 같은 조건에서 확인한다. 아래 입력의 `near`는 1을 보충하고 `far`는 1을 새로 제안한다. 철회나 조건 변경에서는 취소 대상 ID를 돌려준다. 전체 지문을 다시 보낼 때 여덟 판본 중 하나라도 바뀌면 거부한다. 읽기 권한 철회 뒤 결과를 내주지 않고 접수 원장은 비어 있다. 호출자가 제공한 가상 잔량과 권한 판본으로 실제 계정 권한을 얻을 수 없다.
+
+여러 미결 사유의 우선순위를 한 번에 판정하도록 정리했다. 정리 전후 보유 3종 × 체결 일치 여부 2종 × 슬롯별 상태 5종씩 × 보충 허용 여부 2종 × 의도 12종의 3,600개 내부 응답이 바이트 단위로 일치했다. 같은 스냅샷에서 일부 편집을 따로 요청할 때와 한 번에 요청할 때의 정렬된 변경안을 대조했다. 두 슬롯은 2회 1,016바이트에서 1회 586바이트, 64개는 64회 45,804바이트에서 1회 5,169바이트로 줄었다. 커널 양방향 개행을 포함한다. 실제 처리 시간·큐 적체는 측정하지 않았다.
+
+```python
+from scripts.dispatch_cases import case
+
+data, expected = case("order_plans")
+snapshot = data["snapshot"] | data["partial"]
+intent = data["intents"]["two"]
+proposal = session.preview_orders(snapshot, intent)
+assert proposal["plan"] == expected["two_after_fill"]["plan"]
+assert session.preview_orders(snapshot, intent, previous=proposal["binding"]) == proposal
+```
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_order_plans.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib order_preview
+bash scripts/check_install.sh
+```

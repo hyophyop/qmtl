@@ -22,3 +22,28 @@ bash scripts/check_language.sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_forecast_ports.py tests/runtime/test_forecast.py tests/scripts/test_design_audit.py
 bash scripts/check_install.sh
 ```
+
+## M48
+
+For [quantity targets and direct orders](https://github.com/hyophyop/qmtl/issues/2250) the additional buy is three both at three held with two open and at four held with one open. A fill applied to only one projection requires reconciliation. Cover sells, negative targets and conversion of −2,500 bp at an allocation of 1,000 and value of 60 per lot into −4.
+
+Check [quote edits](https://github.com/hyophyop/qmtl/issues/2251) against the [order planning rules](../architecture/decision_algebra.md). The example replenishes one on `near` and proposes one on `far`. Withdrawal and changed terms return the IDs to cancel. Changing any of eight revisions invalidates the previous fingerprint. Read revocation blocks retrieval and the acceptance ledger stays empty. Caller-supplied obligations and authority versions grant no account access.
+
+Resolve competing reasons for reconciliation in a single pass. Before and after this change all 3,600 internal replies matched byte for byte across three holdings, two fill states, five states per slot, two replenishment settings and twelve intents. Compare sorted changes for separate partial edits and one batch against the same snapshot. For two slots the cost fell from two exchanges and 1,016 bytes to one and 586 bytes. For 64 it fell from 64 and 45,804 bytes to one and 5,169 bytes, including both kernel line terminators. Elapsed latency and queue lag remain unmeasured.
+
+```python
+from scripts.dispatch_cases import case
+
+data, expected = case("order_plans")
+snapshot = data["snapshot"] | data["partial"]
+intent = data["intents"]["two"]
+proposal = session.preview_orders(snapshot, intent)
+assert proposal["plan"] == expected["two_after_fill"]["plan"]
+assert session.preview_orders(snapshot, intent, previous=proposal["binding"]) == proposal
+```
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_order_plans.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib order_preview
+bash scripts/check_install.sh
+```

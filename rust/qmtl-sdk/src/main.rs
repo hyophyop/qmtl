@@ -45,6 +45,16 @@ async fn call(client: &AsyncSession, msg: &Value) -> Result<Value> {
             fields(msg, &["op"])?;
             client.ready().await
         }
+        "preview_orders" => {
+            fields(msg, &["op", "snapshot", "intent", "previous"])?;
+            let previous = msg
+                .get("previous")
+                .map(|_| string(msg, "previous"))
+                .transpose()?;
+            client
+                .preview_orders(&msg["snapshot"], &msg["intent"], previous)
+                .await
+        }
         "submit" => {
             fields(msg, &["op", "dag", "example", "request_id", "world"])?;
             let id = Id::parse(string(msg, "request_id")?)?;

@@ -27,6 +27,11 @@ def execute(session: Session, request: dict) -> dict:
     if op == "ready":
         fields(request, {"op"})
         return session.ready()
+    if op == "preview_orders":
+        fields(request, {"op", "snapshot", "intent"}, {"previous"})
+        if "previous" in request and not isinstance(request["previous"], str):
+            raise Failure("invalid_input")
+        return session.preview_orders(request["snapshot"], request["intent"], previous=request.get("previous"))
     if op == "submit":
         fields(request, {"op", "request_id"}, {"dag", "example", "world"})
         params = {"request_id": request["request_id"], "world": request.get("world", "research")}
