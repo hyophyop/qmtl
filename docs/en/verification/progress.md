@@ -80,6 +80,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [Checking per-row commands in evaluation and simulation](run_commands.md) |
 | M39 | [#2235](https://github.com/hyophyop/qmtl/pull/2235) | [c54b8f8a](https://github.com/hyophyop/qmtl/commit/c54b8f8a6cf9ee79233919463c02df0fb0ac98c0) | [Running the strategy authoring guide from the beginning](authoring_guide.md) |
 | M40 | [#2236](https://github.com/hyophyop/qmtl/pull/2236) | [2ca83bde](https://github.com/hyophyop/qmtl/commit/2ca83bdecf483ee590cfabd18ccb12c251b670d8) | [Checking integration history when resuming work](roadmap_history.md) |
+| M41 | [#2237](https://github.com/hyophyop/qmtl/pull/2237) | [c9de8712](https://github.com/hyophyop/qmtl/commit/c9de871237d5fe887999f338b13acb0c73fa840e) | [Checking names and semantics in registered operations](operation_bindings.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -441,3 +442,58 @@ The local suite (1,980 Python tests, Haskell, Rust, docs and installed packages)
 For [#2232](https://github.com/hyophyop/qmtl/issues/2232), the [history check](roadmap_history.md) compares PRs and merge commits assigned to milestones with both sets of records and checks the local checkout and two GitHub branches separately. Using the tracker state after M37, it found the first discrepancy at M35 in a checkout with records through M34. An archive matched 37 records and left 111 Git checks unknown. A separate query identified 25 closed milestones among 28 stages missing from the M13 roadmap. Retained M7 evidence can be verified independently of current source comparison.
 
 The local suite (2,002 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. The two implementations produced identical output for all 512 pairs. Median and total local query time fell in all four rounds, while p99 rose in one. With the milestone list added, median status processing time increased by 0.054 and 0.044 ms. GitHub response times and trading latency were outside this measurement.
+
+## M41 · Checking names and semantics in registered operations
+
+For [#2234](https://github.com/hyophyop/qmtl/issues/2234), [operation binding checks](operation_bindings.md) reproduced altered results from substituted constructors. Python rejected the substitutions before registration or submission and Rust rejected them at compile time. Registering the correct declarations under the same names and versions preserved three build identifiers and 17 results across the installed packages.
+
+The local suite (2,020 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. The three Python registration bodies totalled 937 B. Across the two runs of two rounds each, median time from declaration through logging fell in Python and median compilation check time rose in Rust. Separate observations cover calculation costs and p99 variation between identical Rust executables. External measurements and live orders were omitted.
+
+### Rechecking retained results
+
+The [history comparison](roadmap_history.md) checks which changes are present. The 29 commands below read retained results and independent examples from M5 through M13 and M18. They cover eight SDK, mode and scenario combinations for the [M6 ledger](campaign.md), [M7 product results](product.md), [M8 account valuation](consistency.md), [path candidates](path_experiments.md) and [two-market review](market_review.md). The two M13 studies check implementations against example inputs. These commands use no external market feeds, Tokyo host measurements or live orders.
+
+At the M41 merge commit from the table above, prepare the [development tools and dependencies](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) and run this from the repository root with Bash or zsh. On macOS arm64 and Python 3.11.18, the commands wrote 630,178 B to stdout. The SHA-256 of the concatenated output in this order was `47ea5252451b06d1c8109f6a3b540b443de5dda39d16405b65aadbb61dd00965`. An archive without Git history or a preconfigured installation or kernel reproduced it. On revisions that change commands or output formats, inspect each report's checks and the first difference.
+
+```sh
+(
+  set -eu
+  export PYTHONPATH="$PWD/python" UV_PYTHON=3.11 PYTHONHASHSEED=457
+  output=$(mktemp)
+  trap 'rm -f "$output"' EXIT
+  append_qmtl_report() {
+    uv run --locked python -m "scripts.$1" "${@:2}" >> "$output"
+  }
+  append_qmtl_report latency_report verification/m5-latency/market-placement
+  append_qmtl_report latency_report verification/m5-latency/reverse
+  append_qmtl_report latency_report verification/m5-latency/synthetic
+  append_qmtl_report action_report verification/m5-actions/paired.json.gz
+  append_qmtl_report action_report verification/m5-actions/raw.json.gz
+  append_qmtl_report budget_trial verification/m5-budget
+  append_qmtl_report campaign_trial verify verification/m6-campaign
+  append_qmtl_report product_trial verify verification/m7-product
+  append_qmtl_report verify_product --summary
+  append_qmtl_report latency_report verification/m7-product/load/first
+  append_qmtl_report action_report verification/m7-product/load/actions.json.gz
+  append_qmtl_report action_report verification/m7-product/load/paired.json.gz
+  append_qmtl_report budget_trial verification/m7-product/load/capacity
+  append_qmtl_report consistency_cost verification/m8-consistency/cost
+  append_qmtl_report consistency_cost verification/m8-consistency/first
+  append_qmtl_report ready_trial verification/m9-dispatch
+  append_qmtl_report ready_history
+  append_qmtl_report product_trial verify verification/m10-receiver/installation
+  append_qmtl_report market_report
+  append_qmtl_report network_baseline
+  append_qmtl_report network_report
+  append_qmtl_report network_adoption
+  append_qmtl_report network_recovery
+  append_qmtl_report network_encoding
+  append_qmtl_report send_report --full
+  append_qmtl_report channel_study
+  append_qmtl_report path_study
+  append_qmtl_report latency_report verification/m18-review
+  append_qmtl_report latency_report verification/m18-review/concurrent
+  wc -c < "$output"
+  shasum -a 256 < "$output"
+)
+```

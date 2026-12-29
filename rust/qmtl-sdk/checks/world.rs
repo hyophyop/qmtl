@@ -1,4 +1,5 @@
 //! Package verification driver. It has no operator credential or access to service state.
+mod operation_bindings;
 mod run_progress;
 mod run_reference;
 mod wait_deadline;
@@ -231,6 +232,7 @@ fn main() -> Result<(), Failure> {
     };
     let strategy = Strategy::quotes("X", 5, 12, 2, 1, None)?;
     let report = match action.as_str() {
+        "bindings" => operation_bindings::verify(path)?,
         "progress" => run_progress::sync(path)?,
         "wait" => wait_deadline::sync(path)?,
         "references" => run_reference::sync(path)?,

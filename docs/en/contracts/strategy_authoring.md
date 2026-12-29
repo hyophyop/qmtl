@@ -488,7 +488,7 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 | Find and recover a run | [World submission and lost replies](../verification/world_submission.md), [strategy exchange and private state recovery](../verification/composition.md) |
 | Change conditions and state | [Closed bars, two markets and external signals](../verification/event_rules.md), [Reuse targets and partial changes](../verification/event_outputs.md), [market role edits](../verification/market_roles.md), [fills and expiry](../verification/reactions.md), [assignments and buy output](../verification/state_edit.md), [previous values in ticks and lots](../verification/amount_state.md) |
 | Handle timing and absence | [Closed bar age and revisions](../verification/bar_age.md), [optional inputs and required prices](../verification/optional_input.md) |
-| Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [sharing a call within an event](../verification/call_sharing.md) |
+| Connect and verify operations | [Named inputs](../verification/named_inputs.md), [registered operations and build checks](../verification/operations.md), [checking names and semantics](../verification/operation_bindings.md), [sharing a call within an event](../verification/call_sharing.md) |
 | Read a first result | [Input readiness, command holds and response cost](../verification/first_result.md) |
 | Uncertain requests and original receipts | [Two stores using one ID and a lost reply](../verification/request_recovery.md) |
 | A restored request ID now names another run | [Read and resume the receipted run](../verification/accepted_run.md) |

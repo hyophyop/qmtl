@@ -1,7 +1,7 @@
 """Convert closed arithmetic and handler functions to portable declarations.
 
-Only syntax is inspected. No supplied function, annotation string or global is
-executed by the converter, SDK verifier or recording runtime.
+The converter inspects syntax and the identity of names used by each body.
+It never calls a supplied function or evaluates annotations.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ import ast
 import inspect
 import textwrap
 from dataclasses import dataclass
+from types import FunctionType
 from typing import ClassVar, Generic, TypeVar
 
 from qmtl_runtime.operation_rules import Port, Shape, Spec, fail, positive, signed
@@ -183,18 +184,12 @@ def op(ref, inputs, params):
     return ref(inputs["delta"])
 
 
-def _handler_pattern(fn, names, steps, observed, lots):
+def _handler_pattern(names, steps, observed, lots):
     previous, value, price = names
     reserved = {*names, "Full"}
     guard = ""
     ok = value
     if observed:
-        if (
-            fn.__globals__.get("Missing") is not Missing
-            or fn.__globals__.get("isinstance", isinstance) is not isinstance
-            or fn.__code__.co_freevars
-        ):
-            fail("unsupported_operation", "source")
         if "isinstance" in names or "Missing" in names:
             fail("conflicting_write", "handler")
         reserved.update(("Missing", "isinstance"))
@@ -221,8 +216,53 @@ def _handler_pattern(fn, names, steps, observed, lots):
     )
 
 
+_DEPENDENCIES = {
+    Shape.FLOOR: (("Ticks", Ticks),),
+    Shape.CONFIRM: (("Full", Full),),
+    Shape.OBSERVED: (("Full", Full), ("Missing", Missing), ("isinstance", isinstance)),
+}
+
+
+def _resolve(fn, name):
+    # A captured but empty cell is unbound. It cannot fall back to the module.
+    captured = fn.__code__.co_freevars
+    if name in captured:
+        try:
+            return fn.__closure__[captured.index(name)].cell_contents
+        except ValueError:
+            return None
+    # A dict subclass can execute code on lookup and change its answer on each call.
+    namespace = fn.__globals__
+    if type(namespace) is not dict:
+        return None
+    if name in namespace:
+        return namespace[name]
+    scope = fn.__builtins__
+    return scope.get(name) if type(scope) is dict else None
+
+
+def _same_syntax(actual, expected):
+    """Compare syntax fields without source locations or two full tree dumps."""
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, ast.AST):
+        for field in expected._fields:
+            if not _same_syntax(getattr(actual, field), getattr(expected, field)):
+                return False
+        return True
+    if isinstance(expected, list):
+        if len(actual) != len(expected):
+            return False
+        return all(_same_syntax(a, b) for a, b in zip(actual, expected))
+    return actual == expected
+
+
 def _body(fn):
-    if not inspect.isfunction(fn):
+    if (
+        type(fn) is not FunctionType
+        or type(fn.__dict__) is not dict
+        or "__wrapped__" in fn.__dict__
+    ):
         fail("unsupported_operation", "source")
     try:
         tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
@@ -264,14 +304,13 @@ def _body(fn):
     ):
         observed = kinds[1] == "Observed[bool]"
         shape = Shape.OBSERVED if observed else Shape.CONFIRM
-        pattern = _handler_pattern(fn, names, declaration.body, observed, n)
+        pattern = _handler_pattern(names, declaration.body, observed, n)
     else:
         fail("type_mismatch", "signature")
-    constructor = Ticks if shape == Shape.FLOOR else Full
-    symbol = constructor.__name__
-    if symbol in names or fn.__globals__.get(symbol) is not constructor:
-        fail("unsupported_operation", "source")
-    if ast.dump(module) != ast.dump(ast.parse(pattern)):
+    for symbol, original in _DEPENDENCIES[shape]:
+        if symbol in names or _resolve(fn, symbol) is not original:
+            fail("unsupported_operation", "source")
+    if not _same_syntax(module, ast.parse(pattern)):
         fail("unsupported_operation", "body")
     return shape, n
 
