@@ -12,7 +12,7 @@ from .markets import Markets
 from .forecast import Studies
 from .paper import Paper
 from .campaign import Campaigns
-from .subscriptions import Recordings
+from .subscriptions import DAG_RECORDINGS, Recordings
 from .recording import stage_control
 from .evidence import Applications, reconcile
 from .transport import Failure, REMEDIES, decode, encode, fields, identifier
@@ -329,7 +329,7 @@ class Runs:
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
         if admin:
-            if request["op"] in ("subscription", "placement"):
+            if request["op"] in DAG_RECORDINGS:
                 return self.subscriptions.handle(request)
             if request["op"] == "hold_stage":
                 self.paper.pause = stage_control(request, gateway=False)

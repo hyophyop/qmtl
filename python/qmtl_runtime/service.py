@@ -22,6 +22,7 @@ from .journal import journal
 from .kernel import Kernel
 from .reply_loss import ReplyLoss
 from .runs import Runs
+from .subscriptions import DAG_RECORDINGS
 from .transport import Failure, LIMIT, decode, encode, identifier
 from .world import World
 
@@ -101,8 +102,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 "append",
                 "transfer",
                 "pause_ack",
-                "subscription",
-                "placement",
+                *DAG_RECORDINGS,
                 "policy_check",
                 "hold_stage",
             )

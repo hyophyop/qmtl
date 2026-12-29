@@ -132,3 +132,20 @@ uv run --locked python -m scripts.diversification_comparison
 uv run --locked python -m pytest -q -W error tests/runtime/test_diversification.py tests/runtime/test_diversification_optimum.py
 uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
 ```
+
+## M53
+
+- [#2261](https://github.com/hyophyop/qmtl/issues/2261) [Trade and depth replay](../contracts/market_data.md) retains prints 7, 9 and 8 in check order. The first seven rows below reach update 48. Depth quantities are absolute and late bridges retain original receipt positions. Checks cover all 120 orders of five ranges, different batches with a common end, snapshot requests, crosses, conflicts and bounded recovery. Depth beyond covered levels and continuous trade history remain unproven.
+- [#2262](https://github.com/hyophyop/qmtl/issues/2262) The DAG operator's `path_handoff` changes only [recorded routes](../architecture/network.md). Preparation and switching occupy seven slots until route 5 closes and six remain. Generation 1 of unselected route 7 cannot return. Switching on its identical first valid copy at generation 2 keeps update 41's expiry at 1,015µs. Both modes restart after preparation, switching and closing. The independent executor journal retains five reserved units, requires reconciliation and posts late fills without reissue. The service and handler share the operator-only command list.
+- A start-ordered buffer and a priority queue keyed by check order replace repeated searches at a bridge. Draining 1,024 reverse-ordered updates after the final gap previously inspected 524,800 candidates. Each range now enters and leaves the queue once. Replies matched byte for byte over 2,906 replays. A separate check covers unavailable empty trade input. Neither exercise connects externally, measures field performance or trades.
+
+```sh
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_market_recovery.py tests/runtime/test_path_handoff.py
+uv run --locked python - <<'PY' | uv run --locked python -m qmtl_runtime.market_recovery
+import json
+from scripts.dispatch_cases import case
+source, _ = case('market_recovery')
+print(json.dumps(dict(**source['scope'], channel='depth', rows=source['depth'][:7])))
+PY
+```
