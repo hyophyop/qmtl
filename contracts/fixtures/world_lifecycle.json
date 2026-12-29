@@ -1,0 +1,29 @@
+{
+  "concepts":["CONTRACT-WORLD-LIFECYCLE","CAP-RUNTIME-MODES","CONTRACT-CORE-LOOP-GOLDEN-PATH"],
+  "input":{
+    "source":"campaign.json","account":"desk","slot":"A","limit":2,
+    "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay"],
+    "sequence":["lookup","approve","activate","apply","first_record","stop","apply","reconcile","late_fill"],
+    "modes":["pseudo-distributed","distributed"],"clients":["python","rust"],
+    "recovery":["lose_reply","lookup_by_key","confirm","concurrent_lookup","approve","activate","first_record","restart","deny_read","restore_read","stop","reconcile","late_fill","reopen"]
+  },
+  "expected":{
+    "columns":["data","evaluation","selected","reason","simulation_available"],
+    "trials":[
+      ["ready","passed",true,"eligible",true],
+      ["missing","unconfirmed",false,"missing_history",false],
+      ["ready","failed",false,"evaluation_failed",true],
+      ["ready","passed",false,"unqualified",true],
+      ["ready","passed",false,"artifact_mismatch",true],
+      ["ready","passed",false,"replay_only",true]
+    ],
+    "simulation":{"commands":1,"assumed_fills":1},
+    "approval":[null,2,2,2,2,2,2,2,2],
+    "application":[null,null,["record",3,null,null],["record",3,4,null],["record",3,4,5],["stop",6,null,null],["stop",6,7,null],["stop",6,7,8],["stop",6,7,8]],
+    "obligations":[null,null,[2,1,0],[2,1,0],[2,1,1],[2,1,1],[2,1,1],[2,1,1],[2,2,0]],
+    "posted_orders":[0,0,0,0,1,1,1,1,1],
+    "outstanding":["O8",1,false],"late_fill":"F8",
+    "runs":1,"submissions":1,"denied":"read_revoked","restart_allowed":false,
+    "after_stop":"withdrawn","trade":false
+  }
+}

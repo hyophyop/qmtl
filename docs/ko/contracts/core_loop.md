@@ -39,6 +39,15 @@ Concept ID: `CONTRACT-WORLD-LIFECYCLE`
 
 재생과 실시간 모사는 같은 초기 상태, 수신·적용 이력, 데이터 기준 시점, 그래프·빌드·정책 버전에서 입력 선택, 판단 결과와 거부 이유를 대조한다. 외부 체결은 관측하거나 시험 입력으로 제공한다. 각 평가에 이 조건과 결과 ID를 묶는다.
 
+### 한 실행에서 근거 따라가기
+
+[기록 실습의 독립 기대값](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_lifecycle.json)은 같은 접수의 `progress.lifecycle`을 조회·재개·재기동 뒤에도 대조한다. 접수만 확인했거나 근거를 검증할 수 없으면 단계를 추정하지 않는다. 이 읽기 전용 요약으로 실행 권한을 발급하지 않는다.
+
+- `result`는 `binding.assessment`와 같다. `proof`로 연결된 기존 `binding`, `history`, `support`, `execution`, `trace.timing`에서 정의, 입력 판본·시점, 보충 이력, 정책, 실행 계획과 부하 범위를 확인한다. `data`는 필수 이력이 준비되면 `ready`, 누락되면 `missing`, 확인하지 못하면 `unconfirmed`다.
+- `evaluation`은 같은 입력의 재생 대조와 평가 기준을 통과하면 `passed`, 평가 실패나 결과 차이가 확인되면 `failed`, 판정하지 못하면 `unconfirmed`다. 기존 `progress.evaluation`은 원래 평가기의 결과 코드다. `nomination.selected`와 `reason`은 고정 정책의 후보 선정과 그 근거다. 통과 후에도 재생 전용, 이전 빌드, 미지원 부하 등은 제외한다. 선정 사유는 `eligible`이다. `simulation`은 모의 명령과 가정 체결 수를 담고 모사가 없으면 `null`이다. 실제 기록은 `orders`, `posted`, 계좌별 `account`에서 확인한다.
+- `approval`은 마지막 명시적 승인 뒤의 판본이다. `application`은 현재 전달 대상 `goal`과 그 결정·적용 확인·대사 뒤의 판본 `committed`, `applied`, `reconciled`를 잇는다. 각 판본에서 1을 뺀 값은 `trace.events`의 직전 판본 `revision`이다. 해당 사건의 주체·시각·기한과 판정 근거를 확인한다. 아직 없는 근거는 `null`이다. 과거 승인과 별개로 현재 보류 사유와 기록 가능 여부는 `state`, `decision`, `allowed`에서 읽는다.
+- `obligations`는 배정 전에는 `null`, 배정 후에는 그 실행에 귀속된 수량·보유·미결 주문과 취소 대기 여부다. 중단 대사 뒤에도 미결 의무가 남을 수 있다. 아래의 중단 근거와 같은 원장에서 늦은 통지를 반영한다. 두 실행 모드와 두 SDK에서 같은 요청의 접수 응답 유실, 동시 조회, 재기동과 읽기 권한 변경을 거쳐도 자동 재제출하거나 과거 승인을 되살리지 않는다.
+
 ## 재평가와 중단
 
 Concept ID: `CTRL-CAMPAIGN-TICK`

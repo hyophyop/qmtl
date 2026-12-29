@@ -39,6 +39,15 @@ Concept ID: `CONTRACT-WORLD-LIFECYCLE`
 
 Compare input selection, decisions and rejection reasons in replay and simulated real time given identical initial state, receipt and application history, dataset cutoff, graph, build and policy versions. Observe external fills or provide them as test inputs. Bind these conditions and the result ID to each evaluation.
 
+### Follow the evidence for one run
+
+The [independent recording cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_lifecycle.json) compare `progress.lifecycle` for one receipt across lookup, resume and restart. A bare receipt or unverifiable evidence cannot establish a stage. This read-only summary cannot grant authority.
+
+- `result` is `binding.assessment`. Follow the same `proof` through `binding`, `history`, `support`, `execution` and `trace.timing` for the definition, input versions and cut, backfill, policy, plan and load envelope. `data` is `ready` for prepared history, `missing` for an identified gap or `unconfirmed` without confirmation.
+- `evaluation` is `passed` after matching replay and meeting the evaluation criteria, `failed` for a confirmed evaluation failure or divergence and `unconfirmed` without a verdict. The existing `progress.evaluation` preserves the evaluator's raw code. `nomination.selected` and `reason` give the pinned policy's selection and grounds. Replay only, an old build or an unsupported load can exclude a passing result. The reason for selection is `eligible`. `simulation` counts simulated commands and assumed fills, or is `null` without simulation. See `orders`, `posted` and `account` for actual postings.
+- `approval` points to the revision resulting from the last explicit approval. `application` links the current `goal` to the revisions after commitment, acknowledgement of application and reconciliation in `committed`, `applied` and `reconciled`. Subtract one from each revision to find the preceding `revision` in `trace.events`. Inspect that event for principal, time, expiry and decision evidence. Absent evidence is `null`. See `state`, `decision` and `allowed` for current holds and recording eligibility independently of historical approval.
+- `obligations` is `null` before allocation. Afterwards it describes this run's charge, holdings, outstanding orders and pending cancellations. Obligations can outlast reconciliation of a stop. Late notices update the same ledger as the withdrawal evidence below. Across both modes and SDKs, a lost acceptance reply, concurrent reads, restart and changes in read access cannot automatically resubmit the request or reinstate old authority.
+
 ## Reevaluation and suspension
 
 Concept ID: `CTRL-CAMPAIGN-TICK`
