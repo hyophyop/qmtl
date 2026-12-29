@@ -1,5 +1,5 @@
 //! Check a first-difference report against both original receipts and the aligned range.
-use super::{AsyncSession, Failure, Result, identifier, recorded_state::slots_match};
+use super::{AsyncSession, Failure, Result, identifier, recorded_state::first_difference};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -330,9 +330,12 @@ pub(super) fn verify(value: &Value, left: &Value, right: &Value) -> Result<()> {
         && report.left.matches(left)
         && report.right.matches(right)
         && report.aligned()
-        && (report.first.private.is_null()
-            || (slots_match(&report.first.private["left"], left)
-                && slots_match(&report.first.private["right"], right)))
+        && (report.aligned == 0
+            || first_difference(
+                &left["plan"]["strategy"],
+                &right["plan"]["strategy"],
+                &report.first.private,
+            ))
     {
         Ok(())
     } else {
@@ -372,7 +375,7 @@ mod tests {
 
     fn receipt(run: &str) -> Value {
         json!({"run":run,"request_id":run,"action":"evaluate","graph":"g",
-               "project":"demo","world":"paper","plan":{"input":"tape"}})
+               "project":"demo","world":"paper","plan":{"input":"tape","strategy":{"ir":3,"decision":{"op":"compose@1"}}}})
     }
 
     fn example() -> Value {

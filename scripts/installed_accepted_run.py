@@ -14,6 +14,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from installed_rechecked_commands import check_rechecked
+from installed_comparison_state import check_comparison_state
 from installed_run_commands import check_commands
 from installed_run_progress import check_progress
 from installed_run_reference import Readers
@@ -164,6 +165,7 @@ def restart(owner, path, rust, expected):
             Path(__file__).with_name("run_progress.json"),
         )
         check_commands(folder, rust, owner.client(), session.world("paper"))
+        check_comparison_state(folder, rust, owner.client(), session.world("paper"))
 
 
 def assert_unchanged(owner, handle, before, expected):

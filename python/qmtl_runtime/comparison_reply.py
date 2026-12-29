@@ -1,7 +1,7 @@
 """Validate bounded comparison evidence against both original receipts."""
 
 from .comparison_fields import VALID, action_of, identity, position
-from .private_state import declared, matches
+from .private_state import first_difference
 from .transport import Failure, fields, natural
 
 
@@ -59,11 +59,6 @@ def _consistent(reply, left, right):
         if item is None:
             continue
         fields(item, {"row", "automatic", "event", "left", "right"})
-        if key == "private" and not (
-            matches(declared(left["plan"]["strategy"]), item["left"])
-            and matches(declared(right["plan"]["strategy"]), item["right"])
-        ):
-            return False
         if not (
             0 < natural(item["row"]) <= n
             and position(item)
@@ -74,6 +69,10 @@ def _consistent(reply, left, right):
             and item["left"] != item["right"]
         ):
             return False
+    if n and not first_difference(
+        left["plan"]["strategy"], right["plan"]["strategy"], first["private"]
+    ):
+        return False
     if a["input"] != b["input"]:
         return reply["status"] == "different_input" and not n and end is None
     overrun = (a["complete"] and a["rows"] < b["rows"]) or (b["complete"] and b["rows"] < a["rows"])
