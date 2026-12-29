@@ -7,10 +7,12 @@
     "buy":{"id":"BX","quantity":6,"price":12,"scope":["W1","B1","cash","X"],"side":"buy"},
     "second":{"id":"BY","quantity":3,"price":10,"scope":["W2","B2","cash","Y"],"side":"buy"},
     "sell":{"id":"SY","quantity":2,"price":10,"scope":["W2","B2","cash","Y"],"side":"sell"},
+    "disputed":["BX","buy1",2,13,1],
     "purchases":["BX","buy1",2,11,1],
     "sales":["SY","sell1",1,11,1]
   },
   "expected":{
+    "pending":[["BX","buy1"]],"freeze":"reconciliation_required",
     "amend_block":"unsupported_amendment",
     "cash_block":"insufficient_cash","stock_block":"insufficient_inventory","lots_block":"insufficient_limit",
     "reserved":{"cash":[100,78,0,0,22],"risk":[0,6,6]},
