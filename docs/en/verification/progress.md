@@ -31,7 +31,10 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 - An open stage without a merge is in progress. A merge may be awaiting its record. Flag missing, duplicate or inconsistent records for closed stages. Show the stage and reason for each discrepancy in text and JSON. Check PR and issue states, CI and design coverage independently.
 - Check whether each merge is reachable from the local `HEAD` and the two tips reported by GitHub, `next` and `codex/next-core`. A tip includes itself. A complete history can establish absence. Report unknown if a tip is unavailable or a shallow boundary could hide the merge. An archive without Git history still allows comparisons of documents and PRs. This check does not verify working tree edits.
 - A GitHub milestone title starting with a whitespace-delimited word consisting of `M` and a positive decimal number without leading zeros identifies a stage. Show its number, stage and state if the stage and milestone number are missing as a pair from the local roadmap, even when it has no open issues. Use the updated roadmap containing that stage for detailed checks.
-- Reuse one GitHub query. The command never switches branches or downloads Git objects. Run the `git fetch` step above and check again if newer history is needed.
+- Read GitHub status once. The command never switches branches or downloads Git objects. Run the `git fetch` step above and check again if newer history is needed.
+- As in the [review cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_reviews.json), fetch first-comment links in batches only for reviews that were unresolved in the initial response. That response determines status. With no outstanding reviews there is no additional request.
+- Check both the review thread ID and the PR. Keep the original PR URL if the thread was resolved in the meantime, belongs to another PR or lacks a readable comment. Keep one entry per thread in the original order in `unresolved`. If detail links are missing, report their count in `unlinked`.
+- If the status query fails or any list is partial, exit with an error and print no report. If only detail links are unavailable, keep showing the status and original PR. Check again after connectivity or query capacity is restored.
 
 ### Milestone history
 
