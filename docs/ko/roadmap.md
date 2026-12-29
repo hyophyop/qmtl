@@ -311,7 +311,7 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 **[실행 요약의 첫 시도와 관측 구간 대조](https://github.com/hyophyop/qmtl/milestone/50)** · [#2243](https://github.com/hyophyop/qmtl/issues/2243)
 
-[실행 요약](contracts/strategy_authoring.md)에서 요청한 배치와 선택한 배치, 첫 시도와 첫 유효 판단을 구별한다. 수신 구간과 준비 행이 원본에 맞는지 확인하고 거절 뒤 같은 실행을 다시 읽는다.
+[실행 요약](contracts/strategy_authoring.md#summary-observations)에서 요청한 배치와 선택한 배치, 첫 시도와 첫 유효 판단을 구별한다. 수신 구간과 준비 행이 원본에 맞는지 확인하고 거절 뒤 같은 실행을 다시 읽는다.
 
 ## M10 이후의 공통 수신 검증
 

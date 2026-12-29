@@ -1,0 +1,10 @@
+{"case": "pair", "action": "evaluate", "observations": 1846, "accepted": 112, "digest": "4ecfbfa655a0ae08af155ff9259800f61e81a2be205ab514a0b59bf3e4170f4b"}
+{"case": "window", "action": "evaluate", "observations": 1468, "accepted": 77, "digest": "0d6399b6bb7efd93b65b25c7b061208eba6560e095d346763dc975c4fe7482e3"}
+{"case": "closed", "action": "evaluate", "observations": 1560, "accepted": 88, "digest": "1ab7913379b1d3600c74f53e4085772bbcfb77335b415bb166d6bf1d466e11ed"}
+{"case": "late", "action": "evaluate", "observations": 1544, "accepted": 80, "digest": "a49ee96a399e156a378cb0e7aa238c930b71a050584601b7363fc5db13eb1c7f"}
+{"case": "paired", "action": "evaluate", "observations": 1956, "accepted": 131, "digest": "5267b7488da5dc4ab4eed8e1c2b04f1cb3f91f6737cea2fda98a79c8da26aee7"}
+{"case": "pair", "action": "simulate", "observations": 1846, "accepted": 112, "digest": "4ecfbfa655a0ae08af155ff9259800f61e81a2be205ab514a0b59bf3e4170f4b"}
+{"case": "window", "action": "simulate", "observations": 1468, "accepted": 77, "digest": "0d6399b6bb7efd93b65b25c7b061208eba6560e095d346763dc975c4fe7482e3"}
+{"case": "closed", "action": "simulate", "observations": 1560, "accepted": 88, "digest": "1ab7913379b1d3600c74f53e4085772bbcfb77335b415bb166d6bf1d466e11ed"}
+{"case": "late", "action": "simulate", "observations": 1544, "accepted": 80, "digest": "a49ee96a399e156a378cb0e7aa238c930b71a050584601b7363fc5db13eb1c7f"}
+{"case": "paired", "action": "simulate", "observations": 1956, "accepted": 131, "digest": "5267b7488da5dc4ab4eed8e1c2b04f1cb3f91f6737cea2fda98a79c8da26aee7"}
