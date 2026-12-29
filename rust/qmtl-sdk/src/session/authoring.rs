@@ -929,6 +929,30 @@ mod tests {
     }
 
     #[test]
+    fn recovery_checks_the_request_against_the_selected_placement() {
+        for requested in [
+            json!("auto"),
+            json!("local"),
+            json!("worker"),
+            json!(true),
+            Value::Null,
+        ] {
+            for chosen in [json!("local"), json!("worker"), json!(true), Value::Null] {
+                let expected = matches!(
+                    (requested.as_str(), chosen.as_str()),
+                    (Some("auto" | "local"), Some("local")) | (Some("worker"), Some("worker"))
+                );
+                let plan = json!({"kind":"evaluate", "placement":chosen});
+                assert_eq!(placement(&plan, &json!({"requested":requested})), expected);
+            }
+        }
+        let stop = json!({"kind":"withdraw"});
+        assert!(placement(&stop, &json!({"requested":null})));
+        assert!(!placement(&stop, &json!({})));
+        assert!(!placement(&stop, &json!({"requested":"local"})));
+    }
+
+    #[test]
     fn canonical_references_pin_the_source() {
         for invalid in [
             "@",

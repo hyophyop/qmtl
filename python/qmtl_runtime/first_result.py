@@ -31,16 +31,15 @@ def observations(rows, missing, *, legacy=False):
             if start is None:
                 start = end
         intent = row["intent"]
-        if legacy and first is None and row.get("blocked"):
+        # Earlier reports also counted a hold before the first judgment.
+        if first is None and (row["judged"] or (legacy and row.get("blocked"))):
             first = row
         if not row["judged"]:
             duplicates += intent == "duplicate"
             continue
         attempts += 1
-        if first is None:
-            first = row
         if intent == "unavailable":
-            if row["reason"] == "alignment" and len(row["positions"]) == 1:
+            if row["reason"] == "alignment" and _preparing(row["positions"]):
                 preparation.append(index)
             elif unavailable is None:
                 unavailable = dict(row=index, reason=row["reason"], missing_end_ms=row["missing"])
@@ -107,18 +106,27 @@ def _matches(reference, observed):
     return reference == observed
 
 
-def _positions(values):
+def _preparing(values):
+    """Only one distinct reported market is a preparation step."""
     if not isinstance(values, list):
-        return False
+        raise ValueError("invalid positions")
     markets = set()
     for point in values:
         if not isinstance(point, list) or len(point) != 2:
-            return False
+            raise ValueError("invalid position")
         market, sequence = point
         if not name(market) or market in markets or not positive(sequence):
-            return False
+            raise ValueError("invalid position")
         markets.add(market)
-    return True
+    return len(markets) == 1
+
+
+def _campaign_row(row):
+    return (
+        type(row["judged"]) is bool
+        and type(row["automatic"]) is bool
+        and ("blocked" not in row or (isinstance(row["blocked"], str) and row["blocked"] != ""))
+    )
 
 
 def consistent(report, progress):
@@ -130,23 +138,24 @@ def consistent(report, progress):
         return False
     if missing and type(missing[0]) is not int:
         return False
-    for row in rows:
-        if type(row["judged"]) is not bool or type(row["automatic"]) is not bool:
-            return False
-        if "blocked" in row and (not isinstance(row["blocked"], str) or not row["blocked"]):
-            return False
-        if row["intent"] == "unavailable" and row["reason"] == "alignment":
-            if not _positions(row["positions"]):
-                return False
-    expected = observations(rows, missing, legacy=legacy)
+    # The session already checked every evaluation and simulation row,
+    # including each command and snapshot. Campaigns have a separate journal.
+    campaign = report["action"] == "campaign"
+    if campaign and not all(map(_campaign_row, rows)):
+        return False
+    try:
+        expected = observations(rows, missing, legacy=legacy)
+    except ValueError:
+        return False
     width = expected["width_ticks"]
     if width is not None and not count(width):
         return False
     if legacy:
         keys = ("seq", "intent", "width_ticks", "interval_ms", "decisions", "duplicates")
         return all(_matches(expected[k], report[k]) for k in keys)
-    for k in ("first_decision", "first_input_hold", "first_command_hold"):
-        point = expected[k]
-        if point and point["row"] and not valid_row(rows[point["row"] - 1]):
-            return False
+    if campaign:
+        for k in ("first_decision", "first_input_hold", "first_command_hold"):
+            point = expected[k]
+            if point and point["row"] and not valid_row(rows[point["row"] - 1]):
+                return False
     return _contains(expected, report)

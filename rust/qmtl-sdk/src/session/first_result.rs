@@ -1,5 +1,6 @@
 //! Verify the first result against the rows in the same immutable reply.
 use super::comparison;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 const EXTENSION: [&str; 4] = [
@@ -35,7 +36,6 @@ fn first(row: &Value, index: usize) -> Option<Value> {
 }
 
 pub(super) fn consistent(report: &Value, progress: &Value) -> bool {
-    // Earlier authoring@1 responses have none of the extension, never a subset.
     check(report, progress) == Some(true)
 }
 
@@ -64,7 +64,7 @@ struct Prefix {
     valid: usize,
     duplicates: usize,
     preparation: Vec<usize>,
-    first: Option<usize>,
+    decision: Option<usize>,
     quote: Option<usize>,
     unavailable: Option<usize>,
     blocked: Option<usize>,
@@ -79,17 +79,18 @@ impl Prefix {
                 let received = row["event"]["at"][1].as_i64()?;
                 seen.interval.get_or_insert([received; 2])[1] = received;
             }
-            if let Some(reason) = row.get("blocked") {
+            let blocked = row.get("blocked");
+            if let Some(reason) = blocked {
                 reason.as_str().filter(|s| !s.is_empty())?;
-                if legacy {
-                    seen.attempt.get_or_insert(i);
-                }
             }
-            if !row["judged"].as_bool()? {
+            let judged = row["judged"].as_bool()?;
+            if judged || (legacy && blocked.is_some()) {
+                seen.attempt.get_or_insert(i);
+            }
+            if !judged {
                 seen.duplicates += usize::from(intent == "duplicate");
                 continue;
             }
-            seen.attempt.get_or_insert(i);
             seen.attempts += 1;
             if intent == "unavailable" {
                 if row["reason"] == "alignment" && preparing(&row["positions"])? {
@@ -100,14 +101,14 @@ impl Prefix {
                 continue;
             }
             seen.valid += 1;
-            seen.first.get_or_insert(i);
-            if row.get("blocked").is_some() {
+            seen.decision.get_or_insert(i);
+            if blocked.is_some() {
                 seen.blocked.get_or_insert(i);
             } else if row["event"]["type"] == "quote" {
                 seen.quote.get_or_insert(i);
             }
         }
-        if seen.first.is_none() && seen.unavailable.is_none() {
+        if seen.decision.is_none() && seen.unavailable.is_none() {
             seen.unavailable = seen.preparation.first().map(|row| row - 1);
         }
         Some(seen)
@@ -136,6 +137,7 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
         Some(v) => v.as_array()?.as_slice(),
         None => &[],
     };
+    // Earlier authoring@1 responses have none of the extension, never a subset.
     let legacy = EXTENSION.iter().all(|k| report.get(*k).is_none());
     let seen = Prefix::read(rows, legacy)?;
     let attempt = seen.attempt.map(|i| &rows[i]).unwrap_or(&Value::Null);
@@ -144,7 +146,7 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
         || report.get("seq")? != &attempt["event"]["seq"]
         || report.get("intent")? != &attempt["intent"]
         || report.get("width_ticks")? != width
-        || report.get("interval_ms")? != &json!(seen.interval)
+        || Option::<[i64; 2]>::deserialize(report.get("interval_ms")?).ok()? != seen.interval
         || report["decisions"] != seen.attempts
         || report["duplicates"] != seen.duplicates
     {
@@ -153,7 +155,7 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
     if legacy {
         return Some(true);
     }
-    let decision = match seen.first {
+    let decision = match seen.decision {
         Some(i) => first(&rows[i], i + 1)?,
         None => Value::Null,
     };
@@ -167,7 +169,7 @@ fn check(report: &Value, progress: &Value) -> Option<bool> {
     let input = input_hold(rows, seen.unavailable, progress)?;
     let command = match seen.blocked {
         Some(i) => {
-            if seen.first != Some(i) {
+            if seen.decision != Some(i) {
                 first(&rows[i], i + 1)?;
             }
             json!({"row":i+1,"reason":rows[i]["blocked"]})
@@ -238,6 +240,42 @@ mod tests {
         for (i, k) in EXTENSION.iter().enumerate() {
             prior.as_object_mut().unwrap().remove(*k);
             assert_eq!(consistent(&prior, &result), i == EXTENSION.len() - 1);
+        }
+    }
+
+    #[test]
+    fn first_held_row_and_only_automatic_events_in_a_legacy_report() {
+        let status = json!({"rows":[
+            {"event":{"type":"timer","at":[80,81,82]},"intent":"superseded","automatic":true,
+             "judged":false,"blocked":"held","width":u64::MAX},
+            {"event":{"type":"timer","at":[90,91,92]},"intent":"withdraw","market":"X",
+             "automatic":true,"judged":true}
+        ]});
+        let mut prior = json!({"intent":"superseded","seq":null,"width_ticks":u64::MAX,
+                               "interval_ms":null,"decisions":1,"duplicates":0});
+        assert!(consistent(&prior, &status));
+        prior["interval_ms"] = json!([81, 91]);
+        assert!(!consistent(&prior, &status));
+        prior["interval_ms"] = Value::Null;
+        prior["intent"] = json!("withdraw");
+        assert!(!consistent(&prior, &status));
+    }
+
+    #[test]
+    fn position_counts_do_not_hide_bad_market_names_or_sequence_types() {
+        assert_eq!(preparing(&json!([])), Some(false));
+        assert_eq!(preparing(&json!([["X", u64::MAX]])), Some(true));
+        assert_eq!(preparing(&json!([["X", 1], ["Y", 1]])), Some(false));
+        for invalid in [
+            json!(null),
+            json!(["X", 1]),
+            json!([["X", true]]),
+            json!([["X", 1.0]]),
+            json!([["X", 0]]),
+            json!([["X", 1], ["X", 2]]),
+            json!([["X#", 1]]),
+        ] {
+            assert_eq!(preparing(&invalid), None);
         }
     }
 }
