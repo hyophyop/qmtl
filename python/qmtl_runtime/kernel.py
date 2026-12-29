@@ -23,6 +23,7 @@ class Reply(NamedTuple):
 
 class Refusal(NamedTuple):
     code: str
+    context: dict[str, str] | None = None
 
 
 def remaining_ns(deadline: int, now: int) -> int | None:
@@ -43,6 +44,12 @@ def _answer(line: bytes, request_bytes: int) -> Reply | Refusal:
             return Reply(value, request_bytes, len(line))
         case {"ok": False, "error": error} if len(result) == 2:
             return Refusal(identifier(error))
+        case {"ok": False, "error": "noncausal_input", "bidRise@1": str(path)} if len(result) == 3:
+            names = {"i": ".input", "l": ".left", "r": ".right"}
+            if len(path) > 7 or any(step not in names for step in path):
+                raise ValueError("invalid feature path")
+            port = "feature" + "".join(names[step] for step in path)
+            return Refusal("noncausal_input", {"source": "bidRise@1", "port": port})
         case _:
             raise ValueError("invalid kernel reply")
 
@@ -129,7 +136,7 @@ class Kernel:
                     raise Failure("kernel_unavailable", stage="kernel") from None
                 raise
         if isinstance(result, Refusal):
-            raise Failure(result.code, stage=op)
+            raise Failure(result.code, stage=op, context=result.context)
         return result
 
     def alive(self) -> bool:

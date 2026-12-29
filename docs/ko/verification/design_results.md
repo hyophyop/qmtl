@@ -1,0 +1,24 @@
+# 설계 대조 후 구현과 검증
+
+[착수 판정](design_audit.md)과 [현재 추적표](../architecture/implementation_traceability.md)를 함께 읽는다. 통합 커밋과 CI 결과는 [검증 기록](progress.md)에 남긴다. 아래 실험은 고정 입력을 사용하고 실주문과 외부 실측을 생략한다.
+
+## M47
+
+[예측 입력](../contracts/forecast.md)의 첫 반례는 `bidRise@1`을 피처에 직접 넣은 경우다. [출처·위치](https://github.com/hyophyop/qmtl/issues/2248)를 요구한 6개 식 모두 기존 응답이 `noncausal_input`과 빈 문맥만 반환했다. 커널은 허용된 연산을 검사하는 순서대로 첫 위반 경로를 보존한다. Rust 명령행에서 문맥이 사라지던 지점도 고쳤다. 두 언어의 설치판 검사는 거절 6회 뒤 같은 키로 정상 식을 제출한다. 거절 중에는 접수증이 없고 수정 뒤 예측은 2/3이다.
+
+[기존 동작 대조](https://github.com/hyophyop/qmtl/issues/2249)에서는 50ms 모형의 상승과 하락만 있는 표본에서 확률 1과 0, 목표 8과 0을 각각 얻는다. 분모·분자와 방향을 비교한다. 마지막 적용 직전의 라벨은 쓸 수 없다. 적용 후의 채점은 원래 판단을 바꾸지 않는다. 유지, 크기 누락, 다른 모형 판본, 정정 전 결과 재조회와 철회는 [예측 시험](forecast.md)에서 함께 확인한다.
+
+| 경계 | 확인 방법과 범위 |
+| --- | --- |
+| 컴파일 | `CoreFeature.hs`에서 지연 식을 검증한 피처로 사용하는 코드를 GHC가 거부한다. 서로 다른 관측의 혼용은 `CoreMixed.hs`에서 검사한다. |
+| 실행 | 깊이 8까지의 입력 경로 3,280개와 양쪽이 위반인 경우를 검사한다. 고정한 Q41의 늦은 순수 계산, 같은 값의 Q42, 독립 입력과 기한 동률은 `test/Time.hs`에서 대조한다. |
+| 전달 | 같은 6건에 대해 전체 오류 문맥을 내부 파이프로 보내면 592바이트다. 닫힌 연산 집합에서 유도한 경로만 보내면 334바이트다. 줄바꿈을 포함한다. SDK가 보는 경로는 복원하며 정상 요청에 왕복을 추가하지 않는다. |
+
+오류 경로는 거절 때만 만들고 첫 위반에서 끝낸다. 같은 시각의 다중 원천 적용 순서는 [M49](../roadmap.md#m49)에서 다룬다. 전송량 차이로 실제 처리 지연이나 대기열 개선을 추정하지 않는다.
+
+```sh
+cabal test all --test-show-details=direct
+bash scripts/check_language.sh
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_forecast_ports.py tests/runtime/test_forecast.py tests/scripts/test_design_audit.py
+bash scripts/check_install.sh
+```

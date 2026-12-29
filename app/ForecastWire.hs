@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 -- | Validate each request before admission. Scoring only consumes checked
 -- ancestors supplied in chronological order by the durable research owner.
-module ForecastWire (errors, prepare, run) where
+module ForecastWire (errors, delayedPath, prepare, run) where
 
 import Control.Monad (unless, when)
 import Data.Aeson
@@ -69,6 +69,24 @@ renderFeature e = case e of
   F.IntegerView x -> toJSON [String "integer@1", renderFeature x]
   F.Maximum x y -> toJSON [String "maximum@1", renderFeature x, renderFeature y]
 
+-- Parser failures travel through Aeson's string channel. Only named
+-- operands from the closed syntax can cross the public error boundary.
+checked :: F.Expr -> Parser F.Feature
+checked expr = case F.checkFeature expr of
+  Left F.InvalidFeature -> fail "invalid_feature"
+  Left (F.Delayed path) -> fail ("bidRise@1:" ++ map step path)
+  Right allowed -> pure allowed
+  where
+    step F.Input = 'i'
+    step F.OnLeft = 'l'
+    step F.OnRight = 'r'
+
+delayedPath :: Text -> Maybe Text
+delayedPath message = do
+  path <- T.stripPrefix "bidRise@1:" message
+  if T.length path <= 7 && T.all (`elem` ("ilr" :: String)) path
+    then Just path else Nothing
+
 readPolicy :: Object -> Parser D.Policy
 readPolicy o = do
   strict o ["rule","flatten_bps","decrease_bps","increase_bps","size","order"]
@@ -131,7 +149,7 @@ parseRequest o = do
       strict o (common ++ ["quotes","completed_ms","horizon_ms","method","feature"])
       expect o "method" (String "bidRise@1") "unsupported_operation"
       expect o "horizon_ms" (toJSON F.horizon) "unsupported_window"
-      feature <- o .: "feature" >>= expression 8 >>= reason . F.feature
+      feature <- o .: "feature" >>= expression 8 >>= checked
       rows <- o .: "quotes"
       when (length rows > F.limit) (fail "invalid_history")
       input <- mapM (readQuote key) rows

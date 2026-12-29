@@ -17,6 +17,7 @@ from scripts.check_design_drift import (
     _collect_traceability_docs,
     check_design_drift,
 )
+from scripts.design_audit import audit
 from scripts.roadmap_github import ReadError, Review, fetch, nodes, pending, review_links
 from scripts.roadmap_history import BRANCHES, REPO, URL, history, history_lines
 
@@ -196,10 +197,16 @@ def lines(data):
     if "design" in data:
         counts = (f"{key}={len(ids)}" for key, ids in data["design"].items())
         yield "local design " + " ".join(counts)
+        for concept, entry in data.get("audit", {}).items():
+            yield (
+                f"  {entry['stage']} #{entry['issue']} {concept} "
+                f"initial={entry['initial']} current={entry['current']}"
+            )
         if "branches" not in data:
             for key, ids in data["design"].items():
                 for concept in ids:
-                    yield f"  {key} {concept}"
+                    if concept not in data.get("audit", {}):
+                        yield f"  {key} {concept}"
             return
     for name, head in data["branches"].items():
         if not head:
@@ -244,10 +251,17 @@ def main():
     parser.add_argument(
         "--design-only", action="store_true", help="Validate and list local design IDs without GitHub"
     )
+    parser.add_argument(
+        "--audit", action="store_true", help="Join the M46 findings to current design and issue assignments"
+    )
     opts = parser.parse_args()
     data = {"design": design_coverage()}
-    if not opts.design_only:
+    if opts.audit or not opts.design_only:
         stages = roadmap()
+    if opts.audit:
+        owners = {n: stage.label for stage in stages for n in stage.issues}
+        data["audit"] = audit(ROOT, owners, data["design"])
+    if not opts.design_only:
         try:
             state = snapshot(stages, fetch(stages))
             links = review_links(pending_reviews(state))
