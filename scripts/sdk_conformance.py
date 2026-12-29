@@ -163,6 +163,7 @@ def install(root: Path) -> Installed:
     for name, path in (
         ("qmtl-rs", "qmtl-rs"),
         ("qmtl-sync", "examples/first_run"),
+        ("qmtl-guide", "examples/authoring_guide"),
         ("qmtl-async", "examples/async_sessions"),
         ("qmtl-cleanup", "examples/owner_cleanup"),
         ("qmtl-strategies", "examples/strategies"),
