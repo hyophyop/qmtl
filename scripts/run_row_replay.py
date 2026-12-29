@@ -84,7 +84,9 @@ def main():
         return
     batches, script, labels = inputs(spec, health, examples)
     with tempfile.TemporaryDirectory() as tmp:
-        for results, details in read_batches(Path(tmp), args.reader.resolve(), batches, script):
+        for results, details in read_batches(
+            Path(tmp), args.reader.resolve(), batches, script, allow_prior=True
+        ):
             print(json.dumps(dict(**details, altered=summarize(results, labels))), flush=True)
 
 
