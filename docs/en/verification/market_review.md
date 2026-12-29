@@ -1,5 +1,7 @@
 # World review and recovery across two markets
 
+When two strategies share an account, a reservation in one slot affects [when the other slot can confirm its net](recording_summary.md).
+
 [M18](../roadmap.md#m18) compares three actions for [strategy M](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/market_review.json). The [Python](https://github.com/hyophyop/qmtl/blob/next/examples/python/market_review.py) and [Rust](https://github.com/hyophyop/qmtl/blob/next/rust/qmtl-sdk/examples/market_review.rs) examples use the same declaration. The [recording world contract](../contracts/core_loop.md) defines authority, review and amendments. The tests send no market orders.
 
 ## What the author sees

@@ -12,6 +12,7 @@ The [implementation roadmap](roadmap.md) links milestone goals to GitHub issues.
 | --- | --- |
 | How do I install QMTL and reopen an interrupted run? | [Installation and execution](getting_started.md) · [Reopen the original run](verification/run_reference.md) |
 | How do I tell the first attempt from the first valid decision? | [Run summary and receipt times](verification/summary_observations.md) · [Input and command holds](verification/first_result.md) |
+| Why is the net still unconfirmed when a run has finished? | [Fills and reconciliation across two slots](verification/recording_summary.md) |
 | How do I author and edit the same strategy in Python or Rust? | [Author and submit](contracts/strategy_authoring.md) · [Runnable guide](verification/authoring_guide.md) · [World review and recovery](verification/market_review.md) |
 | What changed first after I edited a strategy? | [Compare decisions and commands](verification/trace_comparison.md) · [First state difference and versions](verification/comparison_state.md) · [Original rows for each run](verification/run_rows.md) |
 | What was tested from evaluation through capital reconciliation? | [Product review](verification/product.md) · [Training and decisions](verification/forecast.md) · [B1 approval and reconciliation](verification/campaign.md) · [Account valuation after a stop](verification/consistency.md) |

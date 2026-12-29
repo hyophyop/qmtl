@@ -1,0 +1,4 @@
+{"stage": "recording_restarts", "observations": 14, "outcomes": 59, "refusals": 15, "language": "python", "asynchronous": false, "lookups": 60, "request_bytes": 3375, "response_bytes": 923768, "changes": 0, "trade": false}
+{"stage": "recording_restarts", "observations": 14, "outcomes": 59, "refusals": 15, "language": "python", "asynchronous": true, "lookups": 60, "request_bytes": 3375, "response_bytes": 923768, "changes": 0, "trade": false}
+{"stage": "recording_restarts", "observations": 14, "outcomes": 59, "refusals": 15, "language": "rust", "asynchronous": false, "lookups": 60, "request_bytes": 3375, "response_bytes": 923768, "changes": 0, "trade": false}
+{"stage": "recording_restarts", "observations": 14, "outcomes": 59, "refusals": 15, "language": "rust", "asynchronous": true, "lookups": 60, "request_bytes": 3375, "response_bytes": 923768, "changes": 0, "trade": false}

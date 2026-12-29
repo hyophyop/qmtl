@@ -317,7 +317,7 @@ In [run summaries](contracts/strategy_authoring.md#summary-observations), distin
 
 **[Checking campaign summaries against the account ledger](https://github.com/hyophyop/qmtl/milestone/51)** · [#2246](https://github.com/hyophyop/qmtl/issues/2246)
 
-In [campaign reviews](contracts/strategy_authoring.md#recording-summary), distinguish simulation from recorded effects and a cancellation request from its confirmation. Read the same run while another strategy holds a reservation and again after account reconciliation.
+In [campaign reviews](contracts/strategy_authoring.md#recording-summary), distinguish simulation from recorded effects and a cancellation request from its confirmation. Read the same run while another strategy holds a reservation and again after account reconciliation. The [two-slot example](verification/recording_summary.md) compares the account total with each run’s contribution.
 
 ## Shared receive checks from M10 onward
 
