@@ -97,11 +97,13 @@ When a recording is authorized again, earlier commands can remain while the curr
 
 Whenever a review response includes a `posted` journal, its new, amend and cancel requests must match the `command` at each one-based replay row and the recorded `orders` in order, including during reapproval, after reconciliation and during a stop. A command count of zero requires zero requests in the journal. Both an empty journal and a journal containing only price marks have no commands. Fills and cancellation confirmations do not count as requests. Command rows increase and command IDs are unique. Check the market omitted from the posting against the row. Preserve prior quantities and reservations. New recording permission and completion require reconciliation of the new instruction. Internal consistency of a response cannot independently authenticate a server journal.
 
+<a id="observed-run-rows"></a>
+
 ### Check every row in a run result
 
 In the [row cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_rows.json), evaluation and simulation check all observed rows. This includes partial and complete results, events after the first decision or hold, duplicates and rows without commands. Earlier `authoring@1` summaries without first-decision details follow the same rules. An empty prefix requires no rows.
 
-- Each row uses the [recorded comparison](#locating-the-first-differences-on-one-recording) fields and types for the original event, automatic flag, judgment flag and decision output. Event, receive and application times cannot go backwards within a row. Automatic events are timers. Keep a skipped decision and its reason separate from an actual output. A bid requires a positive quantity in lots. A quote on Y can trigger an order for X. Check commands separately as described below.
+- Each row uses the [recorded comparison](#recorded-comparison) fields and types for the original event, automatic flag, judgment flag and decision output. Event, receive and application times cannot go backwards within a row. Automatic events are timers. Keep a skipped decision and its reason separate from an actual output. A bid requires a positive quantity in lots. A quote on Y can trigger an order for X. Check commands separately as described below.
 - For IR 3 start checking [private state](../architecture/sdk.md) at the accepted strategy’s initial values and version zero. Every row must preserve exactly the declared names and units. An unchanged version must preserve all values. With declared slots the version may advance one step, including writes of unchanged values. IR 3 with no slots keeps empty values and version zero. Earlier IR rows omit `private`.
 - Reject the reply with `invalid_response` on any invalid row. Read again using the original receipt. Checks cover the observed prefix in a single reply. They do not recompute all decisions or confirm command fills.
 
@@ -469,6 +471,8 @@ When the caller omits an ID, the SDK issues one before first transmission and pr
 
 Synchronous and asynchronous calls, local and remote modes, and basic and advanced interfaces share submission semantics. References remain usable after session close. If current read permission cannot be verified, never return a previous result as a fresh response.
 
+<a id="recorded-comparison"></a>
+
 ### Locating the first differences on one recording
 
 Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compare `paper` evaluations and simulations read in one session. Await the same result in the asynchronous interfaces. Look up runs from another session or language by request ID in the current world. [Independent comparisons](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/trace_comparison.json) fix the following scope.
@@ -477,6 +481,18 @@ Use `left.compare(right)` in Python or `left.compare(&right)?` in Rust to compar
 - `left` and `right` identify each original run, request, action, graph, pinned input, row count and completion. Label commands `hypothetical` for evaluation and `simulated` for simulation. Report `different_input` without comparing rows when input fingerprints differ. Otherwise `aligned` counts only the leading rows with identical `automatic` and full `event` values, including duplicates.
 - Stop at the first event mismatch or an extra row past the end of a completed side with `misaligned`. In `timeline` retain the one-based row number and both events. Stop at the end of an incomplete prefix. Report `complete` if both runs have ended with aligned rows, or `prefix` when more observations are needed. These labels describe coverage.
 - The `decision`, `private` and `command` entries in `first` each show the first differing row number, event and both values. Use `null` where no difference was observed within coverage. A decision compares `judged`, `intent` and applicable market, target, bid, size, partial flag, unavailability reason and missing position. Private state compares version and values. Empty state at version zero equals absent state. Compare the entire command payload on each row. This infers no cause, fill or performance. Inspect the row in `trace()` for more inputs and calculations.
+
+### Checking private state at the first difference
+
+In the [first difference cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/comparison_state.json), each side uses its own receipt. Apply the private state rules for [recorded rows](#observed-run-rows) to the entire observed prefix used for comparison, including rows after the first difference. Contradictory recorded state yields `invalid_response` even for the same run on both sides or for different inputs.
+
+A reader with only the first difference checks the following within the aligned prefix.
+
+- Different names or units imply different states on row one. An empty aligned prefix reports no difference. A side without state is represented only by `null`.
+- A state version is at least zero and at most its row number. Version zero has exactly the declared names, units and initial values.
+- Before the first difference both sides had the same state, so two reported versions can differ by at most one. After row one, if either side is still at version zero, both initial states must have been equal.
+
+Both SDKs reject a contradictory comparison with `invalid_response`. Neither fetches the remaining rows. The first difference alone cannot confirm whether an unreported row actually updated a value.
 
 <a id="sdk-evidence"></a>
 

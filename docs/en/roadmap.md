@@ -301,6 +301,12 @@ The [resume command](verification/progress.md) reads status once and looks up li
 
 Check every event, decision and private state after the first decision in [run results](contracts/strategy_authoring.md). With both installed SDKs, reject invalid replies, read the same run using the original receipt and compare processing costs for partial and long recordings.
 
+## M44
+
+**[Checking private state versions and initial values in recorded comparisons](https://github.com/hyophyop/qmtl/milestone/49)** · [#2241](https://github.com/hyophyop/qmtl/issues/2241)
+
+Check each side against its own state declaration when explaining the first difference in a [run comparison](contracts/strategy_authoring.md). Distinguish checks on the full observed history from contradictions detectable from the first reported row and its values alone.
+
 ## Shared receive checks from M10 onward
 
 Compare receipt of the same events over 1, 2, 4 and 8 paths separately from processing load. Publish gains and costs from receipt through decisions and recording dispatch, regressions and conditions that prevent adoption.
