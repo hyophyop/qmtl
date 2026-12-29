@@ -68,6 +68,9 @@
       "withdrawal_order": ["withdraw_ack",{"orders":["order"]},{"commands":1}],
       "candidate_order": ["candidate",{"orders":["order"]},{"commands":1}],
       "campaign_projection": ["record_permitted",{"hypothetical":["intent"]},{"hypothetical":1}],
+      "hidden_review_order": ["record_done",{"posted":[[2,"new","O8",4,1]]},{}],
+      "hidden_stop_order": ["stop_sent",{"posted":[[3,"cancel","C9","O8"]]},{}],
+      "false_empty_journal": ["record_permitted",{"posted":null},{}],
       "missing_order": ["recorded",{},{"commands":1}],
       "extra_projection": ["evaluated",{},{"hypothetical":1}],
       "boolean_row_count": ["accepted",{},{"rows":false}],
@@ -80,6 +83,7 @@
       "premature_order", "premature_projection", "premature_record",
       "evaluation_order", "simulated_projection", "withdrawal_order",
       "candidate_order", "campaign_projection", "missing_order",
+      "hidden_review_order", "hidden_stop_order", "false_empty_journal",
       "extra_projection", "boolean_row_count", "null_rows"
     ],
     "observe": [
