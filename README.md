@@ -20,10 +20,10 @@ QMTL은 전략을 한 번 정의해 재생과 기록용 실행의 판단을 비�
 
 ## 검증과 개발 재개
 
-차세대 기준 브랜치는 `next`입니다. [기여 방법](CONTRIBUTING.md)에 따라 도구를 준비한 뒤 저장소 루트에서 실행하세요. 첫 명령은 저장한 결과를 검산하고 측정에 쓰인 파일을 현재 소스와 대조합니다. Git 이력이 없는 압축본에서 과거 결과만 검산할 때는 `--compare-source`를 뺍니다. 둘째 명령은 `gh`로 GitHub의 이슈·PR·마일스톤·브랜치 상태를 조회합니다.
+차세대 기준 브랜치는 `next`입니다. [기여 방법](CONTRIBUTING.md)에 따라 도구를 준비한 뒤 저장소 루트에서 실행하세요. 첫 명령은 M7에 보존한 결과를 원자료로 다시 계산합니다. 둘째 명령은 `gh`로 이슈·PR·마일스톤과 두 브랜치의 상태를 조회합니다. [M7 소스 대조](docs/ko/verification/product.md#m7-소스-대조)에서 당시 측정한 파일과의 차이를 별도로 확인할 수 있습니다.
 
 ```sh
-PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --compare-source --summary
+PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --summary
 uv run --locked python -m scripts.roadmap_status
 ```
 

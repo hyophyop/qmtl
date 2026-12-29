@@ -7,13 +7,13 @@
 
 ## 저장한 결과를 검산한다
 
-[검증 환경](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)을 준비한 체크아웃에서 실행한다. 첫 명령은 보존한 원시 자료로 결과를 다시 계산하고 현재 소스도 대조한다. 압축을 푼 사본에 Git 정보가 없을 때나 다른 커밋에서 과거 결과만 검산할 때는 `--compare-source`를 뺀다. 설치·시세 다운로드나 실행기 재기동은 없다.
+[검증 환경](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md)을 준비하고 저장소 루트에서 실행한다. 아래 명령은 보존한 M7 자료로 결과를 다시 계산한다. Git 이력이 없는 압축본에서도 실행할 수 있다. 새 설치나 시세 다운로드, 실행기 재기동은 없다.
 
 ```sh
 (
   set -eu
   export UV_PYTHON=3.11 PYTHONPATH="$PWD/python"
-  uv run --locked python -m scripts.verify_product --compare-source --summary
+  uv run --locked python -m scripts.verify_product --summary
   uv run --locked python -m scripts.latency_report verification/m7-product/load/first
   uv run --locked python -m scripts.action_report verification/m7-product/load/actions.json.gz
   uv run --locked python -m scripts.action_report verification/m7-product/load/paired.json.gz
@@ -25,11 +25,19 @@
 
 검증기는 파일 경로와 각 내용의 SHA-256을 정렬된 JSON으로 직렬화한 뒤 그 지문을 `f28bf0c73c4e…`와 대조한다. Git 이력이 없는 환경에서도 목록 자체의 변경을 확인한다. `index.json`의 필드 중복과 값의 자료형 변경도 거부한다. 실전 허용 여부 `false`와 외부 주문 수 `0`은 구별한다.
 
-`--compare-source`는 설치본, 측정 도구, 시세 추출기와 독립 집계, 입력 계약, 두 언어의 설치 안내 등 259개 파일을 현재 체크아웃과 대조한다. 검사 경로의 삭제·수정과 Git이 무시하지 않는 새 파일을 보고한다. 측정 후 만든 `scripts/verify_product.py` 자체와 설명 문서의 편집은 이 목록에 넣지 않는다.
-
 [기대 수량과 관측 수량을 함께 바꾼 반례](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8100679252)를 막기 위해 검산기는 [M5의 고정 이력](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency) 61건을 열어 상대 도착 시각·소비자·명령·거부와 최종 상태를 대조한다. M7의 입력 처리 순서를 확인하고 명령과 계측 행을 다시 직렬화해 바이트 수와 지문을 비교한다. 전체 관측 로그는 수집 때 대조하고 그 지문을 보존했다.
 
 측정 대상은 [2a6bd65b](https://github.com/hyophyop/qmtl/commit/2a6bd65b)이다. macOS 26.5.2 arm64, Apple M1 Max 10코어, GHC 9.14.1, Cabal 3.18.2.0, Python 3.11.18, Rust 1.100.1, JDK 25.0.2와 QuestDB 9.4.3을 썼다. 실행 빌드 `ed6d4d4191df`, 커널 `6ae4b90f5cbe`, 호스트 휠 `c0563c2dbe09`, crate `4bb24869c8d0`의 전체 지문은 `observed.json`의 `version`에 있다. 이 지문으로 같은 설치본을 사용했는지 확인한다. 다시 빌드한 파일의 바이트가 항상 같다는 보장은 없다.
+
+### M7 소스 대조
+
+[M7 병합 커밋](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac)의 깨끗한 작업 트리에서 다음 검사를 통과했다. 이후 판본에서는 대상 파일이 달라지면 `Inputs differ from M7`과 경로를 출력하고 실패한다. 보존 결과의 검산이 통과해도 현재 빌드를 검증하려면 [전체 검사](progress.md)를 다시 실행한다.
+
+```sh
+PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --compare-source --summary
+```
+
+`--compare-source`는 설치본, 측정 도구, 시세 추출기와 독립 집계, 입력 계약, 두 언어의 설치 안내 등 259개 파일을 현재 체크아웃과 대조한다. 검사 경로의 삭제·수정과 Git이 무시하지 않는 새 파일을 보고한다. 측정 후 만든 `scripts/verify_product.py` 자체와 설명 문서의 편집은 이 목록에 넣지 않는다.
 
 ## 이전 단계와 대조한 범위
 

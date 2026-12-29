@@ -7,13 +7,13 @@
 
 ## Verify retained results
 
-Run in a checkout with the [verification tools](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md). The first command recomputes results from the retained observations and compares the current sources. Omit `--compare-source` to check the historical results alone from an unpacked archive without Git metadata or from another revision. Verification needs no new SDK installation, market download or executor startup.
+Prepare the [verification tools](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) and run from the repository root. These commands recompute the retained M7 results, including from an archive without Git history. They require no new SDK installation, market download or executor startup.
 
 ```sh
 (
   set -eu
   export UV_PYTHON=3.11 PYTHONPATH="$PWD/python"
-  uv run --locked python -m scripts.verify_product --compare-source --summary
+  uv run --locked python -m scripts.verify_product --summary
   uv run --locked python -m scripts.latency_report verification/m7-product/load/first
   uv run --locked python -m scripts.action_report verification/m7-product/load/actions.json.gz
   uv run --locked python -m scripts.action_report verification/m7-product/load/paired.json.gz
@@ -25,11 +25,19 @@ References such as `pairs[].startup` name a field under each SDK and mode in `ob
 
 The verifier serializes paths and SHA-256 digests as sorted JSON and checks its digest against `f28bf0c73c4e…`. It can detect a change to the manifest itself without Git history. It rejects duplicate fields and changes of value type in `index.json`. The live eligibility flag `false` and the external order count `0` are distinct.
 
-`--compare-source` checks 259 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
-
 A [change to both required and observed quantities](https://github.com/hyophyop/qmtl/issues/2131#issuecomment-8100679252) passed the earlier file check. The verifier now reads all 61 [fixed M5 histories](https://github.com/hyophyop/qmtl/tree/next/verification/m5-latency) to compare relative arrival times, consumers, commands, refusals and final state. It checks M7 event ordering and reconstructs command and timing bytes to compare lengths and digests. The full observation log was checked at capture time. Its digest is retained.
 
 The measured revision was [2a6bd65b](https://github.com/hyophyop/qmtl/commit/2a6bd65b). The host ran macOS 26.5.2 arm64 on a 10-core Apple M1 Max with GHC 9.14.1, Cabal 3.18.2.0, Python 3.11.18, Rust 1.100.1, JDK 25.0.2 and QuestDB 9.4.3. See `version` in `observed.json` for the full digests of runtime `ed6d4d4191df`, kernel `6ae4b90f5cbe`, host wheel `c0563c2dbe09` and crate `4bb24869c8d0`. Digests establish which installation produced a result. Rebuilding can change the bytes.
+
+### Compare M7 sources
+
+The following check passed on a clean checkout of the [M7 merge](https://github.com/hyophyop/qmtl/commit/fc497900a21e7e6b2b736f8ee44f324ef6ab45ac). If covered files have changed on a later revision, it fails with `Inputs differ from M7` and the affected paths. Run the [full suite](progress.md) for the current build even if the retained results still verify.
+
+```sh
+PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --compare-source --summary
+```
+
+`--compare-source` checks 259 files in this checkout, including product sources, measurement tools, the market reader and its independent aggregate, input contracts and both installation guides. It reports deletions, edits and new files Git does not ignore in the covered paths. The index excludes the later verifier `scripts/verify_product.py` itself and changes to commentary elsewhere.
 
 ## Comparison with earlier stages
 
