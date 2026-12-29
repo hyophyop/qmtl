@@ -506,6 +506,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 - 응답의 `left`와 `right`는 원래 실행·요청 ID, 동작, 그래프, 고정한 입력, 행 수와 완료 여부를 담는다. 명령의 성격은 평가의 `hypothetical`과 모사의 `simulated`다. 입력 지문이 다르면 `different_input`으로 행을 비교하지 않는다. 같은 입력에서는 중복까지 포함해 `automatic`과 원래 `event` 전체가 같은 앞부분만 `aligned`에 센다.
 - 첫 사건 차이 또는 완료한 쪽의 끝을 넘어선 상대의 행은 `misaligned`로 멈추고 `timeline`에 1부터 센 행 번호와 양쪽 사건을 남긴다. 미완료 구간의 끝을 넘겨 비교하지 않는다. 두 쪽이 모두 끝나고 행이 정렬됐으면 `complete`, 더 관측해야 하면 `prefix`다. 이 표시는 비교 범위를 설명한다.
 - `first`의 `decision`·`private`·`command`는 각각 처음 달라진 행 번호, 사건, 좌우 값을 보여 준다. 해당 구간에서 차이를 관측하지 못했으면 `null`이다. 판단은 `judged`, `intent`와 해당하는 시장·목표량·매수가·수량·부분 여부·미준비 사유와 누락 위치를 비교한다. 전용 상태는 판본과 값이며 판본 0의 빈 상태는 상태가 없는 경우와 같다. 명령은 행의 명령 본문 전체를 비교한다. 원인, 체결이나 성과를 추정하지 않는다. 더 자세한 입력과 계산은 해당 행의 `trace()`에서 확인한다.
+- [명명된 출력](../architecture/sdk.md)을 선언하면 그 행의 판단에 `outputs`를 함께 비교한다. 양쪽 읽기에서 각 접수증의 출력 이름·단위와 판단 여부를 확인한다. 첫 매수 판단의 요약은 그대로다. [스프레드의 두 피연산자만 교환한 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json)는 3행에서 `basis`가 3틱과 −3틱으로 갈린다. 같은 전용 상태와 명령에 차이를 만들지 않는다.
 
 ### 첫 차이의 전용 상태를 확인하는 범위
 
