@@ -1,0 +1,23 @@
+{
+  "concepts":["EXEC-RESERVATION","CAP-EXECUTION-STATE","CAP-EXECUTION-ADAPTERS","SEM-COMMAND-VALUE","SEM-MUTABLE-EXECUTION-STATE"],
+  "input":{
+    "limit":12,
+    "resources":{"cash":100,"inventory":[["X",3],["Y",2]],"fee_per_lot":1},
+    "buy":{"id":"BX","quantity":6,"price":12,"scope":["W1","B1","cash","X"],"side":"buy"},
+    "second":{"id":"BY","quantity":3,"price":10,"scope":["W2","B2","cash","Y"],"side":"buy"},
+    "sell":{"id":"SY","quantity":2,"price":10,"scope":["W2","B2","cash","Y"],"side":"sell"},
+    "purchases":["BX","buy1",2,11,1],
+    "sales":["SY","sell1",1,11,1]
+  },
+  "expected":{
+    "cash_block":"insufficient_cash","stock_block":"insufficient_inventory","lots_block":"insufficient_limit",
+    "reserved":{"cash":[100,78,0,0,22],"risk":[0,6,6]},
+    "both":{"cash":[100,80,0,0,20],"Y":[2,2,0,0,0],"risk":[0,8,4]},
+    "bought":{"cash":[100,54,23,0,23],"X":[3,0,0,2,3],"risk":[2,6,4]},
+    "sold":{"cash":[100,53,24,11,23],"Y":[2,1,1,0,0],"risk":[3,5,4]},
+    "cancelled_buy":{"cash":[100,1,24,11,75],"risk":[3,1,8]},
+    "cancelled_sell":{"cash":[100,0,24,11,76],"Y":[2,0,1,0,1],"risk":[3,0,9]},
+    "settled_buy":{"cash":[77,0,1,11,76],"X":[5,0,0,0,5]},
+    "settled_both":{"cash":[87,0,0,0,87],"X":[5,0,0,0,5],"Y":[1,0,0,0,1],"risk":[3,0,9]}
+  }
+}

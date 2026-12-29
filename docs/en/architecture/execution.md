@@ -100,6 +100,14 @@ The synthetic case below has unit cost 1, additional fees of 0 and a limit of 6.
 
 If two markets request the final 5 concurrently, only one ledger transition succeeds. Reevaluate the other request at the new revision. Independent resources require no global ordering. An alternative with delegated per-market budgets must charge the entire delegation against the parent limit first and prohibit redistribution until confirmed return.
 
+### Cash, inventory and fees in the recording ledger
+
+The [independent control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/account_resources.json) uses two markets on one account. Cash and each inventory row give settled balance, open reservation, payable, receivable and available, in order. Available equals settled balance less open reservation and payable. The risk row gives cumulative fills, open quantity and remaining gross allowance. The allowance in this control limits cumulative traded quantity. Sales and settlement do not replenish it.
+
+- A funded account fixes a positive limit price per order, direction and maximum fee per lot. Amounts and quantities are integral. Reserve limit consideration for buys and market inventory for sales. Both reserve maximum cash fees and gross quantity in the same transition. Until an amendment takes effect cover the larger obligation across old and proposed prices. If any resource falls short, withhold the entire request. Existing quantity-only controls without a resource specification cannot sell.
+- A trade notification binds order ID, fill ID, size, execution price and total fee. Reconcile out-of-bound prices or fees and inconsistent reuse of an ID. Move only confirmed quantities from open reservations to unsettled payables and receivables. Include fills during cancellation in the cumulative check and release only extinguished obligations, including proven non-transmission and final cancellation. Do not spend an unsettled receipt.
+- Settle the payable and receivable for the same order and fill together, once. Preserve attribution across settlement order, handoff and restart. This covers a spot control on the recording adapter. It makes no assumption about fees or settlement at a live venue.
+
 ## Revoking only B in a joint order
 
 **Separate orders per strategy are the initial control.** With account limit 12, unit price 1 and zero costs, A requests 8 buys and B requests 4. Start after 6 fills, with 4 attributed to A and 2 to B. The world revokes only B's authority for new exposure. The venue executor uses separate risk-reduction authority to amend or cancel. The account ledger commits usage and reservations. Neither the strategy nor the shared producer may dispatch externally.
