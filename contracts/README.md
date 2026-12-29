@@ -37,6 +37,7 @@
 | [월드 제출과 복구](../docs/ko/contracts/strategy_authoring.md) | [입력 선택과 참조](fixtures/world_submission.json) | 주체별 입력 이름·기본값, 첫 판단과 보류, 계획 변경과 발행 전 보존, 응답 유실과 조회 |
 | [선택형 입력](../docs/ko/architecture/sdk.md) | [누락 관측](fixtures/optional_input.json) | 적합 여부와 누락 사유·위치, 호출 시점, 전용 상태와 철회 요청 |
 | [첫 결과](../docs/ko/contracts/strategy_authoring.md) | [판단과 명령 보류](fixtures/first_result.json) | 첫 유효 판단, 입력 부족, 목표량·취소 계획 보류와 원기록의 위치 |
+| [실행 요약](../docs/ko/contracts/strategy_authoring.md) | [첫 시도와 관측 구간](fixtures/summary_observations.json) | 입력은 두 선행 사례에서 가져온다. 행 번호는 1부터, 점으로 구분한 편집 경로의 목록 위치는 0부터 센다. 값이 없으면 필드를 삭제한다. both.width는 첫 시도의 폭과 그 요약을 함께 바꾼다. |
 | [실행 비교](../docs/ko/contracts/strategy_authoring.md) | [두 실행의 최초 차이](fixtures/trace_comparison.json) | 같은 자료의 판단·전용 상태·명령, 미완료와 관측 불일치, 권한 철회 |
 | [기능별 최초 사용](../docs/ko/architecture/sdk.md) | [확인 순서](fixtures/feature_sites.json) | 정규 위치, 미선택 식과 명세, 편집 전후의 첫 미지원 기능과 거절 단계 |
 | [전용 상태와 출력](../docs/ko/architecture/sdk.md) | [이름으로 상태 편집](fixtures/state_edit.json) | 추가·교체와 출력의 첫 판단 차이, 상태와 모의 명령 |
