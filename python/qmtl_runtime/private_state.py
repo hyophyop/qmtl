@@ -83,11 +83,14 @@ def first_difference(left: dict, right: dict, item: dict | None) -> bool:
     def fits(state, initial, units):
         if state is None:
             return not units
+        if not units or not isinstance(state, dict) or len(state) != 2:
+            return False
+        version = state.get("version")
         return (
-            bool(units)
+            type(version) is int
+            and 0 <= version <= row
             and matches(units, state)
-            and state["version"] <= row
-            and (state["version"] != 0 or state["values"] == initial)
+            and (version != 0 or state["values"] == initial)
         )
 
     x, y = item["left"], item["right"]
@@ -95,7 +98,7 @@ def first_difference(left: dict, right: dict, item: dict | None) -> bool:
         return False
     if row == 1:
         return True
-    # Both snapshots followed a single equal predecessor, possibly their seeds.
+    # If the seeds differed, agreeing first and then diverging takes at least two writes.
     vx, vy = x["version"], y["version"]
     return abs(vx - vy) <= 1 and (max(vx, vy) > 1 or a == b)
 

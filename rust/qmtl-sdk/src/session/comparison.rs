@@ -1,5 +1,5 @@
 //! Check a first-difference report against both original receipts and the aligned range.
-use super::{AsyncSession, Failure, Result, identifier, recorded_state::first_difference};
+use super::{AsyncSession, Failure, Result, recorded_state::first_difference};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -219,15 +219,6 @@ fn fields_match(value: &Value, n: usize) -> bool {
     }
 }
 
-fn state(value: &Value) -> bool {
-    value.is_null()
-        || (value.as_object().is_some_and(|m| m.len() == 2)
-            && value["version"].is_u64()
-            && value["values"].as_object().is_some_and(|m| {
-                (!m.is_empty() || value["version"] != 0) && m.keys().all(|k| identifier(k))
-            }))
-}
-
 pub(super) fn command(value: &Value) -> bool {
     let Some(items) = value.as_array() else {
         return value.is_null();
@@ -251,8 +242,12 @@ fn ends_at(point: &Value, side: &Side, n: u64) -> bool {
     }
 }
 
+fn both(item: &Value, valid: fn(&Value) -> bool) -> bool {
+    item.is_null() || (valid(&item["left"]) && valid(&item["right"]))
+}
+
 impl Report {
-    fn covers(&self, item: &Value, valid: fn(&Value) -> bool) -> bool {
+    fn covers(&self, item: &Value) -> bool {
         item.is_null()
             || (item
                 .as_object()
@@ -261,8 +256,6 @@ impl Report {
                     .as_u64()
                     .is_some_and(|n| (1..=self.aligned).contains(&n))
                 && position(item)
-                && valid(&item["left"])
-                && valid(&item["right"])
                 && item["left"] != item["right"])
     }
 
@@ -270,9 +263,11 @@ impl Report {
         let (a, b, n, f) = (&self.left, &self.right, self.aligned, &self.first);
         let count = a.rows.min(b.rows);
         if n > count
-            || !self.covers(&f.decision, decision)
-            || !self.covers(&f.private, state)
-            || !self.covers(&f.command, command)
+            || !self.covers(&f.decision)
+            || !self.covers(&f.private)
+            || !self.covers(&f.command)
+            || !both(&f.decision, decision)
+            || !both(&f.command, command)
         {
             return false;
         }

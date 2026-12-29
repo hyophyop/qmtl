@@ -53,7 +53,7 @@ fn projected(slots: &mut Slots<'_>, current: &Value, row: u64) -> Option<u64> {
         return current.is_null().then_some(0);
     }
     let version = current["version"].as_u64()?;
-    if version > row {
+    if version > row || current.as_object()?.len() != 2 {
         return None;
     }
     consistent(slots, current, version != 0)?;
@@ -81,14 +81,15 @@ pub(super) fn first_difference(left: &Value, right: &Value, item: &Value) -> boo
     if row > 1 && !same_units(&a, &b) {
         return false;
     }
-    let same_initial = a == b;
+    let same_initial = row > 1 && a == b;
     let (Some(x), Some(y)) = (
         projected(&mut a, &item["left"], row),
         projected(&mut b, &item["right"], row),
     ) else {
         return false;
     };
-    // One equal predecessor can produce at most one step between two versions.
+    // Divergence from an equal predecessor takes one write. Different seeds
+    // required a prior write on each side to reach that predecessor.
     row == 1 || (x.abs_diff(y) <= 1 && (x.max(y) > 1 || same_initial))
 }
 
@@ -178,6 +179,12 @@ mod tests {
             assert!(!changed(1, Value::Null, 2, true));
             assert!(!changed(1, Value::Null, 0, true));
             assert!(!changed(2, Value::Null, 1, true));
+            let extra = json!({"version":1,"values":{"ready":true},"other":false});
+            assert!(!first_difference(
+                &plan,
+                &flag,
+                &change(1, Value::Null, extra)
+            ));
         }
     }
 

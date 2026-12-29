@@ -1,6 +1,6 @@
 """Validate bounded comparison evidence against both original receipts."""
 
-from .comparison_fields import VALID, action_of, identity, position
+from .comparison_fields import action_of, command, decision, identity, position
 from .private_state import first_difference
 from .transport import Failure, fields, natural
 
@@ -47,7 +47,7 @@ def _consistent(reply, left, right):
         return False
     n = natural(reply["aligned"])
     count = min(a["rows"], b["rows"])
-    first, end = fields(reply["first"], set(VALID)), reply["timeline"]
+    first, end = fields(reply["first"], {"decision", "private", "command"}), reply["timeline"]
     if n > count:
         return False
     if a["run"] == b["run"] and (
@@ -64,11 +64,13 @@ def _consistent(reply, left, right):
             and position(item)
             and events.setdefault(item["row"], (item["automatic"], item["event"]))
             == (item["automatic"], item["event"])
-            and VALID[key](item["left"])
-            and VALID[key](item["right"])
             and item["left"] != item["right"]
         ):
             return False
+        if key != "private":
+            valid = decision if key == "decision" else command
+            if not valid(item["left"]) or not valid(item["right"]):
+                return False
     if n and not first_difference(
         left["plan"]["strategy"], right["plan"]["strategy"], first["private"]
     ):

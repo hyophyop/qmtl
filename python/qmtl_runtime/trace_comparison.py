@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from . import comparison_fields as evidence
-from .private_state import continuous
 from .recording import graph
 from .transport import Failure, fields, identifier
 
@@ -65,8 +64,7 @@ class Observation:
             or progress.get("trading") is not False
             or complete != (progress.get("stage") == "reconciled")
             or complete != (progress.get("state") == "complete")
-            or not all(evidence.valid_row(row) for row in rows)
-            or not continuous(receipt["plan"]["strategy"], rows)
+            or not evidence.valid_history(receipt["plan"]["strategy"], rows)
         ):
             raise Failure("invalid_response", stage="compare")
         return cls(source, tuple(rows), complete)
@@ -113,6 +111,8 @@ def compare(left: Observation, right: Observation) -> dict:
         if a["automatic"] != b["automatic"] or a["event"] != b["event"]:
             return stop(a, b)
         n += 1
+        if a == b:
+            continue
         for key, project in AXES.items():
             if first[key] is None:
                 x, y = project(a), project(b)
