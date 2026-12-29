@@ -48,6 +48,8 @@ The [independent recording cases](https://github.com/hyophyop/qmtl/blob/next/con
 - `approval` points to the revision resulting from the last explicit approval. `application` links the current `goal` to the revisions after commitment, acknowledgement of application and reconciliation in `committed`, `applied` and `reconciled`. Subtract one from each revision to find the preceding `revision` in `trace.events`. Inspect that event for principal, time, expiry and decision evidence. Absent evidence is `null`. See `state`, `decision` and `allowed` for current holds and recording eligibility independently of historical approval.
 - `obligations` is `null` before allocation. Afterwards it describes this run's charge, holdings, outstanding orders and pending cancellations. Obligations can outlast reconciliation of a stop. Late notices update the same ledger as the withdrawal evidence below. Across both modes and SDKs, a lost acceptance reply, concurrent reads, restart and changes in read access cannot automatically resubmit the request or reinstate old authority.
 
+When `lifecycle` is present, both SDKs check it against the result ID, history preparation, evaluation, simulation, original candidate hold `decision.candidate_hold`, approval and delivery events and the slot ledger. No original hold means nomination succeeded. Later holds remain in `decision.reason`. A trail attached to a bare receipt or inconsistent with evidence in the reply yields `invalid_response`. Earlier replies without a trail remain readable under their original checks without filling gaps.
+
 ## Reevaluation and suspension
 
 Concept ID: `CTRL-CAMPAIGN-TICK`

@@ -48,6 +48,8 @@ Concept ID: `CONTRACT-WORLD-LIFECYCLE`
 - `approval`은 마지막 명시적 승인 뒤의 판본이다. `application`은 현재 전달 대상 `goal`과 그 결정·적용 확인·대사 뒤의 판본 `committed`, `applied`, `reconciled`를 잇는다. 각 판본에서 1을 뺀 값은 `trace.events`의 직전 판본 `revision`이다. 해당 사건의 주체·시각·기한과 판정 근거를 확인한다. 아직 없는 근거는 `null`이다. 과거 승인과 별개로 현재 보류 사유와 기록 가능 여부는 `state`, `decision`, `allowed`에서 읽는다.
 - `obligations`는 배정 전에는 `null`, 배정 후에는 그 실행에 귀속된 수량·보유·미결 주문과 취소 대기 여부다. 중단 대사 뒤에도 미결 의무가 남을 수 있다. 아래의 중단 근거와 같은 원장에서 늦은 통지를 반영한다. 두 실행 모드와 두 SDK에서 같은 요청의 접수 응답 유실, 동시 조회, 재기동과 읽기 권한 변경을 거쳐도 자동 재제출하거나 과거 승인을 되살리지 않는다.
 
+두 SDK는 `lifecycle`이 있으면 결과 ID, 이력 준비, 평가, 모사, 판정의 최초 후보 보류 사유 `decision.candidate_hold`, 승인·전달 사건과 슬롯별 원장에 맞는지 확인한다. 최초 보류 사유가 없으면 후보로 선정된 것이다. 관측 이후에 생긴 현재 보류 사유는 `decision.reason`에 남는다. 접수만 된 응답에 요약이 있거나 응답 안의 근거와 모순되면 `invalid_response`로 거부한다. 요약을 제공하기 전의 응답은 기존 검사를 거쳐 읽되 빠진 단계를 채우지 않는다.
+
 ## 재평가와 중단
 
 Concept ID: `CTRL-CAMPAIGN-TICK`

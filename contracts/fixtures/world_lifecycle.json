@@ -1,6 +1,13 @@
 {
   "concepts":["CONTRACT-WORLD-LIFECYCLE","CAP-RUNTIME-MODES","CONTRACT-CORE-LOOP-GOLDEN-PATH"],
   "input":{
+    "edits":[
+      ["result","other"],["data","missing"],["evaluation","failed"],
+      ["nomination",{"selected":false,"reason":"unqualified"}],
+      ["simulation",{"commands":0,"assumed_fills":0}],["approval",2],
+      ["application",{"goal":"record","committed":3,"applied":4,"reconciled":5}],
+      ["obligations",{"charged":7,"owned":1,"orders":[]}]
+    ],
     "source":"campaign.json","account":"desk","slot":"A","limit":2,
     "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay"],
     "sequence":["lookup","approve","activate","apply","first_record","stop","apply","reconcile","late_fill"],
@@ -8,6 +15,7 @@
     "recovery":["lose_reply","lookup_by_key","confirm","concurrent_lookup","approve","activate","first_record","restart","deny_read","restore_read","stop","reconcile","late_fill","reopen"]
   },
   "expected":{
+    "mismatch":"invalid_response","earlier":"readable",
     "columns":["data","evaluation","selected","reason","simulation_available"],
     "trials":[
       ["ready","passed",true,"eligible",true],
