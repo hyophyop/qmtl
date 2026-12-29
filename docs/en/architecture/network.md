@@ -47,6 +47,14 @@ Keep capacity for plain cancellations. Preserve checks for intervening fills and
 - **Selection** is a pure function of observations from actual subscriptions up to the cutoff, plan revision, generation, time and remaining budgets. Return keep, prepare, switch or hold with reasons. Recheck preconditions at the effect boundary. Discard candidates with stale scores or insufficient remaining budgets.
 - **Routine replacement** verifies subscription readiness and the first valid copy, activates the new generation, then drains the old one. Keep the healthy route if headroom is insufficient. Exploration and warmups must preserve capacity for recovery, mandatory control replies, cancellation and reconciliation. If usable routes are lost, hold affected inputs and actions under their respective contracts.
 
+### Recovering a recorded replacement
+
+The [replacement](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/path_handoff.json) selects six paths including the required route from [prior observations](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/path_experiments.json). Only recorded market inputs change paths. The [dispatch control](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/network_paths.json) keeps an unresolved command in its independent executor journal. This exercise has no external socket or order effects.
+
+- While preparing to replace route 5 with 7, keep the recovery target unchanged until the first valid copy. Charge one slot, attempt and control at preparation. Only a current-generation copy received after joining can trigger the change. Recheck the cut, recovery reserves and generation immediately before switching.
+- An identical first valid copy of 41 changes only the path. Update 41 still expires at 1,015µs based on its original reception. A retired copy cannot claim update 42. The old slot remains occupied until close is confirmed. Attempt and control debits remain.
+- Recover at each boundary by checking the initial target, decision basis, input and outcome history, picks and generation floors. Retries cannot add debits or publications. Reconcile an already consumed command against its original path and order. Authority and reservations stay with the executor.
+
 ## Reducing work per event
 
 | Boundary | Work to prepare or combine | Checks that must remain |

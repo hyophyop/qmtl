@@ -1,0 +1,26 @@
+{
+  "concepts":["PLAN-NETWORK-PATHS","CONTRACT-MARKET-DATA","EXEC-RESERVATION"],
+  "input":{
+    "basis":"path_experiments","method":"contribution","target":6,"required":[8],"cut_us":1000,
+    "symbol":"BTCUSDT","session":"spot","ttl_us":20,
+    "events":[
+      ["quote",1000,5,1,995,{"s":"BTCUSDT","u":41,"b":"100","B":"3","a":"102","A":"4"}],
+      ["prepare",1001,5,1,7,1],
+      ["join",1002,7,1],
+      ["quote",1003,7,1,1003,{"s":"BTCUSDT","u":41,"b":"100.0","B":"3","a":"102","A":"4"}],
+      ["quote",1004,5,1,1000,{"s":"BTCUSDT","u":42,"b":"101","B":"1","a":"103","A":"4"}],
+      ["quote",1005,7,1,1004,{"s":"BTCUSDT","u":42,"b":"101","B":"1","a":"103","A":"4"}],
+      ["close",1006,5,1],
+      ["quote",1007,7,1,1007,{"s":"BTCUSDT","u":42,"b":"101","B":"1","a":"103","A":"4"}]
+    ],
+    "command":{"basis":"network_paths","unknown_order_quantity":5,"crash_after":"consume"}
+  },
+  "expected":{
+    "before":[1,2,3,4,5,8],"after":[1,2,3,4,7,8],"plans":[1,1,1,2,2,2,2,2],
+    "outcomes":["selected","preparing","joined","switched_duplicate","retired","selected","closed","duplicate"],
+    "occupied":[6,7,7,7,7,7,6,6],"used":{"slots":6,"attempts":1,"control":1},
+    "picks":[[41,5,1,995,1015],[42,7,1,1004,1024]],
+    "retired":["p5g1"],"issued":["p1g1","p2g1","p3g1","p4g1","p5g1","p7g1","p8g1"],
+    "command":{"consumptions":1,"reissues":0,"reserved":5,"action":"reconcile"}
+  }
+}
