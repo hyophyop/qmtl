@@ -82,6 +82,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M40 | [#2236](https://github.com/hyophyop/qmtl/pull/2236) | [2ca83bde](https://github.com/hyophyop/qmtl/commit/2ca83bdecf483ee590cfabd18ccb12c251b670d8) | [Checking integration history when resuming work](roadmap_history.md) |
 | M41 | [#2237](https://github.com/hyophyop/qmtl/pull/2237) | [c9de8712](https://github.com/hyophyop/qmtl/commit/c9de871237d5fe887999f338b13acb0c73fa840e) | [Checking names and semantics in registered operations](operation_bindings.md) |
 | M42 | [#2240](https://github.com/hyophyop/qmtl/pull/2240) | [c92e7e5e](https://github.com/hyophyop/qmtl/commit/c92e7e5e1995426554c25313c1f41fdf449ec43e) | [Roadmap query costs and recovery of unresolved reviews](roadmap_reviews.md) |
+| M43 | [#2242](https://github.com/hyophyop/qmtl/pull/2242) | [981c49d1](https://github.com/hyophyop/qmtl/commit/981c49d116f4cdd9703aa37fc3aeb5a14dd45f6a) | [Checking every recorded row and its private state](run_rows.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -504,3 +505,9 @@ At the M41 merge commit from the table above, prepare the [development tools and
 For [#2238](https://github.com/hyophyop/qmtl/issues/2238), [roadmap reads and recovery](roadmap_reviews.md) use one status read and request details only for unresolved reviews. The original PR and count survive missing details or a subsequent resolution. We marked 16 actual reviews as pending locally and verified all 16 comment links again after an interrupted connection. A failed status read produces no report.
 
 The local suite (2,046 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. With 42 stages and no outstanding reviews, GitHub cost fell from 891 to 51 points and the response shrank by 1,122 B. Median and total local processing time fell in two rounds of 1,024 comparisons using fixed responses. The p99 rose in preliminary trials and fell in the final comparison.
+
+## M43 · Checking every recorded row and its private state
+
+For [#2239](https://github.com/hyophyop/qmtl/issues/2239), [run result checks](run_rows.md) rejected a negative size after the first decision with the command journal unchanged, even on row 95 without a command. Each installed reader rejected 120 contradictory observations in 150 lookups and recovered all six original runs. Partial prefixes, older summaries and different quote and order markets remained valid. [#2241](https://github.com/hyophyop/qmtl/issues/2241) covers the separate first difference report for two runs.
+
+The local suite (2,064 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Median Python validation for 96 rows rose from 0.0683 ms to 0.4235 ms in the first implementation. Removing copies of decision fields brought it to 0.2960–0.3033 ms. All 12,430 field decisions and transfer sizes matched after simplification. Validation p99 rose over the earlier reader. Round-trip changes were mixed.
