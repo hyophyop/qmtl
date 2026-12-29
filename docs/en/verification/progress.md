@@ -73,6 +73,7 @@ The [independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roa
 | M35 | [#2229](https://github.com/hyophyop/qmtl/pull/2229) | [40781a27](https://github.com/hyophyop/qmtl/commit/40781a27e82c2f2f22debbc4b3acc07d4d76ab0f) | [Consistent stages and completion of accepted runs](run_progress.md) |
 | M36 | [#2230](https://github.com/hyophyop/qmtl/pull/2230) | [3b3daeb7](https://github.com/hyophyop/qmtl/commit/3b3daeb790fc55af7db4fca45f8df616e31da052) | [Reusing closed-bar targets and two-market changes](event_outputs.md) |
 | M37 | [#2231](https://github.com/hyophyop/qmtl/pull/2231) | [62d46bd0](https://github.com/hyophyop/qmtl/commit/62d46bd0046209be42ada2efed2bf7c4b0c2d7f6) | [Rebinding market roles in both SDKs](market_roles.md) |
+| M38 | [#2233](https://github.com/hyophyop/qmtl/pull/2233) | [0594f3a2](https://github.com/hyophyop/qmtl/commit/0594f3a25b3f075a89f4f450e6a87025cf05c06f) | [Checking per-row commands in evaluation and simulation](run_commands.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -416,3 +417,9 @@ The local suite (1,934 Python tests, Haskell, Rust, docs and installed packages)
 For [#2221](https://github.com/hyophyop/qmtl/issues/2221), [rebinding market inputs](market_roles.md) preserved seven declarations on round trips in both directions. The first one-lot buy of Y was on row three when the markets and tape were swapped together, and on row two when only the roles changed. Python rejected label reads during authoring.
 
 The local suite (1,964 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. Installed SDKs rejected 28 invalid edits and resumed eight interrupted runs across languages. Sizes were unchanged. All twelve median edit times and eight p99 values fell. External measurements and live orders were omitted. A separate build from the published commits reduced median and total editing time in all twelve comparisons. Both Rust target p99 values rose.
+
+## M38 · Checking per-row commands in evaluation and simulation
+
+For [#2222](https://github.com/hyophyop/qmtl/issues/2222), [per-row command checks](run_commands.md) in both SDKs rejected a four-tick order on row two listed at five ticks. Each installed path made 98 reads and reopened the same run after errors without a mutation request. Identical valid edits to both copies still require reconciliation with the original journal.
+
+The local suite (1,972 Python tests, Haskell, Rust, docs and installed packages) and both branch and PR checks passed. We reran tests affected by the pause and repeated a comparison that had used identical binaries. HTTP sizes stayed constant. Python median validation time for a 13-row simulation rose by 4.124 and 4.333 µs. External measurements and live orders were omitted. After rebuilding from the published commits, the 13-row validation median rose by 4.333 and 4.250µs over baseline. The one-tick counterexample remained reproducible.

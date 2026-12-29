@@ -68,6 +68,12 @@ In `rust`, two release builds used the synchronous SDK to reread the same accept
 | 2 | window | 5.496→5.444 | 12.806→12.955 | 26.934→19.988 | 34.349→33.873 | 2405.205→2359.438 |
 | 2 | review | 2.082→1.997 | 5.580→6.285 | 10.626→11.327 | 25.442→19.012 | 996.993→1005.834 |
 
+## Repeat measurements from published commits
+
+Review journal checks were added after the initial verification. We used the published baseline, initial and final sources from the steps below and installed two Python servers in separate temporary environments. We also built the Rust readers in separate directories. For both amount and paired-market cases in both rounds, only the original reader accepted the one-tick difference. The final reader returned `invalid_response`. The [repeated observations](https://github.com/hyophyop/qmtl/tree/next/verification/m38-run-commands) in `rebuilt-initial`, `rebuilt-paired` and `rebuilt-rust` use the previous sample counts, starting orders and logging costs. Request and response body sizes matched the earlier measurements.
+
+On the 13-row simulation, median validation and handle creation in Python increased from baseline by 5.999µs in the initial version and 4.333 and 4.250µs in the final version. One-minute load averages were 20.0–21.0 and 17.6–19.0 respectively. In eight comparisons of final versus baseline, Python round-trip p50 fell in seven, p99 in three and total time in three. For fixed Rust responses at loads of 16.6–17.6, p50 fell in four, p99 in six and total time in six. The two languages used different loads and response sources and cannot be ranked by these timings.
+
 ## Reproduction
 
 Prepare the [development environment](https://github.com/hyophyop/qmtl/blob/next/CONTRIBUTING.md) and use a checkout with full commit history.
