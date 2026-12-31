@@ -62,6 +62,35 @@ def test_world_and_final_checks_have_distinct_reasons(engine):
         assert assess(engine, current, actions[0], book=DATA[book])["limits"]["remaining"] == free
 
 
+@pytest.mark.parametrize("flags", tuple(product((False, True), repeat=4)))
+def test_combined_holds_preserve_the_repair_and_the_executor_veto(engine, flags):
+    signals = ("continuous", "qualified", "ledger", "authority")
+    observed = dict(zip(signals, flags, strict=True))
+    repair = EXPECT["restored_input" if observed["authority"] else "restored_scope"]
+    history = active()
+    for cut, observation in enumerate((observed, {}), 1):
+        history.append(event(history, tick(cut, **observation)))
+        for request, deadline in zip(DATA["requests"], WANT["deadlines"], strict=True):
+            write = request[0] in ("expose", "reduce")
+            admitted = request[0] != "expose" or all(flags)
+            for now, channel, prior, recovery in product(
+                (AT, deadline, deadline + 1), (False, True), (False, True), (False, True)
+            ):
+                report = assess(
+                    engine, history, request, delay=now - AT,
+                    channel=channel, prior=prior, recovery=recovery,
+                )
+                assert report["active"] == all(flags)
+                if cut == 2 and not all(flags):
+                    assert report["reason"] == repair
+                result = report["limits"]
+                ready = prior and channel and now <= deadline and (recovery or not write)
+                assert result["deadline_ns"] == deadline
+                assert (result["world"] == "pass") == admitted
+                assert (result["effect"] == "pass") == (admitted and ready)
+                assert result["trade"] is False
+
+
 def test_deadline_is_inclusive_but_approval_expiry_is_exclusive(engine):
     short = DATA["short_approval"]
     history = active(short["expires"])

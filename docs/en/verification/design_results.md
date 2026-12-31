@@ -195,6 +195,8 @@ PY
 
 - In both modes we requested approval before activation with a gap, an unqualified path, an unreconciled ledger or revoked authority. Each refusal matches lookup and leaves the revision and evidence intact. Both modes initially hid revocation as `invalid_input`. The kernel response now preserves `revoked` and the operator sees how to supply a healthy observation and approve again. These two steps alone do not enable exposure.
 
+We tried all 16 combinations of continuity, route qualification, reconciliation and authority, then restored all four on the next observation. At each observation we varied the four actions, start time, exact deadline and one nanosecond after it, and all eight combinations of prior input, connectivity and recovery. The World blocked 720 of 3,072 cases. The executor blocked another 2,028 of the 2,352 admitted cases. Both checks passed in 324 cases. All eight combinations with revoked authority still needed reapproval after a healthy observation. The other seven fault combinations needed revalidation. These were recording decisions with no order transmission.
+
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
