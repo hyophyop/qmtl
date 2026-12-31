@@ -26,6 +26,14 @@
     },
     "config":{"cut":1000,"inventory":1,"capacity":6,"first_order":8,"max_age":100,"policy_end":100000000},
     "history":[[0,1000,1000,1,true,10,4,6]],
+    "invalid_declarations":[
+      [{"basis":null,"ticks":null,"z":null}],
+      [],
+      [["basis","ticks",["ticks",1]],["basis","lots",["lots",1]]],
+      [["basis","ticks"]],
+      [["buy","bool",["bool",true]]],
+      [["basis","price",["ticks",1]]]
+    ],
     "reverse":["subtractTicks@1",["read","X.bid"],["read","Y.bid"]],
     "candidate_after_3":[["quote","Y",91,2000,2000,6,9],["quote","X",43,2000,2000,4,8]],
     "events":[
@@ -69,6 +77,7 @@
     "first_input_hold":{"row":5,"reason":"closed.minute","missing_end_ms":60000},
     "first_command_hold":{"row":14,"reason":"cancel_pending"},
     "review":"evaluation_failed", "aligned_review":"candidate",
+    "without_difference":{"prefix":0,"complete":18,"invalid_declaration":"invalid_response"},
     "compare":{"row":3,"left":["emit",["ticks",3]],"right":["emit",["ticks",-3]],"private":null,"command":null},
     "invalid":[
       ["duplicate","conflicting_write","basis"],["order","conflicting_write","buy"],
