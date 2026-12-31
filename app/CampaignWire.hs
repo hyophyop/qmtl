@@ -16,7 +16,7 @@ import qualified RiskWire
 import StrategyWire (strict,reason,strategy,logical)
 
 errors :: [Text]
-errors = ["stale_evidence","scope_changed","reapproval_required","unsupported_capability","missing_history","evaluation_failed","different_result",
+errors = ["stale_evidence","scope_changed","revoked","reapproval_required","unsupported_capability","missing_history","evaluation_failed","different_result",
           "different_lineage","missing_approval","expired","self_approval","recheck_required",
           "withdrawn","authority_changed","artifact_mismatch","invalid_identity","invalid_lineage",
           "private_state","recompute_forbidden","invalid_clock","replay_only"]

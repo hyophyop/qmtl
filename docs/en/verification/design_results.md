@@ -193,6 +193,8 @@ PY
 - [#2266](https://github.com/hyophyop/qmtl/issues/2266) The [observation exercise](campaign.md) checks omission of each of 22 coordinates, gaps, changes of role, policy, model or account, and rollback. Restoring the original policy and restarting World leaves the old approval inactive. Approval, verification, activation, application and reconciliation never repeat the order. Across overlapping strategy, account and World stops, 1 remains reserved after application and reconciliation until notice F8 brings it to 0.
 - Fixed-clock histories of 1, 16 and 64 events preserved all 330 results across decisions, retries, conflicts, stale cuts and final history seals. For the last new event in the 64-event case, kernel calls fell from 3 to 2 and framed request and response bytes from 73,815 to 49,470. Skipping a prior decision read where it cannot affect the action preserves validation of the entire history. No external latency or real trading was tested.
 
+- In both modes we requested approval before activation with a gap, an unqualified path, an unreconciled ledger or revoked authority. Each refusal matches lookup and leaves the revision and evidence intact. Both modes initially hid revocation as `invalid_input`. The kernel response now preserves `revoked` and the operator sees how to supply a healthy observation and approve again. These two steps alone do not enable exposure.
+
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"

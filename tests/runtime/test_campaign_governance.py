@@ -182,6 +182,29 @@ def test_fresh_replay_scope_rollback_and_late_obligations(tmp_path, kernel_path,
         assert d.lookup() == late
 
 
+@pytest.mark.parametrize("mode", ["pseudo-distributed", "distributed"])
+def test_premature_approval_preserves_the_recorded_hold_and_revision(tmp_path, kernel_path, mode):
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        desk = Desk(owner)
+        result = desk.approve(desk.initial)
+        for (cut, field, _), why in zip(DATA["ticks"][::2], WANT["premature_approval"], strict=True):
+            desk.send(observe(result, cut, **{field: False}))
+            result = desk.lookup()
+            assert result["progress"]["decision"]["reason"] == why
+            with pytest.raises(Failure) as error:
+                desk.approve(result)
+            assert error.value.code == why
+            if why == "revoked":
+                assert "fresh healthy cut" in error.value.remedy and "new approval" in error.value.remedy
+            assert desk.lookup() == result
+        desk.send(observe(result, DATA["ticks"][-1][0]))
+        restored = desk.lookup()
+        assert restored["progress"]["decision"]["reason"] == WANT["restored_scope"]
+        renewed = desk.approve(restored)
+        assert renewed["progress"]["decision"]["phase"] == "approved"
+        assert not renewed["progress"]["allowed"]
+
+
 def test_incomplete_or_spoofed_observations_never_advance_a_revision(tmp_path, kernel_path):
     with Deployment(tmp_path, kernel_path, mode="pseudo-distributed", diagnostics=True) as owner:
         d = Desk(owner)
