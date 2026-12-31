@@ -4,6 +4,8 @@ The [roadmap](../roadmap.md) defines acceptance and the [coverage table](../arch
 
 The [design audit](design_audit.md) separates implementation gaps and verification work for M47–M56.
 
+Run `uv run --locked python -m scripts.roadmap_status --design-only --audit` to check the [design audit](design_audit.md) offline without Git history. The [archive](https://github.com/hyophyop/qmtl/blob/next/verification/m46-design-audit/initial.json) links the 42 `partial` IDs at [M46](https://github.com/hyophyop/qmtl/commit/d4c2fd54c30bc8ded93f80bd25535c74981d23f7) to the [initial](https://github.com/hyophyop/qmtl/commit/28360ea080e8af706b7987cfbd26b29639917303) classification, milestone, issue, design document and code path. The report stops before producing totals if those links change, even in both languages together. The [examples](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_audit.json) permit changes in row order and wording. The [#2258 correction](https://github.com/hyophyop/qmtl/issues/2258) preserves the initial finding. Current status comes from the checked out table.
+
 ## Resuming work
 
 Start on `next` or its development branch. The repository default points elsewhere. This read-only query compares both roadmaps with GitHub. Check open issues, unchecked items on closed issues, unresolved PR reviews and differences between milestones and the documents. `--json` includes the latest comment for completed issues and full merge commit IDs. Each stage links to the evidence collected at that revision.

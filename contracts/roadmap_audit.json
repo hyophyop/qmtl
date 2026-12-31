@@ -1,0 +1,21 @@
+{
+  "input": {
+    "focus": "PRIN-LANGUAGE-GUARANTEES",
+    "paired_edits": {
+      "other_rule": ["rule", "PRIN-CORE-NEUTRALITY"],
+      "other_issue": ["issue", 2248],
+      "exchanged": ["swap_categories", "SEM-DELAYED-STREAM"],
+      "other_design": ["design", "../architecture/architecture.md"],
+      "other_source": ["baseline", "core/Qmtl/Plan.hs"],
+      "erased_correction": ["drop_correction", "CAP-EXECUTION-ADAPTERS"],
+      "order": ["swap_rows", "SEM-DELAYED-STREAM"],
+      "description": ["reword", "M46"]
+    }
+  },
+  "expected": {
+    "readable": ["order", "description"],
+    "initial": {"implementation": 21, "verification": 21},
+    "required": {"implementation": 22, "verification": 20},
+    "correction": {"CAP-EXECUTION-ADAPTERS": "implementation"}
+  }
+}

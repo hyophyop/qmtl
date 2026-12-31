@@ -4,6 +4,8 @@
 
 [설계 대조표](design_audit.md)에서 M47~M56의 구현 누락과 검증 과제를 구분한다.
 
+과거 이력과 네트워크 없이도 `uv run --locked python -m scripts.roadmap_status --design-only --audit`로 [설계 대조](design_audit.md)를 확인한다. [보관본](https://github.com/hyophyop/qmtl/blob/next/verification/m46-design-audit/initial.json)은 [M46](https://github.com/hyophyop/qmtl/commit/d4c2fd54c30bc8ded93f80bd25535c74981d23f7)의 `partial` 42개에 [착수 당시](https://github.com/hyophyop/qmtl/commit/28360ea080e8af706b7987cfbd26b29639917303)의 판정·단계·이슈·설계 문서·코드 경로를 연결한다. 두 언어가 함께 바뀌어도 이 연결이 달라지면 집계를 중단한다. [대조 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_audit.json)에서 행 순서와 설명은 바꿀 수 있다. [#2258](https://github.com/hyophyop/qmtl/issues/2258)의 정정은 최초 판정을 보존한다. 현재 상태는 체크아웃한 추적표만 따른다.
+
 ## 작업 재개
 
 이 저장소의 기본 브랜치와 차세대 기준 브랜치는 다르다. `next` 또는 그 구현 브랜치에서 시작한다. 아래 읽기 전용 조회는 두 언어 로드맵의 배정과 GitHub를 대조한다. 열린 이슈, 닫힌 이슈의 남은 항목, PR별 미해결 리뷰, 마일스톤과 문서의 차이를 함께 확인한다. `--json`에는 이미 끝난 이슈의 최근 댓글과 병합 커밋 전체 번호도 있다. 이슈 상태가 바뀌어도 당시 측정 결과는 각 단계의 커밋에 남는다.

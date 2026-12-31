@@ -6,6 +6,7 @@
 
 | 결정과 계약 | 표본 | 비교할 결과 |
 | --- | --- | --- |
+| [설계 대조 복원](../docs/ko/verification/progress.md) | [양쪽 언어의 동일 변경](roadmap_audit.json) | 보관한 [M46 착수 분류](../verification/m46-design-audit/initial.json)를 기준으로 현재 지원 상태와 과거의 판정을 분리하고 규칙·단계·이슈·근거의 변경을 구분한다. |
 | [작업 재개](../docs/ko/verification/progress.md) | [통합 이력](roadmap_history.json) | 각 단계의 통합 PR과 병합 커밋에 두 언어의 기록과 검증 문서를 대조한다. `included`는 각 끝점에서 확인한 병합 목록이고 `null`은 확인할 수 없는 이력이다. |
 | [재개 시 리뷰 확인](../docs/ko/verification/progress.md) | [검토 상태와 링크](roadmap_reviews.json) | PR별 최초 미해결 리뷰를 순서대로 보존한다. 상세 응답의 순서가 바뀌거나 다른 PR을 가리키는 경우, 해결된 경우, 링크가 사라진 경우와 상태 조회 실패를 구분한다. |
 | D1·D2 [두 DAG](../docs/ko/contracts/first_run.md) · [이력 연결](../docs/ko/architecture/time.md) | [first_run.json](fixtures/first_run.json) | 한 초 안의 호가 20건, [데이터 DAG](fixtures/data_dag.json), 이력과 구독의 중복 2건, 스프레드 20개와 평균 18개. 공백·충돌·복구를 별도 대조한다. |

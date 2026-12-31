@@ -377,9 +377,11 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 ## M56
 
-**[월드 전 과정과 설치판 복구 검증](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268)
+**[월드 전 과정과 설치판 복구 검증](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268) · [#2280](https://github.com/hyophyop/qmtl/issues/2280)
 
 같은 실행에서 평가·후보·모사·승인·중단의 근거를 확인하고 두 모드에서 전체 경로를 복원한다.
+
+M46의 설계 대조 42건은 보관한 최초 판정과 현재 추적표를 따로 확인한다.
 
 ## M10 이후의 공통 수신 검증
 

@@ -377,9 +377,11 @@ Reassess changed evidence and report approval scope, action limits and executor 
 
 ## M56
 
-**[World lifecycle and installed recovery checks](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268)
+**[World lifecycle and installed recovery checks](https://github.com/hyophyop/qmtl/milestone/61)** · [#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268) · [#2280](https://github.com/hyophyop/qmtl/issues/2280)
 
 Trace evaluation, nomination, simulation, approval and suspension and recover the complete path in both modes.
+
+For the 42 M46 findings, check the archived initial classification separately from the current implementation table.
 
 ## Shared receive checks from M10 onward
 
