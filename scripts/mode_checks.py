@@ -22,6 +22,7 @@ from . import (
     study_lineage,
 )
 from .private_ca import issuer
+from .lifecycle_checks import lifecycle_checks
 from .campaign_checks import validate_campaign, validate_valuation
 from .paper_checks import verify_paper, typed_client
 from .sdk_conformance import (
@@ -296,6 +297,7 @@ def durable(install: Installed, sdk: str):
 
 def matrix(install: Installed):
     trust = issuer(install.root / "certs")
+    lifecycle_checks(install, trust)
     alternate = issuer(install.root / "bad-ca")
     completed = {}
     for sdk in INPUT["sdk"]:

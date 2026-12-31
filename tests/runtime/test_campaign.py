@@ -9,6 +9,7 @@ import time
 import pytest
 
 from qmtl.run_progress import consistent
+from qmtl.session import _validated_run
 from qmtl_runtime.campaign import Campaigns, recording_failure
 from qmtl_runtime.config import Settings
 from qmtl_runtime.deployment import Deployment
@@ -16,6 +17,8 @@ from qmtl_runtime.recording import parse
 from qmtl_runtime.snapshots import backup, relocate
 from qmtl_runtime.transport import Failure
 from examples.python.review_form import instruction
+from scripts.invalid_review_cases import active_paths, expires_at, invalid_review, review_paths
+from scripts.lifecycle_cases import SCENARIO, WANT as TRAIL, check_stage, check_trial
 from scripts.campaign_cases import DATA, WANT, query, review, submission, validate
 
 
@@ -109,6 +112,7 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         partial = call(resume)
         states.append(partial)
         assert call(resume) == partial
+        recording = call(lookup)
         before = validate(partial)
         assert before["orders"] == WANT["simulation"]["orders"]
         assert before["account"]["summary"][:3] == [1, 0, 1]
@@ -135,6 +139,24 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         assert act(owner, late)["notice_applied"]
         assert not act(owner, {**late, "id": "repeat"})["notice_applied"]
         final = call(resume)
+        assert len(states) + 1 == len(SCENARIO["sequence"])
+        for index, response in enumerate([*states, final]):
+            check_stage(response, index)
+        confirmed = call(lookup)
+        project = confirmed["receipt"]["project"]
+        _validated_run(confirmed, lookup, project)
+        _validated_run(expires_at(confirmed, -3), lookup, project)
+        for name in SCENARIO["invalid_reviews"]:
+            with pytest.raises(Failure, match="invalid_response"):
+                _validated_run(invalid_review(confirmed, name), lookup, project)
+        for name, reply, valid in (
+            *active_paths(recording, SCENARIO, TRAIL), *review_paths(confirmed, SCENARIO, TRAIL)
+        ):
+            if valid:
+                _validated_run(reply, lookup, project)
+            else:
+                with pytest.raises(Failure, match="invalid_response"):
+                    _validated_run(reply, lookup, project)
         ledger = validate(final)["account"]
         assert ledger["summary"] == [1, 1, 0, 99590, 2, 10, -10, 100390]
         assert ledger["links"][-1]["late"]
@@ -173,15 +195,19 @@ def test_holds_are_explainable_without_rewriting_the_request(tmp_path, kernel_pa
 
         original = submission("x")["dag"]
         partial = held("no_history", "missing_history", backfill=[])
+        check_trial(partial, "no_backfill")
         assert partial["history"]["missing"] == [DATA["backfill_ms"]]
         tape = deepcopy(original["recording"])
         tape["events"] = tape["events"][:1]
-        assert held("fail", "evaluation_failed", recording=tape)["simulation"]["quotes"] == 1
+        failed = held("fail", "evaluation_failed", recording=tape)
+        check_trial(failed, "first_event")
+        assert failed["simulation"]["quotes"] == 1
         tape = deepcopy(original["recording"])
         del tape["events"][3]
-        held("broken", "gap", recording=tape)
-        held("previous", "artifact_mismatch", artifact="older")
-        held("wrong_rules", "unqualified", load={**original["load"], "rules": 2})
+        check_trial(held("broken", "gap", recording=tape), "quote_gap")
+        check_trial(held("previous", "artifact_mismatch", artifact="older"), "old_build")
+        wrong = held("wrong_rules", "unqualified", load={**original["load"], "rules": 2})
+        check_trial(wrong, "wrong_rules")
         for fault in ("process", "host"):
             requested = held(
                 fault,
@@ -194,7 +220,9 @@ def test_holds_are_explainable_without_rewriting_the_request(tmp_path, kernel_pa
             assert not evidence["current"]["qualified"] and not evidence["reference"]["matches_current"]
             assert ("unverified_host" in evidence["reasons"]) == (fault == "host")
             assert evidence["reference"]["batches"]["socket"]["required"][:4] == [1408, 1408, 0, 0]
-        assert held("replay", "replay_only", execution="replay")["simulation"] == WANT["simulation"]
+        replay = held("replay", "replay_only", execution="replay")
+        check_trial(replay, "replay")
+        assert replay["simulation"] == WANT["simulation"]
         one = call(submission("valid"))
         assert one["progress"]["trace"]["timing"]["reused_kernel"]
         assert call(query(one))["progress"] == one["progress"]

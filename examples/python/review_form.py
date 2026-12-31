@@ -61,7 +61,9 @@ def main():
     actions.add_parser("tick").add_argument("--observation", type=Path, required=True)
     stop = actions.add_parser("stop")
     stop.add_argument("--scope", choices=("strategy", "account", "world"), required=True)
-    actions.add_parser("notice").add_argument("--notice", required=True)
+    notice = actions.add_parser("notice")
+    notice.add_argument("--notice", required=True)
+    notice.add_argument("--target", help="Original new or cancel request ID for this notice")
     args = cli.parse_args()
     try:
         with args.input.open("rb") as stream:
@@ -82,6 +84,8 @@ def main():
             options = dict(scope=args.scope)
         if args.action == "notice":
             options = dict(notice=identifier(args.notice))
+            if args.target is not None:
+                options["target"] = identifier(args.target)
         value = read["value"] if read.get("ok") is True else read
         result = instruction(value, args.id, args.action, options)
     except (AttributeError, KeyError, TypeError, ValueError, Failure, OSError) as error:

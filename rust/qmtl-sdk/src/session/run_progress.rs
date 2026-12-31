@@ -1,4 +1,5 @@
 //! Check an entire paper observation before exposing any run handle.
+mod lifecycle;
 mod rechecked;
 
 use super::{Failure, Result, State, authoring::Stage, identifier};
@@ -202,6 +203,9 @@ pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
         } else {
             State::Held(observed.state.to_owned())
         });
+    }
+    if !lifecycle::matches(progress) {
+        return Err(Failure::broken());
     }
     let decision = &progress["decision"];
     let binding = &progress["binding"];

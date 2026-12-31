@@ -6,6 +6,7 @@ import time
 from collections import Counter
 from contextlib import nullcontext
 
+from .campaign_obligations import MAX_LOTS, OPENING_LOTS
 from .config import Settings
 from .kernel import Kernel
 from .operation_journal import checked_recording
@@ -14,10 +15,7 @@ from .recording import Campaign, fingerprint, graph
 from .transport import Failure
 
 # Stable units of the finite recording contract.
-MAX_LOTS = 12
 CASH = 100_000
-PRICE_SCALE = 100
-FEE = 10
 
 
 def assess_input(body: Campaign) -> dict:
@@ -64,7 +62,7 @@ def scope_hold(body: Campaign, build: str, report: dict, support: dict) -> str |
         or load["feed"] != "recorded"
     ):
         return "unqualified"
-    if trial.recording["config"]["inventory"] != 1 or report["simulation"]["peak"] > MAX_LOTS:
+    if trial.recording["config"]["inventory"] != OPENING_LOTS or report["simulation"]["peak"] > MAX_LOTS:
         return "outside_approval"
     if any(p[2] <= 0 for p in report["simulation"]["postings"] if p[1] == "mark"):
         return "invalid_price"

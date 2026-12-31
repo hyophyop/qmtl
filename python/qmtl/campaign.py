@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from qmtl_runtime.campaign_lifecycle import matches as lifecycle_matches
 from qmtl_runtime.transport import Failure, decode, encode, fields, identifier
 
 from .strategy import Cross, Placement, Program, Quotes, Recording, Trial, _size
@@ -138,6 +139,8 @@ def review_fields(market, account, slot, backfill, execution, load):
 
 def response_matches(progress: dict, receipt: dict) -> bool:
     """Bind a checked status to this receipt and its recording evidence."""
+    if not lifecycle_matches(progress):
+        return False
     decision = progress.get("decision")
     if decision is None:
         return progress["orders"] == []

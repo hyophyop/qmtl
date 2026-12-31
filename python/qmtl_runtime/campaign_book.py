@@ -5,15 +5,13 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from .assessment import CASH, FEE, MAX_LOTS, PRICE_SCALE
+from .assessment import CASH
+from .campaign_obligations import COMMANDS, FEE, MAX_LOTS, PRICE_SCALE, obligations
 from .campaign_prices import Hold, Quote, latest
-from .campaign_store import File, require, retained
+from .campaign_store import File, Notice, require, retained
 from .kernel import Kernel
 from .recording import fingerprint
 from .transport import Failure, decode, encode
-
-
-COMMANDS = frozenset(("new", "cancel", "amend"))
 
 
 def scope(account: str) -> dict:
@@ -112,33 +110,41 @@ def record(db: sqlite3.Connection, file: File, numbers: list[int], *, late=False
     retained(changed.rowcount == 1)
 
 
-def late_notice(db: sqlite3.Connection, file: File, notice: str) -> bool:
-    entries = journal(db, file)
-    possible = prepared(file)
-    matches = [
-        (i, entry)
-        for i, entry in enumerate(possible)
-        if entry[1] in ("fill", "released") and entry[2] == notice
-    ]
-    if len(matches) != 1:
+def _late_index(possible: list, entries: list[dict], notice: Notice) -> int | None:
+    # Select against the whole simulation, including notices already recorded.
+    # A retry without a target must never pick another order on the second call.
+    selected = None
+    for index, entry in enumerate(possible):
+        if entry[1] not in ("fill", "released") or entry[2] != notice.key:
+            continue
+        target = entry[3] if entry[1] == "fill" else entry[2]
+        if notice.target is not None and notice.target != target:
+            continue
+        if selected is not None:
+            raise Failure("unknown_fill", stage="notice")
+        selected = index, target, "new" if entry[1] == "fill" else "cancel"
+    if selected is None:
         raise Failure("unknown_fill", stage="notice")
-    n, entry = matches[0]
+    n, target, required = selected
     recorded = {row["n"] for row in entries}
     if n in recorded:
-        return False
-    # Locate the actual recording command. Neither a simulated order nor
-    # another run's identical local order id can provide the evidence.
-    target = entry[3] if entry[1] == "fill" else entry[2]
-    required = "new" if entry[1] == "fill" else "cancel"
+        return None
     if not any(r["n"] < n and r["record"][1:3] == [required, target] for r in entries):
         raise Failure("invalid_order", stage="notice")
     # A simulated fill after a missing amendment has no confirmed price.
     if any(
-        event[1] == "amend" and event[3] == target and i not in recorded
-        for i, event in enumerate(possible[:n])
+        possible[i][1] == "amend" and possible[i][3] == target and i not in recorded
+        for i in range(n)
     ):
         raise Failure("invalid_order", stage="notice")
-    record(db, file, [n], late=True)
+    return n
+
+
+def late_notice(db: sqlite3.Connection, file: File, notice: Notice) -> bool:
+    index = _late_index(prepared(file), journal(db, file), notice)
+    if index is None:
+        return False
+    record(db, file, [index], late=True)
     return True
 
 
@@ -292,27 +298,5 @@ def reconcile(view: View, kernel: Kernel, account: str) -> dict:
 
 
 def exposure(view: View, file: File, account: dict) -> dict:
-    """Bind the ledger's global reservation keys to one run's local orders."""
-    slot = file.slot
-    if not any(member["run"] == file.run for member in account["members"]):
-        return dict(charged=0, owned=0, orders=[])
-    pending = account["ledger"]["outstanding"]
-    owned = file.evidence["opening"]
-    orders = {}
-    cancellations = {}
-    for row in view.records(file):
-        _, action, *values = row["record"]
-        if action == "new":
-            orders[values[0]] = pending.get(f"R{row['seq']}", 0)
-        elif action == "fill":
-            owned += values[2]
-        elif action == "cancel":
-            cancellations[values[0]] = values[1]
-        elif action == "released":
-            cancellations.pop(values[0], None)
-    closing = set(cancellations.values())
-    return dict(
-        charged=account["allocation"]["by_slot"][slot],
-        owned=owned,
-        orders=[[key, n, key in closing] for key, n in orders.items() if n],
-    )
+    position = obligations(file.evidence["binding"], account, (r["record"] for r in view.records(file)))
+    return position if position is not None else dict(charged=0, owned=0, orders=[])

@@ -66,9 +66,11 @@ class Lab:
     socket: Path
     ready: dict
 
-    def author(self, operation, slot):
+    def send(self, operation, slot):
         self.process.stdin.write(f"{operation} {slot}\n".encode())
         self.process.stdin.flush()
+
+    def receive(self, slot):
         result = read_json(self.process)
         assert "receipt" in result, result
         receipt = result["receipt"]
@@ -76,6 +78,10 @@ class Lab:
         assert receipt["action"] == "campaign" and result["progress"]["trading"] is False
         assert result["grant"]["trade"] is False
         return result
+
+    def author(self, operation, slot):
+        self.send(operation, slot)
+        return self.receive(slot)
 
     def operate(self, request, *, expect=None):
         return operator_review(self.install, self.socket, request, expect=expect)
@@ -105,11 +111,12 @@ class Lab:
 def author(install: Installed, sdk, mode, pki, label, *, incident=False, closing_bid=None):
     directory = install.root / (label + "-data")
     prepare(directory, incident, closing_bid=closing_bid)
-    process_args = (
-        [install.tools / "python", "campaign.py"]
-        if sdk == "qmtl"
-        else [install.tools / "qmtl-campaign"]
-    )
+    with deployment(install, sdk, mode, pki, label, directory) as lab:
+        yield lab
+
+
+@contextmanager
+def deployment(install, sdk, mode, pki, label, directory):
     local = mode == "pseudo-distributed"
     location = (
         nullcontext((None, install.root / (label + ".sock")))
@@ -118,24 +125,35 @@ def author(install: Installed, sdk, mode, pki, label, *, incident=False, closing
     )
     with location as (profile, socket):
         target = ["local", install.root / label, socket] if local else ["connect", profile]
-        process = subprocess.Popen(
-            [*process_args, *target, directory],
-            cwd=install.root,
-            env=install.env,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
+        with reader(install, sdk, target, socket, directory) as lab:
+            yield lab
+
+
+@contextmanager
+def reader(install, sdk, target, socket, directory):
+    process_args = (
+        [install.tools / "python", "campaign.py"]
+        if sdk == "qmtl"
+        else [install.tools / "qmtl-campaign"]
+    )
+    process = subprocess.Popen(
+        [*process_args, *target, directory],
+        cwd=install.root,
+        env=install.env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+    try:
+        ready = read_json(process)
+        assert ready["ready"]["available"] and not ready["ready"]["trade"]
+        yield Lab(install, process, socket, ready)
+    finally:
+        process.stdin.close()
         try:
-            ready = read_json(process)
-            assert ready["ready"]["available"] and not ready["ready"]["trade"]
-            yield Lab(install, process, socket, ready)
+            assert process.wait(timeout=80) == 0
         finally:
-            process.stdin.close()
-            try:
-                assert process.wait(timeout=80) == 0
-            finally:
-                process.stdout.close()
-        assert socket.exists() != local
+            process.stdout.close()
+    assert socket.exists() == (target[0] == "connect")
 
 
 def timings(candidate):

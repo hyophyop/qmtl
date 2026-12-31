@@ -46,8 +46,11 @@ def capture(owner, world, spec):
     tapes, data = spec["tapes"], spec["input"]
     observations = {}
 
-    def submit(name, account, slot):
-        strategy = Cross("X", "Y", 2, 1, 100) if name in ("draft", "closed") else Quotes(*data["quotes"])
+    def submit(name, account, slot, *, quotes="quotes"):
+        if name in ("draft", "closed", "both_orders"):
+            strategy = Cross("X", "Y", 2, 1, 100)
+        else:
+            strategy = Quotes(*data[quotes])
         return world.submit(
             strategy, data=Recording(tapes[name]), action=campaign(account, slot),
             request_id="account_" + name,
@@ -62,6 +65,7 @@ def capture(owner, world, spec):
         report = body["summary"]
         check_recording(report, spec, label)
         observations[label] = str(handle.reference()), body
+        return body
 
     def start(handle):
         instruct(owner, handle, "approve")
@@ -99,6 +103,21 @@ def capture(owner, world, spec):
     save("evaluation", world.submit(
         Cross("X", "Y", 2, 1, 100), data=Recording(tapes["draft"]), request_id="account_eval"
     ).wait())
+    # All four runs reuse O8, C9 and F8 in one account. A full fill may
+    # consume the last unit before the final cancellation reaches the book.
+    for name, want in spec["expected"].get("two_lots", {}).items():
+        handle = submit(name, "split_fills", name, quotes="two_lots")
+        start(handle)
+        observed = save(name, handle.resume())
+        position = observed["progress"]["lifecycle"]["obligations"]
+        assert position == dict(orders=want["orders"], owned=want["owned"], charged=3)
+    if "both_orders" in spec["expected"]:
+        want = spec["expected"]["both_orders"]
+        handle = submit("both_orders", "paired", "same_notice")
+        start(handle)
+        status = save("both_orders", handle.resume())["progress"]
+        assert [[p[3], p[2]] for p in status["posted"] if p[1] == "fill"] == want["pairs"]
+        assert status["lifecycle"]["obligations"] == dict(orders=[], owned=want["owned"], charged=3)
     assert list(observations) == list(spec["expected"]["cases"])
     return channel.call(dict(op="health")), observations
 
@@ -107,9 +126,66 @@ def edit(payload, path, values):
     """Change a copy of one observation, sometimes changing two matching claims."""
     changed = deepcopy(payload)
     p = changed["progress"]
+    if path.startswith("link."):
+        path = "progress.account.links." + path.removeprefix("link.")
     match path:
+        case "hide.assignment":
+            p["account"].update(
+                members=[], opening=[], allocation=dict(by_slot={}, charged=0, available=12)
+            )
+            p["lifecycle"]["obligations"] = None
+        case "repeat.link":
+            links = p["account"]["links"]
+            links.append(deepcopy(links[-1]))
+        case "hide.order" | "move.balance":
+            if path == "hide.order":
+                p["account"]["links"][0]["entries"][0][1] = "R0"
+            else:
+                p["account"]["ledger"]["outstanding"] = {"R0": 1}
+            p["lifecycle"]["obligations"]["orders"] = []
+        case "shrink.charge" | "change.charge":
+            charge = 0 if path == "shrink.charge" else 2
+            allocation = p["account"]["allocation"]
+            allocation["available"] += allocation["charged"] - charge
+            allocation["by_slot"][p["binding"]["slot"]] = allocation["charged"] = charge
+            p["lifecycle"]["obligations"]["charged"] = charge
+        case "share.reference" | "steal.balance":
+            first, _, _, other, *_ = p["account"]["links"]
+            key = first["entries"][0][1]
+            if path == "share.reference":
+                other["entries"][0][1] = key
+            else:
+                p["account"]["ledger"]["outstanding"] = {key: 1}
+                p["lifecycle"]["obligations"]["orders"] = [[first["reference"], 1, False]]
         case "repeat.fill" | "repeat.release":
             p["posted"].append(deepcopy(p["posted"][4]))
+        case "opening.extra" | "opening.repeat":
+            rows = p["account"]["opening"]
+            rows.append(["other", 1, 400] if path == "opening.extra" else list(rows[-1]))
+        case "opening.remove_lot":
+            slot = p["binding"]["slot"]
+            p["account"]["opening"][0][1] = 0
+            p["account"]["ledger"]["by_owner"][slot][0] -= 1
+            p["lifecycle"]["obligations"]["owned"] -= 1
+        case "split.notice":
+            links = p["account"]["links"]
+            i = next(i for i, item in enumerate(links) if item["action"] == "fill")
+            sibling = links[i]
+            assert sibling["run"] != p["binding"]["run"]
+            fill, _ = sibling["entries"]
+            assert fill[3] == 2
+            fill[3], fill[5] = 1, 10
+            duplicate = deepcopy(sibling)
+            fill, settle = duplicate["entries"]
+            fill[1] = settle[2] = "Rsplit"
+            settle[1] = "Ssplit"
+            links.insert(i + 1, duplicate)
+        case "request.reuse":
+            first, second, *_ = p["account"]["links"]
+            assert first["action"] == "new" and second["action"] in ("amend", "cancel")
+            alias = first["reference"]
+            second["reference"] = p["posted"][3][2] = p["orders"][1][0] = alias
+            p["rows"][second["frame"] - 1]["command"][0] = alias
         case "repeat.member":
             members = p["account"]["members"]
             members.append(deepcopy(members[0]))

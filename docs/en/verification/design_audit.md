@@ -2,9 +2,26 @@
 
 At [d4c2fd54](https://github.com/hyophyop/qmtl/commit/d4c2fd54c30bc8ded93f80bd25535c74981d23f7), 42 rules in the [traceability table](../architecture/implementation_traceability.md) were `partial`. **Implementation** covers 21 rules missing an input, transition, refusal or recovery path. **Verification** covers 21 behaviors requiring additional evidence. Implementation work also needs tests. Record newly discovered defects with the milestone that finds them.
 
+Detailed review found **22 implementation gaps and 20 verification gaps**. The arrow marks the single correction. The report separates the initial classification (`initial`), work identified on review (`required`) and current traceability status (`current`). The `--json` report includes all three counts under `audit_totals`.
+
 The initial classification below links each rule to its design, baseline source and [roadmap](../roadmap.md) issue. See traceability for current scope and regression tests and the [verification record](progress.md) for merges and reproduction. Field measurements are excluded. Recorded and synthetic inputs do not establish exchange latency, live fills or production qualification.
 
 Compare initial findings and current status by issue with `uv run --locked python -m scripts.roadmap_status --design-only --audit`. Omit `--design-only` to include GitHub. See [results by stage](design_results.md) for counterexamples and reproduction.
+
+By M56 all 42 original rules had linked implementations and tests. The table counts rules by the work identified during detailed review. [#2258](https://github.com/hyophyop/qmtl/issues/2258) moved to implementation because adapters supporting only new orders and cancellations also needed to handle unsupported amendments.
+
+| Results and reproduction steps | Implementation | Verification |
+| --- | ---: | ---: |
+| [M47](design_results.md#m47) Causality of forecast inputs and decisions | 1 | 10 |
+| [M48](design_results.md#m48) Signed targets and per-slot order plans | 6 | 0 |
+| [M49](design_results.md#m49) Dynamic discovery and multi-source handoff | 3 | 1 |
+| [M50](design_results.md#m50) Sharing and placement changes by consumer | 1 | 1 |
+| [M51](design_results.md#m51) Account reservations and execution boundaries | 2 | 3 |
+| [M52](design_results.md#m52) Successive allocations and contribution reconciliation | 1 | 2 |
+| [M53](design_results.md#m53) Trade and depth recovery and route replacement | 2 | 0 |
+| [M54](design_results.md#m54) Composed strategies with bars across markets | 2 | 1 |
+| [M55](design_results.md#m55) World reevaluation and approval scope | 3 | 0 |
+| [M56](design_results.md#m56) World lifecycle and installed recovery checks | 1 | 2 |
 
 ## M47 · Causality of forecast inputs and decisions
 
@@ -56,7 +73,7 @@ Detailed review reclassified `CAP-EXECUTION-ADAPTERS` as an implementation gap. 
 | Rule | Initial finding | Baseline and behavior | Acceptance condition |
 | --- | --- | --- | --- |
 | [`CAP-EXECUTION-STATE`](../architecture/architecture.md) | Verification [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) Account state owns leaves, reservations, usage and generations. | Reconcile obligations under fill and cancel orderings, retries and handoff. |
-| [`CAP-EXECUTION-ADAPTERS`](../architecture/architecture.md) | Verification [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) The recording adapter distinguishes rule versions and uncertain dispatch. | Test unsupported amendments, partial writes, no resend, inquiries and late notices. |
+| [`CAP-EXECUTION-ADAPTERS`](../architecture/architecture.md) | Verification→Implementation [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) The recording adapter distinguishes rule versions and uncertain dispatch. | Test unsupported amendments, partial writes, no resend, inquiries and late notices. |
 | [`EXEC-RESERVATION`](../architecture/execution.md) | Implementation [#2257](https://github.com/hyophyop/qmtl/issues/2257) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) Lot limits and joint examples lack a combined cash, fee and sellable inventory reservation. | Check balances atomically and conserve them through fills, cancellations, reconciliation and handoff. |
 | [`SEM-MUTABLE-EXECUTION-STATE`](../architecture/semantic_types.md) | Verification [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) Strategy and account state have separate owners. | Test isolation across shared features, other strategies and replay. |
 | [`SEM-COMMAND-VALUE`](../architecture/semantic_types.md) | Verification [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Venue.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Venue.hs) Single-use permits and separate fill notices exist. | Check revocation, expiry, epoch changes and redelivery without booking issued lots as fills. |

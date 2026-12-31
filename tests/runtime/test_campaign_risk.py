@@ -1,10 +1,12 @@
 """An independent recording cut exercises both the World and executor checks."""
 
+from collections import Counter
 from copy import deepcopy
 from itertools import product
 
 import pytest
 
+from qmtl_runtime.campaign_lifecycle import lifecycle
 from qmtl_runtime.transport import Failure
 from scripts.dispatch_cases import case
 
@@ -181,13 +183,130 @@ def test_at_the_ordinary_bound_only_stop_and_its_delivery_fit(engine):
     assert assess(engine, log[:-1], ["expose", 1])["active"]
     at_bound = assess(engine, log, ["expose", 1])
     assert not at_bound["active"] and at_bound["reason"] == EXPECT["at_capacity"]
+    assert read_trail(log, at_bound)["application"]["goal"] == "record"
+    with pytest.raises(ValueError):
+        read_trail(log, at_bound | dict(active=True, reason=None))
     assert assess(engine, log, ["reduce", "O8", 1])["limits"]["effect"] == "pass"
     for ordinary in (tick(n + 1), ["recheck", "operator"]):
+        extra = log + [event(log, ordinary)]
         with pytest.raises(Failure, match=EXPECT["at_capacity"]):
-            assess(engine, log + [event(log, ordinary)], ["inquire"])
+            assess(engine, extra, ["inquire"])
+        with pytest.raises(ValueError, match="buffer"):
+            read_trail(extra, claimed_delivery(at_bound, ordinary))
     for action, phase in zip(GOV["drain"], EXPECT["drained"], strict=True):
         log.append(event(log, action))
         result = assess(engine, log, ["inquire"])
         assert result["phase"] == phase and not result["active"]
         assert result["reason"] == "withdrawn" and result["limits"]["remaining"] == 2
+        assert read_trail(log, result)["application"]["goal"] == "stop"
     assert not result["unacknowledged"]
+
+
+def read_trail(history, decision):
+    """An activated run keeps its empty slot even after the grant is withdrawn."""
+    binding = dict(account=PROPOSAL["account"], policy="fixed", execution="paper", run="a", slot="A", assessment="cut")
+    scope = binding | dict(
+        author_role="author", approver="operator", approver_role="operator",
+        maximum=decision["maximum"], expires=decision["expires"],
+    )
+    # A claimed activation before approval cannot allocate even an empty slot.
+    assigned = decision["maximum"] is not None and any(event["action"][0] == "activate" for event in history)
+    returned = decision["goal"] == "stop" and decision["phase"] == "reconciled"
+    charge = decision["maximum"] if assigned else 0
+    if assigned and returned:
+        charge = 1
+    return lifecycle(dict(
+        proof=PROPOSAL["proof"], binding=binding, review_scope=scope, trace=dict(events=history),
+        decision=decision | dict(candidate_hold=None), history=dict(missing=[], cut=0), evaluation="candidate",
+        rows=[dict(used=0, reserved=1), dict(used=2, reserved=2), dict(used=2, reserved=0)],
+        simulation=dict(orders=[], new_fills=0), first_difference=None, support=dict(finding=None),
+        account=dict(
+            members=[dict(run="a", slot="A")] if assigned else [], opening=[["A", 1, 400]] if assigned else [],
+            links=[], ledger=dict(outstanding={}),
+            allocation=dict(by_slot=dict(A=charge) if assigned else {}, charged=charge, available=12 - charge),
+        ),
+        posted=[],
+    ))
+
+
+def claimed_delivery(prior, action):
+    """Also move the final summary so revision or phase alone cannot reveal a rejected step."""
+    d = prior | dict(revision=prior["revision"] + 1)
+    match action:
+        case ["approve", actor, _, cap, expiry]:
+            d.update(phase="approved", reviewer=actor, maximum=cap, expires=expiry, target_version=None, goal=None)
+        case ["activate" | "recheck", _]:
+            d.update(phase="committed", target_version=d["revision"], goal="record")
+        case ["apply"]:
+            d.update(phase="propagated")
+        case ["reconcile"]:
+            d.update(phase="reconciled")
+        case ["tick", *_]:
+            pass
+        case _:
+            raise AssertionError(action)
+    d["unacknowledged"] = d["phase"] in ("committed", "propagated")
+    return d
+
+
+def test_approval_must_cover_the_peak_before_any_recording(engine):
+    # The interior row needs 1 opening lot + 2 used + 2 reserved.
+    unapproved = engine("campaignGate", proposal=PROPOSAL, history=[], env=READY)
+    for cap in range(14):
+        grant = active()[0]
+        grant["action"][3] = cap
+        claim = claimed_delivery(unapproved, grant["action"])
+        if 5 <= cap <= 12:
+            actual = engine("campaignGate", proposal=PROPOSAL, history=[grant], env=READY)
+            assert read_trail([grant], actual) == read_trail([grant], claim)
+        else:
+            with pytest.raises(Failure, match="outside_approval"):
+                engine("campaignGate", proposal=PROPOSAL, history=[grant], env=READY)
+            with pytest.raises(ValueError, match="approval limit"):
+                read_trail([grant], claim)
+
+
+def test_review_history_agrees_with_world_at_every_recording_phase(engine):
+    signals = [
+        {}, dict(continuous=False), dict(qualified=False), dict(ledger=False),
+        dict(authority=False), dict(changes=["policy"]),
+    ]
+    actions = [row["action"] for row in active()] + [
+        ["recheck", "operator"], ["stop", "operator", "account"], tick(6),
+    ]
+    outcomes = Counter()
+    events = 0
+
+    def decide(history):
+        return engine("campaignGate", proposal=PROPOSAL, history=history, env=READY)
+
+    for length, a, b, restored in product(range(5), signals, signals, (False, True)):
+        prefix = active()[:length]
+        for cut, signal in enumerate([a, b] + ([{}] if restored else []), 1):
+            prefix.append(event(prefix, tick(cut, **signal)))
+        prior = decide(prefix)
+        assert read_trail(prefix, prior)["result"] == "cut"
+        # A hold matters at the last observation too, even without a later delivery.
+        if prior["reason"] not in (None, "missing_approval"):
+            for stale in (dict(active=True), dict(reason=None)):
+                with pytest.raises(ValueError):
+                    read_trail(prefix, prior | stale)
+        for action in actions:
+            history = prefix + [event(prefix, action)]
+            events += len(history)
+            try:
+                decision = decide(history)
+            except Failure as refusal:
+                assert refusal.code in {
+                    "missing_approval", "pending_input", "gap", "unqualified", "unreconciled", "revoked",
+                    "scope_changed", "request_conflict", "reapproval_required", "recheck_required",
+                }
+                outcomes[refusal.code] += 1
+                with pytest.raises(ValueError):
+                    read_trail(history, claimed_delivery(prior, action))
+            else:
+                assert read_trail(history, decision)["result"] == "cut"
+                outcomes["readable"] += 1
+    assert outcomes.total() == 5 * 6 * 6 * 2 * 7
+    assert {"revoked", "reapproval_required", "recheck_required", "readable"} <= outcomes.keys()
+    print(dict(accepted=outcomes["readable"], refused=outcomes.total() - outcomes["readable"], events=events))
