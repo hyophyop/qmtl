@@ -22,6 +22,8 @@
       "ignored_difference":["candidate","ready","passed",true,1,null],
       "unsupported":["candidate","ready","passed",true,null,"unqualified"]
     },
+    "approval_limits":[0,1,2,3,4,12,13],
+    "invalid_loads":["missing","empty","boolean_used","negative_reserved","sum_overflow","later_peak"],
     "invalid_reviews":[
       "activation_without_approval","recheck_before_activation","reconcile_before_apply",
       "reversed_prior_delivery","duplicate_apply","duplicate_reconcile",
@@ -146,6 +148,7 @@
   },
   "expected":{
     "mismatch":"invalid_response","earlier":"readable",
+    "readable_limits":[3,4,12],
     "two_lots":{
       "full_final":{"orders":[],"owned":3,"recording":[2,1,1,1,1,0,-20,null,null]},
       "full_pending":{"orders":[],"owned":3,"recording":[2,1,1,1,0,0,-20,null,null]},
