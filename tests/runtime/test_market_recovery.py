@@ -95,6 +95,33 @@ def test_earliest_buffered_range_covering_next_position_owns_the_update():
     assert first["book"] == second["book"]
 
 
+def test_repeated_overflow_retains_the_highest_unrecovered_position():
+    sample, expected = DATA["overflow"], WANT["overflow"]
+    changes = [delta(*span) for span in sample["ranges"]]
+    snapshots = [SNAP | {"lastUpdateId": n} for n in sample["snapshots"]]
+    # Keep the next position missing in both permutations.
+    for base, ranges in ((SNAP, changes), (SNAP | {"lastUpdateId": 40}, changes[2:] + changes[:2])):
+        result = depth(base, *ranges, *snapshots, capacity=sample["capacity"])
+        assert outcomes(result).count("overflow") == 2
+        second = result["history"][len(ranges)]
+        assert second["outcome"] == "overflow" and second["floor"] == expected["floor"]
+        assert outcomes(result)[-len(snapshots):] == expected["outcomes"]
+        assert not result["accepted"] and result["usable"]
+        assert result["history"][-1]["position"] == expected["floor"]
+        held = depth(base, *ranges, *snapshots[:-1], capacity=sample["capacity"])
+        assert not held["usable"] and held["book"] is None
+
+
+def test_competing_ranges_never_lower_the_required_snapshot():
+    moves = [delta(a, b) for a, b in [(43, 44), (45, 47), (47, 48), (49, 51), (46, 49), (52, 53)]]
+    for size in (1, 2, len(moves)):
+        for sequence in permutations(moves):
+            high = 0
+            for step in depth(SNAP, *sequence, capacity=size)["history"]:
+                assert step["floor"] >= high
+                high = step["floor"]
+
+
 def test_overflow_and_crossed_book_cannot_resume_from_an_older_snapshot():
     for changes, why, floor in [
         ([delta(50, 52), delta(48, 49)], "overflow", 52),

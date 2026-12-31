@@ -154,6 +154,13 @@ class _Book:
             pending = pending[:position] + (_Buffered(source, payload),) + pending[position:]
 
         applied = []
+
+        def reset(reason: str):
+            # Until a snapshot covers every discarded range, later copies
+            # from an older gap cannot lower the recovery threshold.
+            highest = max(row.change.span.last for row in pending)
+            return _Book(floor=max(self.floor, highest)), reason, tuple(applied)
+
         if book is not None and pending and _start(pending[0]) <= book.position + 1:
             # Only the original check order breaks ties among eligible ranges.
             # Each range enters once, including after a long missing prefix.
@@ -170,13 +177,13 @@ class _Book:
                     continue
                 prices = book.prices.apply(first.change.prices)
                 if prices.crossed:
-                    return _Book(floor=max(x.change.span.last for x in pending)), "crossed", tuple(applied)
+                    return reset("crossed")
                 book = _Snapshot(first.change.span.last, prices)
                 applied.append(first)
             pending = tuple(x for x in pending if x.change.span.last > book.position)
 
         if len(pending) > capacity:
-            return _Book(floor=max(x.change.span.last for x in pending)), "overflow", tuple(applied)
+            return reset("overflow")
         result = _Book(book, pending, self.floor)
         if book is None:
             return result, "snapshot_required", ()
