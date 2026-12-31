@@ -63,6 +63,7 @@
 | [기록과 복구](../docs/ko/architecture/execution.md) | [계정 행동](fixtures/account_actions.json) · [전송](fixtures/dispatch_recovery.json) · [저장소](fixtures/storage_handoff.json) | 기록 설정별 동일 입력·전송, 장애 범위와 인계 후 미결 의무 |
 | [호가 재동기화와 늦은 접수](../docs/ko/architecture/execution.md) | [순서와 만료](fixtures/dispatch_ordering.json) | 예약 뒤 재동기화·세션 교체·만료, 접수와 체결 순서에 따른 활성화·잔량·추가 발행 |
 | [공유 자원 예약](../docs/ko/architecture/execution.md) | [account_resources.json](fixtures/account_resources.json) | 현금·시장별 재고·수수료와 체결별 미정산 의무, 취소와 정산 |
+| [최대분산 선택](../docs/ko/architecture/portfolio.md) | [maximum_diversification.json](fixtures/maximum_diversification.json) | 동일 기간 표본, 연속 해와 단위 배정, 제약·보류 및 후속 비교의 고정 조건 |
 | [연속 배분과 원래 적용 결과](../docs/ko/architecture/portfolio.md) | [allocation_series.json](fixtures/allocation_series.json) | 목표 산출·상한 승인·기준 버전 재확인, 늦은 체결과 이전 계획 재시도 |
 | [거래와 호가창 복구](../docs/ko/contracts/market_data.md) | [market_recovery.json](fixtures/market_recovery.json) | 거래 식별과 중복, 겹친 범위, 공백·스냅샷, 원래 수신 위치와 충돌 보류 |
 | [격리 경로 교체와 복구](../docs/ko/architecture/network.md) | [path_handoff.json](fixtures/path_handoff.json) | 관측 기반 선택, 최초 유효본, 교체 전후 기록과 차감, 독립 전송 대사 |
