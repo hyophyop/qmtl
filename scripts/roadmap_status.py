@@ -264,7 +264,10 @@ def main():
         stages = roadmap()
     if opts.audit:
         owners = {n: stage.label for stage in stages for n in stage.issues}
-        data["audit"] = audit(ROOT, owners, data["design"])
+        try:
+            data["audit"] = audit(ROOT, owners, data["design"])
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
         data["audit_totals"] = {
             phase: Counter(entry[phase] for entry in data["audit"].values())
             for phase in ("initial", "required", "current")
