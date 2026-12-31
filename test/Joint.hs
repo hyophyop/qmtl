@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Joint (tests) where
 
-import Control.Monad (forM)
+import Control.Monad (forM, forM_)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import Numeric.Natural (Natural)
@@ -114,3 +114,31 @@ tests = do
         pure renewed
     pure (priorityLost lastBook)
   field expected "A_priority_lost" >>= checkSeries "remaining priority" priorities
+
+  -- The suffix belongs to the original owners even after cancellation has
+  -- been requested, a reply has been lost and a different owner is revoked.
+  schedule <- field expected "slots" :: IO String
+  (requested,_) <- initial CancelAll
+  lost <- apply 3 (LoseReply "R1") requested
+  forM_ [0..6] $ \extra -> do
+    let total=6+extra
+        prefix=take (fromIntegral total) schedule
+        count tag=fromIntegral (length (filter (==tag) prefix))
+        x=count 'A'
+        y=count 'B'
+    forM_ [0..extra] $ \split -> do
+      let receive _ 0 book = pure book
+          receive key n book = do
+            let event=Fill "joint" key n
+            next <- apply 4 event book
+            expect "split repeated once" (Right (next,Duplicate)) (step 4 event next)
+            expect "split conflict" (Left "conflict") (step 4 (Fill "joint" key (n+1)) next)
+            pure next
+      actual <- receive "L" split lost >>= receive "R" (extra-split)
+      expect "ordered split under cancellation" [x,y,8-x,4-y,0] (balances actual)
+      expect "cannot release against an old cumulative" (Left "recovery_required")
+        (step 5 (Resolve "R1" (total-1) True) actual)
+      let final=Resolve "R1" total True
+      released <- apply 5 final actual
+      expect "release remaining only" [x,y,0,0,12-total] (balances released)
+      expect "release once" (Right (released,Duplicate)) (step 5 final released)

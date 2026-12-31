@@ -94,3 +94,41 @@ cabal test all
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
 cabal test all --test-show-details=direct
 ```
+
+## M52
+
+- [#2259](https://github.com/hyophyop/qmtl/issues/2259) 월드 운영자가 `portfolio`의 `allocation`에 계획·승인·적용을 순서대로 기록한다. 정책의 목표 총량, 계정 의무, 원천과 두 기준 버전을 대조한다. P를 적용해 한도를 6에서 3으로 줄여도 예약 4를 보존한다. 취소 중 1개가 체결되고 잔량 취소를 확정한 후 Q가 한도를 6으로 바꾼다. 과거 요청을 재시도하면 당시 증빙과 최신 계정 16을 구분한다. 두 모드에서 승인 직후 월드를 다시 시작했다. 손상된 저장 형식과 지문, 같은 요청의 다른 내용은 거부했다.
+- [#2260](https://github.com/hyophyop/qmtl/issues/2260) 계획·승인·적용 각각에서 단위와 귀속 규칙 등 스키마 아홉 필드를 하나씩 바꿨다. 공동 주문의 잔여 6개에서 취소 대기 중 두 조각으로 도달할 수 있는 28가지 조합의 원래 귀속을 대조했다. 외부 미배분 수수료 정정 1은 순자산을 1만큼 줄이고 A·B와 공통 비용을 보존했다. 16가지 자본·지연·매도 가격에서 각각 다섯 경로의 손익, 낙폭, 초과 시간, 기회 누락과 한계 기여를 따로 검산했다.
+- 승인된 계획을 불변 값으로 보관해 적용 때 계획과 승인을 재작성하지 않는다. 버전 재확인은 유지한다. 단순화 전후 4,955개 합성 이력의 성공·거절 응답이 바이트 단위로 일치했다. 11건의 기록에서 원래 입력과 결과를 대조한 뒤 같은 요청을 다시 읽으면 커널 왕복이 1회에서 0회로 줄었다. 이 사례의 전체 재생은 줄바꿈 포함 3,270 + 2,475바이트다. 운영자와 월드 사이의 전송 및 저장소 검사는 남는다. 이 실습은 계정 한 개와 두 전략의 유한 이력이며 외부 주문이나 실측이 없다.
+
+### 최대분산과 기존 정책의 비교
+
+[#2273](https://github.com/hyophyop/qmtl/issues/2273)의 [입력과 제약](../architecture/portfolio.md)은 월드 운영자가 고른다. `maximum_diversification.json`의 `input.sample`을 `portfolio`의 `diversification`에 보내면 계정을 바꾸지 않고 두 단계의 수치를 읽을 수 있다. `continuous`는 연속 해이고 `assigned`는 한도 단위로 반올림한 결과다. `allocation@2` 기록에서 승인 직후 월드를 재기동해 적용했다. 첫 전략의 한도가 350에서 270으로 줄었을 때 예약 320과 초과 50은 그대로 남았다. 15가 체결되고 취소가 확정된 뒤에만 미결 잔량이 사라졌다. 두 번째 계획을 적용한 뒤 첫 요청의 재시도는 당시 영수증을 돌려주고 최신 한도를 바꾸지 않았다.
+
+[이전 비중 설계 초안](https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/ko/design/icebox/world_strategy_weighting_v1.5_design.md)의 추정기와 배분 규칙을 구분했다. 표본 공분산은 고정한 입력에서 직접 검산할 수 있다. EWMA와 Ledoit–Wolf는 각각 관측 가중치와 축소 대상을 달리하는 추정기 후보다. 위험 기여를 맞추는 정책과 군집 기반 배분은 별도 목표로 남겼다. 이번 정책은 분산비율만 최적화한다. 초안의 양방향 비중 변화량을 편도 단위로 바꿨고, 제약 검산 뒤 비중을 다시 평활하지 않는다.
+
+- 서로 대칭인 12개 관측에서 비용 후 변동성 제곱은 모두 20/11이다. 같은 변동성에서 분산비율을 최대화하려면 분산을 최소화한다. A와 B의 비중을 각각 x, C를 1−2x로 두면 정규화한 분산은 `7x² − 3.6x + 1`이다. 해는 `(9/35, 9/35, 17/35)`이고 C를 40%로 제한하면 `(0.3, 0.3, 0.4)`다. 1/210 간격의 독립 탐색이 두 해와 일치했다. 별도로 제약 영역의 내부와 각 경계에서 최솟값을 직접 구한 384건에서 최적해 208개와 실행 불가 176개가 일치했다. 균등·역변동성은 각각 350단위씩 배정했고 최대분산은 270·270·510을 배정했다.
+- 16개 독립 전략 중 절반의 상한이 동시에 걸린 경우, 모든 제약과 음수가 아닌 승수를 확인하면 탐색을 끝낸다. 10개에서 검토한 지점이 326개에서 6개로 줄었고 기존 한도 512개를 넘던 16개 사례는 9개로 풀렸다. 상한·회전·상관을 바꾼 1,800건에서 두 방식의 응답은 884,297바이트 모두 일치했다. 기존 두 전략 배분의 4,955개 이력도 그대로였다. 실제 네트워크 지연이나 적체를 측정하지 않았다.
+
+[봉인한 후속 12구간](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/diversification_forward.json)에서는 A·C만 사용했다. 구간마다 1,060,500센트에서 시작해 양방향 비용을 총 252,000센트 차감했다. 두 정책의 최초 조정 이후 한도 변경은 0회였다.
+
+| 정책 | A·C 한도 | 최초 이동량 | 비용 후 손익(센트) | 순손익 표본분산(센트²) | 최대 낙폭(센트) |
+| --- | --- | --- | --- | --- | --- |
+| 기존 우선순위 | 900·150 | 375 | +20,100 | 19,621,342,500/11 | 148,950 |
+| 최대분산 | 525·525 | 0 | −13,650 | 20,401,670,625/11 | 190,050 |
+
+이 경로에서 최대분산은 최초 이동량만 줄였고 손실과 더 큰 낙폭을 기록했다. 각 전략을 뺀 뒤 현금을 보존하거나 남은 전략에 재배정한 결과도 독립 합계와 일치했다. 후속 구간은 합성이며 손익은 기록 실습의 결과다. 기본 정책과 실제 운용 권한은 바뀌지 않는다.
+
+### 운영자가 배치와 배분의 근거를 기록할 때
+
+[#2277](https://github.com/hyophyop/qmtl/issues/2277)의 [독립 대조군](services.md)에서 배치 심사 20,491바이트와 16개 전략의 계획 11,211바이트(32구간)·86,829바이트(256구간)는 계산할 수 있었지만 운영자가 기록할 수 없었다. 제어 사건의 한도를 모든 근거에 적용한 것이 원인이었다. 두 모드에서 256구간 계획을 기록하고 월드를 재시작했다. 별도 승인 없이는 적용할 수 없었다. 승인 후에는 8개 전략에 50씩, 나머지에 150씩 배정하고 첫 전략의 초과분 270과 기존 예약 320을 보존했다. 재시도한 요청은 같은 영수증을 돌려줬다.
+
+배치의 경우 DAG 소유자를 재시작한 뒤 적격 후보 64개 중 C의 적체가 남은 한 개만 제외했다. 소비자별 관측을 384개로 늘린 별도 심사 두 건은 각각 1,163,787바이트, 1,163,785바이트다. 두 번째 심사를 합쳐 재생하면 2 MiB를 넘는다. 요청 자체가 너무 클 때와 합친 뒤에만 클 때 모두 마지막 발행 상태가 유지됐고 같은 요청 키로 후보를 줄여 다시 기록할 수 있었다. 표본을 복사하지 않고 지문 계산에 순서대로 넘기도록 바꿨다. 기존 계산식과 대조한 264건의 저널 지문이 일치했다.
+
+```sh
+cabal test all --test-show-details=direct
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m scripts.diversification_comparison
+uv run --locked python -m pytest -q -W error tests/runtime/test_diversification.py tests/runtime/test_diversification_optimum.py
+uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
+```

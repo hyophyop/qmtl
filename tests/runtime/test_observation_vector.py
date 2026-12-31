@@ -316,11 +316,11 @@ def test_recorded_owner_replays_queued_receipts_and_application_order(tmp_path, 
 def test_damaged_receipt_or_application_never_serves_a_vector(tmp_path, engine):
     from contextlib import closing
     import sqlite3
-    from qmtl_runtime.subscriptions import Subscriptions
+    from qmtl_runtime.subscriptions import Recordings
 
     with closing(sqlite3.connect(tmp_path / "journal.sqlite")) as db:
         db.row_factory = sqlite3.Row
-        service = Subscriptions(db, engine)
+        service = Recordings(db, engine)
         key = {"op": "subscription", "run": "multi"}
         for i, event in enumerate(BOTH):
             service.handle(dict(key, request=f"r{i}", event=event, plan=PLAN))
@@ -344,7 +344,7 @@ def test_conflict_with_durable_history_in_both_orders_and_no_false_gap(engine):
 def test_repeated_request_checks_journal_then_reuses_only_the_current_head(engine):
     import sqlite3
     from contextlib import closing
-    from qmtl_runtime.subscriptions import Subscriptions
+    from qmtl_runtime.subscriptions import Recordings
 
     calls = []
 
@@ -356,7 +356,7 @@ def test_repeated_request_checks_journal_then_reuses_only_the_current_head(engin
     with closing(sqlite3.connect(":memory:")) as db:
         db.row_factory = sqlite3.Row
         key = {"op": "subscription", "run": "recorded"}
-        owner = Subscriptions(db, counted)
+        owner = Recordings(db, counted)
         for i, event in enumerate(BOTH):
             row = owner.handle(dict(key, request=f"r{i}", event=event, plan=PLAN))
         retry = dict(key, request="r0", event=FIRST, plan=PLAN)
@@ -364,7 +364,7 @@ def test_repeated_request_checks_journal_then_reuses_only_the_current_head(engin
         calls.clear()
         assert owner.handle(retry) == latest
         assert not calls
-        cold = Subscriptions(db, counted)
+        cold = Recordings(db, counted)
         assert cold.handle(retry) == latest
         assert len(calls) == 1 and calls[0] > 0
         print(f"cold retry: {calls[0]} bytes, current head: 0")
