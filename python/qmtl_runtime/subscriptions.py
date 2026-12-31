@@ -124,7 +124,10 @@ class Recordings:
         add = append and old is None
         # Reject an already oversized prefix before expanding its rows.
         # The kernel transport checks the exact envelope including separators.
-        if add and len(plan) + len(event) + sum(len(r["event"]) for r in rows) > LIMIT:
+        if (
+            add and kind in _OPERATIONS
+            and len(plan) + len(event) + sum(len(r["event"]) for r in rows) > LIMIT
+        ):
             raise Failure("message_limit", stage=kind)
         entries = [decode(r["event"]) for r in rows]
         if add:

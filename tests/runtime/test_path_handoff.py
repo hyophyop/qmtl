@@ -11,7 +11,7 @@ from qmtl_runtime.dispatch import Journal, recoverable
 from qmtl_runtime.dispatch_path import Attempt
 from qmtl_runtime.path_handoff import replay
 from qmtl_runtime.subscriptions import Recordings
-from qmtl_runtime.transport import Failure
+from qmtl_runtime.transport import Failure, encode
 from scripts.dispatch_cases import case, config, prepared, record, request, send, trade
 
 DATA, WANT = case("path_handoff")
@@ -76,6 +76,33 @@ def test_each_committed_prefix_recovers_without_an_extra_charge_or_stale_generat
         db.execute("update subscription_log set event=x'00' where pos=2")
         with pytest.raises(Failure, match="invalid_checkpoint"):
             restarted.handle(key)
+    finally:
+        db.close()
+
+
+def test_path_replay_remains_local_when_recorded_evidence_fills_the_buffer():
+    # Each quote fits one control event. The prefix plus the plan would
+    # exceed one transport request, but path selection runs inside the owner.
+    key = dict(op="path_handoff", run="bad-input")
+    event = EVENTS[0][:-1] + [""]
+    event[-1] = "x" * (8192 - len(encode(event)))
+    assert len(encode(event)) == 8192
+
+    def no_transport(*args, **kwargs):
+        pytest.fail("local path replay called the kernel")
+
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    try:
+        owner = Recordings(db, no_transport)
+        for index in range(256):
+            result = owner.handle(key | dict(plan=plan(), request=f"q{index}", event=event))
+            assert result["frame"]["outcome"] == "invalid"
+        assert result["total"] == 256
+        with pytest.raises(Failure, match="buffer_limit"):
+            owner.handle(key | dict(request="next", event=EVENTS[0]))
+        restored = Recordings(db, no_transport).handle(key)
+        assert restored == result | {"cache": "replay"}
     finally:
         db.close()
 
