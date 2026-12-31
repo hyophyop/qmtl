@@ -49,6 +49,17 @@
       "duplicate":[1,["policy","policy"],true,true,true,true],
       "reversed":[1,["policy","model"],true,true,true,true]
     },
+    "two_lots":{
+      "quotes":["X",5,12,3,2],
+      "fill":["X","O8",9,"F8"],
+      "final":["C9",10],
+      "notices":{
+        "full_final":[2,true],
+        "full_pending":[2,false],
+        "partial_final":[1,true],
+        "partial_pending":[1,false]
+      }
+    },
     "obligation_cases":{
       "absent_after_activation":["active","hide.assignment"],
       "missing_charge":["active","progress.account.allocation.by_slot.first"],
@@ -135,6 +146,12 @@
   },
   "expected":{
     "mismatch":"invalid_response","earlier":"readable",
+    "two_lots":{
+      "full_final":{"orders":[],"owned":3,"recording":[2,1,1,1,1,0,-20,null,null]},
+      "full_pending":{"orders":[],"owned":3,"recording":[2,1,1,1,0,0,-20,null,null]},
+      "partial_final":{"orders":[],"owned":2,"recording":[2,1,1,1,1,0,-10,null,null]},
+      "partial_pending":{"orders":[["O8",1,true]],"owned":2,"recording":[2,1,1,1,0,1,null,null,null]}
+    },
     "readable_controls":["equal_clocks","new_stop_owner","revoked_during_stop","earlier_review"],
     "readable_active":["same_scope","rechecked","renewed"],
     "readable_lengths":[1023],
