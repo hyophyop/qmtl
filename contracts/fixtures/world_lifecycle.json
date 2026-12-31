@@ -49,6 +49,20 @@
       "duplicate":[1,["policy","policy"],true,true,true,true],
       "reversed":[1,["policy","model"],true,true,true,true]
     },
+    "active_paths":{
+      "same_scope":["ready"],
+      "gap":["gap"],
+      "route":["unqualified"],
+      "ledger":["unreconciled"],
+      "authority":["revoked"],
+      "rollback":["changed","restored"],
+      "awaiting_recheck":["gap","restored"],
+      "awaiting_approval":["revoked","restored"],
+      "renewal_survives_gap":["revoked","gap_again","clear_again"],
+      "rechecked":["gap","restored","recheck","apply","reconcile"],
+      "renewed":["revoked","restored","approve","activate","apply","reconcile"]
+    },
+    "active_lengths":[1023,1024],
     "review_paths":{
       "healthy":[1,["ready"]],
       "duplicate_approval":[1,["approve"]],
@@ -84,6 +98,8 @@
   "expected":{
     "mismatch":"invalid_response","earlier":"readable",
     "readable_controls":["equal_clocks","new_stop_owner","revoked_during_stop","earlier_review"],
+    "readable_active":["same_scope","rechecked","renewed"],
+    "readable_lengths":[1023],
     "readable_paths":{
       "healthy":true,"duplicate_approval":false,"gap_active":false,"restored_before_activation":true,
       "revoked_active":false,"rollback":false,"renewed":true,"premature":false,"weakened":false,
