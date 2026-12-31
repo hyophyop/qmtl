@@ -50,6 +50,14 @@
       "reversed":[1,["policy","model"],true,true,true,true]
     },
     "obligation_cases":{
+      "absent_after_activation":["active","hide.assignment"],
+      "missing_charge":["active","progress.account.allocation.by_slot.first"],
+      "total_charge":["active","progress.account.allocation.charged",0],
+      "spare":["active","progress.account.allocation.available",5],
+      "wrong_price":["first","link.0.entries.0.4",4],
+      "wrong_fee":["first","link.0.entries.0.5",0],
+      "stale_price":["closed","link.2.entries.0.4",400],
+      "unpaid_fill":["closed","link.2.entries.0.5",0],
       "reserve_action":["first","link.0.entries.0.0","fill"],
       "other_run":["first","link.0.run","unknown"],
       "other_slot":["first","link.0.slot","someone"],
