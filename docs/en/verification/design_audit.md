@@ -8,6 +8,21 @@ The initial classification below links each rule to its design, baseline source 
 
 Compare initial findings and current status by issue with `uv run --locked python -m scripts.roadmap_status --design-only --audit`. Omit `--design-only` to include GitHub. See [results by stage](design_results.md) for counterexamples and reproduction.
 
+By M56 all 42 original rules had linked implementations and tests. The table counts rules by the work identified during detailed review. [#2258](https://github.com/hyophyop/qmtl/issues/2258) moved to implementation because adapters supporting only new orders and cancellations also needed to handle unsupported amendments.
+
+| Results and reproduction steps | Implementation | Verification |
+| --- | ---: | ---: |
+| [M47](design_results.md#m47) Causality of forecast inputs and decisions | 1 | 10 |
+| [M48](design_results.md#m48) Signed targets and per-slot order plans | 6 | 0 |
+| [M49](design_results.md#m49) Dynamic discovery and multi-source handoff | 3 | 1 |
+| [M50](design_results.md#m50) Sharing and placement changes by consumer | 1 | 1 |
+| [M51](design_results.md#m51) Account reservations and execution boundaries | 2 | 3 |
+| [M52](design_results.md#m52) Successive allocations and contribution reconciliation | 1 | 2 |
+| [M53](design_results.md#m53) Trade and depth recovery and route replacement | 2 | 0 |
+| [M54](design_results.md#m54) Composed strategies with bars across markets | 2 | 1 |
+| [M55](design_results.md#m55) World reevaluation and approval scope | 3 | 0 |
+| [M56](design_results.md#m56) World lifecycle and installed recovery checks | 1 | 2 |
+
 ## M47 · Causality of forecast inputs and decisions
 
 | Rule | Initial finding | Baseline and behavior | Acceptance condition |

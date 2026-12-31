@@ -2,6 +2,7 @@
 
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,19 @@ def test_m46_audit_and_current_status_are_independent(owners, status):
     assert len(rendered) == sum(map(len, status.values()))
     assert sum("initial=" in line for line in rendered) == 42
     assert sum("required=implementation" in line for line in rendered) == 22
+
+
+def test_milestone_guide_counts_rules_after_detailed_review(owners, status):
+    findings = audit(ROOT, owners, status)
+    counts = Counter((row["stage"], row["required"]) for row in findings.values())
+    for doc in DOCS:
+        rows = [line.split("|") for line in (ROOT / doc).read_text().splitlines() if line.startswith("| [M")]
+        assert len(rows) == 10
+        for number, (_, link, implementation, verification, _) in enumerate(rows, 47):
+            stage = f"M{number}"
+            assert link.strip().startswith(f"[{stage}](design_results.md#m{number}) ")
+            assert int(implementation) == counts[stage, "implementation"]
+            assert int(verification) == counts[stage, "verification"]
 
 
 def test_cli_preserves_the_original_split_after_delivery(monkeypatch, capsys):
