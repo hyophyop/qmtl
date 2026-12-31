@@ -79,3 +79,18 @@ PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
 cabal test all
 ```
+
+## M51
+
+[공유 계정](https://github.com/hyophyop/qmtl/issues/2257)은 기존 기록 원장의 `resources` 설정으로 현금·재고·최대 수수료·누적 거래량을 함께 검사한다. [현물 대조군](../architecture/execution.md)에서 현금 100 중 X 매수 6개의 78과 Y 매도 2개의 수수료 2를 예약한다. 매도 수량은 Y에서만 차감한다. 두 주문의 부분 체결과 취소 확정 후 현금은 100, 지급은 24, 수취는 11, 가용은 76이다. 두 정산이 끝나면 현금 87, 재고 X 5개·Y 1개, 누적 체결 3개다. 명령 발행은 체결량을 바꾸지 않는다.
+
+- 단가 13인 상충 통지 뒤에 누적 체결 0인 취소 확인을 보내면 처음에는 예약 78이 풀렸다. 이제 인계와 재시작 뒤에도 대사 전에는 계속 보류한다. 현 세대가 체결 2개를 확정하고 취소 잔량을 대사하면 가용 현금은 77이다. 실제 미체결을 확인하고 취소를 확정하면 100이다.
+- [실행 경계](https://github.com/hyophyop/qmtl/issues/2258)의 최초 검증 분류 중 어댑터에는 구현도 필요했다. 알 수 없는 판본을 거부하던 경로에 신규·취소가 가능한 정정 미지원 제품을 구분했다. 정정 실패 뒤 원래 주문의 취소 권한은 별도로 확인한다. 격리 소켓에 12바이트만 쓴 매도는 재발행하지 않고 조회 뒤 늦은 체결과 정산을 한 번씩 반영했다.
+- 정산 대기는 미해결 내역만 따로 보관한다. 한 주문을 40번 나눠 체결하고 매번 바로 정산하면 해당 목록을 만들기 위해 살피는 항목은 누적 1,640개에서 40개로 줄어든다. 충돌 없는 585개 이력 6,120개 단계에서 새 미해결 목록이 빈 값이고 기존 필드가 일치했다. 이는 구조와 계산량 대조이며 외부 거래소의 비용·결제·지연 실측은 생략했다.
+
+주문과 재고가 같은 체결을 확인하기 전, `buy1`의 수수료가 1에서 0으로 바뀌고 새 체결 `buy2`가 도착하면 두 ID를 모두 대사한다. 어느 쪽이 먼저 반영했든 재시작 뒤 `buy1`을 한 번만 공개하며 예약은 52, 지급액은 23이다. 원래 `buy1`을 확인해도 추가 판단은 없다. `buy2`를 따로 확인한 뒤 예약은 39, 지급액은 36이며 이때 정산할 수 있다.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
+cabal test all --test-show-details=direct
+```

@@ -11,8 +11,8 @@ import Data.Text (Text)
 import Numeric.Natural (Natural)
 import Qmtl.Strategy.Definition (validName)
 
-data Quantity = Total | Leaves deriving (Eq,Show)
-data Rules = RecordingSpot !Text !Quantity deriving (Eq,Show)
+data Amendment = Total | Leaves | Unsupported deriving (Eq,Show)
+data Rules = RecordingSpot !Text !Amendment deriving (Eq,Show)
 data Style = Ordinary | PostOnly deriving (Eq,Show)
 data Acceptance = Receipt !Rules !Integer !Style | AlreadyEffective !Style deriving (Eq,Show)
 
@@ -26,10 +26,11 @@ receiptStyle (AlreadyEffective style) = style
 
 rules :: Text -> Text -> Text -> Natural -> Either Text Rules
 rules name productName api rev
-  | validName name && productName == "spot" && api == "recording" =
-      case rev of
-        1 -> Right (RecordingSpot name Total)
-        2 -> Right (RecordingSpot name Leaves)
+  | validName name && productName == "spot" =
+      case (api,rev) of
+        ("recording",1) -> Right (RecordingSpot name Total)
+        ("recording",2) -> Right (RecordingSpot name Leaves)
+        ("recording_new_cancel",1) -> Right (RecordingSpot name Unsupported)
         _ -> Left "unsupported_rule"
   | otherwise = Left "unsupported_rule"
 
@@ -39,6 +40,7 @@ venue (RecordingSpot name _) = name
 revision :: Rules -> Natural
 revision (RecordingSpot _ Total) = 1
 revision (RecordingSpot _ Leaves) = 2
+revision (RecordingSpot _ Unsupported) = 1
 
 accepted :: Rules -> Integer -> Style -> Either Text Acceptance
 accepted r now style
@@ -62,9 +64,10 @@ effectiveWhilePending = activeAt
 amendment :: Rules -> Natural -> Natural -> Either Text Natural
 amendment (RecordingSpot _ convention) executed remaining
   | remaining == 0 = Left "pending_order"
-  | otherwise = Right $ case convention of
-      Total -> executed + remaining
-      Leaves -> remaining
+  | otherwise = case convention of
+      Total -> Right (executed + remaining)
+      Leaves -> Right remaining
+      Unsupported -> Left "unsupported_amendment"
 
 data Budget = Unmeasured | Infeasible | Internal !Natural deriving (Eq,Show)
 

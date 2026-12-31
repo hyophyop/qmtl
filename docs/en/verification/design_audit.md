@@ -51,6 +51,8 @@ Compare initial findings and current status by issue with `uv run --locked pytho
 
 ## M51 · Account reservations and execution boundaries
 
+Detailed review reclassified `CAP-EXECUTION-ADAPTERS` as an implementation gap. See the [unsupported amendment and interrupted write control](design_results.md#m51). The table preserves the initial classification.
+
 | Rule | Initial finding | Baseline and behavior | Acceptance condition |
 | --- | --- | --- | --- |
 | [`CAP-EXECUTION-STATE`](../architecture/architecture.md) | Verification [#2258](https://github.com/hyophyop/qmtl/issues/2258) | [Account.hs](https://github.com/hyophyop/qmtl/blob/d4c2fd54c30bc8ded93f80bd25535c74981d23f7/core/Qmtl/Execution/Account.hs) Account state owns leaves, reservations, usage and generations. | Reconcile obligations under fill and cancel orderings, retries and handoff. |

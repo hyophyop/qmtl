@@ -73,7 +73,8 @@ class Intent:
             raise Failure("invalid_action", stage="dispatch") from None
         if action is Action.NEW:
             fields(cmd, {"action", "request"})
-            order = fields(cmd["request"], {"id", "scope", "price", "quantity"})
+            order = fields(cmd["request"], {"id", "scope", "price", "quantity"}, {"side"})
+            check(order.get("side", "buy") in ("buy", "sell"))
             check(isinstance(order["scope"], list) and len(order["scope"]) == 4)
             for part in order["scope"]:
                 identifier(part)
