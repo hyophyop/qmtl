@@ -61,6 +61,25 @@ def invalid_review(response, name):
             progress["review_scope"][name[6:]] += 1
         case "scope_account" | "scope_run" | "scope_approver":
             progress["review_scope"][name[6:]] = "other"
+        case "early_activation":
+            events[1]["env"]["now"] = events[0]["env"]["now"] - 1
+        case "earlier_stop_delivery":
+            events[-2]["env"]["now"] = events[-3]["env"]["now"] - 1
+        case "missing_stop_clock":
+            del events[-1]["env"]["now"]
+        case "boolean_stop_clock":
+            events[-1]["env"]["now"] = False
+        case "changed_approver_role" | "changed_author_role":
+            progress["review_scope"][name.removeprefix("changed_")] = "reader"
+        case "wrong_generation":
+            events[3]["env"]["generation"] = "other"
+        case "empty_generation":
+            events[0]["env"]["generation"] = ""
+        case "owner_absent" | "build_changed" | "no_read" | "review_disabled":
+            key = {"owner_absent": "owner", "build_changed": "build", "no_read": "read", "review_disabled": "review"}
+            events[2]["env"][key[name]] = False
+        case "bad_evidence_type":
+            events[2]["env"]["read"] = 1
         case "wrong_approver":
             actions[1][1] = "another"
         case "wrong_account":
@@ -77,3 +96,75 @@ def invalid_review(response, name):
         case _:
             raise AssertionError(name)
     return changed
+
+
+def _control(response, name):
+    changed = deepcopy(response)
+    events = changed["progress"]["trace"]["events"]
+    match name:
+        case "equal_clocks":
+            events[1]["env"]["now"] = events[0]["env"]["now"]
+        case "new_stop_owner":
+            events[-1]["env"]["generation"] = "new"
+        case "revoked_during_stop":
+            events[-2]["env"]["read"] = False
+        case "earlier_review":
+            events[0]["env"].pop("review", None)
+        case _:
+            raise AssertionError(name)
+    return changed
+
+
+def _insert(response, index, steps, observations):
+    """Move the references with the original stop. Only the prefix is under test."""
+    changed = deepcopy(response)
+    progress = changed["progress"]
+    events = progress["trace"]["events"]
+    at = index if index > 0 else len(events) + index
+    trail = progress["lifecycle"]
+    for pos, step in enumerate(steps, at):
+        event = deepcopy(events[pos - 1])
+        if step == "approve":
+            event["action"] = events[0]["action"].copy()
+            trail["approval"] = pos + 2
+        elif step in ("activate", "recheck"):
+            event["action"] = [step, "operator"]
+        else:
+            cut, *rest = observations[step]
+            event["action"] = ["tick", "operator", cut, "scope", *rest]
+        events.insert(pos, event)
+    for revision, event in enumerate(events, 1):
+        event["revision"] = revision
+    progress["decision"]["revision"] = len(events) + 1
+    progress["decision"]["target_version"] += len(steps)
+    for key in ("committed", "applied", "reconciled"):
+        trail["application"][key] += len(steps)
+    return changed
+
+
+def _selection(response, row):
+    """Keep the selection and approval. Update both copies of each assessment fact."""
+    outcome, data, verdict, simulated, difference, unsupported = row
+    body = deepcopy(response)
+    p = body["progress"]
+    p.update(evaluation=outcome, first_difference=difference)
+    p["support"]["finding"] = unsupported
+    p["lifecycle"].update(data=data, evaluation=verdict)
+    if data == "missing":
+        p["history"]["missing"] = [1]
+    if data == "unconfirmed":
+        del p["history"]["cut"]
+    if not simulated:
+        p["lifecycle"]["simulation"] = p["simulation"] = None
+    return body
+
+
+def review_paths(response, data, expected):
+    for name, row in data["selected_replies"].items():
+        yield name, _selection(response, row), name in expected["readable_selections"]
+    for name in expected["readable_controls"]:
+        yield name, _control(response, name), True
+    assert data["review_paths"].keys() == expected["readable_paths"].keys()
+    for name, (index, steps) in data["review_paths"].items():
+        body = _insert(response, index, steps, data["observations"])
+        yield name, body, expected["readable_paths"][name]

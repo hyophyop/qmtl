@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum, auto
 
 from .transport import Failure, identifier, natural
 
@@ -24,13 +25,46 @@ def _same(expected, actual) -> bool:
     return expected == actual
 
 
-def _verdict(code: str) -> str:
-    # A passing replay can include an existing order that precludes nomination.
-    if code in ("candidate", "replay_only"):
-        return "passed"
-    if code in ("evaluation_failed", "different_result"):
-        return "failed"
-    return "unconfirmed"
+_REVIEW_LIMIT = 1024
+
+
+def _assessment(progress: dict, hold: str | None) -> tuple[str, str]:
+    """Validate the raw assessment before projecting the independent nomination."""
+    history = progress["history"]
+    missing = bool(_array(history["missing"]))
+    simulated = progress["simulation"] is not None
+    difference = progress["first_difference"]
+    outcome = identifier(progress["evaluation"])
+    if outcome != "candidate" and hold not in (outcome, "artifact_mismatch"):
+        raise ValueError("unrelated hold")
+    if hold is None and (
+        outcome != "candidate" or progress["binding"]["execution"] != "paper"
+        or progress["support"]["finding"] is not None
+    ):
+        raise ValueError("ineligible nomination")
+    if difference is not None and (outcome != "different_result" or not natural(difference)):
+        raise ValueError("unexpected divergence")
+    if missing:
+        if outcome == "missing_history" and not simulated:
+            return "missing", "unconfirmed"
+        raise ValueError("incomplete history")
+
+    ready = "cut" in history
+    if ready and (type(history["cut"]) is not int or not -(1 << 63) <= history["cut"] < (1 << 63)):
+        raise ValueError("invalid history cut")
+    match outcome:
+        case "candidate" | "replay_only":
+            if simulated and ready:
+                return "ready", "passed"
+        case "evaluation_failed" | "different_result":
+            if ready and simulated == (outcome == "evaluation_failed"):
+                return "ready", "failed"
+        case "missing_history":
+            raise ValueError("absent gap")
+        case _ if not simulated:
+            # Preparation or the first judgment failed before a verdict.
+            return ("ready" if ready else "unconfirmed"), "unconfirmed"
+    raise ValueError("unsubstantiated evaluation")
 
 
 def obligations(binding: dict, account: dict, posted) -> dict | None:
@@ -73,10 +107,64 @@ class _Approval:
     expires: int
 
 
+@dataclass(frozen=True, slots=True)
+class _Evidence:
+    at: int
+    generation: str
+    qualified: bool
+
+    @classmethod
+    def read(cls, env: dict, previous: int) -> _Evidence:
+        at = natural(env["now"])
+        checks = env["owner"], env["build"], env["read"], env.get("review", True)
+        if at < previous or any(type(flag) is not bool for flag in checks):
+            raise ValueError("inconsistent review evidence")
+        return cls(at, identifier(env["generation"]), all(checks))
+
+
+class _Repair(Enum):
+    CLEAR = auto()
+    HELD = auto()
+    HELD_FOR_RENEWAL = auto()
+    RECHECK = auto()
+    RENEW = auto()
+
+
+def _observation(
+    action: list, scope: dict, prior_cut: int, repair: _Repair,
+    approval: _Approval | None, now: int, committed: bool,
+) -> tuple[int, _Repair]:
+    """Read only the recorded comparison. A positive tick cannot reissue a grant."""
+    _, _, cut, seal, changed, continuous, qualified, reconciled, authorized = action
+    checks = continuous, qualified, reconciled, authorized
+    identifier(seal)
+    last = ""
+    for name in _array(changed):
+        if identifier(name) <= last or name not in scope:
+            raise ValueError("invalid changed coordinates")
+        last = name
+    if natural(cut) <= prior_cut or any(type(flag) is not bool for flag in checks):
+        raise ValueError("invalid observation")
+    renew = (
+        bool(changed) or not authorized
+        or repair in (_Repair.HELD_FOR_RENEWAL, _Repair.RENEW)
+        or (approval is not None and now >= approval.expires)
+    )
+    if changed or not all(checks):
+        return cut, _Repair.HELD_FOR_RENEWAL if renew else _Repair.HELD
+    if approval is not None:
+        if renew:
+            return cut, _Repair.RENEW
+        if committed and repair is not _Repair.CLEAR:
+            return cut, _Repair.RECHECK
+    return cut, _Repair.CLEAR
+
+
 def _check_scope(progress: dict) -> None:
     review, decision = progress["review_scope"], progress["decision"]
     if (
         review["approver"] != "operator"
+        or review["approver_role"] != "operator" or review["author_role"] != "author"
         or any(not _same(value, review[key]) for key, value in progress["binding"].items())
         or any(not _same(decision[key], review[key]) for key in ("maximum", "expires"))
     ):
@@ -88,15 +176,22 @@ def _reviews(progress: dict) -> dict:
     _check_scope(progress)
     events = _array(progress["trace"]["events"])
     decision = progress["decision"]
-    if len(events) + 1 != natural(decision["revision"]):
+    if len(events) > _REVIEW_LIMIT + 3 or len(events) + 1 != natural(decision["revision"]):
         raise ValueError("incomplete review history")
-    approval = application = scope = None
+    approval = application = scope = generation = None
+    repair = _Repair.CLEAR
+    at = cut = 0
     phase = "candidate" if decision["candidate_hold"] is None else "held"
 
     for revision, event in enumerate(events, 2):
         if natural(event["revision"]) + 1 != revision or event["proof"] != progress["proof"]:
             raise ValueError("unrelated review event")
+        evidence = _Evidence.read(event["env"], at)
+        at = evidence.at
         action = _array(event["action"])
+        # Only withdrawal and its two acknowledgements may use the reserved tail.
+        if revision > _REVIEW_LIMIT + 1 and scope is None and action[0] != "stop":
+            raise ValueError("ordinary review buffer full")
         if scope is not None and action[0] not in ("apply", "reconcile"):
             raise ValueError("recording already withdrawn")
         match action:
@@ -104,20 +199,24 @@ def _reviews(progress: dict) -> dict:
                 if (
                     phase == "held" or actor != progress["review_scope"]["approver"]
                     or account != progress["binding"]["account"]
+                    or repair is not (_Repair.CLEAR if approval is None else _Repair.RENEW)
                     or (approval is not None and cap != approval.maximum)
                 ):
                     raise ValueError("unrelated approval")
                 approval = _Approval(revision, actor, natural(cap), natural(expiry))
-                application, phase = None, "approved"
+                application, phase, repair = None, "approved", _Repair.CLEAR
             case ["activate" | "recheck" as kind, actor]:
                 if approval is None or actor != approval.actor or (kind == "activate") != (application is None):
                     raise ValueError("invalid activation")
+                if repair is not _Repair.CLEAR and not (kind == "recheck" and repair is _Repair.RECHECK):
+                    raise ValueError("unresolved observation")
+                generation, repair = evidence.generation, _Repair.CLEAR
                 application = dict(goal="record", committed=revision, applied=None, reconciled=None)
                 phase = "committed"
             case ["stop", actor, "strategy" | "account" | "world" as level]:
                 if actor != progress["review_scope"]["approver"]:
                     raise ValueError("unrelated stop")
-                scope = level
+                scope, repair = level, _Repair.CLEAR
                 application = dict(goal="stop", committed=revision, applied=None, reconciled=None)
                 phase = "committed"
             case ["apply"] if phase == "committed":
@@ -125,13 +224,19 @@ def _reviews(progress: dict) -> dict:
             case ["reconcile"] if phase == "propagated":
                 application["reconciled"], phase = revision, "reconciled"
             case ["tick", "operator", _, _, _, _, _, _, _]:
+                cut, repair = _observation(
+                    action, progress["review_scope"], cut, repair, approval, at, application is not None
+                )
                 continue
             case _:
                 raise ValueError("invalid delivery order")
 
         # Ticks can report expiry and stops can drain after it. Only recording needs a grant.
-        if scope is None and natural(event["env"]["now"]) >= approval.expires:
-            raise ValueError("expired approval")
+        if scope is None:
+            if at >= approval.expires or not evidence.qualified:
+                raise ValueError("invalid recording evidence")
+            if application is not None and (generation != evidence.generation or repair is not _Repair.CLEAR):
+                raise ValueError("invalid recording delivery")
 
     expected = dict(
         phase=phase, scope=scope,
@@ -149,16 +254,16 @@ def _reviews(progress: dict) -> dict:
 
 def lifecycle(progress: dict) -> dict:
     """The original nomination remains distinct from today's permission."""
-    binding, history = progress["binding"], progress["history"]
+    binding = progress["binding"]
     finding = progress["decision"]["candidate_hold"]
     if finding is not None:
         identifier(finding)
     simulation = progress["simulation"]
-    data = "ready" if "cut" in history else "unconfirmed"
+    data, evaluation = _assessment(progress, finding)
     return dict(
         result=identifier(binding["assessment"]),
-        data="missing" if _array(history["missing"]) else data,
-        evaluation=_verdict(identifier(progress["evaluation"])),
+        data=data,
+        evaluation=evaluation,
         nomination=dict(selected=finding is None, reason=finding or "eligible"),
         simulation=(
             dict(commands=len(_array(simulation["orders"])), assumed_fills=natural(simulation["new_fills"]))

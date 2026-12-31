@@ -1,5 +1,8 @@
 //! Accept a lifecycle only when the rest of the same reply explains it.
+mod evidence;
+
 use super::identifier;
+use evidence::{Evidence, Observation, Repair};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -29,13 +32,22 @@ enum Delivery {
     Reconciled(u64, u64),
 }
 
+enum Target<'a> {
+    Recording { generation: &'a str },
+    Withdrawal { scope: &'a str },
+}
+
 struct Commitment<'a> {
     revision: u64,
-    stop: Option<&'a str>,
+    target: Target<'a>,
     delivery: Delivery,
 }
 
 impl Commitment<'_> {
+    fn withdrawing(&self) -> bool {
+        matches!(self.target, Target::Withdrawal { .. })
+    }
+
     fn report(self) -> (&'static str, Application) {
         let (phase, applied, reconciled) = match self.delivery {
             Delivery::Committed => ("committed", None, None),
@@ -45,10 +57,9 @@ impl Commitment<'_> {
         (
             phase,
             Application {
-                goal: if self.stop.is_some() {
-                    "stop"
-                } else {
-                    "record"
+                goal: match self.target {
+                    Target::Recording { .. } => "record",
+                    Target::Withdrawal { .. } => "stop",
                 },
                 committed: self.revision,
                 applied,
@@ -62,6 +73,8 @@ fn review_scope(p: &Value) -> Option<&str> {
     let review = &p["review_scope"];
     let approver = name(review.get("approver")?)?;
     if approver != "operator"
+        || review["author_role"] != "author"
+        || review["approver_role"] != "operator"
         || p["binding"]
             .as_object()?
             .iter()
@@ -78,24 +91,32 @@ fn natural(v: &Value) -> Option<u64> {
     v.as_i64()?.try_into().ok()
 }
 
+const REVIEW_LIMIT: usize = 1024;
+
 fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
     let approver = review_scope(p)?;
     let events = p["trace"]["events"].as_array()?;
     let decision = &p["decision"];
-    if decision["revision"].as_u64()? != events.len() as u64 + 1 {
+    if events.len() > REVIEW_LIMIT + 3 || decision["revision"].as_u64()? != events.len() as u64 + 1
+    {
         return None;
     }
     let held = !decision.get("candidate_hold")?.is_null();
     let mut approval: Option<Approval> = None;
     let mut current: Option<Commitment> = None;
+    let (mut at, mut cut) = (0, 0);
+    let mut repair = Repair::Clear;
     for (revision, event) in (2u64..).zip(events) {
         if event["revision"].as_u64()? != revision - 1 || event.get("proof")? != p.get("proof")? {
             return None;
         }
         let (kind, args) = event["action"].as_array()?.split_first()?;
         let kind = kind.as_str()?;
-        if current.as_ref().is_some_and(|c| c.stop.is_some())
-            && !matches!(kind, "apply" | "reconcile")
+        let evidence = Evidence::read(&event["env"], at)?;
+        at = evidence.at;
+        let withdrawn = current.as_ref().is_some_and(Commitment::withdrawing);
+        if (revision > REVIEW_LIMIT as u64 + 1 && !withdrawn && kind != "stop")
+            || (withdrawn && !matches!(kind, "apply" | "reconcile"))
         {
             return None;
         }
@@ -103,6 +124,14 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
             ("approve", [actor, account, cap, end])
                 if !held && actor == approver && account == p["binding"].get("account")? =>
             {
+                let required = if approval.is_some() {
+                    Repair::Renew
+                } else {
+                    Repair::Clear
+                };
+                if repair != required {
+                    return None;
+                }
                 let maximum = natural(cap)?;
                 if approval
                     .as_ref()
@@ -117,14 +146,21 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
                     expires: natural(end)?,
                 });
                 current = None;
+                repair = Repair::Clear;
             }
             ("activate" | "recheck", [actor])
                 if actor == approval.as_ref()?.actor
                     && (kind == "activate") == current.is_none() =>
             {
+                if repair != Repair::Clear && !(kind == "recheck" && repair == Repair::Recheck) {
+                    return None;
+                }
+                repair = Repair::Clear;
                 current = Some(Commitment {
                     revision,
-                    stop: None,
+                    target: Target::Recording {
+                        generation: evidence.generation,
+                    },
                     delivery: Delivery::Committed,
                 });
             }
@@ -134,7 +170,9 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
             {
                 current = Some(Commitment {
                     revision,
-                    stop: Some(scope.as_str()?),
+                    target: Target::Withdrawal {
+                        scope: scope.as_str()?,
+                    },
                     delivery: Delivery::Committed,
                 });
             }
@@ -152,14 +190,29 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
                 };
                 *delivery = Delivery::Reconciled(n, revision);
             }
-            ("tick", [actor, _, _, _, _, _, _, _]) if actor == approver => continue,
+            ("tick", [actor, fields @ ..]) if actor == approver => {
+                let tick = Observation::read(fields, &p["review_scope"], cut)?;
+                cut = tick.cut;
+                repair = tick.after(
+                    repair,
+                    approval.as_ref().map(|g| g.expires),
+                    at,
+                    current.is_some(),
+                );
+                continue;
+            }
             _ => return None,
         }
         // Only recording needs a current grant. Stops can drain after expiry.
-        if !current.as_ref().is_some_and(|c| c.stop.is_some())
-            && natural(&event["env"]["now"])? >= approval.as_ref()?.expires
-        {
-            return None;
+        if !current.as_ref().is_some_and(Commitment::withdrawing) {
+            if at >= approval.as_ref()?.expires || !evidence.qualified {
+                return None;
+            }
+            if let Some(Target::Recording { generation }) = current.as_ref().map(|c| &c.target)
+                && (*generation != evidence.generation || repair != Repair::Clear)
+            {
+                return None;
+            }
         }
     }
     let reviewer = decision.get("reviewer")?;
@@ -174,8 +227,10 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
     let goal = decision.get("goal")?;
     let target = decision.get("target_version")?;
     let (phase, application) = if let Some(c) = current {
-        if !c.stop.map_or_else(|| scope.is_null(), |s| scope == s) {
-            return None;
+        match c.target {
+            Target::Withdrawal { scope: level } if scope == level => (),
+            Target::Recording { .. } if scope.is_null() => (),
+            _ => return None,
         }
         let (phase, report) = c.report();
         if goal != report.goal || target != report.committed {
@@ -261,20 +316,49 @@ fn obligations(p: &Value) -> Option<Value> {
     Some(json!({"charged":charged,"owned":owned,"orders":orders}))
 }
 
+fn assessment(p: &Value, hold: &Value) -> Option<(&'static str, &'static str)> {
+    let history = &p["history"];
+    let missing = !history["missing"].as_array()?.is_empty();
+    let simulated = !p.get("simulation")?.is_null();
+    let outcome = name(&p["evaluation"])?;
+    if outcome != "candidate" && hold != outcome && hold != "artifact_mismatch" {
+        return None;
+    }
+    if hold.is_null()
+        && (outcome != "candidate"
+            || p["binding"]["execution"] != "paper"
+            || !p["support"].get("finding")?.is_null())
+    {
+        return None;
+    }
+    let difference = p.get("first_difference")?;
+    if !difference.is_null() && (outcome != "different_result" || difference.as_i64()? < 1) {
+        return None;
+    }
+    if missing {
+        return (outcome == "missing_history" && !simulated).then_some(("missing", "unconfirmed"));
+    }
+    let ready = match history.get("cut") {
+        None => false,
+        Some(cut) => {
+            cut.as_i64()?;
+            true
+        }
+    };
+    match outcome {
+        "candidate" | "replay_only" => (simulated && ready).then_some(("ready", "passed")),
+        "evaluation_failed" | "different_result" => {
+            (ready && simulated == (outcome == "evaluation_failed")).then_some(("ready", "failed"))
+        }
+        "missing_history" => None,
+        _ if !simulated => Some((if ready { "ready" } else { "unconfirmed" }, "unconfirmed")),
+        _ => None,
+    }
+}
+
 fn project(p: &Value) -> Option<Value> {
-    let data = if !p["history"]["missing"].as_array()?.is_empty() {
-        "missing"
-    } else if p["history"].get("cut").is_some() {
-        "ready"
-    } else {
-        "unconfirmed"
-    };
-    let evaluation = match name(&p["evaluation"])? {
-        "candidate" | "replay_only" => "passed",
-        "evaluation_failed" | "different_result" => "failed",
-        _ => "unconfirmed",
-    };
     let finding = p["decision"].get("candidate_hold")?;
+    let (data, evaluation) = assessment(p, finding)?;
     let reason = if finding.is_null() {
         "eligible"
     } else {
