@@ -7,9 +7,18 @@ from dataclasses import dataclass, replace
 from .transport import identifier, natural
 
 # Units of the institutional recording exercise.
+OPENING_LOTS = 1
 MAX_LOTS = 12
 PRICE_SCALE = 100
 FEE = 10
+
+
+def covers_simulation(maximum: int, rows: list) -> bool:
+    """The approval covers the whole trial, including orders no longer outstanding."""
+    if not rows or not OPENING_LOTS <= maximum <= MAX_LOTS:
+        return False
+    capacity = maximum - OPENING_LOTS
+    return all(natural(row["used"]) + natural(row["reserved"]) <= capacity for row in rows)
 
 
 def _require(condition: bool) -> None:

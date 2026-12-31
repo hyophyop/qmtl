@@ -17,6 +17,37 @@ def expires_at(response, index):
     return changed
 
 
+def approval_limits(response, data, expected):
+    """Even identical maximums in all three places must fit the simulated demand."""
+    for maximum in data["approval_limits"]:
+        changed = deepcopy(response)
+        p = changed["progress"]
+        for event in p["trace"]["events"]:
+            if event["action"][0] == "approve":
+                event["action"][3] = maximum
+        p["decision"]["maximum"] = p["review_scope"]["maximum"] = maximum
+        yield changed, maximum in expected["readable_limits"]
+    for case in data["invalid_loads"]:
+        changed = deepcopy(response)
+        p = changed["progress"]
+        match case:
+            case "missing":
+                del p["rows"]
+            case "empty":
+                p["rows"] = []
+            case "boolean_used":
+                p["rows"][0]["used"] = False
+            case "negative_reserved":
+                p["rows"][0]["reserved"] = -1
+            case "sum_overflow":
+                p["rows"][-1].update(used=2**63 - 1, reserved=2**63 - 1)
+            case "later_peak":
+                p["rows"][-1].update(used=1, reserved=2)
+            case _:
+                raise AssertionError(case)
+        yield changed, False
+
+
 def invalid_review(response, name):
     if name.startswith("expired_on_"):
         return expires_at(response, ("approval", "activation", "apply", "reconcile").index(name[11:]))

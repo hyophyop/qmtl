@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from .campaign_obligations import obligations
+from .campaign_obligations import covers_simulation, obligations
 from .transport import Failure, identifier, natural
 
 
@@ -209,6 +209,9 @@ def _reviews(progress: dict, *, assigned: bool) -> dict:
             if application is not None and (generation != evidence.generation or repair is not _Repair.CLEAR):
                 raise ValueError("invalid recording delivery")
 
+    # All grants in a run use the same limit. Check the simulation just once.
+    if approval is not None and not covers_simulation(approval.maximum, _array(progress["rows"])):
+        raise ValueError("approval limit outside recording bounds")
     if activated != assigned:
         raise ValueError("assignment without matching activation")
     # A newer owner may add a hold, but cannot erase one recorded here.

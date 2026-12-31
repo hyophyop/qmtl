@@ -228,7 +228,9 @@ fn reviews(p: &Value, assigned: bool) -> Option<(Option<u64>, Option<Application
     let maximum = decision.get("maximum")?;
     let expires = decision.get("expires")?;
     match &approval {
-        Some(g) if reviewer == g.actor && maximum == g.maximum && expires == g.expires => (),
+        Some(g) if reviewer == g.actor && maximum == g.maximum && expires == g.expires => {
+            obligations::check_approval(g.maximum, p.get("rows")?)?;
+        }
         None if reviewer.is_null() && maximum.is_null() && expires.is_null() => (),
         _ => return None,
     }

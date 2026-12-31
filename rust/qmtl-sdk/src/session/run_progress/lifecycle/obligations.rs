@@ -3,9 +3,21 @@ use super::{name, natural};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
+const OPENING_LOTS: u64 = 1;
 const MAX_LOTS: u64 = 12;
 const PRICE_SCALE: u64 = 100;
 const UNIT_FEE: u64 = 10;
+
+/// Renewals preserve the limit, so one pass checks every grant in the run.
+pub(super) fn check_approval(maximum: u64, rows: &Value) -> Option<()> {
+    let capacity = maximum.checked_sub(OPENING_LOTS)?;
+    let rows = rows.as_array()?;
+    (maximum <= MAX_LOTS && !rows.is_empty()).then_some(())?;
+    rows.iter().try_for_each(|row| {
+        let demand = natural(&row["used"])?.checked_add(natural(&row["reserved"])?)?;
+        (demand <= capacity).then_some(())
+    })
+}
 
 fn positive(value: &Value) -> Option<u64> {
     natural(value).filter(|&n| n > 0)

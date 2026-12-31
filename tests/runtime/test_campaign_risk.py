@@ -212,13 +212,16 @@ def read_trail(history, decision):
     # A claimed activation before approval cannot allocate even an empty slot.
     assigned = decision["maximum"] is not None and any(event["action"][0] == "activate" for event in history)
     returned = decision["goal"] == "stop" and decision["phase"] == "reconciled"
-    charge = decision["maximum"] if assigned and not returned else 0
+    charge = decision["maximum"] if assigned else 0
+    if assigned and returned:
+        charge = 1
     return lifecycle(dict(
         proof=PROPOSAL["proof"], binding=binding, review_scope=scope, trace=dict(events=history),
         decision=decision | dict(candidate_hold=None), history=dict(missing=[], cut=0), evaluation="candidate",
+        rows=[dict(used=0, reserved=1), dict(used=2, reserved=2), dict(used=2, reserved=0)],
         simulation=dict(orders=[], new_fills=0), first_difference=None, support=dict(finding=None),
         account=dict(
-            members=[dict(run="a", slot="A")] if assigned else [], opening=[["A", 0, 400]] if assigned else [],
+            members=[dict(run="a", slot="A")] if assigned else [], opening=[["A", 1, 400]] if assigned else [],
             links=[], ledger=dict(outstanding={}),
             allocation=dict(by_slot=dict(A=charge) if assigned else {}, charged=charge, available=12 - charge),
         ),
@@ -244,6 +247,23 @@ def claimed_delivery(prior, action):
             raise AssertionError(action)
     d["unacknowledged"] = d["phase"] in ("committed", "propagated")
     return d
+
+
+def test_approval_must_cover_the_peak_before_any_recording(engine):
+    # The interior row needs 1 opening lot + 2 used + 2 reserved.
+    unapproved = engine("campaignGate", proposal=PROPOSAL, history=[], env=READY)
+    for cap in range(14):
+        grant = active()[0]
+        grant["action"][3] = cap
+        claim = claimed_delivery(unapproved, grant["action"])
+        if 5 <= cap <= 12:
+            actual = engine("campaignGate", proposal=PROPOSAL, history=[grant], env=READY)
+            assert read_trail([grant], actual) == read_trail([grant], claim)
+        else:
+            with pytest.raises(Failure, match="outside_approval"):
+                engine("campaignGate", proposal=PROPOSAL, history=[grant], env=READY)
+            with pytest.raises(ValueError, match="approval limit"):
+                read_trail([grant], claim)
 
 
 def test_review_history_agrees_with_world_at_every_recording_phase(engine):

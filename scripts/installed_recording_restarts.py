@@ -6,7 +6,7 @@ from pathlib import Path
 
 from installed_recording_summary import check_recording, earlier, edit, instruct
 from installed_run_progress import read_batches
-from invalid_review_cases import active_paths, expires_at, invalid_review, review_paths
+from invalid_review_cases import active_paths, approval_limits, expires_at, invalid_review, review_paths
 from qmtl import Cross, Recording, campaign
 
 
@@ -122,6 +122,10 @@ def check_restarts(folder, rust, owner, world):
         add(body, valid=valid)
     for _, body, valid in review_paths(last, contract["input"], contract["expected"]):
         add(body, valid=valid)
+    approved = next(body for body in history if body["progress"]["state"] == "approved")
+    for body in (approved, last):
+        for reply, valid in approval_limits(body, contract["input"], contract["expected"]):
+            add(reply, valid=valid)
     add(edit(last, "summary.recording.confirmed_slot_net", [0]), valid=False)
     add(last)
     batches = [[reference, len(expected) - 3]]
