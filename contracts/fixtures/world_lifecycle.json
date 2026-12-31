@@ -11,7 +11,10 @@
     "invalid_reviews":[
       "activation_without_approval","recheck_before_activation","reconcile_before_apply",
       "reversed_prior_delivery","duplicate_apply","duplicate_reconcile",
-      "wrong_approver","wrong_account","wrong_maximum","wrong_expiry","wrong_stop_scope","resume_after_stop"
+      "wrong_approver","wrong_account","wrong_maximum","wrong_expiry","wrong_stop_scope","resume_after_stop",
+      "scope_maximum","scope_expires","scope_account","scope_run","scope_approver",
+      "shift_approval","change_actor","alter_renewal",
+      "expired_on_approval","expired_on_activation","expired_on_apply","expired_on_reconcile"
     ],
     "source":"campaign.json","account":"desk","slot":"A","limit":2,
     "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay"],
