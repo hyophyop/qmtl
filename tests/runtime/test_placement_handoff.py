@@ -153,6 +153,8 @@ def test_rates_and_matched_windows_are_required_for_profitable_switches(engine):
     event["trials"][0]["readers"][0][2] = 2
     alternative, = run(engine, event, plan=missing)
     assert alternative["pending"] == ["proposal", "II"]
+    committed = run(engine, event, warm(A), warm(B), COMMIT | {"at": 27}, plan=missing)[-1]
+    assert committed["result"] == "committed" and committed["review"] is None
 
 
 @pytest.mark.parametrize("kind", ["order", "digest", "readiness", "reason", "value", "ordinal"])
@@ -175,6 +177,75 @@ def test_compare_the_full_decision_and_discard_a_divergence(engine, kind):
     assert mismatch["result"] == WANT["wrong"] and mismatch["pending"] is None
     assert refused["result"] == "not_prepared" and refused["publishing"]
     assert refused["positions"] == WANT["previous"]
+
+
+def test_residence_starts_at_the_first_event(engine):
+    initial = PLAN | {"age": DATA["resident"]["age"]}
+    again = review() | {"at": DATA["resident"]["again"], "id": "later"}
+    history = run(engine, review(), again, plan=initial)
+    assert [f["result"] for f in history] == WANT["resident"]
+    assert history[-1]["review"]["preview"] == WANT["preview"]
+
+
+def test_commit_prices_only_unspent_windows_and_preserves_the_current_writer(engine):
+    for now, expected in zip(DATA["commit_windows"], WANT["commit_windows"], strict=True):
+        delayed = COMMIT | {"at": now}
+        final = run(engine, *HANDOFF[:-1], delayed)[-1]
+        audit = final["review"]
+        assert [final["result"], final["current"], audit["horizon"], audit["preview"].get("gain")] == expected
+        assert final["pending"] is None and final["publishing"]
+        changed = final["result"] == "committed"
+        assert final["positions"] == WANT["new" if changed else "previous"]
+        assert run(engine, *HANDOFF[:-1], delayed, delayed)[-1]["result"] == "not_prepared"
+    assert run(engine, *HANDOFF)[-1]["review"] is None
+    # Queueing at an earlier warm-up step cannot reset the forecast either.
+    later = [event | {"at": 16} for event in HANDOFF[1:]]
+    assert run(engine, review(), *later)[-1]["result"] == "review_required"
+    assert run(engine, *HANDOFF[:-1], COMMIT | {"at": 11}, plan=PLAN | {"h": 5})[-1]["current"] == "LL"
+
+
+def test_initial_residence_depends_only_on_elapsed_windows(engine):
+    for start, age, gap in product((0, 1, 10, 12), (0, 1, 2, 3, 5), range(5)):
+        first = review() | {"at": start}
+        later = review() | {"at": start + gap, "id": "later"}
+        frames = run(engine, first, later, plan=PLAN | {"age": age})
+        assert [frame["result"] for frame in frames] == [
+            "prepared" if lived >= 2 else "kept" for lived in (age, age + gap)
+        ]
+
+
+def test_commit_depends_on_remaining_savings_regardless_of_when_warming_pauses(engine):
+    horizons = (5, 6, 8, 9, 10, 11, 15, 18, 19, 22, 40)
+    for h, delay, pause in product(horizons, range(21), range(len(HANDOFF) - 1)):
+        now = DATA["at"] + delay
+        steps = [e if i <= pause else e | {"at": now} for i, e in enumerate(HANDOFF)]
+        # The shared evidence covers 18 windows. The independent worst saving
+        # is 18 per window against a setup cost and margin of 80.
+        remaining = max(0, min(h, 18) - delay)
+        switch = remaining * 18 > 80
+        owner, other = (GEN, B["generation"]) if switch else (B["generation"], GEN)
+        probes = [deliver(gen) | {"at": now} for gen in (other, owner)] if delay < 18 else []
+        frames = run(engine, *steps, *probes, plan=PLAN | {"h": h})
+        decision = frames[len(steps) - 1]
+        assert decision["positions"] == WANT["new" if switch else "previous"]
+        assert decision["pending"] is None and decision["publishing"] == (delay < 18)
+        if probes:
+            assert decision["result"] == ("committed" if switch else "review_required")
+            if delay:
+                assert decision["review"]["horizon"] == remaining
+            assert [f["result"] for f in frames[-2:]] == ["ownership_lost", "applied"]
+            assert frames[-1]["positions"][-1] == [B["name"], owner, NEXT[0]]
+
+
+def test_a_different_winner_does_not_inherit_a_warmed_generation(engine):
+    initial = review()
+    layout, windows, setup = DATA["alternative"]
+    initial["trials"].append(initial["trials"][0] | dict(layout=layout, windows=windows, setup=setup))
+    trace = run(engine, initial, *HANDOFF[1:-1], COMMIT | {"at": 15})
+    assert trace[0]["review"]["preview"] == WANT["preview"]
+    assert trace[-1]["review"]["preview"] == WANT["alternative"]
+    assert trace[-1]["result"] == "review_required" and trace[-1]["pending"] is None
+    assert trace[-1]["current"] == "LL" and trace[-1]["positions"] == WANT["previous"]
 
 
 def test_advancing_before_commit_invalidates_warmup_and_suspends_on_conflict(engine):
@@ -215,6 +286,8 @@ def test_change_just_one_consumer_and_return_on_another_generation(engine):
     back["trials"][1]["windows"], back["trials"][0]["windows"] = (
         back["trials"][0]["windows"], back["trials"][1]["windows"]
     )
+    early = run(engine, event, warm(B), COMMIT, back | {"at": 11})
+    assert early[-1]["result"] == "kept" and early[-1]["current"] == "LI"
     frames = run(engine, event, warm(B), COMMIT, back, warm(B) | dict(id="rollback", at=12, generation=5),
                  COMMIT | dict(id="rollback", at=12), deliver(3) | dict(at=12), deliver(5) | dict(at=12))
     assert frames[2]["positions"] == [["A", 3, 41], ["B", 4, 41]]

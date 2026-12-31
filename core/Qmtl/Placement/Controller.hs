@@ -9,7 +9,7 @@ module Qmtl.Placement.Controller
 
 import Control.Monad (unless, when)
 import qualified Data.Map.Strict as M
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe,isJust)
 import qualified Data.Set as S
 import Data.Text (Text)
 import Numeric.Natural (Natural)
@@ -52,16 +52,28 @@ data Event = Event !Natural !Versions !Command
 data Review = Review !C.Report ![(C.Layout,Text,Text)] ![(C.Layout,[Natural])] !(Maybe Natural)
 data Decision = Decision !Text !(Maybe Review)
 data Cursor = Cursor !Generation !Row
-data Replacement = Replacement !Text !C.Layout !Natural !(S.Set Text) !(S.Set Text)
+-- Eligibility and prices are immutable during warm-up. Only the remaining
+-- forecast can change before a commit in the same approval scope.
+data Basis = Fallback | Forecast !Natural !Natural ![C.Measurement] !Review
+data Replacement = Replacement
+  { proposal :: !Text, target :: !C.Layout, expiresAt :: !Natural
+  , changing :: !(S.Set Text), compared :: !(S.Set Text), basis :: !Basis
+  }
 -- One frozen authorization per consumer and mode. Candidates share
 -- this result, while each trial still checks independent delivery evidence.
 data Reader = Reader !Text !Limits (Either Text ()) (Either Text ())
 data State = State
-  { spec :: !Spec, access :: ![Reader], current :: !(Maybe C.Layout)
+  { spec :: !Spec, access :: ![Reader], running :: !(Maybe (C.Layout,Natural))
   , eligibleUntil :: !(Maybe Natural), pending :: !(Maybe Replacement)
-  , cursors :: !(M.Map Text Cursor), time :: !Natural, installed :: !(Maybe Natural)
+  , cursors :: !(M.Map Text Cursor), lastWindow :: !(Maybe Natural)
   , attempts :: !(S.Set Text), retired :: !Bool, lineage :: !I.Lineage
   }
+
+current :: State -> Maybe C.Layout
+current s = fst <$> running s
+
+time :: State -> Natural
+time = fromMaybe 0 . lastWindow
 
 open :: Spec -> Either Text State
 open p = do
@@ -83,7 +95,8 @@ open p = do
   clients <- mapM credentials (consumers p)
   let pinned = M.fromList [(name,Cursor gen r) | Client name _ _ gen r <- consumers p]
   seen <- I.pin [inputs | Client _ _ _ _ (Row _ inputs _) <- consumers p]
-  pure (State p clients (initial p) Nothing Nothing pinned 0 Nothing S.empty False seen)
+  let prior = fmap (\path -> (path,age p)) (initial p)
+  pure (State p clients prior Nothing Nothing pinned Nothing S.empty False seen)
 
 checkReader :: Spec -> Reader -> C.Site -> Observation -> Either Text ()
 checkReader p (Reader _ (deadline,allowed,ageLimit,waitLimit,recovery) local shared)
@@ -114,6 +127,12 @@ eligible s (Trial path input load expires _ _ readers)
 price :: Resources -> Resources -> Natural
 price (a,b,c,d) (w,x,y,z) = a*w+b*x+c*y+d*z
 
+choose :: State -> Maybe Natural -> [C.Measurement] -> Either Text C.Report
+choose s remaining observations = do
+  let p = spec s
+  policy <- C.policy (windows p) remaining C.Worst (margin p) (residence p)
+  C.choose policy (running s) (approved p) observations
+
 assess :: State -> Text -> [Trial] -> Either Text (State,Decision)
 assess s key choices = do
   let p = spec s
@@ -126,24 +145,25 @@ assess s key choices = do
       expiry = M.fromList [(layout,end) | (layout,end,_,_,Right ()) <- rows]
       common = minimum (untilWindow p : M.elems expiry) - time s
       expected = if isJust (rates p) then min common <$> horizon p else Nothing
-      ageNow = maybe (age p) (time s -) (installed s)
       crossing = fromIntegral . length . filter (==C.Remote) . C.locations
       input = [C.measurement layout (either (Left . snd) (const (Right xs)) ok) setup (crossing layout)
               | (layout,_,setup,xs,ok) <- rows]
-      fallback = approved p
   unless (validName key && S.notMember key (attempts s)) (Left "duplicate_plan")
   unless (length choices<=64 && all (\(Trial path _ _ _ _ _ _) ->
            length (C.locations path)==length (consumers p)) choices) (Left "invalid_plan")
-  policy <- C.policy (windows p) expected C.Worst (margin p) (residence p)
-  report <- C.choose policy (fmap (\l -> (l,ageNow)) (current s)) fallback input
+  report <- choose s expected input
   let base = s {pending=Nothing,eligibleUntil=current s >>= flip M.lookup expiry,
                 attempts=S.insert key (attempts s)}
-      review = Just (Review report failures prices expected)
+      evidence = Review report failures prices expected
+      review = Just evidence
+      proof = case expected of
+        Nothing -> Fallback
+        Just h -> Forecast (time s) (time s+h) input evidence
       prepare path end =
         let old = maybe (repeat Nothing) (map Just . C.locations) (current s)
             changed = S.fromList [name | (Client name _ _ _ _,was,site) <- zip3 (consumers p) old (C.locations path),
                                         was /= Just site]
-        in base {pending=Just (Replacement key path end changed S.empty)}
+        in base {pending=Just (Replacement key path end changed S.empty proof)}
   case C.selected report of
     C.Keep _ -> pure (base,Decision "kept" review)
     C.Hold _ -> pure (base,Decision "held" review)
@@ -154,9 +174,34 @@ assess s key choices = do
 summary :: State -> (Maybe C.Layout, Maybe (Text,C.Layout), Bool, [(Text,Natural,Natural)])
 summary s = (current s, candidate, isJust (eligibleUntil s),
              [(name,serial generation,n) | (name,Cursor generation (Row n _ _)) <- M.toAscList (cursors s)])
-  where candidate = case pending s of
-          Just (Replacement key layout _ _ _) -> Just (key,layout)
-          Nothing -> Nothing
+  where candidate = fmap (\r -> (proposal r,target r)) (pending s)
+
+-- No second calculation for a same-window commit or an untimed fallback.
+recheck :: State -> Basis -> Either Text (Maybe Review)
+recheck _ Fallback = Right Nothing
+recheck s (Forecast start end input (Review original failures prices _))
+  | time s==start = Right Nothing
+  | time s>=end = Right (updated 0 original {C.selected=C.Hold "review_required"})
+  | otherwise = do
+      let h = end-time s
+      updated h <$> choose s (Just h) input
+  where updated h report = Just (Review report failures prices (Just h))
+
+commit :: State -> Replacement -> Either Text (State,Decision)
+commit s r = do
+  updated <- recheck s (basis r)
+  let unchanged (Review result _ _ _) = case C.selected result of
+        C.Prepare path _ -> path==target r
+        _ -> False
+      switch name item@(Cursor writer lastRow)
+        | S.member name (changing r) = flip Cursor lastRow <$> transfer writer writer
+        | otherwise = Right item
+      released = s {pending=Nothing}
+  if maybe True unchanged updated then do
+    next <- M.traverseWithKey switch (cursors s)
+    let active = released {running=Just (target r,0), eligibleUntil=Just (expiresAt r), cursors=next}
+    pure (active,Decision "committed" updated)
+  else pure (released,Decision "review_required" updated)
 
 step :: State -> Event -> Either Text (State,Decision)
 step before (Event at actual command)
@@ -179,34 +224,31 @@ step before (Event at actual command)
                                             pending=invalidate name <$> pending s}
       Warm key name gen value -> case pending s of
         Nothing -> unavailable
-        Just (Replacement wanted path end changes ready) -> do
-          unless (wanted==key && S.member name changes) (Left "invalid_plan")
+        Just r -> do
+          unless (proposal r==key && S.member name (changing r)) (Left "invalid_plan")
           Cursor writer currentRow <- cursor name
           next <- transfer writer writer
           if next/=gen then answer "ownership_lost" s
           else if value/=currentRow then answer "warm_mismatch" s {pending=Nothing}
-          else answer "compared" s {pending=Just (Replacement key path end changes (S.insert name ready))}
+          else answer "compared" s {pending=Just r {compared=S.insert name (compared r)}}
       Commit key -> case pending s of
         Nothing -> unavailable
-        Just (Replacement wanted path end changes ready)
-          | wanted/=key -> Left "invalid_plan"
-          | changes/=ready -> answer "warming" s
-          | otherwise -> do
-              let switch name item@(Cursor writer lastRow)
-                    | S.member name changes = flip Cursor lastRow <$> transfer writer writer
-                    | otherwise = Right item
-              next <- M.traverseWithKey switch (cursors s)
-              answer "committed" s {current=Just path, eligibleUntil=Just end, pending=Nothing,
-                                    cursors=next, installed=Just at}
+        Just r
+          | proposal r/=key -> Left "invalid_plan"
+          | changing r/=compared r -> answer "warming" s
+          | otherwise -> commit s r
   where
     p = spec before
     fresh = case pending before of
-      Just (Replacement _ _ end _ _) | end<=at -> Nothing
+      Just r | expiresAt r<=at -> Nothing
       other -> other
-    s = before {time=at, pending=fresh, eligibleUntil=eligibleUntil before >>= \end ->
+    elapsed = maybe 0 (at-) (lastWindow before)
+    advance (path,lived) = (path,lived+elapsed)
+    s = before {lastWindow=Just at,running=advance <$> running before,
+                pending=fresh, eligibleUntil=eligibleUntil before >>= \end ->
                 if at<end then Just end else Nothing}
     stop = s {eligibleUntil=Nothing,pending=Nothing}
     answer label state = Right (state,Decision label Nothing)
     unavailable = answer (if isJust (pending before) then "expired" else "not_prepared") s
     cursor name = maybe (Left "invalid_identity") Right (M.lookup name (cursors s))
-    invalidate name (Replacement id' path end changes ready) = Replacement id' path end changes (S.delete name ready)
+    invalidate name r = r {compared=S.delete name (compared r)}

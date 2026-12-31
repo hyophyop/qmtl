@@ -73,6 +73,8 @@ PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff
 
 동일하게 고정된 권한과 입력 계보는 소비자별로 로컬 계산과 공유 읽기 심사를 한 번씩만 한다. 네 명과 64개 후보를 두 번 심사하는 커널 기록에서 이 판단은 512회에서 최대 8회로 줄어든다. 매번 소비자별 지연·누락·회복 근거는 다시 확인한다. 기존 동작을 유지할 1,037개 입력의 응답이 바이트 단위로 같았다. 새 지문 충돌은 별도 거부 사례다. 이는 합성 입력에서의 작업량이며 원격 배치의 실측 자격은 확인하지 않았다.
 
+첫 심사에서 기존 배치의 유지시간이 1이고 최소값이 2이면 같은 창에서는 유지하고 다음 창에서 전환을 준비한다. 확정 시점에 남은 기간이 5개 창이면 II의 이득은 10이고, 4개 창이면 −8이어서 LL의 세대 3이 계속 발행한다. 기간이 끝나거나 LI가 이득 20으로 앞서면 예열한 II의 세대를 발급하지 않는다. 이 경우 새 심사가 필요하다. 같은 창에서 확정하면 이미 기록한 심사를 사용한다.
+
 ```sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
 cabal test all

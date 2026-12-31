@@ -73,6 +73,8 @@ Reproduce the [placement transition](https://github.com/hyophyop/qmtl/issues/225
 
 For fixed rights and lineage, share one local computation check and one publication permission check per consumer. In a kernel recording with four readers and 64 layouts reviewed twice this lowers the number of authorization decisions from 512 to at most eight. Recheck per-reader delays, omissions and recovery in each trial. Responses were byte-identical on 1,037 unchanged cases. The new fingerprint conflict has a separate rejection test. Synthetic work counts leave remote placement qualification unmeasured.
 
+With an initial residence of one window and a minimum of two, keep the plan in the same window and prepare the change in the next one. With five windows left at commit, II gains 10. With four, it would lose 8 and LL keeps publishing on generation 3. If time runs out or LI takes the lead with a gain of 20, withhold the generation for the warmed II and require a fresh review. A commit in the original window reuses the recorded review.
+
 ```sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
 cabal test all
