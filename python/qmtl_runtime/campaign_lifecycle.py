@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum, auto
 
+from .campaign_obligations import obligations
 from .transport import Failure, identifier, natural
 
 
@@ -65,38 +66,6 @@ def _assessment(progress: dict, hold: str | None) -> tuple[str, str]:
             # Preparation or the first judgment failed before a verdict.
             return ("ready" if ready else "unconfirmed"), "unconfirmed"
     raise ValueError("unsubstantiated evaluation")
-
-
-def obligations(binding: dict, account: dict, posted) -> dict | None:
-    """Follow this run's reservation keys, even when other slots also have O8."""
-    run, slot = identifier(binding["run"]), identifier(binding["slot"])
-    if not any(m["run"] == run and m["slot"] == slot for m in _array(account["members"])):
-        return None
-    owned, = (natural(n) for owner, n, _ in _array(account["opening"]) if owner == slot)
-    pending = account["ledger"]["outstanding"]
-    # Reservation IDs belong to the account. Orders and cancellation IDs are local.
-    refs = {
-        identifier(row["reference"]): identifier(row["entries"][0][1])
-        for row in _array(account["links"]) if row["run"] == run and row["action"] == "new"
-    }
-    orders = {}
-    cancellations = {}
-    for _, action, *values in posted:
-        if action == "new":
-            order = identifier(values[0])
-            orders[order] = natural(pending.get(refs[order], 0))
-        elif action == "fill":
-            owned += natural(values[2])
-        elif action == "cancel":
-            cancellations[identifier(values[0])] = identifier(values[1])
-        elif action == "released":
-            cancellations.pop(identifier(values[0]))
-    closing = set(cancellations.values())
-    return dict(
-        charged=natural(account["allocation"]["by_slot"][slot]),
-        owned=owned,
-        orders=[[key, n, key in closing] for key, n in orders.items() if n],
-    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,7 +140,7 @@ def _check_scope(progress: dict) -> None:
         raise ValueError("unrelated review scope")
 
 
-def _reviews(progress: dict) -> dict:
+def _reviews(progress: dict, *, assigned: bool) -> dict:
     """Check each delivery before it can be superseded by a later decision."""
     _check_scope(progress)
     events = _array(progress["trace"]["events"])
@@ -181,6 +150,7 @@ def _reviews(progress: dict) -> dict:
     approval = application = scope = generation = None
     repair = _Repair.CLEAR
     at = cut = 0
+    activated = False
     phase = "candidate" if decision["candidate_hold"] is None else "held"
 
     for revision, event in enumerate(events, 2):
@@ -210,6 +180,7 @@ def _reviews(progress: dict) -> dict:
                     raise ValueError("invalid activation")
                 if repair is not _Repair.CLEAR and not (kind == "recheck" and repair is _Repair.RECHECK):
                     raise ValueError("unresolved observation")
+                activated = True
                 generation, repair = evidence.generation, _Repair.CLEAR
                 application = dict(goal="record", committed=revision, applied=None, reconciled=None)
                 phase = "committed"
@@ -238,6 +209,8 @@ def _reviews(progress: dict) -> dict:
             if application is not None and (generation != evidence.generation or repair is not _Repair.CLEAR):
                 raise ValueError("invalid recording delivery")
 
+    if activated != assigned:
+        raise ValueError("assignment without matching activation")
     # A newer owner may add a hold, but cannot erase one recorded here.
     if len(events) >= _REVIEW_LIMIT or repair is not _Repair.CLEAR:
         if decision["reason"] is None or decision["active"] is not False:
@@ -264,6 +237,7 @@ def lifecycle(progress: dict) -> dict:
         identifier(finding)
     simulation = progress["simulation"]
     data, evaluation = _assessment(progress, finding)
+    position = obligations(binding, progress["account"], _array(progress["posted"]), progress["decision"])
     return dict(
         result=identifier(binding["assessment"]),
         data=data,
@@ -273,8 +247,8 @@ def lifecycle(progress: dict) -> dict:
             dict(commands=len(_array(simulation["orders"])), assumed_fills=natural(simulation["new_fills"]))
             if simulation is not None else None
         ),
-        **_reviews(progress),
-        obligations=obligations(binding, progress["account"], _array(progress["posted"])),
+        **_reviews(progress, assigned=position is not None),
+        obligations=position,
     )
 
 

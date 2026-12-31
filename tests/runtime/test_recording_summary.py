@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pytest
 from qmtl import Failure
+from qmtl.session import _validated_run
 from qmtl.world import _run
 from qmtl_runtime.transport import encode
 
@@ -13,7 +14,7 @@ from scripts.recording_summary_cases import bundle
 
 def test_campaign_status_is_readable_after_every_rejected_reply(world):
     owner, paper = world
-    spec = bundle()
+    spec = bundle(lifecycle=True)
     _, captured = capture(owner, paper, spec)
     seen = set()
     for label, (reference, original) in captured.items():
@@ -22,7 +23,9 @@ def test_campaign_status_is_readable_after_every_rejected_reply(world):
         assert str(current.reference()) == reference
 
         def read(view):
-            return _run(paper, view, expected=current._accepted).summary()
+            request = dict(op="lookup", run=current.run)
+            checked = _validated_run(view, request, original["receipt"]["project"])
+            return _run(paper, checked, expected=current._accepted).summary()
 
         for omit in (True, False):
             old = earlier(original, omit=omit)

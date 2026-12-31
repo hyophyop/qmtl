@@ -221,11 +221,14 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 
 - [#2280](https://github.com/hyophyop/qmtl/issues/2280) 두 언어에서 동시에 대조표를 바꿔도 과거의 규칙·분류·담당 이슈·설계·코드 경로가 원래 기록과 같아야 한다. 기존 검사에서 놓친 다섯 가지 변경과 오류를 확인하기 전 GitHub를 조회하던 경우를 재현해 고쳤다. [독립 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_audit.json)로 순서와 문구만 바꿀 때, 단계와 로드맵을 함께 옮길 때, 보관본이 불완전할 때도 확인한다. Git 이력과 외부 명령이 없는 사본에서 원래 42건이 그대로 나왔다. 규칙을 교체하자 합계 출력 전에 거부했고 원복 후 같은 JSON을 받았다. 현재 상태는 보관본과 독립적으로 변할 수 있다.
 
+- [#2267의 슬롯별 의무](../contracts/core_loop.md)에서 한 실행의 예약 키와 요약을 함께 바꾸면 원장에 남은 주문이 사라졌다. 두 SDK가 실행별 기록과 계좌의 연결을 기록 순서대로 대조한다. 활성화한 슬롯은 중단 후에도 남으며 대사가 끝나야 여유 배정량을 돌려준다. 네 슬롯이 같은 주문·체결·취소 이름을 쓰는 [두 단위 주문](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_lifecycle.json)에서 한 단위 체결 뒤에는 취소 확정 전까지 한 단위를 남긴다. 전량 체결 뒤 확정 통지를 받아도 수량을 다시 차감하지 않는다.
+- 설치한 Python·Rust의 동기·비동기 경로마다 계좌 상태 18개에서 만든 응답 278건 중 정상 71건을 읽고 모순 207건을 거부했다. 원장·배정·기록을 바꾼 36종에 현재와 이전 요약을 각각 적용했다. 수정 전후에 같은 응답을 사용하면 경로마다 잘못 허용한 62건만 달라진다. 이때 재열기를 포함한 조회 296회와 요청 16,591바이트, 응답 4,467,684바이트는 같았고 기록을 바꾸거나 주문을 보내지 않았다.
+
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py tests/scripts/test_campaign_evidence.py
-uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py
+uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py tests/runtime/test_recording_summary.py
 uv run --locked python -m scripts.roadmap_status --design-only --audit
 bash scripts/check_install.sh
 ```

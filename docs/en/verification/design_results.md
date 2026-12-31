@@ -221,11 +221,14 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 
 - [#2280](https://github.com/hyophyop/qmtl/issues/2280) Even when both translations change together, the original rule, category, issue, design and code path must match the archive. We fixed five edits that had passed unnoticed and a GitHub query that ran before the contradiction was detected. [Independent cases](https://github.com/hyophyop/qmtl/blob/next/contracts/roadmap_audit.json) cover wording and ordering, moving a milestone along with its roadmap entries, and incomplete archives. A copy without Git history or external commands reported the same 42 items. Replacing a rule stopped the report before totals were printed. Restoring it recovered identical JSON. Present status can still change independently of the archive.
 
+- For [slot obligations in #2267](../contracts/core_loop.md), changing both a reservation key and the summary could hide an order still open in the ledger. Both SDKs check each run’s postings against account links in recording order. A slot persists after withdrawal and only returns unused capacity on reconciliation. Four slots use identical order, fill and cancellation names in the [two-lot cases](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/world_lifecycle.json). After one lot fills the other stays reserved until final cancellation. After a full fill, a final notice consumes no additional lots.
+- Each synchronous and asynchronous reader in installed Python and Rust accepted 71 valid replies and rejected 207 contradictions in 278 observations from 18 account states. We tested 36 edits to the ledger, allocation and postings with each of the current and earlier summary formats. Replaying identical replies before and after the fix changed only the 62 incorrect acceptances per reader. All readers made 296 lookups including reopens, sending 16,591 bytes and receiving 4,467,684 bytes in this comparison. None changed a recording or sent an order.
+
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py tests/scripts/test_campaign_evidence.py
-uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py
+uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py tests/runtime/test_recording_summary.py
 uv run --locked python -m scripts.roadmap_status --design-only --audit
 bash scripts/check_install.sh
 ```

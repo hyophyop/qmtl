@@ -5,8 +5,8 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from .assessment import CASH, FEE, MAX_LOTS, PRICE_SCALE
-from .campaign_lifecycle import obligations
+from .assessment import CASH
+from .campaign_obligations import FEE, MAX_LOTS, PRICE_SCALE, obligations
 from .campaign_prices import Hold, Quote, latest
 from .campaign_store import File, require, retained
 from .kernel import Kernel

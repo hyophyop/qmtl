@@ -6,6 +6,7 @@ import time
 from collections import Counter
 from contextlib import nullcontext
 
+from .campaign_obligations import MAX_LOTS
 from .config import Settings
 from .kernel import Kernel
 from .operation_journal import checked_recording
@@ -14,10 +15,7 @@ from .recording import Campaign, fingerprint, graph
 from .transport import Failure
 
 # Stable units of the finite recording contract.
-MAX_LOTS = 12
 CASH = 100_000
-PRICE_SCALE = 100
-FEE = 10
 
 
 def assess_input(body: Campaign) -> dict:

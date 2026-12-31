@@ -96,7 +96,7 @@ def accepted_run_checks(install: Installed):
     shutil.copy2(ROOT / "scripts/invalid_review_cases.py", install.root)
     shutil.copy2(FIXTURES / "world_lifecycle.json", install.root)
     (install.root / "recording_summary.json").write_text(
-        json.dumps(recording_summary_cases.bundle())
+        json.dumps(recording_summary_cases.bundle(lifecycle=True))
     )
     for name in ("comparison_state_cases", "installed_comparison_state"):
         shutil.copy2(ROOT / f"scripts/{name}.py", install.root)

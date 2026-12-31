@@ -71,7 +71,8 @@ def build(output: Path, *, client_only: bool = False, sources: Path = ROOT / "py
         "__init__.py", "config.py", "startup.py", "transport.py", "tls.py",
         "market_plan.py", "market_stream.py", "market_history.py", "data_ref.py",
         "requirements.py", "operation_rules.py", "review_capabilities.py",
-        "campaign_lifecycle.py", "comparison_fields.py", "comparison_reply.py", "first_result.py", "private_state.py",
+        "campaign_lifecycle.py", "campaign_obligations.py",
+        "comparison_fields.py", "comparison_reply.py", "first_result.py", "private_state.py",
     }
     output.mkdir(parents=True, exist_ok=True)
     dest = output / f"{package}-{VERSION}-{tag}.whl"

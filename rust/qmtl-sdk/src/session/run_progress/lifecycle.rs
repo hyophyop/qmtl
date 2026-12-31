@@ -1,11 +1,12 @@
 //! Accept a lifecycle only when the rest of the same reply explains it.
 mod evidence;
+mod obligations;
 
 use super::identifier;
 use evidence::{Evidence, Observation, Repair};
+use obligations::obligations;
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
 
 fn name(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| identifier(s))
@@ -93,7 +94,7 @@ fn natural(v: &Value) -> Option<u64> {
 
 const REVIEW_LIMIT: usize = 1024;
 
-fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
+fn reviews(p: &Value, assigned: bool) -> Option<(Option<u64>, Option<Application>)> {
     let approver = review_scope(p)?;
     let events = p["trace"]["events"].as_array()?;
     let decision = &p["decision"];
@@ -104,6 +105,7 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
     let held = !decision.get("candidate_hold")?.is_null();
     let mut approval: Option<Approval> = None;
     let mut current: Option<Commitment> = None;
+    let mut activated = false;
     let (mut at, mut cut) = (0, 0);
     let mut repair = Repair::Clear;
     for (revision, event) in (2u64..).zip(events) {
@@ -155,6 +157,7 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
                 if repair != Repair::Clear && !(kind == "recheck" && repair == Repair::Recheck) {
                     return None;
                 }
+                activated = true;
                 repair = Repair::Clear;
                 current = Some(Commitment {
                     revision,
@@ -256,70 +259,13 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
         };
         (phase, None)
     };
-    if decision["phase"] != phase
+    if activated != assigned
+        || decision["phase"] != phase
         || decision["unacknowledged"] != matches!(phase, "committed" | "propagated")
     {
         return None;
     }
     Some((approval.map(|grant| grant.revision), application))
-}
-
-fn obligations(p: &Value) -> Option<Value> {
-    let run = name(&p["binding"]["run"])?;
-    let slot = name(&p["binding"]["slot"])?;
-    let book = &p["account"];
-    if !book["members"]
-        .as_array()?
-        .iter()
-        .any(|m| m["run"] == run && m["slot"] == slot)
-    {
-        return Some(Value::Null);
-    }
-    let mut opening = book["opening"]
-        .as_array()?
-        .iter()
-        .filter(|row| row[0] == slot);
-    let mut owned = opening.next()?[1].as_u64()?;
-    if opening.next().is_some() {
-        return None;
-    }
-    let charged = book["allocation"]["by_slot"][slot].as_u64()?;
-    let pending = book["ledger"]["outstanding"].as_object()?;
-    let mut refs = HashMap::new();
-    for row in book["links"].as_array()? {
-        if row["run"] == run && row["action"] == "new" {
-            refs.insert(name(&row["reference"])?, name(&row["entries"][0][1])?);
-        }
-    }
-    let mut orders = vec![];
-    let mut cancellations = HashMap::new();
-    for row in p["posted"].as_array()? {
-        match row[1].as_str()? {
-            "new" => {
-                let order = name(&row[2])?;
-                if let Some(n) = pending.get(*refs.get(order)?) {
-                    let remaining = n.as_u64()?;
-                    if remaining > 0 {
-                        orders.push((order, remaining));
-                    }
-                }
-            }
-            "fill" => owned = owned.checked_add(row[4].as_u64()?)?,
-            "cancel" => {
-                cancellations.insert(name(&row[2])?, name(&row[3])?);
-            }
-            "released" => {
-                cancellations.remove(name(&row[2])?)?;
-            }
-            _ => (),
-        }
-    }
-    let closing: HashSet<_> = cancellations.into_values().collect();
-    let orders: Vec<_> = orders
-        .into_iter()
-        .map(|(key, n)| (key, n, closing.contains(key)))
-        .collect();
-    Some(json!({"charged":charged,"owned":owned,"orders":orders}))
 }
 
 fn assessment(p: &Value, hold: &Value) -> Option<(&'static str, &'static str)> {
@@ -377,13 +323,14 @@ fn project(p: &Value) -> Option<Value> {
             "assumed_fills":sim["new_fills"].as_u64()?,
         }),
     };
-    let (approval, application) = reviews(p)?;
+    let position = obligations(p)?;
+    let (approval, application) = reviews(p, !position.is_null())?;
     Some(json!({
         "result":name(&p["binding"]["assessment"])?,
         "data":data, "evaluation":evaluation,
         "nomination":{"selected":finding.is_null(),"reason":reason},
         "simulation":simulation,"approval":approval,"application":application,
-        "obligations":obligations(p)?,
+        "obligations":position,
     }))
 }
 

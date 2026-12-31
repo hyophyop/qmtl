@@ -203,17 +203,26 @@ def test_at_the_ordinary_bound_only_stop_and_its_delivery_fit(engine):
 
 
 def read_trail(history, decision):
-    """The independent gate cases have no allocated slot or simulation."""
+    """An activated run keeps its empty slot even after the grant is withdrawn."""
     binding = dict(account=PROPOSAL["account"], policy="fixed", execution="paper", run="a", slot="A", assessment="cut")
     scope = binding | dict(
         author_role="author", approver="operator", approver_role="operator",
         maximum=decision["maximum"], expires=decision["expires"],
     )
+    # A claimed activation before approval cannot allocate even an empty slot.
+    assigned = decision["maximum"] is not None and any(event["action"][0] == "activate" for event in history)
+    returned = decision["goal"] == "stop" and decision["phase"] == "reconciled"
+    charge = decision["maximum"] if assigned and not returned else 0
     return lifecycle(dict(
         proof=PROPOSAL["proof"], binding=binding, review_scope=scope, trace=dict(events=history),
         decision=decision | dict(candidate_hold=None), history=dict(missing=[], cut=0), evaluation="candidate",
         simulation=dict(orders=[], new_fills=0), first_difference=None, support=dict(finding=None),
-        account=dict(members=[]), posted=[],
+        account=dict(
+            members=[dict(run="a", slot="A")] if assigned else [], opening=[["A", 0, 400]] if assigned else [],
+            links=[], ledger=dict(outstanding={}),
+            allocation=dict(by_slot=dict(A=charge) if assigned else {}, charged=charge, available=12 - charge),
+        ),
+        posted=[],
     ))
 
 
