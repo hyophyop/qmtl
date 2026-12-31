@@ -159,6 +159,27 @@ def edit(payload, path, values):
                 p["lifecycle"]["obligations"]["orders"] = [[first["reference"], 1, False]]
         case "repeat.fill" | "repeat.release":
             p["posted"].append(deepcopy(p["posted"][4]))
+        case "opening.extra" | "opening.repeat":
+            rows = p["account"]["opening"]
+            rows.append(["other", 1, 400] if path == "opening.extra" else list(rows[-1]))
+        case "opening.remove_lot":
+            slot = p["binding"]["slot"]
+            p["account"]["opening"][0][1] = 0
+            p["account"]["ledger"]["by_owner"][slot][0] -= 1
+            p["lifecycle"]["obligations"]["owned"] -= 1
+        case "split.notice":
+            links = p["account"]["links"]
+            i = next(i for i, item in enumerate(links) if item["action"] == "fill")
+            sibling = links[i]
+            assert sibling["run"] != p["binding"]["run"]
+            fill, _ = sibling["entries"]
+            assert fill[3] == 2
+            fill[3], fill[5] = 1, 10
+            duplicate = deepcopy(sibling)
+            fill, settle = duplicate["entries"]
+            fill[1] = settle[2] = "Rsplit"
+            settle[1] = "Ssplit"
+            links.insert(i + 1, duplicate)
         case "request.reuse":
             first, second, *_ = p["account"]["links"]
             assert first["action"] == "new" and second["action"] in ("amend", "cancel")

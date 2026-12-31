@@ -194,14 +194,7 @@ impl<'a> Ledger<'a> {
             }
         }
         (count == pending.len()).then_some(())?;
-        let mut opening = account["opening"]
-            .as_array()?
-            .iter()
-            .filter(|row| row[0] == slot);
-        let mut owned = natural(&opening.next()?[1])?;
-        if opening.next().is_some() {
-            return None;
-        }
+        let mut owned = OPENING_LOTS;
         let closing: HashSet<_> = self.cancellations.into_values().flatten().collect();
         let mut orders = Vec::new();
         let mut reserved = 0u64;
@@ -252,6 +245,12 @@ pub(super) fn obligations(p: &Value) -> Option<Value> {
         && total == natural(&allocation["charged"])?
         && total.checked_add(natural(&allocation["available"])?)? == MAX_LOTS)
         .then_some(())?;
+    for item in account["opening"].as_array()? {
+        let [owner, lots, basis] = row(item)?;
+        (slots.remove(name(owner)?) && natural(lots)? == OPENING_LOTS && positive(basis).is_some())
+            .then_some(())?;
+    }
+    slots.is_empty().then_some(())?;
     let posted = p["posted"].as_array()?;
     let Some(&assigned) = members.get(run) else {
         return posted.is_empty().then_some(Value::Null);

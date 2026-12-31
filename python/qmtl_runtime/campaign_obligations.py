@@ -143,14 +143,19 @@ def obligations(binding: dict, account: dict, posted, decision: dict | None = No
     allocation = account["allocation"]
     charges = allocation["by_slot"]
     _require(len(members) == len(account["members"]) == len(charges))
-    _require(set(members.values()) == charges.keys())
+    slots = set(members.values())
+    _require(slots == charges.keys() and isinstance(account["opening"], list))
+    for owner, lots, basis in account["opening"]:
+        slots.remove(identifier(owner))
+        _require(natural(lots) == OPENING_LOTS and natural(basis) > 0)
+    _require(not slots)
     total = sum(natural(n) for n in charges.values())
     _require(total == natural(allocation["charged"]) and total + natural(allocation["available"]) == MAX_LOTS)
     if run not in members:
         _require(not any(True for _ in posted))
         return None
     _require(members[run] == slot)
-    owned, = (natural(n) for owner, n, _ in account["opening"] if owner == slot)
+    owned = OPENING_LOTS
     orders, closing = _reconcile(run, members, account["links"], posted)
     ledger = account["ledger"]
     balances = ledger["outstanding"]
