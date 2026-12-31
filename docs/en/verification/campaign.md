@@ -72,7 +72,7 @@ In the author shell check `committed` and an empty order list with `lookup A`. U
 | `missing_history` · `evaluation_failed` | Check bar times, versions, gaps and the first unready event. Evaluate corrected input with a new ID. |
 | `unqualified` | Check build, mode, feed, market, account sharing, rules, interval, burst and fault scope in `support.scope`. Current action measurements are empty. Use the historical dispatch results in `support.reference` and retest according to `revalidate`. |
 | `recheck_required` | Restore the same storage and use `resume` to check replay and reconciliation. The operator applies `recheck` from a fresh lookup. The author runs `resume` again. A changed account, validity, authority or build needs new review. |
-| No application time in `stops` | Keep new recording blocked and restore unresponsive executors. Preserve open reservations and holdings. If only O8 was recorded, link a late `notice --notice F8` to its original run. |
+| No application time in `stops` | Keep new recording blocked and restore unresponsive executors. Preserve open reservations and holdings. If only O8 was recorded, link a late `notice --notice F8` to its original run. If notice names overlap, specify the original request as in `notice --notice F8 --target O8`. See the [notice identity rules](../contracts/core_loop.md). |
 
 ### Prepare a separate observation
 
