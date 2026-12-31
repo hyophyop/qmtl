@@ -58,7 +58,28 @@ impl Commitment<'_> {
     }
 }
 
+fn review_scope(p: &Value) -> Option<&str> {
+    let review = &p["review_scope"];
+    let approver = name(review.get("approver")?)?;
+    if approver != "operator"
+        || p["binding"]
+            .as_object()?
+            .iter()
+            .any(|(key, v)| review.get(key) != Some(v))
+        || review.get("maximum")? != p["decision"].get("maximum")?
+        || review.get("expires")? != p["decision"].get("expires")?
+    {
+        return None;
+    }
+    Some(approver)
+}
+
+fn natural(v: &Value) -> Option<u64> {
+    v.as_i64()?.try_into().ok()
+}
+
 fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
+    let approver = review_scope(p)?;
     let events = p["trace"]["events"].as_array()?;
     let decision = &p["decision"];
     if decision["revision"].as_u64()? != events.len() as u64 + 1 {
@@ -80,13 +101,20 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
         }
         match (kind, args) {
             ("approve", [actor, account, cap, end])
-                if !held && account == p["binding"].get("account")? =>
+                if !held && actor == approver && account == p["binding"].get("account")? =>
             {
+                let maximum = natural(cap)?;
+                if approval
+                    .as_ref()
+                    .is_some_and(|previous| previous.maximum != maximum)
+                {
+                    return None;
+                }
                 approval = Some(Approval {
                     revision,
-                    actor: name(actor)?,
-                    maximum: cap.as_u64()?,
-                    expires: end.as_u64()?,
+                    actor: approver,
+                    maximum,
+                    expires: natural(end)?,
                 });
                 current = None;
             }
@@ -101,9 +129,9 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
                 });
             }
             ("stop", [actor, scope])
-                if matches!(scope.as_str()?, "strategy" | "account" | "world") =>
+                if actor == approver
+                    && matches!(scope.as_str()?, "strategy" | "account" | "world") =>
             {
-                name(actor)?;
                 current = Some(Commitment {
                     revision,
                     stop: Some(scope.as_str()?),
@@ -124,8 +152,14 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
                 };
                 *delivery = Delivery::Reconciled(n, revision);
             }
-            ("tick", [actor, _, _, _, _, _, _, _]) if actor == "operator" => (),
+            ("tick", [actor, _, _, _, _, _, _, _]) if actor == approver => continue,
             _ => return None,
+        }
+        // Only recording needs a current grant. Stops can drain after expiry.
+        if !current.as_ref().is_some_and(|c| c.stop.is_some())
+            && natural(&event["env"]["now"])? >= approval.as_ref()?.expires
+        {
+            return None;
         }
     }
     let reviewer = decision.get("reviewer")?;

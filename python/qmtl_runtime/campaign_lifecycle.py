@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from .transport import Failure, identifier, natural
 
 
@@ -63,14 +65,32 @@ def obligations(binding: dict, account: dict, posted) -> dict | None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Approval:
+    revision: int
+    actor: str
+    maximum: int
+    expires: int
+
+
+def _check_scope(progress: dict) -> None:
+    review, decision = progress["review_scope"], progress["decision"]
+    if (
+        review["approver"] != "operator"
+        or any(not _same(value, review[key]) for key, value in progress["binding"].items())
+        or any(not _same(decision[key], review[key]) for key in ("maximum", "expires"))
+    ):
+        raise ValueError("unrelated review scope")
+
+
 def _reviews(progress: dict) -> dict:
     """Check each delivery before it can be superseded by a later decision."""
+    _check_scope(progress)
     events = _array(progress["trace"]["events"])
     decision = progress["decision"]
     if len(events) + 1 != natural(decision["revision"]):
         raise ValueError("incomplete review history")
     approval = application = scope = None
-    reviewer = maximum = expires = None
     phase = "candidate" if decision["candidate_hold"] is None else "held"
 
     for revision, event in enumerate(events, 2):
@@ -81,17 +101,22 @@ def _reviews(progress: dict) -> dict:
             raise ValueError("recording already withdrawn")
         match action:
             case ["approve", actor, account, cap, expiry]:
-                if phase == "held" or account != progress["binding"]["account"]:
+                if (
+                    phase == "held" or actor != progress["review_scope"]["approver"]
+                    or account != progress["binding"]["account"]
+                    or (approval is not None and cap != approval.maximum)
+                ):
                     raise ValueError("unrelated approval")
-                reviewer, maximum, expires = identifier(actor), natural(cap), natural(expiry)
-                approval, application, phase = revision, None, "approved"
+                approval = _Approval(revision, actor, natural(cap), natural(expiry))
+                application, phase = None, "approved"
             case ["activate" | "recheck" as kind, actor]:
-                if actor != reviewer or approval is None or (kind == "activate") != (application is None):
+                if approval is None or actor != approval.actor or (kind == "activate") != (application is None):
                     raise ValueError("invalid activation")
                 application = dict(goal="record", committed=revision, applied=None, reconciled=None)
                 phase = "committed"
             case ["stop", actor, "strategy" | "account" | "world" as level]:
-                identifier(actor)
+                if actor != progress["review_scope"]["approver"]:
+                    raise ValueError("unrelated stop")
                 scope = level
                 application = dict(goal="stop", committed=revision, applied=None, reconciled=None)
                 phase = "committed"
@@ -104,15 +129,22 @@ def _reviews(progress: dict) -> dict:
             case _:
                 raise ValueError("invalid delivery order")
 
+        # Ticks can report expiry and stops can drain after it. Only recording needs a grant.
+        if scope is None and natural(event["env"]["now"]) >= approval.expires:
+            raise ValueError("expired approval")
+
     expected = dict(
-        phase=phase, scope=scope, reviewer=reviewer, maximum=maximum, expires=expires,
+        phase=phase, scope=scope,
+        reviewer=approval.actor if approval else None,
+        maximum=approval.maximum if approval else None,
+        expires=approval.expires if approval else None,
         target_version=application["committed"] if application else None,
         goal=application["goal"] if application else None,
         unacknowledged=phase in ("committed", "propagated"),
     )
     if any(not _same(value, decision[key]) for key, value in expected.items()):
         raise ValueError("inconsistent delivery")
-    return dict(approval=approval, application=application)
+    return dict(approval=approval.revision if approval else None, application=application)
 
 
 def lifecycle(progress: dict) -> dict:
