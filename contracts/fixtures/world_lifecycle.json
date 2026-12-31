@@ -8,6 +8,20 @@
       ["application",{"goal":"record","committed":3,"applied":4,"reconciled":5}],
       ["obligations",{"charged":7,"owned":1,"orders":[]}]
     ],
+    "selection_columns":["outcome","data","verdict","simulation","first_difference","support_finding"],
+    "selected_replies":{
+      "normal":["candidate","ready","passed",true,null,null],
+      "gap":["candidate","missing","passed",true,null,null],
+      "unknown_cut":["candidate","unconfirmed","passed",true,null,null],
+      "absent_simulation":["candidate","ready","passed",false,null,null],
+      "unknown":["unknown","ready","unconfirmed",false,null,null],
+      "standing":["replay_only","ready","passed",true,null,null],
+      "failed":["evaluation_failed","ready","failed",true,null,null],
+      "divergent":["different_result","ready","failed",false,1,null],
+      "no_history":["missing_history","missing","unconfirmed",false,null,null],
+      "ignored_difference":["candidate","ready","passed",true,1,null],
+      "unsupported":["candidate","ready","passed",true,null,"unqualified"]
+    },
     "invalid_reviews":[
       "activation_without_approval","recheck_before_activation","reconcile_before_apply",
       "reversed_prior_delivery","duplicate_apply","duplicate_reconcile",
@@ -78,6 +92,7 @@
       "zero_cut":false,"stale_cut":false,"reversed_cut":false,"wrong_signal":false,
       "unknown_coordinate":false,"duplicate_coordinate":false,"unordered_coordinates":false
     },
+    "readable_selections":["normal"],
     "columns":["data","evaluation","selected","reason","simulation_available"],
     "trials":[
       ["ready","passed",true,"eligible",true],
