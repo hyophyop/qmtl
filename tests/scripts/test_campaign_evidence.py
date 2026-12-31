@@ -12,8 +12,8 @@ from scripts.campaign_trial import summarize, verify
 EVIDENCE = Path("verification/m6-campaign")
 
 
-def load():
-    return json.loads(gzip.decompress((EVIDENCE / "raw.json.gz").read_bytes()))
+def load(directory: Path = EVIDENCE):
+    return json.loads(gzip.decompress((directory / "raw.json.gz").read_bytes()))
 
 
 def test_installed_campaign_pair_evidence():
@@ -23,6 +23,26 @@ def test_installed_campaign_pair_evidence():
     assert not version["modified"] and version["ghc"] == "9.14.1"
     assert version["commit"] == "9b6a62c24aef04cf323d5028bc531e96315fcd5e"
     assert all(r["world"]["summary"][2] == 0 for r in raw["trials"].values())
+
+
+def test_archived_decisions_survive_the_recording_summary_change():
+    """Compare decisions across the two builds without borrowing either build's timings."""
+    later = Path("verification/m46-recording-summary/campaign")
+    verify(later)
+    baseline, extended = (load(path)["trials"] for path in (EVIDENCE, later))
+    assert baseline.keys() == extended.keys() and len(baseline) == 8
+    rows = 0
+    for scenario, before in baseline.items():
+        after = extended[scenario]
+        assert after["divergence"] == before["divergence"] == (22 if scenario.endswith("/incident") else None)
+        assert after["divergence_rows"] == before["divergence_rows"]
+        assert before["reports"].keys() == after["reports"].keys() == {"A", "B", "C"}
+        for slot, original in before["reports"].items():
+            repeated = after["reports"][slot]
+            for field in ("rows", "observations", "judgments", "evaluation", "orders", "simulation", "state"):
+                assert original[field] == repeated[field], (scenario, slot, field)
+            rows += len(original["rows"])
+    assert rows == 404
 
 
 @pytest.mark.parametrize("mutation", ["input", "decision", "balance", "late", "binding", "timer"])

@@ -208,6 +208,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 - [#2267](https://github.com/hyophyop/qmtl/issues/2267) We followed [one run](../contracts/core_loop.md) from data readiness through stop reconciliation and a late fill. Seven inputs include insufficient history, a quote gap, changed rules or build, and replay without nomination. Simulated fills remain separate from ledger postings. After stop reconciliation O8 still has one unit open. Receipt of F8 raises owned units from one to two and clears the open unit.
 - The Python reader initially accepted seven edits to nomination evidence. After fixing that, we reproduced twelve changes to earlier delivery order or approval details and twelve more involving mismatched review scope, renewal or expiry. Both SDKs check prior applications and reconciliations, the limit on renewal, review coordinates and recorded event times. Withdrawal remains available after expiry.
 - Each synchronous and asynchronous reader in Python and Rust rejected 51 contradictions in 97 replies derived from 14 states across restarts. The 46 valid replies include an older format with no summary and a withdrawal at the expiry boundary. This check establishes consistency within a reply.
+- We also pair M6 and M46 archives by SDK, mode and scenario. Across eight combinations and 24 runs, 404 judgment rows, orders and states match. The first difference in the delayed withdrawal scenario is at 22. These records describe the earlier builds and establish no timing claim for a new build.
 - [#2268](https://github.com/hyophyop/qmtl/issues/2268) Two projects used the same definition and request key in each of the local and distributed modes. After losing the final byte of a submission reply and restarting the gateway, the reader recovered the receipt. Concurrent project reads, distributed guests reading one run, revocation and restoration of read access, DAG and World restarts, and reopening from the other language left one receipt per project, zero resubmissions and zero live orders.
 - Python now compares decoded evidence with strict array, object, numeric and boolean types. Nine stages and 2,020 cases varying values, field presence and key order retained their earlier decisions. Temporary comparison encodings for the nine stages fell from 18 JSON buffers totaling 6,044 bytes to zero. This comparison excludes transport bytes, elapsed time and backlog.
 
@@ -218,7 +219,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
-uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py tests/scripts/test_campaign_evidence.py
 uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py
 uv run --locked python -m scripts.roadmap_status --design-only --audit
 bash scripts/check_install.sh

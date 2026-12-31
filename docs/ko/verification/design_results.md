@@ -208,6 +208,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 - [#2267](https://github.com/hyophyop/qmtl/issues/2267) [한 실행의 근거](../contracts/core_loop.md)를 자료 준비부터 중단 대사와 뒤늦은 체결까지 확인했다. 일곱 입력에서 이력 부족, 호가 공백, 규칙·빌드 변경, 재생만 허용된 경우를 구별한다. 모사에서 체결을 가정한 결과와 원장에 반영된 체결도 나눴다. 중단 대사 뒤 미결 주문 O8이 1개 남은 상태에서 F8을 받으면 보유는 1에서 2로 바뀌고 미결은 0이 된다.
 - 처음에 Python 조회는 변형한 후보 근거 7개를 받아들였다. 이 문제를 고친 뒤에도 앞선 전달의 순서와 승인 대상을 바꾼 12개, 판정과 심사 범위가 다르거나 사건 당시 기한이 지난 12개를 각각 재현했다. 두 SDK가 앞선 결정의 적용·대사 순서, 재승인 한도, 심사 범위와 사건 시각을 확인한다. 중단은 승인 기한이 지나도 가능하다.
 - Python과 Rust의 동기·비동기 조회가 각각 재기동 전후 상태 14개에서 만든 응답 97건 중 모순 51건을 거부했다. 정상 46건에는 요약이 없는 이전 형식과 승인 기한에 중단한 기록이 포함된다. 확인은 응답 안의 근거 사이에 모순이 있는지에 한정한다.
+- M6과 M46의 보관 자료도 같은 SDK·모드·시나리오끼리 대조한다. 8개 조합 24개 실행의 판단 404행, 주문·상태가 같고 지연·철회 사례의 첫 차이는 22번째다. 이는 이전 빌드의 기록이며 새 빌드의 성능을 보증하지 않는다.
 - [#2268](https://github.com/hyophyop/qmtl/issues/2268) 같은 정의와 요청 키로 로컬과 분산 모드에서 각각 두 프로젝트를 열었다. 제출 응답 마지막 바이트를 유실하고 게이트웨이를 재시작한 뒤 접수증을 다시 찾았다. 프로젝트 간 동시 조회, 분산 게스트 간 같은 실행 조회, 읽기 철회·복구, DAG·월드 재시작과 다른 언어에서 다시 열기까지 프로젝트당 접수 1건을 유지했다. 재제출·실주문은 0건이다.
 - Python이 요약을 대조할 때 배열·객체·숫자·참거짓의 형식을 직접 확인한다. 아홉 단계와 값·필드 유무·키 순서를 바꾼 2,020건에서 기존 판정과 일치했다. 아홉 단계의 비교용 임시 JSON 인코딩은 18회 6,044바이트에서 0이 됐다. 실제 전송량, 시간, 처리 적체에 대한 측정은 포함하지 않는다.
 
@@ -218,7 +219,7 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_risk,
 ```sh
 cabal build exe:qmtl-kernel
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
-uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py
+uv run --locked python -m pytest -q -W error tests/runtime/test_campaign{,_sdk}.py tests/scripts/test_design_audit.py tests/scripts/test_campaign_evidence.py
 uv run --locked python -m pytest -q -s -W error tests/runtime/test_campaign_risk.py
 uv run --locked python -m scripts.roadmap_status --design-only --audit
 bash scripts/check_install.sh
