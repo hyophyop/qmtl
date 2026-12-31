@@ -2,6 +2,7 @@
   "concepts":["CONTRACT-MARKET-DATA"],
   "input":{
     "scope":{"symbol":"BTCUSDT","session":"spot","capacity":3},
+    "overflow":{"capacity":1,"ranges":[[50,52],[48,49],[42,43],[44,45]],"snapshots":[45,51,52]},
     "columns":["connection","generation","received_us","checked_us","payload"],
     "trades":[
       [1,1,81,86,{"e":"trade","E":1,"s":"BTCUSDT","t":7,"T":1,"p":"100.0","q":"0.00","m":false}],
@@ -27,6 +28,7 @@
     ]
   },
   "expected":{
+    "overflow":{"floor":52,"outcomes":["snapshot_too_old","snapshot_too_old","applied"]},
     "trades":{"outcomes":["invalid","accepted","duplicate","accepted","accepted","conflict","held"],
               "ids":[7,9,8],"first":[2,1,80,88,2],"conflict_at":2},
     "depth":{"outcomes":["snapshot_required","duplicate","snapshot_too_old","applied","covered","gap","applied","gap","applied","conflict","held"],

@@ -69,7 +69,7 @@ The [replay case](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/
 
 - Retain the first valid print in check order. Distinct trade IDs survive even with equal trade time, price, quantity and maker side. Conflicting economic content for one ID identifies the original position and quarantines the tape.
 - Join snapshots to buffered ranges. Request another initial snapshot if its ID precedes the start of the first pending range. Use the first valid buffered range covering the next position. Price quantities are absolute and zero removes a level. Depth outside the snapshot is unknown. Compare identical ranges after normalizing decimal spelling and price order. Keep distinct ranges with the same end as separate evidence. Skip covered ranges.
-- Hold decisions at a gap. Late bridges retain the original reception evidence. A gap skipped by a new snapshot does not count as recovered events. Overflow or a crossed book requires a new snapshot covering the affected position. Later snapshots alone cannot lift a conflict on the same tape.
+- Hold decisions at a gap. Late bridges retain the original reception evidence. A gap skipped by a new snapshot does not count as recovered events. Overflow or a crossed book requires a new snapshot covering the affected position. Repeated overflows before recovery retain the highest affected position. Later snapshots alone cannot lift a conflict on the same tape.
 
 ### M13 isolated comparison
 
