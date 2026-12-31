@@ -215,6 +215,12 @@ fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
             }
         }
     }
+    // Newer evidence can restrict the recording further, never clear a recorded hold.
+    if (events.len() >= REVIEW_LIMIT || repair != Repair::Clear)
+        && (decision.get("reason")?.is_null() || decision.get("active")? != false)
+    {
+        return None;
+    }
     let reviewer = decision.get("reviewer")?;
     let maximum = decision.get("maximum")?;
     let expires = decision.get("expires")?;

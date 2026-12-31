@@ -115,6 +115,52 @@ def _control(response, name):
     return changed
 
 
+def _action(step, observations, approval):
+    if step == "approve":
+        return approval.copy()
+    if step in ("activate", "recheck"):
+        return [step, "operator"]
+    if step in ("apply", "reconcile"):
+        return [step]
+    cut, *rest = observations[step]
+    return ["tick", "operator", cut, "scope", *rest]
+
+
+def _active_claim(response, actions):
+    """Keep the reconciled status and advance the references, even on a hold."""
+    changed = deepcopy(response)
+    progress = changed["progress"]
+    events = progress["trace"]["events"]
+    trail, decision = progress["lifecycle"], progress["decision"]
+    assert progress["allowed"] and decision["active"] and decision["phase"] == "reconciled"
+    for action in actions:
+        revision = len(events) + 1
+        events.append(dict(events[-1], action=action, revision=revision, cause=f"cut_{revision}"))
+        decision["revision"] = revision + 1
+        match action[0]:
+            case "approve":
+                trail["approval"] = revision + 1
+            case "activate" | "recheck":
+                decision["target_version"] = trail["application"]["committed"] = revision + 1
+            case "apply":
+                trail["application"]["applied"] = revision + 1
+            case "reconcile":
+                trail["application"]["reconciled"] = revision + 1
+    return changed
+
+
+def active_paths(response, data, expected):
+    events = response["progress"]["trace"]["events"]
+    original = events[0]["action"]
+    for name, steps in data["active_paths"].items():
+        actions = (_action(step, data["observations"], original) for step in steps)
+        yield name, _active_claim(response, actions), name in expected["readable_active"]
+    _, *signals = data["observations"]["ready"]
+    for length in data["active_lengths"]:
+        ticks = (["tick", "operator", cut, "scope", *signals] for cut in range(1, length - len(events) + 1))
+        yield length, _active_claim(response, ticks), length in expected["readable_lengths"]
+
+
 def _insert(response, index, steps, observations):
     """Move the references with the original stop. Only the prefix is under test."""
     changed = deepcopy(response)
@@ -124,14 +170,9 @@ def _insert(response, index, steps, observations):
     trail = progress["lifecycle"]
     for pos, step in enumerate(steps, at):
         event = deepcopy(events[pos - 1])
+        event["action"] = _action(step, observations, events[0]["action"])
         if step == "approve":
-            event["action"] = events[0]["action"].copy()
             trail["approval"] = pos + 2
-        elif step in ("activate", "recheck"):
-            event["action"] = [step, "operator"]
-        else:
-            cut, *rest = observations[step]
-            event["action"] = ["tick", "operator", cut, "scope", *rest]
         events.insert(pos, event)
     for revision, event in enumerate(events, 1):
         event["revision"] = revision

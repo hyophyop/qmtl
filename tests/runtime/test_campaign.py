@@ -17,7 +17,7 @@ from qmtl_runtime.recording import parse
 from qmtl_runtime.snapshots import backup, relocate
 from qmtl_runtime.transport import Failure
 from examples.python.review_form import instruction
-from scripts.invalid_review_cases import expires_at, invalid_review, review_paths
+from scripts.invalid_review_cases import active_paths, expires_at, invalid_review, review_paths
 from scripts.lifecycle_cases import SCENARIO, WANT as TRAIL, check_stage, check_trial
 from scripts.campaign_cases import DATA, WANT, query, review, submission, validate
 
@@ -112,6 +112,7 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         partial = call(resume)
         states.append(partial)
         assert call(resume) == partial
+        recording = call(lookup)
         before = validate(partial)
         assert before["orders"] == WANT["simulation"]["orders"]
         assert before["account"]["summary"][:3] == [1, 0, 1]
@@ -148,7 +149,9 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         for name in SCENARIO["invalid_reviews"]:
             with pytest.raises(Failure, match="invalid_response"):
                 _validated_run(invalid_review(confirmed, name), lookup, project)
-        for name, reply, valid in review_paths(confirmed, SCENARIO, TRAIL):
+        for name, reply, valid in (
+            *active_paths(recording, SCENARIO, TRAIL), *review_paths(confirmed, SCENARIO, TRAIL)
+        ):
             if valid:
                 _validated_run(reply, lookup, project)
             else:

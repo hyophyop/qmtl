@@ -238,6 +238,10 @@ def _reviews(progress: dict) -> dict:
             if application is not None and (generation != evidence.generation or repair is not _Repair.CLEAR):
                 raise ValueError("invalid recording delivery")
 
+    # A newer owner may add a hold, but cannot erase one recorded here.
+    if len(events) >= _REVIEW_LIMIT or repair is not _Repair.CLEAR:
+        if decision["reason"] is None or decision["active"] is not False:
+            raise ValueError("recording still restricted")
     expected = dict(
         phase=phase, scope=scope,
         reviewer=approval.actor if approval else None,

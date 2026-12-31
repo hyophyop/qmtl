@@ -183,6 +183,9 @@ def test_at_the_ordinary_bound_only_stop_and_its_delivery_fit(engine):
     assert assess(engine, log[:-1], ["expose", 1])["active"]
     at_bound = assess(engine, log, ["expose", 1])
     assert not at_bound["active"] and at_bound["reason"] == EXPECT["at_capacity"]
+    assert read_trail(log, at_bound)["application"]["goal"] == "record"
+    with pytest.raises(ValueError):
+        read_trail(log, at_bound | dict(active=True, reason=None))
     assert assess(engine, log, ["reduce", "O8", 1])["limits"]["effect"] == "pass"
     for ordinary in (tick(n + 1), ["recheck", "operator"]):
         extra = log + [event(log, ordinary)]
@@ -253,6 +256,12 @@ def test_review_history_agrees_with_world_at_every_recording_phase(engine):
         for cut, signal in enumerate([a, b] + ([{}] if restored else []), 1):
             prefix.append(event(prefix, tick(cut, **signal)))
         prior = decide(prefix)
+        assert read_trail(prefix, prior)["result"] == "cut"
+        # A hold matters at the last observation too, even without a later delivery.
+        if prior["reason"] not in (None, "missing_approval"):
+            for stale in (dict(active=True), dict(reason=None)):
+                with pytest.raises(ValueError):
+                    read_trail(prefix, prior | stale)
         for action in actions:
             history = prefix + [event(prefix, action)]
             events += len(history)
