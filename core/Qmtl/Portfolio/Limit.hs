@@ -3,7 +3,7 @@
 -- rehearsal carries a real working order through resize, late trade and
 -- cancellation. There is no order submission effect.
 module Qmtl.Portfolio.Limit
-  ( Binding(..), Proposal(..), Action(..), State, begin, advance
+  ( Binding(..), Proposal(..), Action(..), State, begin, beginDiversified, advance
   , summary, accountVersion, stage, applied, capacity, refresh, basis, obligations
   , Authorization, review, install, maximumRisk
   ) where
@@ -35,10 +35,16 @@ data Decision = Empty | Planned !Proposal | Approved !Authorization
 data State = State !Binding !Scope !Natural !Natural !Decision !A.Account deriving (Eq,Show)
 
 begin :: Binding -> Natural -> Natural -> Natural -> Natural -> Either Text State
-begin boundary version ledger limit locked = do
+begin = open 1
+
+beginDiversified :: Binding -> Natural -> Natural -> Natural -> Natural -> Either Text State
+beginDiversified = open 2
+
+open :: Natural -> Binding -> Natural -> Natural -> Natural -> Natural -> Either Text State
+open expected boundary version ledger limit locked = do
   let (world,name,market)=destination boundary
       actors=members boundary
-  unless (source boundary/=0 && policy boundary==1 && not (null actors)
+  unless (source boundary/=0 && policy boundary==expected && not (null actors)
           && nub actors==actors && all validName actors) (Left "incompatible_schema")
   owner <- case actors of
     who:_ -> scope world who name market

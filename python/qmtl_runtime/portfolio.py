@@ -225,7 +225,7 @@ class Portfolio:
                 "input": {**decode(cut.batches[0].header), "events": cut.events()},
                 "current_revision": history.revision,
             }
-        if action not in ("book", "rebalance", "contribution"):
+        if action not in ("book", "rebalance", "contribution", "diversification"):
             raise Failure("unsupported_operation", stage="portfolio")
         fields(request, {"op", "action", "input"})
         data = request["input"]

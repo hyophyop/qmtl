@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module RebalanceWire (errors, preview, series) where
+module RebalanceWire (errors, preview, diversification, series) where
 
 import Control.Monad (foldM,unless,when)
 import Data.Aeson
@@ -7,6 +7,8 @@ import Data.Aeson.Types (Parser)
 import qualified Data.Aeson.KeyMap as KM
 import Data.Text (Text)
 import Numeric.Natural (Natural)
+import qualified DiversificationWire as DW
+import qualified Qmtl.Portfolio.Diversification as D
 import qualified Qmtl.Portfolio.Policy as P
 import qualified Qmtl.Portfolio.Limit as L
 import qualified Qmtl.Portfolio.Series as S
@@ -65,6 +67,12 @@ preview o = do
 binding :: Object -> Parser L.Binding
 binding o = L.Binding <$> (o .: "schema" >>= schema) <*> o .: "owners" <*> o .: "cut"
                       <*> o .: "source_revision" <*> o .: "policy"
+
+diversification :: Object -> Parser Value
+diversification o = do
+  basis <- binding o
+  inputs <- DW.readSample ["op"] basis o
+  pure (object (DW.report inputs (D.evaluate inputs)))
 
 rehearsal :: Object -> L.Binding -> Parser Value
 rehearsal o basis = do
@@ -129,30 +137,46 @@ series :: Object -> Parser Value
 series o = do
   strict o ["op","plan","events"]
   config <- o .: "plan"
-  strict config ["operation","binding","allocation_version","account_version","limit","reserved"]
+  let fields = ["operation","binding","allocation_version","account_version","limit","reserved"]
   tag <- config .: "operation"
-  unless (tag==String "allocation@1") (fail "unsupported_schema")
   boundary <- config .: "binding" >>= scopeRecord
-  start <- S.begin boundary <$> config .: "allocation_version" <*> config .: "account_version"
-                 <*> config .: "limit" <*> config .: "reserved" >>= reason
+  version <- config .: "allocation_version"
+  ledger <- config .: "account_version"
+  capacity <- config .: "limit"
+  locked <- config .: "reserved"
+  start <- case tag of
+    String "allocation@1" -> do
+      strict config fields
+      reason (S.begin boundary version ledger capacity locked)
+    String "allocation@2" -> do
+      strict config ("initial_limits":fields)
+      opening <- config .: "initial_limits"
+      reason (S.beginDiversified boundary version ledger capacity locked opening)
+    _ -> fail "unsupported_schema"
   events <- o .: "events"
   when (length events>256) (fail "buffer_limit")
   let go _ [] = pure []
       go state (x:xs) = do
-        action <- seriesEvent x
+        action <- seriesEvent (L.policy boundary) x
         (updated,answer) <- reason (S.step state action)
-        (seriesFrame (S.current updated) answer :) <$> go updated xs
+        (seriesFrame updated answer :) <$> go updated xs
   frames <- go start events
   pure (object ["frames" .= frames])
 
-seriesEvent :: Object -> Parser S.Action
-seriesEvent o = do
+seriesEvent :: Natural -> Object -> Parser S.Action
+seriesEvent policy o = do
   kind <- o .: "kind" :: Parser Text
   let proposal basis = L.Proposal <$> o .: "id" <*> o .: "target" <*> pure basis
                       <*> o .: "allocation_version" <*> o .: "account_version"
       message keys = strict o (["kind","id","target","allocation_version","account_version"]++keys)
       ref = o .: "binding" >>= scopeRecord >>= proposal
   case kind of
+    "plan" | policy==2 -> do
+      message ["sample"]
+      raw <- o .: "sample"
+      basis <- binding raw
+      input <- DW.readSample [] basis raw
+      S.Diversify <$> proposal basis <*> pure input
     "plan" -> do
       message ["sample"]
       (basis,obs,limits,owners) <- o .: "sample" >>= sample []
@@ -165,14 +189,25 @@ seriesEvent o = do
     "confirm" -> strict o ["kind","cumulative"] >> (S.Confirm <$> o .: "cumulative")
     _ -> fail "unsupported_operation"
 
-seriesFrame :: L.State -> S.Response -> Value
-seriesFrame current (S.Response label dataSet receipt) =
-  let proof (plan,chosen) = object ["id" .= L.ident plan,"target" .= L.target plan,
+seriesFrame :: S.State -> S.Response -> Value
+seriesFrame state (S.Response label dataSet receipt) =
+  let current = S.current state
+      proof (plan,review) = object (["id" .= L.ident plan,"target" .= L.target plan] ++ details plan review)
+      details _ (S.Held input why) = DW.report input (D.Hold why)
+      details _ (S.Ready (S.Diversified input target) _) = DW.report input (D.Proposed target)
+      details plan (S.Ready (S.Priority chosen) _) = [
         "limits" .= P.requested chosen,"cost" .= P.cost chosen,"priority" .= P.priority chosen,
         "over" .= P.excess chosen,"reduce_first" .= P.reduce chosen,"free" .= P.headroom chosen,
         "source" .= L.source (L.binding plan),"cut" .= L.asOf (L.binding plan),
         "policy" .= L.policy (L.binding plan)]
       applied (S.Receipt key row ledger) = object ["id" .= key,"summary" .= row,"account_version" .= ledger]
-  in object ["result" .= label,"trade" .= False,"summary" .= L.summary current,
+      distribution = case S.installedLimits state of
+        Nothing -> []
+        Just values ->
+          let (owned,locked) = L.obligations current
+              charges = take (length values) ((owned+locked):repeat 0)
+              over used cap = used-min used cap
+          in ["installed_limits" .= values, "excess" .= zipWith over charges values]
+  in object (distribution ++ ["result" .= label,"trade" .= False,"summary" .= L.summary current,
              "account_version" .= L.accountVersion current,"proposal" .= fmap proof dataSet,
-             "receipt" .= fmap applied receipt]
+             "receipt" .= fmap applied receipt])

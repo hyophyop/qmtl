@@ -101,8 +101,28 @@ cabal test all --test-show-details=direct
 - [#2260](https://github.com/hyophyop/qmtl/issues/2260) Each of nine schema fields including units and attribution rule changes individually at all three steps. The original joint attribution holds over 28 splits into two late notices totalling up to six lots pending cancellation. A one-unit unassigned fee correction reduces NAV by one while preserving A, B and common costs. Sixteen combinations of cash, delay and exit price independently check all five runs for profit, drawdown, breach duration, missed opportunities and marginal contribution.
 - Keeping the reviewed proposal as an immutable value eliminates plan and approval reconstruction at installation while retaining the version check. Success and refusal replies match byte for byte over 4,955 synthetic histories before and after simplification. A verified retry over 11 entries drops one kernel round trip to zero. Full replay takes 3,270 + 2,475 bytes including newlines in this example. Operator traffic and storage checks remain. The exercise covers a finite history of two strategies on one account, with no external orders or field measurements.
 
+### Comparing maximum diversification with the existing policy
+
+The World operator chooses the [inputs and constraints](../architecture/portfolio.md) for [#2273](https://github.com/hyophyop/qmtl/issues/2273). Send `input.sample` from `maximum_diversification.json` to the `diversification` action of `portfolio` for a read-only comparison. `continuous` describes the continuous solution and `assigned` the rounded allocation. In the `allocation@2` recording, World restarted immediately after approval and installed the result. Reducing the first limit from 350 to 270 preserved 320 reserved units and an excess of 50. Only after a fill of 15 and confirmed cancellation did outstanding quantity disappear. Retrying the first request after installing the second returned the original receipt and kept the latest limits.
+
+We separated estimator choices in the [earlier weighting proposal](https://github.com/hyophyop/qmtl/blob/1fd37df7ac6ca0896abfd1a915040ff009acbb77/docs/ko/design/icebox/world_strategy_weighting_v1.5_design.md) from allocation rules. Sample covariance can be checked directly on the fixed inputs. EWMA and Ledoit–Wolf remain estimator candidates with different observation weights and shrinkage targets respectively. Risk parity and hierarchical allocation remain separate objectives. This policy optimizes the diversification ratio alone. We converted the proposed two-sided changes to one-way turnover and avoided further smoothing after constraint checks.
+
+- Across 12 symmetric observations each strategy has net variance 20/11. With equal volatilities maximizing diversification minimizes variance. Give A and B weight x each and C weight 1−2x. Normalized variance is `7x² − 3.6x + 1`. The solution is `(9/35, 9/35, 17/35)`, or `(0.3, 0.3, 0.4)` with a 40% cap on C. An independent grid at intervals of 1/210 confirmed both. A separate search of the interior and each edge agreed on 208 optima and 176 infeasible cases across 384 inputs. Equal and inverse volatility weights assigned 350 units each. Maximum diversification assigned 270, 270 and 510.
+- With half of 16 independent sleeves at their caps, checking all constraints and nonnegative multipliers allows the search to finish early. At ten strategies the number of points considered fell from 326 to six. At sixteen the search took nine points after previously exceeding the 512-point budget. Results for 1,800 variations of caps, turnover and correlations matched in all 884,297 response bytes. All 4,955 histories of the existing two-strategy policy also matched. Live network latency and backlog were unmeasured.
+
+The [twelve sealed forward periods](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/diversification_forward.json) used A and C only. Each period began with 1,060,500 cents. Total fees for both legs were 252,000 cents per policy. Neither policy changed limits after the initial adjustment.
+
+| Policy | Limits A and C | Initial turnover | Net P&L (cents) | Sample variance of P&L (cents²) | Maximum drawdown (cents) |
+| --- | --- | --- | --- | --- | --- |
+| Existing priority | 900 and 150 | 375 | +20,100 | 19,621,342,500/11 | 148,950 |
+| Maximum diversification | 525 and 525 | 0 | −13,650 | 20,401,670,625/11 | 190,050 |
+
+Maximum diversification reduced initial turnover on this path but produced a loss and a larger drawdown. Omission replays holding cash or redistributing it to the remaining strategy matched independent totals. These synthetic forward results belong to a recording. Operational defaults and live authority are unchanged.
+
 ```sh
 cabal test all --test-show-details=direct
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m scripts.diversification_comparison
+uv run --locked python -m pytest -q -W error tests/runtime/test_diversification.py tests/runtime/test_diversification_optimum.py
 uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
 ```
