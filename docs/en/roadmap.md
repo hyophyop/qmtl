@@ -353,7 +353,7 @@ Include obligations once in cash, available inventory and risk limits and separa
 
 ## M52
 
-**[Successive allocations and contribution reconciliation](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260) · [#2273](https://github.com/hyophyop/qmtl/issues/2273)
+**[Successive allocations and contribution reconciliation](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260) · [#2273](https://github.com/hyophyop/qmtl/issues/2273) · [#2277](https://github.com/hyophyop/qmtl/issues/2277)
 
 Link proposal, approval and installation history to the account and verify postings and counterfactuals. Check the optional [maximum diversification policy](architecture/portfolio.md) against an independent solution and a separately sealed forward window.
 

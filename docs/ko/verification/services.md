@@ -31,6 +31,10 @@ uv run --locked python -m pytest -q -W error tests/runtime/test_services.py
 
 `POST /v1`은 `Authorization: Bearer …`와 `X-Qmtl-Project`를 확인한다. JSON 객체는 2 MiB 이내로 제한한다. 중복 필드와 지원하지 않는 연산 버전을 거부한다. `op=submit`에는 `request_id`, `world`와 [DAG 예제](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/data_dag.json)의 `dag` 객체를 넣는다. `lookup`과 `resume`에는 `run` 또는 `request_id` 하나만 쓴다. 읽기는 기록을 조회하며 재개는 같은 실행을 다시 대사한다.
 
+[운영자 기록 검산](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/operator_evidence.json)에서 배치 `review`와 배분 `plan`은 여러 소비자나 전략의 근거를 한꺼번에 전달한다. 이 두 사건에는 전체 메시지 한도를 적용한다. 구독과 나머지 제어 사건은 직렬화한 사건당 8 KiB, 초기 설정은 32 KiB 이내다. 요청 하나와 현재까지의 기록을 포함한 커널 재생 요청은 각각 2 MiB 이내여야 한다. 넘으면 `message_limit`으로 거부하고 마지막 확정 상태를 유지한다. 기록이 일부만 저장되거나 요청 키가 소비되어서는 안 된다.
+
+배치 대조군은 [전환 표본](../architecture/placement.md)의 첫 소비자를 네 명으로 늘리고 L·I·R 순서로 열거한 앞 64개 후보에 같은 적격 근거를 준다. 마지막 후보에서 C에게만 적체가 남으면 63개가 적격이다. 배분 대조군은 [최대분산 표본](../architecture/portfolio.md)의 기간을 32개와 256개로 늘린다. 각 전략은 자기 차례의 두 구간에서만 +10, −10의 편차를 가진다. 분산이 같고 공분산이 0이어서 처음 여덟 개가 상한 50에 도달하면 나머지 1,200을 균등하게 150씩 나눈다. 첫 전략에 남은 예약 320 중 270이 새 한도를 넘는다.
+
 성공 응답에는 `ok=true`와 `value`가 있다. 제출은 원래 `receipt`와 현재 `grant` 및 `progress`를 나눈다. 실패 응답은 `ok=false`, `stage`, `error`, `next`와 근거 `context`를 제공한다. 응답 유실 시 같은 ID로 조회한다. 원래 정의와 다른 재시도는 `request_conflict`다. 미확정 결과는 새 ID로 발행하지 않는다.
 
 ## 장애 판정과 복구

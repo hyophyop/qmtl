@@ -28,7 +28,7 @@ Concept ID: `CTRL-WORLD-ALLOCATION-TWO-STEP`
 
 ### 최대분산 배분 선택
 
-[최대분산 검산](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/maximum_diversification.json)은 월드 운영자가 기록용으로 선택하는 정책이다. 기존 `allocation@1`의 두 전략 우선순위와 기본값은 유지한다. 운영자 조회 `portfolio/diversification`은 입력 하나를 비교용으로 평가하며, `portfolio/allocation`의 `allocation@2`만 이 정책의 계획·승인·적용 이력을 계정에 기록한다. 실습으로 주문이나 실전 권한을 만들지 않는다.
+[최대분산 검산](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/maximum_diversification.json)은 월드 운영자가 기록용으로 선택하는 정책이다. 기존 `allocation@1`의 두 전략 우선순위와 기본값은 유지한다. 운영자 조회 `portfolio/diversification`은 입력 하나를 비교용으로 평가하며, `portfolio/allocation`의 `allocation@2`만 이 정책의 계획·승인·적용 이력을 계정에 기록한다. 실습으로 주문이나 실전 권한을 만들지 않는다. [운영자 기록의 크기와 거부 후 복구](../verification/services.md)도 확인한다.
 
 1. **선정과 관측**. 월드는 고정된 전략 순서, 공통 USD 기준 자본, 위험 예산과 평가 구간을 먼저 정한다. 각 전략이 제출한 `recording`의 행은 구간 시작·끝, 사용할 수 있게 된 시각, 비용 전 손익과 비용이다. 거래 주기가 달라도 동일 길이의 연속된 구간 전체를 같은 순서로 사용한다. 구간 끝부터 평가 시각까지 도착한 자료만 쓰며 마지막 구간 끝에서 `ttl`을 넘기지 않는다. 모사 손익이나 다른 통화·기준 자본을 섞지 않는다. 누락을 0으로 채우지 않는다. 각 전략의 구간 합계가 비용 후 양수여야 한다. 한 전략이라도 부적격하면 임의로 제외하지 않고 새 선정 근거를 기다린다.
 2. **추정과 목적**. 각 구간의 비용 후 손익을 기준 자본으로 나눈 수익률을 bp로 표시한다. `sample@1`은 각 열의 평균을 뺀 뒤 구간 수에서 1을 뺀 값으로 나누어 공분산 Σ를 구한다. 변동성 σ는 대각 원소의 제곱근이다. [추정량의 축소](https://econ-papers.upf.edu/en/onepaper.php?id=691)나 시간 가중은 별도 추정기 판본이 필요하다. 목적함수 `mdp@1`은 [분산비율](https://www.tobam.fr/wp-content/uploads/2014/12/TOBAM-JoPM-Maximum-Div-2008.pdf) `DR = (σᵀw) / √(wᵀΣw)`을 최대화한다. 평균 수익은 적격성에만 쓰며 비음수 비중은 전략에 배정하는 자본에만 적용한다.
