@@ -99,6 +99,7 @@ bash scripts/run_ci_local.sh
 | M53 | [#2278](https://github.com/hyophyop/qmtl/pull/2278) | [ce91bc48](https://github.com/hyophyop/qmtl/commit/ce91bc48bc690e9d19e04e454d0abba3c6b72618) | [거래·증분 호가 복구와 경로 교체](design_results.md) |
 | M54 | [#2279](https://github.com/hyophyop/qmtl/pull/2279) | [0ab8e8c0](https://github.com/hyophyop/qmtl/commit/0ab8e8c06b05dadd3e6ecff15d1261a00d392c91) | [두 시장의 완료 봉과 조합 전략](design_results.md) |
 | M55 | [#2281](https://github.com/hyophyop/qmtl/pull/2281) | [117b2de2](https://github.com/hyophyop/qmtl/commit/117b2de281a61653c9efa236ac0f62acf7d6f8c2) | [월드 재평가와 승인 범위](design_results.md) |
+| M56 | [#2282](https://github.com/hyophyop/qmtl/pull/2282) | [ddb6584f](https://github.com/hyophyop/qmtl/commit/ddb6584f29f087f4494b6a37ba26a1de41a5fb14) | [월드 전 과정과 설치판 복구 검증](design_results.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -607,3 +608,11 @@ uv run --locked python -m scripts.campaign_trial verify verification/m46-recordi
 [#2265](https://github.com/hyophyop/qmtl/issues/2265) · [#2266](https://github.com/hyophyop/qmtl/issues/2266) · [확인한 동작과 재현 명령](design_results.md#m55)
 
 로컬 전체 검사(Python 2,429건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52950067657)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52950080707) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
+
+## M56 · 월드 전 과정과 설치판 복구 검증
+
+[#2267](https://github.com/hyophyop/qmtl/issues/2267) · [#2268](https://github.com/hyophyop/qmtl/issues/2268) · [#2280](https://github.com/hyophyop/qmtl/issues/2280) · [확인한 동작과 재현 명령](design_results.md#m56)
+
+로컬 전체 검사(Python 2,453건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52956785803)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52956859418) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
+
+M46 이후의 [42개 설계 대조](design_audit.md)를 마쳤다. 두 언어의 대조표와 M46의 부분 구현 목록이 일치했다. Git 이력 없이 내보낸 같은 소스에서 `git`과 `gh`를 사용할 수 없을 때도 `--design-only --audit --json` 결과가 바이트 단위로 같았다. 설치판의 기록 복구는 두 SDK의 동기·비동기 경로별로 재기동 응답 188건과 계좌 응답 302건을 대조했다.
