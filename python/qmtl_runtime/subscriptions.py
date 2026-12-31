@@ -38,6 +38,10 @@ class Subscriptions:
     def handle(self, body: dict) -> dict:
         fields(body, {"op", "run"}, {"plan", "request", "event", "evict"})
         run = identifier(body["run"])
+        # The reserved separator cannot occur in a public run name.
+        operation = "subscriptions"
+        if body["op"] == "placement":
+            run, operation = f"placement:{run}", "placementHandoff"
         saved = self.db.execute("select * from subscription_runs where run=?", (run,)).fetchone()
         append = "event" in body
         if append:
@@ -91,7 +95,7 @@ class Subscriptions:
         entries = [decode(r["event"]) for r in rows]
         if add:
             entries.append(body["event"])
-        frames = self.kernel("subscriptions", plan=decode(plan), events=entries)["frames"]
+        frames = self.kernel(operation, plan=decode(plan), events=entries)["frames"]
         if len(frames) != len(entries) or any(
             encode(frames[i]) != r["result"] for i, r in enumerate(rows)
         ):

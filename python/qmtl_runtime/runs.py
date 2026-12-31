@@ -329,7 +329,7 @@ class Runs:
 
     def handle(self, peer: str, request: dict, admin: bool) -> dict:
         if admin:
-            if request["op"] == "subscription":
+            if request["op"] in ("subscription", "placement"):
                 return self.subscriptions.handle(request)
             if request["op"] == "hold_stage":
                 self.paper.pause = stage_control(request, gateway=False)

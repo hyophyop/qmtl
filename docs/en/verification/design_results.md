@@ -64,3 +64,18 @@ Reuse a matching result on retry after verifying journal integrity and request c
 PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_observation_vector.py tests/runtime/test_subscriptions.py
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff.py
 ```
+
+## M50
+
+Reproduce the [placement transition](https://github.com/hyophyop/qmtl/issues/2255) through the DAG operator’s `placement` recording. In the [control](../architecture/placement.md) B’s input 40 takes 13 μs against a limit of 12 μs, eliminating RR before pricing. LL costs (170, 170, 170) and II costs (150, 152, 148). Gain is 10 × 18 − 50 − 30 = 100. A remaining horizon of four windows prevents switching.
+
+[Reuse checks](https://github.com/hyophyop/qmtl/issues/2256) distinguish permission to recompute, share and read independently. Check producer handoff, window restoration and remaining subscriptions following revocation. Compare each affected consumer’s entire prior row before allowing a new writer. Advancing to 42 invalidates that comparison. Ignore the former generation’s 42 and an early 43. Record the new generation’s 42 even without output. A changed fingerprint at Y@2 position 7 suspends publication before applying 42. Exercise mid-transition restart and retry after revocation in both modes.
+
+For fixed rights and lineage, share one local computation check and one publication permission check per consumer. In a kernel recording with four readers and 64 layouts reviewed twice this lowers the number of authorization decisions from 512 to at most eight. Recheck per-reader delays, omissions and recovery in each trial. Responses were byte-identical on 1,037 unchanged cases. The new fingerprint conflict has a separate rejection test. Synthetic work counts leave remote placement qualification unmeasured.
+
+With an initial residence of one window and a minimum of two, keep the plan in the same window and prepare the change in the next one. With five windows left at commit, II gains 10. With four, it would lose 8 and LL keeps publishing on generation 3. If time runs out or LI takes the lead with a gain of 20, withhold the generation for the warmed II and require a fresh review. A commit in the original window reuses the recorded review.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
+cabal test all
+```

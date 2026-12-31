@@ -64,3 +64,18 @@ bash scripts/check_install.sh
 PYTHONPATH=python uv run --locked python -m pytest -q -s tests/runtime/test_observation_vector.py tests/runtime/test_subscriptions.py
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_handoff.py
 ```
+
+## M50
+
+[배치 전환](https://github.com/hyophyop/qmtl/issues/2255)은 DAG 운영자의 `placement` 기록으로 재현한다. [기대값](../architecture/placement.md)에서 RR은 B의 40번이 13μs로 한도 12μs를 넘어서 비용 심사 전에 빠진다. LL의 비용은 (170, 170, 170), II는 (150, 152, 148)이다. 이득은 10 × 18 − 50 − 30 = 100이다. 유효한 기간이 네 창이면 전환하지 않는다.
+
+[계산 재사용](https://github.com/hyophyop/qmtl/issues/2256)은 재계산·공유와 독립 읽기 권한을 나눠 대조한다. 생산자 인계와 창 복원, 읽기 철회 뒤 남은 구독을 확인한다. 변경할 소비자별로 직전 판단 전체를 대조하고 확정 전 발행을 막는다. 비교 중 42로 진행하면 다시 비교한다. 이전 세대의 42와 선행한 43은 적용하지 않는다. 출력이 없어도 새 세대의 42를 기록한다. 같은 판본의 같은 위치에서 내용이 바뀐 Y@2의 7번은 42를 적용하지 않고 발행을 중단한다. 중간 재시작과 철회 뒤 재시도는 두 모드에서 대조했다.
+
+동일하게 고정된 권한과 입력 계보는 소비자별로 로컬 계산과 공유 읽기 심사를 한 번씩만 한다. 네 명과 64개 후보를 두 번 심사하는 커널 기록에서 이 판단은 512회에서 최대 8회로 줄어든다. 매번 소비자별 지연·누락·회복 근거는 다시 확인한다. 기존 동작을 유지할 1,037개 입력의 응답이 바이트 단위로 같았다. 새 지문 충돌은 별도 거부 사례다. 이는 합성 입력에서의 작업량이며 원격 배치의 실측 자격은 확인하지 않았다.
+
+첫 심사에서 기존 배치의 유지시간이 1이고 최소값이 2이면 같은 창에서는 유지하고 다음 창에서 전환을 준비한다. 확정 시점에 남은 기간이 5개 창이면 II의 이득은 10이고, 4개 창이면 −8이어서 LL의 세대 3이 계속 발행한다. 기간이 끝나거나 LI가 이득 20으로 앞서면 예열한 II의 세대를 발급하지 않는다. 이 경우 새 심사가 필요하다. 같은 창에서 확정하면 이미 기록한 심사를 사용한다.
+
+```sh
+PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_placement_handoff.py tests/runtime/test_placement.py tests/runtime/test_subscriptions.py
+cabal test all
+```

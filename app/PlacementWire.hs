@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module PlacementWire (comparePair, selectPlan, placement, workload, stats) where
+module PlacementWire (comparePair, selectPlan, placement, workload, stats, result) where
 
 import Control.Monad (when,unless)
 import Data.Aeson
@@ -24,6 +24,12 @@ placement name = mapM label (T.unpack name) >>= reason . layout
     label 'I' = pure InProcess
     label 'R' = pure Remote
     label _ = fail "unsupported_operation"
+
+result :: Report -> Value
+result report = case selected report of
+  Keep path -> object ["kind" .= String "keep","layout" .= code path]
+  Prepare path gain -> object ["kind" .= String "prepare","layout" .= code path,"gain" .= gain]
+  Hold why -> object ["kind" .= String "hold","reason" .= why]
 
 stats :: Pair -> Value
 stats pair =
@@ -101,11 +107,7 @@ selectPlan o = do
   let check missing = measurement missing (Left "unmeasured") 0 0
       plans = enumerate names (\x -> M.findWithDefault (check x) x byId)
   report <- reason (choose pricing (fmap (\current -> (current,age)) prior) fallback plans)
-  let choice = case selected report of
-        Keep path -> object ["kind" .= String "keep","layout" .= code path]
-        Prepare path gain -> object ["kind" .= String "prepare","layout" .= code path,"gain" .= gain]
-        Hold why -> object ["kind" .= String "hold","reason" .= why]
-  pure (object ["selected" .= choice, "inspected" .= map code (inspected report),
+  pure (object ["selected" .= result report, "inspected" .= map code (inspected report),
      "refused" .= [(code x,why) | (x,why)<-refused report],
      "qualified" .= map code (qualified report)])
   where

@@ -102,6 +102,7 @@ def request_handler(settings: Settings, owner, kernel: Kernel):
                 "transfer",
                 "pause_ack",
                 "subscription",
+                "placement",
                 "policy_check",
                 "hold_stage",
             )

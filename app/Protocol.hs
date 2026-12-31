@@ -18,6 +18,7 @@ import qualified StrategyWire as SW
 import qualified ForecastWire as FW
 import qualified SubscriptionWire as Sub
 import qualified PlacementWire as PW
+import qualified ControllerWire
 import qualified HandoffWire
 import qualified IntentWire
 import DispatchWire (dispatchRequest)
@@ -46,7 +47,7 @@ respondWith parseInput bs = case eitherDecodeStrict' bs >>= parseEither parseInp
       _ -> ["error" .= String "invalid_input"]
 
 publicErrors :: [Text]
-publicErrors = HandoffWire.errors ++ IntentWire.errors ++ FW.errors ++ SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++
+publicErrors = ControllerWire.errors ++ HandoffWire.errors ++ IntentWire.errors ++ FW.errors ++ SW.errors ++ BookWire.errors ++ RebalanceWire.errors ++ CampaignWire.errors ++
   ["invalid_tags","unsupported_operation","unsupported_ir","unknown_field","invalid_source_port",
    "unknown_port","duplicate_port","missing_port","unsupported_query","unsupported_window",
    "unsupported_market","unsupported_storage","invalid_type","forbidden","read_revoked",
@@ -252,6 +253,7 @@ request o = do
     "researchPlan" -> FW.prepare o
     "researchRun" -> FW.run o
     "comparePair" -> PW.comparePair o
+    "placementHandoff" -> ControllerWire.run o
     "selectPlan" -> PW.selectPlan o
     "orderPlan" -> IntentWire.orderPlan o
     "accountReplay" -> dispatchRequest o
