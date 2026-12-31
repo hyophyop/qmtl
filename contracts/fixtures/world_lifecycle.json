@@ -62,7 +62,14 @@
         "partial_pending":[1,false]
       }
     },
+    "order_fills":{
+      "both_orders":[["X","O10",10,"F8",1],["X","O10",11,"F8",1]],
+      "before_second":{"replace":["X",42,3,4,11],"append":[["X","O9",10,"F8",1]]},
+      "notices":[["F8",null],["F8","other"],["F8","O9"],["F8","O8"],["F8","O8"]]
+    },
     "obligation_cases":{
+      "request_reuse":["closed","request.reuse"],
+      "cancel_reuse":["cancel","request.reuse"],
       "absent_after_activation":["active","hide.assignment"],
       "missing_charge":["active","progress.account.allocation.by_slot.first"],
       "total_charge":["active","progress.account.allocation.charged",0],
@@ -149,6 +156,11 @@
   "expected":{
     "mismatch":"invalid_response","earlier":"readable",
     "readable_limits":[3,4,12],
+    "order_fills":{
+      "both_orders":{"recording":[3,2,2,0,0,0,380,null,null],"pairs":[["O8","F8"],["O10","F8"]],"owned":3},
+      "notices":["unknown_fill","unknown_fill","invalid_order",true,false],
+      "after_stop":{"orders":[],"owned":2,"charged":2}
+    },
     "two_lots":{
       "full_final":{"orders":[],"owned":3,"recording":[2,1,1,1,1,0,-20,null,null]},
       "full_pending":{"orders":[],"owned":3,"recording":[2,1,1,1,0,0,-20,null,null]},

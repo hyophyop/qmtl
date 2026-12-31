@@ -72,7 +72,7 @@ cat "$root/activation.json"
 | `missing_history` · `evaluation_failed` | 봉 시각·버전, 공백과 최초 미준비를 확인한다. 입력을 고치면 새 요청으로 평가한다. |
 | `unqualified` | `support.scope`에서 빌드·모드·피드·시장·계정 공유·규칙·간격·집중도·장애 범위를 확인한다. 현재 행동 측정은 비어 있다. `support.reference`의 과거 전송 결과와 `revalidate`에 따라 다시 시험한다. |
 | `recheck_required` | 같은 저장소를 복구한 뒤 `resume`으로 재생과 대사를 확인한다. 운영자는 최신 조회로 `recheck`를 적용하고 작성자가 다시 `resume`한다. 계정·시한·권한·빌드가 바뀌면 새 검토가 필요하다. |
-| `stops`에 적용 시각 없음 | 새 기록을 차단한 채 미응답 실행기를 복구한다. 잔여 예약과 보유는 유지한다. O8만 기록한 경우 늦은 `notice --notice F8`을 원래 실행에 연결한다. |
+| `stops`에 적용 시각 없음 | 새 기록을 차단한 채 미응답 실행기를 복구한다. 잔여 예약과 보유는 유지한다. O8만 기록한 경우 늦은 `notice --notice F8`을 원래 실행에 연결한다. 통지 이름이 겹치면 `notice --notice F8 --target O8`처럼 원래 명령을 지정한다. [통지 식별 규칙](../contracts/core_loop.md)을 따른다. |
 
 ### 재평가 사건을 따로 준비하기
 
