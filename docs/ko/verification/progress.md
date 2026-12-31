@@ -93,6 +93,7 @@ bash scripts/run_ci_local.sh
 | M49 | [#2271](https://github.com/hyophyop/qmtl/pull/2271) | [c7689f74](https://github.com/hyophyop/qmtl/commit/c7689f7448b0830c731e482ba70f08b06e70b9aa) | [동적 입력과 여러 원천의 이력 인계](design_results.md) |
 | M50 | [#2272](https://github.com/hyophyop/qmtl/pull/2272) | [ea4786aa](https://github.com/hyophyop/qmtl/commit/ea4786aa7ac6e6d5a442957f322b9fbd0abb037a) | [소비자별 계산 공유와 배치 전환](design_results.md) |
 | M51 | [#2275](https://github.com/hyophyop/qmtl/pull/2275) | [ba94c32e](https://github.com/hyophyop/qmtl/commit/ba94c32eae0230e434b3554dc20ede07ee9fefba) | [계정 자원 예약과 실행 경계](design_results.md) |
+| M52 | [#2276](https://github.com/hyophyop/qmtl/pull/2276) | [a0d8f891](https://github.com/hyophyop/qmtl/commit/a0d8f891e755eacbed07f012f0d33964f7743eca) | [연속 배분과 전략별 성과 대사](design_results.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -577,3 +578,9 @@ uv run --locked python -m scripts.campaign_trial verify verification/m46-recordi
 [#2257](https://github.com/hyophyop/qmtl/issues/2257) · [#2258](https://github.com/hyophyop/qmtl/issues/2258) · [확인한 동작과 재현 명령](design_results.md#m51)
 
 로컬 전체 검사(Python 2,225건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52917532648)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52917543402) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
+
+## M52 · 연속 배분과 전략별 성과 대사
+
+[#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260) · [#2273](https://github.com/hyophyop/qmtl/issues/2273) · [#2277](https://github.com/hyophyop/qmtl/issues/2277) · [확인한 동작과 재현 명령](design_results.md#m52)
+
+로컬 전체 검사(Python 2,327건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52925262141)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52925266951) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
