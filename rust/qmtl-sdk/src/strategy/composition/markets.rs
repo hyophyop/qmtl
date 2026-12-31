@@ -42,9 +42,11 @@ impl Binding<'_> {
             }
             return Ok(());
         }
-        if let Some(updates) = d.get_mut("updates") {
-            for row in updates.as_array_mut().ok_or_else(Failure::invalid)? {
-                self.expression(&mut row[2])?;
+        for key in ["updates", "outputs"] {
+            if let Some(rows) = d.get_mut(key) {
+                for row in rows.as_array_mut().ok_or_else(Failure::invalid)? {
+                    self.expression(&mut row[2])?;
+                }
             }
         }
         self.expression(&mut d["output"])

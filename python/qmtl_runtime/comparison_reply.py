@@ -1,7 +1,7 @@
 """Validate bounded comparison evidence against both original receipts."""
 
 from .comparison_fields import action_of, command, decision, identity, position
-from .private_state import first_difference
+from .private_state import first_difference, output_units
 from .transport import Failure, fields, natural
 
 
@@ -54,6 +54,9 @@ def _consistent(reply, left, right):
         a != b or n != count or any(v is not None for v in first.values())
     ):
         return False
+    # Declarations belong to receipts even if the aligned prefix has no differences.
+    left_outputs = output_units(left["plan"]["strategy"])
+    right_outputs = output_units(right["plan"]["strategy"])
     events = {}
     for key, item in first.items():
         if item is None:
@@ -67,10 +70,11 @@ def _consistent(reply, left, right):
             and item["left"] != item["right"]
         ):
             return False
-        if key != "private":
-            valid = decision if key == "decision" else command
-            if not valid(item["left"]) or not valid(item["right"]):
+        if key == "decision":
+            if not decision(item["left"], left_outputs) or not decision(item["right"], right_outputs):
                 return False
+        elif key == "command" and not (command(item["left"]) and command(item["right"])):
+            return False
     if n and not first_difference(
         left["plan"]["strategy"], right["plan"]["strategy"], first["private"]
     ):

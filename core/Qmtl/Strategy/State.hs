@@ -5,7 +5,7 @@ module Qmtl.Strategy.State
   ( Evaluation(..), Intent(..), Extent(..), Step(..), DecisionState
   , start, advance, advanceWith, supply, produced, tick, expiry, activeQuotes, positions, latest, clock, due
   , Frozen, freeze, frozen, decide
-  , signalPosition, barVersions, historyNeeds, privateView, invocations, barWindows
+  , signalPosition, barVersions, historyNeeds, privateView, invocations, barWindows, namedOutputs
   ) where
 
 import Control.Monad (unless,when)
@@ -45,19 +45,25 @@ data DecisionState = State
   , history :: !Window, cached :: !(Maybe Cache)
   , computations :: !F.Counts
   , private :: !(Maybe C.Private), invocations :: ![C.Call]
-  , barWindows :: !(M.Map W.Query W.Report)
+  , barWindows :: !(M.Map W.Query W.Report), namedOutputs :: !C.Named
   , timer :: !(Maybe (Natural,Integer)), signal :: !(Maybe SignalRow)
   } deriving (Eq,Show)
+
+allowsHistory :: Program -> Bool
+allowsHistory p = case decision p of
+  Composed c -> C.primaryHistory c
+  Cross {} -> False
+  _ -> True
 
 start :: Evaluation -> Program -> Integer -> [Candle] -> Either Text DecisionState
 start kind p cut bars = do
   _ <- bounded cut
   initial <- makeWindow cut bars
-  unless (null bars || length (marketNames p)==1) (Left "unsupported_alignment")
+  unless (null bars || allowsHistory p) (Left "unsupported_alignment")
   let slots = case decision p of
         Composed c -> Just (C.initial c)
         _ -> Nothing
-  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] M.empty Nothing Nothing)
+  pure (State p kind cut M.empty M.empty M.empty initial Nothing mempty slots [] M.empty M.empty Nothing Nothing)
 
 privateView :: DecisionState -> Maybe (Natural,M.Map Text C.Cell)
 privateView = fmap C.snapshot . private
@@ -163,14 +169,14 @@ judge values owned cause s = case decision (program s) of
         (next,bars) = ranges c s
         required = requiredWidth (current s) . bars
         limited spec = boundedWidth (current s) spec (bars (W.count spec))
-    (later,outcome,edge,width,calls,proof) <- C.step c cause earlier quotes owned required limited
+    C.Transition later outcome edge width calls proof outputs <- C.step c cause earlier quotes owned required limited
     let result = case outcome of
           C.Unready why at -> Unavailable why at
           C.Proposed C.Clear -> Empty (C.primary c)
           C.Proposed (C.Want px n) -> Bid Full (C.primary c) px n
           C.Requoted C.Leave -> Unchanged
           C.Requoted (C.Change px n) -> Bid Partial (C.primary c) px n
-    pure (next {private=Just later,invocations=calls,barWindows=proof},Judged result edge width)
+    pure (next {private=Just later,invocations=calls,barWindows=proof,namedOutputs=outputs},Judged result edge width)
   Target {} -> pure (s,Skipped "no_trigger")
   Quotes x ports minimumEdge limit cap size _ registered ->
     case latest x s of
@@ -208,7 +214,7 @@ judge values owned cause s = case decision (program s) of
 tick :: Stamp -> DecisionState -> Either Text DecisionState
 tick t s
   | applied t<current s = Left "invalid_time"
-  | otherwise = Right s {current=applied t,invocations=[],barWindows=M.empty}
+  | otherwise = Right s {current=applied t,invocations=[],barWindows=M.empty,namedOutputs=M.empty}
 
 advance :: Natural -> Datum -> DecisionState -> Either Text (DecisionState,Step)
 advance = advanceWith F.local
@@ -299,7 +305,7 @@ freeze event original = do
       _ -> skip "superseded"
     Bar market b -> do
       inScope market
-      when (length (marketNames p)/=1) (Left "unsupported_alignment")
+      unless (market==primaryMarket p && allowsHistory p) (Left "unsupported_alignment")
       (bars,change) <- addCandle (history s) b
       case change of
         Provisional -> skip "unconfirmed"
@@ -326,7 +332,7 @@ freeze event original = do
   where
     t = time event
     at = applied t
-    s = original {current=at,invocations=[],barWindows=M.empty}
+    s = original {current=at,invocations=[],barWindows=M.empty,namedOutputs=M.empty}
     p = program s
     inScope m = unless (m `elem` marketNames p) (Left "wrong_scope")
     skip label = pure (Known s (Skipped label))

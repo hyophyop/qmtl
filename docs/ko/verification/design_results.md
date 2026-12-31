@@ -151,3 +151,38 @@ source, _ = case('market_recovery')
 print(json.dumps(dict(**source['scope'], channel='depth', rows=source['depth'][:7])))
 PY
 ```
+
+## M54
+
+- [#2263](https://github.com/hyophyop/qmtl/issues/2263) 두 SDK의 [입력별 정렬](../architecture/sdk.md)에서 X 호가가 판단을 시작한다. 같은 발생 시각의 Y가 없거나 X의 완료 봉이 늦으면 그 입력을 읽은 식만 보류한다. 전용 상태와 `buy`, 다섯 출력은 같은 이전 상태를 읽는다. 1행은 준비 중이고 X 42번이 3행에서 처음 유효하다. 5행에는 60,000ms 봉이 없고, 14행에는 취소가 진행 중이다. `basis`의 뺄셈만 바꾼 두 실행은 처음에 모든 차이 위치가 비어 있었다. 출력도 대조하도록 고쳐 두 SDK의 동기·비동기 조회가 3행의 3틱과 −3틱을 가리킨다. 전용 상태와 명령은 같다.
+- [#2264](https://github.com/hyophyop/qmtl/issues/2264) [설치판 사례](../contracts/strategy_authoring.md)에서 두 언어의 선언, 11개 잘못된 연결의 거부 위치, 기능 누락 시 제출 보류, 로컬과 작업자 배치의 18행을 대조한다. 1행과 3행 뒤에 DAG를 각각 중단하고 다른 언어로 같은 영수증부터 복구했다. O8의 늦은 체결과 C9의 취소 확정으로 예약은 2→1→0이다. 같은 체결을 다시 받아도 수량은 줄지 않는다. 미준비 입력이 있는 심사는 평가 실패이고 준비된 변형은 후보에 그친다.
+- 내부 입력 검사에서 같은 불변 식을 가리키는 쓰기와 출력은 한 번만 순회한다. 짝을 이룬 733개 입력의 정규 선언 또는 오류와 공개 순회 개수가 같았다. 아래 32개 쓰기와 32개 출력의 사례에서 내부 방문은 32,705회에서 512회로 줄었다. 공개 순회는 32,705회, 전송할 선언은 393,911바이트로 그대로다. 이는 작성 중 연산 수이며 실제 처리 기한의 근거로 쓰지 않는다.
+
+[출력 선언](../architecture/sdk.md)은 복구와 두 실행의 비교에서도 같은 형식이어야 한다. `[이름, 단위, 식]` 배열의 자리에 키가 `basis`, `ticks`, `z`인 객체를 넣자 Python은 키를 차례로 읽어 두 검사에서 잘못 받아들였다. 선언의 형식을 확인한 뒤 두 언어 모두 잘못된 접수증을 거절한다. 원본은 그대로 읽는다. Python에서 1~32개 출력과 단위 세 가지를 순환한 정상 사례 96개를 대조했다. 각 위치를 한 번씩 객체로 바꾼 1,584건은 모두 거절됐다.
+
+첫 판단 차이가 비면 두 SDK 모두 출력 선언 검사를 건너뛰었다. 비교 결과를 읽을 때 양쪽 접수증에서 출력 목록을 한 번씩 파싱한다. 빈 접두 구간, 같은 실행의 전체 결과, 다른 입력의 비교에서 왼쪽과 오른쪽에 각각 여섯 가지 잘못된 선언을 넣은 36건을 언어별로 거부했다. 차이가 있는 경우에도 선언을 다시 파싱하지 않는다.
+
+출력 1~32개와 세 단위의 순환을 조합한 96가지에 첫 판단 차이가 있는 비교까지 네 가지 응답을 적용했다. Python에서 정상 384건은 유지됐다. 각 접수증에서 선언 하나를 같은 키 순서의 객체로 바꾼 12,672건 중 9,504건이 이전에 잘못 통과했고 수정 뒤 모두 거절됐다. 정상 응답 한 건당 출력 선언 검사는 최대 64개다. 재생이나 서비스 호출은 추가하지 않았다.
+
+첫 판단이 없는 접수증은 비교를 시작하기 전에도 검사가 필요하다. 별도 세션에서 평가와 모사를 요청 ID로 조회했다. 접수 단계에 잘못된 목록을 여섯 가지로 바꾸자 네 경로에서 각각 12건을 잘못 허용했다. 조회와 복구가 같은 선언 검사를 쓰도록 바꿨다. 다른 판본과 연산 종류, 33개 출력도 추가해 접수 직후와 완료 뒤에 대조했다. Python과 Rust의 동기·비동기 조회에서 각각 잘못된 응답 40건을 거절하고 정상 응답 12건을 읽었다. 출력이 없는 이전 전략과 거절 직후의 재조회도 포함한다. 한 응답에서 행 수와 관계없이 출력 목록을 한 번 읽는다. Python에서 선언 1~32개와 세 단위의 순서를 바꾼 정상 접수증 192건도 모두 읽었다. 한 곳의 형식·이름·단위를 바꾼 19,008건과 이름을 중복시킨 3,162건은 거절했다.
+
+등록한 `desk.half_edge`를 명명된 출력에만 쓰면 Rust가 계획에서 누락된 연산으로 취급했다. [연산을 확인하는 순서](../architecture/sdk.md#strategy-features)에 출력 식을 포함한 뒤 두 SDK 모두 `/decision/outputs/0/2`에서 명세를 한 번 결합한다. 3·5·11·14행의 3·−1·2·3틱은 1·−1·1·1틱이다. 미준비인 행에 호출이 없다. 선택되지 않은 가지의 등록 연산도 계획에서 확인하고 누락·순서 변경·중복을 거절한다.
+
+```sh
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib -- equal_decisions_still_require pending_receipts_check bindings_follow_first_use
+bash scripts/check_install.sh
+uv run --locked python - <<'PY'
+from qmtl import full, on, quote, state, ticks
+x = quote("X")
+g = x.bid >= ticks(4)
+for _ in range(7):
+    g = g & g
+r = on(x)
+for i in range(32):
+    r = r.update(state("state" + str(i), False), g).observe("value" + str(i), g)
+p = r.emit(full())
+print(sum(1 for _ in p.expressions()), sum(1 for _ in p._walk(for_validation=True)), len(p.export()))
+PY
+```

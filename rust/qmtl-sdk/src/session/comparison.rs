@@ -1,5 +1,8 @@
 //! Check a first-difference report against both original receipts and the aligned range.
-use super::{AsyncSession, Failure, Result, recorded_state::first_difference};
+use super::{
+    AsyncSession, Failure, Result,
+    recorded_state::{first_difference, reports_match},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -188,6 +191,17 @@ pub(super) fn observation(row: &Value) -> bool {
             .is_none_or(|v| v.as_str().is_some_and(|s| !s.is_empty()))
 }
 
+fn reported_decision(item: &Value, side: &str, strategy: &Value) -> bool {
+    if item.is_null() {
+        return reports_match(strategy, None);
+    }
+    let value = &item[side];
+    value.as_object().is_some_and(|obj| {
+        let fields = obj.len() - usize::from(obj.contains_key("outputs"));
+        fields_match(value, fields) && reports_match(strategy, Some(value))
+    })
+}
+
 fn fields_match(value: &Value, n: usize) -> bool {
     let market = name(&value["market"]);
     match (value["judged"].as_bool(), value["intent"].as_str()) {
@@ -259,14 +273,15 @@ impl Report {
                 && item["left"] != item["right"])
     }
 
-    fn aligned(&self) -> bool {
+    fn aligned(&self, left: &Value, right: &Value) -> bool {
         let (a, b, n, f) = (&self.left, &self.right, self.aligned, &self.first);
         let count = a.rows.min(b.rows);
         if n > count
             || !self.covers(&f.decision)
             || !self.covers(&f.private)
             || !self.covers(&f.command)
-            || !both(&f.decision, decision)
+            || !reported_decision(&f.decision, "left", left)
+            || !reported_decision(&f.decision, "right", right)
             || !both(&f.command, command)
         {
             return false;
@@ -324,7 +339,7 @@ pub(super) fn verify(value: &Value, left: &Value, right: &Value) -> Result<()> {
         && (1..=i64::MAX as u64).contains(&report.read_version)
         && report.left.matches(left)
         && report.right.matches(right)
-        && report.aligned()
+        && report.aligned(&left["plan"]["strategy"], &right["plan"]["strategy"])
         && (report.aligned == 0
             || first_difference(
                 &left["plan"]["strategy"],
@@ -384,6 +399,59 @@ mod tests {
         json!({"project":"demo","world":"paper","read_version":1,"left":side("a"),"right":side("b"),
                "status":"complete","aligned":2,"timeline":null,
                "first":{"decision":item,"command":command,"private":null}})
+    }
+
+    #[test]
+    fn equal_decisions_still_require_valid_output_declarations_on_both_sides() {
+        let mut report = example();
+        report["first"]["decision"] = Value::Null;
+        report["first"]["command"] = Value::Null;
+        report["right"] = side("a");
+        let mut original = receipt("a");
+        original["plan"]["strategy"]["decision"]["outputs"] =
+            json!([["basis", "ticks", ["ticks", 1]]]);
+        let mut prefix = report.clone();
+        prefix["status"] = json!("prefix");
+        prefix["aligned"] = json!(0);
+        for side in ["left", "right"] {
+            prefix[side]["rows"] = json!(0);
+            prefix[side]["complete"] = json!(false);
+        }
+        let mut other = receipt("b");
+        other["plan"]["strategy"] = original["plan"]["strategy"].clone();
+        other["plan"]["input"] = json!("other");
+        let mut different = report.clone();
+        different["right"] = side("b");
+        different["right"]["input"] = json!("other");
+        different["status"] = json!("different_input");
+        different["aligned"] = json!(0);
+        for (reply, right) in [
+            (report, &original),
+            (prefix, &original),
+            (different, &other),
+        ] {
+            verify(&reply, &original, right).unwrap();
+            for bad in [
+                json!([{"basis":null,"ticks":null,"z":null}]),
+                json!([]),
+                json!([
+                    ["basis", "ticks", ["ticks", 1]],
+                    ["basis", "lots", ["lots", 1]]
+                ]),
+                json!([["basis", "ticks"]]),
+                json!([["buy", "bool", ["bool", true]]]),
+                json!([["basis", "price", ["ticks", 1]]]),
+            ] {
+                for side in [0, 1] {
+                    let mut pair = [original.clone(), right.clone()];
+                    pair[side]["plan"]["strategy"]["decision"]["outputs"] = bad.clone();
+                    assert_eq!(
+                        verify(&reply, &pair[0], &pair[1]).unwrap_err().error,
+                        "invalid_response"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -151,3 +151,38 @@ source, _ = case('market_recovery')
 print(json.dumps(dict(**source['scope'], channel='depth', rows=source['depth'][:7])))
 PY
 ```
+
+## M54
+
+- [#2263](https://github.com/hyophyop/qmtl/issues/2263) In [per-input alignment](../architecture/sdk.md), an X quote triggers a decision. An absent Y quote at the same occurrence time or a late closed X bar holds each expression that reads it. Private writes, `buy` and the five named outputs read one previous state. Row 1 is preparation, X 42 is first valid at row 3, the 60,000ms bar is missing at row 5, and cancellation is pending at row 14. Reversing only the subtraction in `basis` originally left every first difference empty. Including outputs in comparison lets both SDKs locate 3 ticks versus −3 at row 3 in sync and async reads. Private state and commands agree.
+- [#2264](https://github.com/hyophyop/qmtl/issues/2264) The [installed examples](../contracts/strategy_authoring.md) compare declarations across languages, refusal sites for 11 malformed bindings, missing capability before submission and all 18 rows on local and worker placements. After DAG interruptions at rows 1 and 3 the other SDK recovers the original receipt. The late fill for O8 and confirmation of cancellation C9 reduce reservations from 2 to 1 to 0. The duplicate fill has no effect. The review with missing inputs fails evaluation. The prepared variant becomes a candidate.
+- Input validation walks an immutable expression just once when multiple writes and outputs share that object. For 733 paired cases the canonical declarations or errors and public traversal counts matched. With 32 writes and 32 outputs below, internal visits dropped from 32,705 to 512. Public traversal still visits 32,705 nodes and the declaration still takes 393,911 bytes. These counts describe authoring work and do not establish a processing deadline.
+
+[Output declarations](../architecture/sdk.md) have the same shape during recovery and comparison. When an object with keys `basis`, `ticks`, `z` replaced a `[name, unit, expression]` array, Python initially read the keys in sequence and accepted it in both checks. Checking the declaration shape makes both SDKs reject the malformed receipt. The original remains readable. In Python, 96 valid combinations covered 1–32 outputs and three rotations of the units. Replacing one declaration at each position gave 1,584 rejections.
+
+Both SDKs skipped declaration checks without a first decision difference. Each reader now parses each receipt's output list once. With an empty prefix, a complete self-comparison and different inputs, replacing either side with any of six malformed declarations yielded 36 refusals per language. A first difference does not require parsing the list again.
+
+We combined 96 declarations from one to 32 outputs and three unit rotations with four responses, including a first decision difference. All 384 valid Python comparisons stayed valid. Replacing each declaration in turn on either side with an object in the same key order produced 12,672 mutations. The earlier reader accepted 9,504 of them. The corrected reader refused all. Each valid response checks at most 64 declarations with no extra replays or service calls.
+
+A receipt can be read before any comparison or decision. Fresh sessions looked up evaluations and simulations by request ID. Each of the four readers had accepted 12 invalid replies from six list changes at acceptance. Lookup and recovery now use the same declaration checks. We also changed the IR version and operation kind and tried 33 outputs, both at acceptance and after completion. Each synchronous and asynchronous Python and Rust reader rejected 40 invalid replies and read 12 valid replies, including older strategies without outputs and fresh reads immediately after rejection. Each reply needs one pass through its declaration list regardless of row count. Python also read all 192 valid receipts with 1–32 declarations and three unit rotations. It rejected 19,008 changes to a single shape, name or unit and 3,162 duplicate names.
+
+Rust had missed `desk.half_edge` when only a named output used it. Including named expressions in [first-use order](../architecture/sdk.md#strategy-features) lets both SDKs bind it once at `/decision/outputs/0/2`. Rows 3, 5, 11 and 14 map 3, −1, 2 and 3 ticks to 1, −1, 1 and 1 ticks. No calls occur on unready rows. Plan checks cover operations in unselected branches and reject omissions, reordering and duplicates.
+
+```sh
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib -- equal_decisions_still_require pending_receipts_check bindings_follow_first_use
+bash scripts/check_install.sh
+uv run --locked python - <<'PY'
+from qmtl import full, on, quote, state, ticks
+x = quote("X")
+g = x.bid >= ticks(4)
+for _ in range(7):
+    g = g & g
+r = on(x)
+for i in range(32):
+    r = r.update(state("state" + str(i), False), g).observe("value" + str(i), g)
+p = r.emit(full())
+print(sum(1 for _ in p.expressions()), sum(1 for _ in p._walk(for_validation=True)), len(p.export()))
+PY
+```

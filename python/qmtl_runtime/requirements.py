@@ -7,6 +7,7 @@ from .transport import Failure
 
 OBSERVED = "operation-observed@1"
 AMOUNT_STATE = "strategy-amount-state@1"
+OUTPUTS = "strategy-outputs@1"
 
 # Negotiation order is independent of traversal and advertisement order.
 FEATURES = (
@@ -18,6 +19,7 @@ FEATURES = (
     "strategy-bar-age@1",
     OBSERVED,
     AMOUNT_STATE,
+    OUTPUTS,
 )
 _TERMS = {
     "is_fill": "strategy-reactions@1",
@@ -72,6 +74,8 @@ def requirements(strategy: dict) -> Requirements:
         sites["strategy-events@1"] = "/decision/op"
     if "reset_on_expiry" in d:
         sites["strategy-reactions@1"] = "/decision/reset_on_expiry"
+    if d.get("alignment") == "same_time_inputs":
+        sites[OUTPUTS] = "/decision/alignment"
     if "share_calls" in d:
         sites["strategy-call-sharing@1"] = "/decision/share_calls"
 
@@ -94,6 +98,15 @@ def requirements(strategy: dict) -> Requirements:
             if isinstance(row[1], list) and AMOUNT_STATE not in sites:
                 sites[AMOUNT_STATE] = f"/decision/updates/{i}/1"
             history = _visit(row[2], ("/decision/updates", i, 2), sites, history)
+        if "outputs" in d:
+            sites.setdefault(OUTPUTS, "/decision/outputs")
+            outputs = d["outputs"]
+            if not isinstance(outputs, list) or not 1 <= len(outputs) <= 32:
+                raise Failure("invalid_input", stage="strategy")
+            for i, row in enumerate(outputs):
+                if not isinstance(row, list) or len(row) != 3:
+                    raise Failure("invalid_input", stage="strategy")
+                history = _visit(row[2], ("/decision/outputs", i, 2), sites, history)
         history = _visit(d.get("output"), ("/decision/output",), sites, history)
     return Requirements(history, tuple((name, sites[name]) for name in FEATURES if name in sites))
 

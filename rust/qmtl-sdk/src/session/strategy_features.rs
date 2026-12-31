@@ -17,10 +17,11 @@ enum Feature {
     BarAge,
     ObservedInput,
     AmountState,
+    Outputs,
 }
 use Feature::*;
 
-const OPTIONAL: [Feature; 8] = [
+const OPTIONAL: [Feature; 9] = [
     Composition,
     Events,
     Reactions,
@@ -29,6 +30,7 @@ const OPTIONAL: [Feature; 8] = [
     BarAge,
     ObservedInput,
     AmountState,
+    Outputs,
 ];
 
 impl Feature {
@@ -43,6 +45,7 @@ impl Feature {
             BarAge => "strategy-bar-age@1",
             ObservedInput => "operation-observed@1",
             AmountState => "strategy-amount-state@1",
+            Outputs => "strategy-outputs@1",
         }
     }
 
@@ -132,6 +135,9 @@ fn required(strategy: &Value) -> Result<Sites> {
     if d.get("reset_on_expiry").is_some() {
         sites.insert(Reactions, "/decision/reset_on_expiry".to_owned());
     }
+    if d["alignment"] == "same_time_inputs" {
+        sites.insert(Outputs, "/decision/alignment".to_owned());
+    }
     if d.get("share_calls").is_some() {
         sites.insert(Sharing, "/decision/share_calls".to_owned());
     }
@@ -158,6 +164,16 @@ fn required(strategy: &Value) -> Result<Sites> {
                 }
                 indices.extend([i, 2]);
                 visit(&update[2], "/decision/updates", &mut indices, &mut sites, 0)?;
+                indices.clear();
+            }
+        }
+        if let Some(outputs) = d["outputs"].as_array() {
+            sites
+                .entry(Outputs)
+                .or_insert_with(|| "/decision/outputs".to_owned());
+            for (i, row) in outputs.iter().enumerate() {
+                indices.extend([i, 2]);
+                visit(&row[2], "/decision/outputs", &mut indices, &mut sites, 0)?;
                 indices.clear();
             }
         }
@@ -230,6 +246,17 @@ impl StrategyFeatures {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dependent_outputs_retain_their_feature_sites() {
+        let mut d = json!({"ir":3, "decision":{"op":"compose@1","updates":[],"output":["empty"],
+            "outputs":[["w","ticks",["rangeTicks@2",["read","X.minute"],2,62000]]]}});
+        let sites = required(&d).unwrap();
+        assert_eq!(sites[&BarAge], "/decision/outputs/0/2");
+        assert_eq!(sites[&Outputs], "/decision/outputs");
+        d["decision"]["alignment"] = json!("same_time_inputs");
+        assert_eq!(required(&d).unwrap()[&Outputs], "/decision/alignment");
+    }
+
     #[test]
     fn raw_negotiation_rejects_invalid_and_excessive_expressions() {
         let peer = StrategyFeatures::advertised(&[json!("strategy@3")]);

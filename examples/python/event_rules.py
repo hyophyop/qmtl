@@ -56,6 +56,28 @@ def pair():
     return rule
 
 
+def aligned_outputs():
+    """A missing peer holds the buy and basis while independent observations remain readable."""
+    x, y = quote("X"), quote("Y")
+    seen = state("seen", False)
+    width = minutes("X").closed(1).range_ticks()
+    calm = width <= ticks(7)
+    joined = y.bid >= x.bid
+    return (
+        on(x)
+        .aligned_inputs(y)
+        .update(state("calm", False), calm)
+        .update(state("joined", False), joined)
+        .update(seen, x.bid >= ticks(4))
+        .observe("width", width)
+        .observe("probe", choose(seen.value, y.bid, ticks(-1)))
+        .observe("owned", inventory("X"))
+        .observe("prior", seen.value)
+        .observe("basis", y.bid - x.bid)
+        .choose(joined & (seen.value & calm), full(bid("buy", x.bid, lots(2))), full())
+    )
+
+
 def bar_age(max_age_ms=62_000):
     """Require two consecutive qualifying observations within an explicit age limit."""
     x = quote("X")
@@ -194,6 +216,8 @@ async def submit_async(profile, strategy, key, action):
 def perform(profile, action, source, tape, key):
     from pathlib import Path
 
+    if action == "aligned_outputs":
+        return aligned_outputs().wire()
     if action == "bar_age":
         return bar_age().wire()
     if action == "strict":

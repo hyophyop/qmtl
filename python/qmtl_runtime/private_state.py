@@ -103,20 +103,81 @@ def first_difference(left: dict, right: dict, item: dict | None) -> bool:
     return abs(vx - vy) <= 1 and (max(vx, vy) > 1 or a == b)
 
 
+def output_units(strategy: dict) -> dict[str, Unit]:
+    decision = strategy["decision"]
+    if "outputs" not in decision:
+        return {}
+    if type(strategy["ir"]) is not int or strategy["ir"] != 3 or decision["op"] != "compose@1":
+        raise ValueError("invalid output owner")
+    ports = decision["outputs"]
+    if not isinstance(ports, list) or not 1 <= len(ports) <= 32:
+        raise ValueError("invalid output list")
+    units = {}
+    for port in ports:
+        if not isinstance(port, list):
+            raise ValueError("invalid output declaration")
+        key, kind, _ = port
+        if (
+            not isinstance(key, str)
+            or not IDENTIFIER.fullmatch(key)
+            or key == "buy"
+            or key in units
+            or kind not in ("bool", "ticks", "lots")
+        ):
+            raise ValueError("invalid output declaration")
+        units[key] = kind
+    return units
+
+
+def _outcome(kind: Unit, value: object) -> bool:
+    if not isinstance(value, list):
+        return False
+    match value:
+        case ["emit", item]:
+            return unit(item) == kind
+        case ["unavailable", "alignment" | "quote", None]:
+            return True
+        case ["unavailable", "closed.minute", end]:
+            return type(end) is int and -(1 << 63) <= end < 1 << 63
+        case _:
+            return False
+
+
+def reported(outputs: dict[str, Unit], row: dict) -> bool:
+    if (
+        not outputs
+        or row.get("judged") is False
+        or row.get("intent") == "withdraw"
+        or row.get("reason") == "stale_quote"
+    ):
+        return "outputs" not in row
+    reported = row.get("outputs")
+    return (
+        row.get("judged") is True
+        and isinstance(reported, dict)
+        and len(reported) == len(outputs)
+        and all(_outcome(kind, reported.get(key)) for key, kind in outputs.items())
+    )
+
+
 def continuous(strategy: dict, rows: list[dict]) -> bool:
     """Start at the declared seeds. Each row retains the entire state or advances once."""
     try:
+        # A receipt may predate its first row. Older pending replies can omit the strategy.
+        outputs = output_units(strategy) if "decision" in strategy else {}
         if not rows:
             return True
         ir = strategy["ir"]
         if type(ir) is not int or ir not in (2, 3):
             return False
         if ir == 2:
-            return all("private" not in row for row in rows)
+            return all("private" not in row and "outputs" not in row for row in rows)
         previous = seeds(strategy)
         units = _units(previous)
         version = 0
         for row in rows:
+            if not reported(outputs, row):
+                return False
             current = row["private"]
             if not isinstance(current, dict) or len(current) != 2 or not matches(units, current):
                 return False

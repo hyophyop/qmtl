@@ -32,12 +32,14 @@ impl Seed {
 mod sealed {
     use super::*;
     pub trait Storage: Copy {
+        const UNIT: &'static str;
         fn parse(name: &str, value: &Value) -> Result<Self>;
         fn literal(self) -> Value;
         fn reference(name: &str) -> Value;
     }
 
     impl Storage for bool {
+        const UNIT: &'static str = "bool";
         fn parse(name: &str, value: &Value) -> Result<Self> {
             match Seed::read(name, value)? {
                 Seed::Flag(v) => Ok(v),
@@ -55,6 +57,7 @@ mod sealed {
     macro_rules! amount {
         ($unit:ty, $variant:ident, $tag:literal) => {
             impl Storage for $unit {
+                const UNIT: &'static str = $tag;
                 fn parse(name: &str, value: &Value) -> Result<Self> {
                     match Seed::read(name, value)? {
                         Seed::$variant(v) => Ok(v),

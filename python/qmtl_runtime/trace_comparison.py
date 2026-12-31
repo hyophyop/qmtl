@@ -81,8 +81,15 @@ def command(row):
     return row["command"]
 
 
+def decision(row):
+    result = evidence.project_decision(row)
+    if "outputs" in row:
+        result["outputs"] = row["outputs"]
+    return result
+
+
 AXES = {
-    "decision": evidence.project_decision,
+    "decision": decision,
     "private": evidence.project_private,
     "command": command,
 }

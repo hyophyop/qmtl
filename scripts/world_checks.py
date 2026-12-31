@@ -9,6 +9,7 @@ import subprocess
 from .first_result_cases import check_summary
 from .market_cases import sample
 from . import (
+    aligned_output_cases,
     comparison_state_cases,
     recording_summary_cases,
     run_command_cases,
@@ -68,6 +69,11 @@ def accepted_run_checks(install: Installed):
     probe = shutil.copy2(ROOT / "scripts/installed_accepted_run.py", install.root)
     fixture = shutil.copy2(FIXTURES / "accepted_run.json", install.root)
     shutil.copy2(ROOT / "scripts/installed_run_reference.py", install.root)
+    shutil.copy2(ROOT / "scripts/installed_output_receipts.py", install.root)
+    (install.root / "output_receipts.json").write_text(json.dumps({
+        **aligned_output_cases.CASE, "tape": aligned_output_cases.tape(),
+        "invalid": list(aligned_output_cases.invalid_receipts()),
+    }))
     shutil.copy2(ROOT / "scripts/installed_wait_deadline.py", install.root)
     shutil.copy2(ROOT / "scripts/installed_run_progress.py", install.root)
     shutil.copy2(FIXTURES / "run_progress.json", install.root)

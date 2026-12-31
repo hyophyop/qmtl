@@ -242,24 +242,39 @@ pub fn timer(ttl_ms: u64) -> Result<Event> {
 #[derive(Clone, Debug)]
 pub struct Rule {
     market: Id,
-    peer: Option<Id>,
+    peer: Option<(Id, Alignment)>,
+    outputs: Vec<Value>,
     updates: Vec<Value>,
     events: Vec<Event>,
 }
+#[derive(Clone, Copy, Debug)]
+enum Alignment {
+    Whole,
+    PerInput,
+}
+
 pub fn on(source: &Quote) -> Rule {
     Rule {
         market: source.0.clone(),
         peer: None,
+        outputs: vec![],
         updates: vec![],
         events: vec![],
     }
 }
 impl Rule {
-    pub fn aligned(mut self, peer: &Quote) -> Result<Self> {
+    pub fn aligned(self, peer: &Quote) -> Result<Self> {
+        self.with_peer(peer, Alignment::Whole)
+    }
+    /// A missing matching peer holds only expressions reading its prices.
+    pub fn aligned_inputs(self, peer: &Quote) -> Result<Self> {
+        self.with_peer(peer, Alignment::PerInput)
+    }
+    fn with_peer(mut self, peer: &Quote, mode: Alignment) -> Result<Self> {
         if self.peer.is_some() || self.market == peer.0 {
             return Err(refusal("unsupported_alignment", "markets"));
         }
-        self.peer = Some(peer.0.clone());
+        self.peer = Some((peer.0.clone(), mode));
         Ok(self)
     }
     pub fn handle<A>(
@@ -272,6 +287,9 @@ impl Rule {
         if slots != ["buy"] {
             return Err(refusal("unauthorized_effect", "buy"));
         }
+        if !self.outputs.is_empty() {
+            return Err(refusal("invalid_port", "outputs"));
+        }
         if !self.updates.is_empty() {
             return Err(refusal("conflicting_write", state.name()));
         }
@@ -283,6 +301,11 @@ impl Rule {
     }
     pub fn update<T: StateUnit>(mut self, slot: &Previous<T>, value: &Expr<T>) -> Self {
         self.updates.push(slot.assignment(value.clone()));
+        self
+    }
+    /// Report a scalar alongside the managed buy decision without any account effect.
+    pub fn observe<T: StateUnit>(mut self, name: &str, value: &Expr<T>) -> Self {
+        self.outputs.push(json!([name, T::UNIT, value.0]));
         self
     }
     pub fn events(mut self, events: impl IntoIterator<Item = Event>) -> Self {
@@ -302,10 +325,18 @@ impl Rule {
         rule["output"] = value.0;
         rule["updates"] = Value::Array(self.updates);
         let triggers = set_events(&self.market, &mut rule, self.events)?;
-        if self.peer.is_some() {
-            rule["alignment"] = json!("same_time")
+        if !self.outputs.is_empty() {
+            rule["outputs"] = Value::Array(self.outputs);
         }
-        check::declared(self.market, self.peer, rule, triggers, None)
+        let peer = self.peer.map(|(id, mode)| {
+            rule["alignment"] = match mode {
+                Alignment::Whole => "same_time",
+                Alignment::PerInput => "same_time_inputs",
+            }
+            .into();
+            id
+        });
+        check::declared(self.market, peer, rule, triggers, None)
     }
 }
 fn set_events(
@@ -476,11 +507,12 @@ impl Strategy {
                 replace_ranges(expr, n);
             }
         } else {
-            for row in wire["decision"]["updates"]
-                .as_array_mut()
-                .ok_or_else(Failure::invalid)?
-            {
-                replace_ranges(&mut row[2], n);
+            for key in ["updates", "outputs"] {
+                if let Some(rows) = wire["decision"].get_mut(key) {
+                    for row in rows.as_array_mut().ok_or_else(Failure::invalid)? {
+                        replace_ranges(&mut row[2], n);
+                    }
+                }
             }
             replace_ranges(&mut wire["decision"]["output"], n);
         }
