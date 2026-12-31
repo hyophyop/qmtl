@@ -158,6 +158,8 @@ PY
 - [#2264](https://github.com/hyophyop/qmtl/issues/2264) [설치판 사례](../contracts/strategy_authoring.md)에서 두 언어의 선언, 11개 잘못된 연결의 거부 위치, 기능 누락 시 제출 보류, 로컬과 작업자 배치의 18행을 대조한다. 1행과 3행 뒤에 DAG를 각각 중단하고 다른 언어로 같은 영수증부터 복구했다. O8의 늦은 체결과 C9의 취소 확정으로 예약은 2→1→0이다. 같은 체결을 다시 받아도 수량은 줄지 않는다. 미준비 입력이 있는 심사는 평가 실패이고 준비된 변형은 후보에 그친다.
 - 내부 입력 검사에서 같은 불변 식을 가리키는 쓰기와 출력은 한 번만 순회한다. 짝을 이룬 733개 입력의 정규 선언 또는 오류와 공개 순회 개수가 같았다. 아래 32개 쓰기와 32개 출력의 사례에서 내부 방문은 32,705회에서 512회로 줄었다. 공개 순회는 32,705회, 전송할 선언은 393,911바이트로 그대로다. 이는 작성 중 연산 수이며 실제 처리 기한의 근거로 쓰지 않는다.
 
+[출력 선언](../architecture/sdk.md)은 복구와 두 실행의 비교에서도 같은 형식이어야 한다. `[이름, 단위, 식]` 배열의 자리에 키가 `basis`, `ticks`, `z`인 객체를 넣자 Python은 키를 차례로 읽어 두 검사에서 잘못 받아들였다. 선언의 형식을 확인한 뒤 두 언어 모두 잘못된 접수증을 거절한다. 원본은 그대로 읽는다. Python에서 1~32개 출력과 단위 세 가지를 순환한 정상 사례 96개를 대조했다. 각 위치를 한 번씩 객체로 바꾼 1,584건은 모두 거절됐다.
+
 ```sh
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py

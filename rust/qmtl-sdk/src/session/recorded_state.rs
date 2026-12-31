@@ -209,6 +209,10 @@ mod tests {
         row["intent"] = json!("empty");
         row["outputs"] = json!({"n":["emit",["ticks",-3]],"ok":["unavailable","alignment",null]});
         assert!(continuous(&program, std::slice::from_ref(&row)));
+        let mut malformed = program.clone();
+        malformed["decision"]["outputs"][0] = json!({"n":null,"ticks":null,"z":null});
+        assert!(!continuous(&malformed, std::slice::from_ref(&row)));
+        assert!(!reports_match(&malformed, &row));
         for wrong in [
             json!(["emit", ["lots", -3]]),
             json!(["emit", ["ticks", true]]),

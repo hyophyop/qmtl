@@ -174,6 +174,11 @@ def test_no_cross_market_bars_and_no_partial_result_on_fault(engine):
 def test_prefix_requires_the_declared_set_and_types_once_per_judgment(engine):
     program = aligned_outputs()
     rows = replay(engine, program, tape())
+    malformed = program.wire()
+    # Iterating these object keys would reproduce the declared name and unit.
+    malformed["decision"]["outputs"][0] = {"basis": None, "ticks": None, "z": None}
+    with pytest.raises(Failure, match="recovery_required"):
+        verify_history(malformed, rows)
     for wrong in (
         None, ["emit", ["lots", 7]], ["emit", ["ticks", True]], ["emit", 7],
         ["unavailable", "alignment", 0], ["unavailable", "closed.minute", True],
@@ -209,6 +214,10 @@ def test_output_only_divergence_and_inconsistent_receipt(world):
     assert first["command"] is None and first["private"] is None
     item = first["decision"]
     assert item["row"] == WANT["compare"]["row"]
+    malformed = deepcopy(left.receipt)
+    malformed["plan"]["strategy"]["decision"]["outputs"][0] = {"basis": None, "ticks": None, "z": None}
+    with pytest.raises(Failure, match="invalid_response"):
+        check(report, malformed, right.receipt)
     for side in ("left", "right"):
         assert item[side]["outputs"]["basis"] == WANT["compare"][side]
         for value in (None, ["emit", ["lots", 3]], ["unavailable", "alignment", 0]):

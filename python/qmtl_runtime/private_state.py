@@ -110,7 +110,10 @@ def output_units(strategy: dict) -> dict[str, Unit]:
     if not isinstance(ports, list) or not 1 <= len(ports) <= 32:
         raise ValueError("invalid output list")
     units = {}
-    for key, kind, _ in ports:
+    for port in ports:
+        if not isinstance(port, list):
+            raise ValueError("invalid output declaration")
+        key, kind, _ = port
         if (
             not isinstance(key, str)
             or not IDENTIFIER.fullmatch(key)
