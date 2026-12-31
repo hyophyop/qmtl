@@ -499,6 +499,14 @@ def test_overlapping_stops_retain_cross_scope_acknowledgements(tmp_path, kernel_
             )
             seen = observe("A")["progress"]
             assert sorted(e["slot"] for e in seen["stops"]) == expected["visible_from_A"][i]
+            for entry in seen["stops"]:
+                target = runs[entry["slot"]]
+                assert entry["run"] == target["receipt"]["run"]
+                assert entry["account"] == target["progress"]["binding"]["account"]
+                assert entry["executor"] and entry["handoff"] == "operator"
+                assert entry["status"] == ("awaiting_apply" if entry["pending"] else "acknowledged")
+                assert entry["obligations"]["orders"] == [["O8", 1, False]]
+                assert bool(entry["applied_ns"] and entry["reconciled_ns"]) == (not entry["pending"])
             if i == 0:
                 stopped = observe("A", "resume")["progress"]
                 original = stopped["trace"]["delivery"]

@@ -209,7 +209,7 @@ def project(
 def assignment(file: File) -> tuple[str, int, bool]:
     actions = [e["action"] for e in file.history]
     ceilings = [action[3] for action in actions if action[0] == "approve"]
-    retained(len(ceilings) == 1)
+    retained(bool(ceilings) and len(set(ceilings)) == 1)
     # A stop always creates a distinct target. Apply and reconcile cannot
     # have occurred before that target, even after a prior recheck.
     closed = [act[0] for act in actions[-3:]] == ["stop", "apply", "reconcile"]
@@ -288,4 +288,31 @@ def reconcile(view: View, kernel: Kernel, account: str) -> dict:
         opening=opening,
         members=[{"slot": f.slot, "run": f.run, "proof": f.proof} for f in members],
         summary=[count, fills, reserved, cash, lots, fees, net, result.get("nav")],
+    )
+
+
+def exposure(view: View, file: File, account: dict) -> dict:
+    """Bind the ledger's global reservation keys to one run's local orders."""
+    slot = file.slot
+    if not any(member["run"] == file.run for member in account["members"]):
+        return dict(charged=0, owned=0, orders=[])
+    pending = account["ledger"]["outstanding"]
+    owned = file.evidence["opening"]
+    orders = {}
+    cancellations = {}
+    for row in view.records(file):
+        _, action, *values = row["record"]
+        if action == "new":
+            orders[values[0]] = pending.get(f"R{row['seq']}", 0)
+        elif action == "fill":
+            owned += values[2]
+        elif action == "cancel":
+            cancellations[values[0]] = values[1]
+        elif action == "released":
+            cancellations.pop(values[0], None)
+    closing = set(cancellations.values())
+    return dict(
+        charged=account["allocation"]["by_slot"][slot],
+        owned=owned,
+        orders=[[key, n, key in closing] for key, n in orders.items() if n],
     )

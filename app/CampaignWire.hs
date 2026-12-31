@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module CampaignWire (errors, Stage(..), evaluateCut, gate, share, comparisons) where
 
-import Control.Monad (when)
+import Control.Monad (unless,when)
 import Data.Aeson
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Parser)
@@ -9,13 +9,14 @@ import Data.Text (Text)
 import qualified Qmtl.Control.Assessment as A
 import qualified Qmtl.Control.Campaign as C
 import qualified Qmtl.Placement.Identity as I
-import Qmtl.Strategy.Definition (marketNames)
+import Qmtl.Strategy.Definition (marketNames,validName)
 import Qmtl.Strategy.Replay (cut)
 import ReplayWire (recording,frame)
+import qualified RiskWire
 import StrategyWire (strict,reason,strategy,logical)
 
 errors :: [Text]
-errors = ["unsupported_capability","missing_history","evaluation_failed","different_result",
+errors = ["stale_evidence","scope_changed","revoked","reapproval_required","unsupported_capability","missing_history","evaluation_failed","different_result",
           "different_lineage","missing_approval","expired","self_approval","recheck_required",
           "withdrawn","authority_changed","artifact_mismatch","invalid_identity","invalid_lineage",
           "private_state","recompute_forbidden","invalid_clock","replay_only"]
@@ -74,6 +75,11 @@ entry o=do
     [String "activate",name] -> C.Activate <$> parseJSON name
     [String "recheck",name] -> C.Recheck <$> parseJSON name
     [String "stop",name,scope] -> C.Stop <$> parseJSON name <*> parseJSON scope
+    [String "tick",String "operator",number,String seal,changed,inputs,path,ledger,permission] -> do
+      differences <- parseJSON changed :: Parser [Text]
+      unless (validName seal && length differences<=22 && all validName differences) (fail "invalid_scope")
+      C.Tick <$> (C.Observation <$> parseJSON number <*> pure (null differences)
+                 <*> parseJSON inputs <*> parseJSON path <*> parseJSON ledger <*> parseJSON permission)
     [String "apply"] -> pure C.Apply
     [String "reconcile"] -> pure C.Reconcile
     _ -> fail "unsupported_operation"
@@ -81,20 +87,25 @@ entry o=do
 
 gate :: Object -> Parser Value
 gate o = do
-  strict o ["op","proposal","history","env"]
+  strict o ["op","proposal","history","env","risk"]
   p <- o .: "proposal"
   strict p ["author","account","demand","ceiling","hold","proof"]
   proposal <- C.Proposal <$> p .: "author" <*> p .: "account" <*> p .: "demand"
                          <*> p .: "ceiling" <*> p .: "hold" <*> p .: "proof"
   history <- o .: "history" >>= mapM entry
-  when (length history>1024) (fail "buffer_limit")
+  when (length history>C.historyLimit) (fail "buffer_limit")
   current <- o .: "env" >>= environment
   d <- reason (C.review proposal history current)
-  pure (object ["revision" .= C.revision d,"epoch" .= C.epoch d,"goal" .= C.goal d,
+  limits <- if KM.member "risk" o
+    then do
+      result <- o .: "risk" >>= RiskWire.check d
+      pure ["limits" .= result]
+    else pure []
+  pure (object (limits++["revision" .= C.revision d,"epoch" .= C.epoch d,"goal" .= C.goal d,
                 "target_version" .= C.revisionOfGoal d,"phase" .= C.phase d,"reason" .= C.reason d,
                 "active" .= C.allowed d,"unacknowledged" .= C.pending d,"reviewer" .= C.initiator d,
                 "expires" .= C.approvedUntil d,"maximum" .= C.approvedLimit d,
-                "scope" .= C.stoppedBy d,"trade" .= False])
+                "scope" .= C.stoppedBy d,"trade" .= False]))
 
 -- Readers are compared at the same immutable feature cut. Private strategy
 -- state cannot be exported even between identical executions.

@@ -54,13 +54,21 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
     if state == "candidate":
         next_step = "The operator can review the bound evidence and approve this account and limit."
     elif state == "approved":
-        next_step = "Ask the approving operator to activate the reviewed recording."
+        next_step = (
+            "Ask the approving operator to activate the reviewed recording."
+            if world["checks"]
+            else "Resume to verify input and ledger before asking the operator to activate."
+        )
     elif state == "withdrawn":
         next_step = (
             "Reconcile the recorded obligations. Use a fresh review for a new campaign."
             if complete
             else "Resume to acknowledge the stop. Outstanding orders remain charged."
         )
+    elif state == "reapproval_required":
+        next_step = "Have the designated operator approve the restored scope again."
+    elif state in ("gap", "scope_changed", "unreconciled", "revoked", "expired"):
+        next_step = "Submit fresh matching evidence. Use a new campaign for changed scope."
     elif state == "recheck_required":
         next_step = (
             "The operator can recheck the verified scope and expiry."
@@ -96,6 +104,7 @@ def describe(evidence: dict, world: dict, delivery: dict | None, archive: bool) 
         **({"missing_capability": world["missing"]} if world.get("missing") else {}),
         "proof": evidence["proof"],
         "binding": evidence["binding"],
+        "review_scope": world["review_scope"],
         "history": evidence["history"],
         "evaluation": evidence["report"]["outcome"],
         "first_difference": evidence["report"]["first_difference"],

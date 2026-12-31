@@ -74,6 +74,16 @@ In the author shell check `committed` and an empty order list with `lookup A`. U
 | `recheck_required` | Restore the same storage and use `resume` to check replay and reconciliation. The operator applies `recheck` from a fresh lookup. The author runs `resume` again. A changed account, validity, authority or build needs new review. |
 | No application time in `stops` | Keep new recording blocked and restore unresponsive executors. Preserve open reservations and holdings. If only O8 was recorded, link a late `notice --notice F8` to its original run. |
 
+### Prepare a separate observation
+
+Save the latest lookup for this run as `latest.json`. Supply the independently observed [scope](../contracts/core_loop.md) in `observation.json`. To exercise a gap, advance `cut` and put the 22 observed coordinates in `scope`. Set `continuous` to false and `qualified`, `ledger` and `authority` to true. Copying approved values over observed differences would hide changes.
+
+```sh
+.qmtl-sdk/bin/python examples/python/review_form.py "$root/latest.json" evidence_A tick --observation "$root/observation.json" > "$root/tick.json"
+```
+
+This only writes a file. Once the operator has reviewed and applied `tick.json` to World, look up the run again and inspect `trace.events` and `state`. A reservation survives a `gap`. The [limit check](../architecture/execution.md) is a read without a request ID. Asking whether `attempt=["reduce","O8",1]` is allowed at the same run, proof and revision records no cancellation or fill.
+
 ## Two ledgers for the same graph
 
 Select a language, mode and scenario in `trials` in the [raw archive](https://github.com/hyophyop/qmtl/tree/next/verification/m6-campaign). Link each run ID and evidence fingerprint in `reports` to `world.members` and `world.links`. Order and fill IDs are unique within a run. Columns follow `world.summary` in USD cents.

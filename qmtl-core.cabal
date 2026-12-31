@@ -21,7 +21,7 @@ library
                    Qmtl.Execution.Context, Qmtl.Execution.Dispatch, Qmtl.Execution.Joint,
                    Qmtl.Execution.Venue, Qmtl.Execution.Authority, Qmtl.Execution.Account, Qmtl.Strategy.State, Qmtl.Strategy.Features,
                    Qmtl.Execution.Planner, Qmtl.Execution.Intent, Qmtl.Execution.Arithmetic, Qmtl.Strategy.Replay,
-                   Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget, Qmtl.Control.Review, Qmtl.Control.Assessment, Qmtl.Control.Campaign,
+                   Qmtl.Portfolio.Allocation, Qmtl.Portfolio.Budget, Qmtl.Control.Review, Qmtl.Control.Assessment, Qmtl.Control.Campaign, Qmtl.Control.Risk,
                    Qmtl.Portfolio.Diversification, Qmtl.Portfolio.Policy, Qmtl.Portfolio.Limit, Qmtl.Portfolio.Series, Qmtl.Portfolio.Comparison, Qmtl.Portfolio.Book, Qmtl.Portfolio.Positions
   other-modules: Qmtl.Portfolio.Quadratic, Qmtl.Strategy.Types, Qmtl.Bar.Eligibility, Qmtl.Portfolio.Quantity, Qmtl.Execution.Feed, Qmtl.Execution.Resources
 
@@ -37,7 +37,7 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, DiversificationWire, CampaignWire, SubscriptionWire, HandoffWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, ControllerWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
+  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, DiversificationWire, CampaignWire, RiskWire, SubscriptionWire, HandoffWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, ControllerWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   build-depends: stm, unix, array
   ghc-options: -rtsopts -threaded
