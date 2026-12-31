@@ -17,6 +17,7 @@
     "stop_scopes":["strategy","account","world"]
   },
   "expected":{
+    "premature_approval":["gap","unqualified","unreconciled","revoked"],
     "after_ticks":["gap","recheck_required","unqualified","recheck_required","unreconciled","recheck_required","revoked","reapproval_required"],
     "rollback":["committed","propagated","reconciled","reconciled","scope_changed","reapproval_required","reapproval_required","approved","approved","committed","propagated","reconciled"],
     "scope_changes":"scope_changed","restored_scope":"reapproval_required","restored_input":"recheck_required",
