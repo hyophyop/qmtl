@@ -103,6 +103,7 @@ Python `run.wait(timeout=초, stage=단계)`와 Rust `run.wait_until(단계, 기
 
 [행별 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/run_rows.json)의 평가와 모사는 관측한 행 전체를 검사한다. 중간 결과와 완료한 결과, 첫 판단·보류 뒤의 사건과 중복 사건, 명령 없는 행을 포함한다. `authoring@1`의 이전 요약에 첫 판단의 상세 정보가 없어도 같은 기준이다. 아직 행이 없는 경우에는 행을 요구하지 않는다.
 
+- 평가와 모사는 첫 판단을 기다리는 동안에도 접수증에 있는 [명명된 출력](../architecture/sdk.md) 선언을 확인한다. `decision.outputs`는 IR 3의 `compose@1`에서만 허용한다. [접수증 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json)처럼 출력 목록의 크기, `[이름, 단위, 식]` 배열 형식, 이름과 단위를 확인한다. 형식이 틀리거나 이름이 겹치면 실행 참조를 내주기 전에 `invalid_response`로 거부한다. 출력 선언이 없는 이전 접수증도 읽을 수 있다.
 - 각 행의 원래 사건과 자동 여부, 판단 여부와 출력은 [기록 비교](#recorded-comparison)의 필드와 형식을 따른다. 사건·수신·적용 시각은 한 행 안에서 역행하지 않는다. 자동 사건은 타이머다. 판단을 생략한 이유와 판단한 출력을 섞지 않는다. 예를 들어 매수 수량은 양의 로트이고, 입력은 Y의 호가여도 주문 대상은 X일 수 있다. 명령은 아래 규칙으로 별도 대조한다.
 - 접수한 전략의 IR 3에서는 초기값과 판본 0부터 [전용 상태](../architecture/sdk.md)를 대조한다. 각 행에 선언한 이름과 단위가 모두 있고 다른 이름은 없어야 한다. 같은 판본이면 값까지 같아야 한다. 다음 판본은 상태가 있는 전략에서 한 단계씩만 올라가고 같은 값을 다시 쓸 수 있다. 상태가 없는 IR 3은 빈 값과 판본 0을 유지한다. 이전 IR의 행에는 `private`이 없다.
 - 한 행이라도 위반하면 그 응답을 `invalid_response`로 거절한다. 원래 접수증으로 다시 조회한다. 검증은 응답 하나 안의 관측 구간을 대상으로 한다. 모든 판단을 다시 계산하거나 명령의 체결을 확인하지 않는다.
@@ -506,7 +507,7 @@ Python에서 `left.compare(right)`, Rust에서 `left.compare(&right)?`로 같은
 - 응답의 `left`와 `right`는 원래 실행·요청 ID, 동작, 그래프, 고정한 입력, 행 수와 완료 여부를 담는다. 명령의 성격은 평가의 `hypothetical`과 모사의 `simulated`다. 입력 지문이 다르면 `different_input`으로 행을 비교하지 않는다. 같은 입력에서는 중복까지 포함해 `automatic`과 원래 `event` 전체가 같은 앞부분만 `aligned`에 센다.
 - 첫 사건 차이 또는 완료한 쪽의 끝을 넘어선 상대의 행은 `misaligned`로 멈추고 `timeline`에 1부터 센 행 번호와 양쪽 사건을 남긴다. 미완료 구간의 끝을 넘겨 비교하지 않는다. 두 쪽이 모두 끝나고 행이 정렬됐으면 `complete`, 더 관측해야 하면 `prefix`다. 이 표시는 비교 범위를 설명한다.
 - `first`의 `decision`·`private`·`command`는 각각 처음 달라진 행 번호, 사건, 좌우 값을 보여 준다. 해당 구간에서 차이를 관측하지 못했으면 `null`이다. 판단은 `judged`, `intent`와 해당하는 시장·목표량·매수가·수량·부분 여부·미준비 사유와 누락 위치를 비교한다. 전용 상태는 판본과 값이며 판본 0의 빈 상태는 상태가 없는 경우와 같다. 명령은 행의 명령 본문 전체를 비교한다. 원인, 체결이나 성과를 추정하지 않는다. 더 자세한 입력과 계산은 해당 행의 `trace()`에서 확인한다.
-- [명명된 출력](../architecture/sdk.md)을 선언하면 그 행의 판단에 `outputs`를 함께 비교한다. 두 SDK는 비교한 행이 없거나 첫 차이가 없어도 양쪽 접수증의 출력 목록을 각각 검사한다. 각 선언은 `[이름, 단위, 식]` 배열이어야 한다. 잘못된 형식·이름·단위나 중복 이름은 `invalid_response`로 거부한다. 차이가 있으면 해당 행의 판단 여부와 출력 이름·단위를 각 선언과 대조한다. 첫 매수 판단의 요약은 그대로다. [스프레드의 두 피연산자만 교환한 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json)는 3행에서 `basis`가 3틱과 −3틱으로 갈린다. 같은 전용 상태와 명령에 차이를 만들지 않는다.
+- [명명된 출력](../architecture/sdk.md)을 선언하면 그 행의 판단에 `outputs`를 함께 비교한다. 두 SDK는 비교한 행이 없거나 첫 차이가 없어도 양쪽에 [같은 접수증 검사](#observed-run-rows)를 각각 적용한다. 차이가 있으면 해당 행의 판단 여부와 출력 이름·단위를 각 선언과 대조한다. 첫 매수 판단의 요약은 그대로다. [스프레드의 두 피연산자만 교환한 사례](https://github.com/hyophyop/qmtl/blob/next/contracts/fixtures/aligned_outputs.json)는 3행에서 `basis`가 3틱과 −3틱으로 갈린다. 같은 전용 상태와 명령에 차이를 만들지 않는다.
 
 ### 첫 차이의 전용 상태를 확인하는 범위
 
