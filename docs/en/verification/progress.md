@@ -90,6 +90,7 @@ See the [history checks and reproduction steps](roadmap_history.md) for [M40](..
 | M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [Checking campaign summaries against the account ledger](recording_summary.md) |
 | M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [Causality of forecast inputs and decisions](design_results.md) |
 | M48 | [#2270](https://github.com/hyophyop/qmtl/pull/2270) | [e3adf021](https://github.com/hyophyop/qmtl/commit/e3adf021928c9a1b5d98453880ea0ee3a456f4a0) | [Signed targets and per-slot order plans](design_results.md) |
+| M49 | [#2271](https://github.com/hyophyop/qmtl/pull/2271) | [c7689f74](https://github.com/hyophyop/qmtl/commit/c7689f7448b0830c731e482ba70f08b06e70b9aa) | [Dynamic discovery and multi-source handoff](design_results.md) |
 
 The M5 merge is the [second parent of `7aea7287`](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5). In a checkout with full history, `git merge-base --is-ancestor 276cfb1a origin/next` returns zero if it is included. The `--first-parent` view can omit this PR.
 
@@ -556,3 +557,9 @@ The full local suite (2,129 Python tests, Haskell, Rust, documentation and insta
 [#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251) · [Verified behavior and reproduction steps](design_results.md#m48)
 
 The full local suite (2,156 Python tests, Haskell, Rust, documentation and installed packages) and [branch](https://github.com/hyophyop/qmtl/actions/runs/52597559849) and [PR](https://github.com/hyophyop/qmtl/actions/runs/52597566327) checks passed. External measurements and live orders were excluded.
+
+## M49 · Dynamic discovery and multi-source handoff
+
+[#2252](https://github.com/hyophyop/qmtl/issues/2252) · [#2253](https://github.com/hyophyop/qmtl/issues/2253) · [#2254](https://github.com/hyophyop/qmtl/issues/2254) · [Verified behavior and reproduction steps](design_results.md#m49)
+
+The full local suite (2,175 Python tests, Haskell, Rust, documentation and installed packages) and [branch](https://github.com/hyophyop/qmtl/actions/runs/52620248181) and [PR](https://github.com/hyophyop/qmtl/actions/runs/52620255643) checks passed. External measurements and live orders were excluded. In the first local run on the earlier `d1a321b2`, the 1 MiB request test with the final byte just inside the deadline returned `kernel_unavailable`. The cause was not established. With the same commit and deadline, all 18 kernel exchange tests, 12 extra repetitions of that case and the full rerun passed.

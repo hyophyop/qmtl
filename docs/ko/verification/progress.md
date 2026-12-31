@@ -90,6 +90,7 @@ bash scripts/run_ci_local.sh
 | M46 | [#2247](https://github.com/hyophyop/qmtl/pull/2247) | [752df6e0](https://github.com/hyophyop/qmtl/commit/752df6e04bb6aefc0faca4532a9da0083fdcabf5) | [기록 심사 요약과 계정 원장 대조](recording_summary.md) |
 | M47 | [#2269](https://github.com/hyophyop/qmtl/pull/2269) | [ba5f46d8](https://github.com/hyophyop/qmtl/commit/ba5f46d8c9cf57287a3c2d8009d1b6ac75b97977) | [예측 입력과 판단의 인과성](design_results.md) |
 | M48 | [#2270](https://github.com/hyophyop/qmtl/pull/2270) | [e3adf021](https://github.com/hyophyop/qmtl/commit/e3adf021928c9a1b5d98453880ea0ee3a456f4a0) | [부호 있는 목표와 슬롯별 주문 계획](design_results.md) |
+| M49 | [#2271](https://github.com/hyophyop/qmtl/pull/2271) | [c7689f74](https://github.com/hyophyop/qmtl/commit/c7689f7448b0830c731e482ba70f08b06e70b9aa) | [동적 입력과 여러 원천의 이력 인계](design_results.md) |
 
 M5의 병합 커밋은 [`7aea7287`의 두 번째 부모](https://github.com/hyophyop/qmtl/commit/7aea728700210da682e801857a7e20946fd219c5)다. 전체 Git 이력에서 `git merge-base --is-ancestor 276cfb1a origin/next`의 종료 코드가 0이면 포함된 것이다. `--first-parent`만 보면 이 PR을 놓칠 수 있다.
 
@@ -556,3 +557,9 @@ uv run --locked python -m scripts.campaign_trial verify verification/m46-recordi
 [#2250](https://github.com/hyophyop/qmtl/issues/2250) · [#2251](https://github.com/hyophyop/qmtl/issues/2251) · [확인한 동작과 재현 명령](design_results.md#m48)
 
 로컬 전체 검사(Python 2,156건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52597559849)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52597566327) 검사가 통과했다. 외부 실측과 실주문은 생략했다.
+
+## M49 · 동적 입력과 여러 원천의 이력 인계
+
+[#2252](https://github.com/hyophyop/qmtl/issues/2252) · [#2253](https://github.com/hyophyop/qmtl/issues/2253) · [#2254](https://github.com/hyophyop/qmtl/issues/2254) · [확인한 동작과 재현 명령](design_results.md#m49)
+
+로컬 전체 검사(Python 2,175건, Haskell, Rust, 문서와 설치판)와 [브랜치](https://github.com/hyophyop/qmtl/actions/runs/52620248181)·[PR](https://github.com/hyophyop/qmtl/actions/runs/52620255643) 검사가 통과했다. 외부 실측과 실주문은 생략했다. 앞선 `d1a321b2`의 첫 로컬 실행에서 1MiB 요청의 마지막 바이트를 기한 직전에 받는 시험이 `kernel_unavailable`로 실패했다. 최초 원인은 확인되지 않았다. 같은 커밋에서 기한을 유지한 채 커널 통신 시험 18건, 해당 사례의 추가 반복 12회와 전체 재검사를 통과했다.
