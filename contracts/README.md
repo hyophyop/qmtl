@@ -71,7 +71,7 @@
 | [두 시장의 입력별 정렬과 출력](../docs/ko/architecture/sdk.md) | [aligned_outputs.json](fixtures/aligned_outputs.json) | 분봉과 상대 가격의 독립 준비, 상태 전이, 보류와 늦은 체결·취소를 함께 확인한다. |
 | [재평가와 재승인](../docs/ko/contracts/core_loop.md) | [campaign_governance.json](fixtures/campaign_governance.json) | 승인 좌표·공백·판본 복원과 실행기별 중단·잔여 의무를 구별한다. |
 | [기록 월드 행동별 한도](../docs/ko/architecture/execution.md) | [campaign_risk.json](fixtures/campaign_risk.json) | 배정량·보유·미결 수량과 행동별 기한, 실행기의 추가 거부를 대조한다. |
-| [월드 단계별 판정과 중단 의무](../docs/ko/contracts/core_loop.md) | [world_lifecycle.json](fixtures/world_lifecycle.json) | 재생 평가·후보·승인·적용·대사 판본, 재평가 순서와 역할·세대, 접수 복구와 남은 예약 |
+| [월드 단계별 판정과 중단 의무](../docs/ko/contracts/core_loop.md) | [world_lifecycle.json](fixtures/world_lifecycle.json) | 재생 평가·후보·승인·적용·대사 판본, 재평가 순서와 역할·세대, 보류·한도와 활성 표시, 접수 복구와 남은 예약 |
 
 ## 읽는 법
 
