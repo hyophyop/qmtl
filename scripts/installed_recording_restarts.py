@@ -6,6 +6,7 @@ from pathlib import Path
 
 from installed_recording_summary import check_recording, earlier, edit, instruct
 from installed_run_progress import read_batches
+from invalid_review_cases import invalid_review
 from qmtl import Cross, Recording, campaign
 
 
@@ -113,6 +114,8 @@ def check_restarts(folder, rust, owner, world):
         assert trail[field] is not None
         trail[field] = None
         add(altered, valid=False)
+    for name in contract["input"]["invalid_reviews"]:
+        add(invalid_review(last, name), valid=False)
     add(edit(last, "summary.recording.confirmed_slot_net", [0]), valid=False)
     add(last)
     batches = [[reference, len(expected) - 3]]

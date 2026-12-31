@@ -9,6 +9,7 @@ import time
 import pytest
 
 from qmtl.run_progress import consistent
+from qmtl.session import _validated_run
 from qmtl_runtime.campaign import Campaigns, recording_failure
 from qmtl_runtime.config import Settings
 from qmtl_runtime.deployment import Deployment
@@ -16,6 +17,7 @@ from qmtl_runtime.recording import parse
 from qmtl_runtime.snapshots import backup, relocate
 from qmtl_runtime.transport import Failure
 from examples.python.review_form import instruction
+from scripts.invalid_review_cases import invalid_review
 from scripts.lifecycle_cases import SCENARIO, check_stage, check_trial
 from scripts.campaign_cases import DATA, WANT, query, review, submission, validate
 
@@ -139,6 +141,12 @@ def test_record_only_after_reconciliation_then_stop_and_accept_late_fill(tmp_pat
         assert len(states) + 1 == len(SCENARIO["sequence"])
         for index, response in enumerate([*states, final]):
             check_stage(response, index)
+        confirmed = call(lookup)
+        project = confirmed["receipt"]["project"]
+        _validated_run(confirmed, lookup, project)
+        for name in SCENARIO["invalid_reviews"]:
+            with pytest.raises(Failure, match="invalid_response"):
+                _validated_run(invalid_review(confirmed, name), lookup, project)
         ledger = validate(final)["account"]
         assert ledger["summary"] == [1, 1, 0, 99590, 2, 10, -10, 100390]
         assert ledger["links"][-1]["late"]

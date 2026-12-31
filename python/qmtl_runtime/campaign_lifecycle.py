@@ -64,35 +64,53 @@ def obligations(binding: dict, account: dict, posted) -> dict | None:
 
 
 def _reviews(progress: dict) -> dict:
-    events = progress["trace"]["events"]
+    """Check each delivery before it can be superseded by a later decision."""
+    events = _array(progress["trace"]["events"])
     decision = progress["decision"]
-    if not isinstance(events, list) or len(events) + 1 != natural(decision["revision"]):
+    if len(events) + 1 != natural(decision["revision"]):
         raise ValueError("incomplete review history")
-    approval = application = None
+    approval = application = scope = None
+    reviewer = maximum = expires = None
+    phase = "candidate" if decision["candidate_hold"] is None else "held"
+
     for revision, event in enumerate(events, 2):
         if natural(event["revision"]) + 1 != revision or event["proof"] != progress["proof"]:
             raise ValueError("unrelated review event")
-        kind = event["action"][0]
-        if kind == "approve":
-            approval, application = revision, None
-        elif kind in ("activate", "recheck", "stop"):
-            goal = "stop" if kind == "stop" else "record"
-            application = dict(goal=goal, committed=revision, applied=None, reconciled=None)
-        elif kind in ("apply", "reconcile"):
-            if application is None:
-                raise ValueError("missing delivery")
-            application["applied" if kind == "apply" else "reconciled"] = revision
-        elif kind != "tick":
-            raise ValueError("unknown review event")
-    if application is None:
-        if decision["target_version"] is not None or decision["goal"] is not None:
-            raise ValueError("missing commitment")
-    elif (
-        natural(decision["target_version"]) != application["committed"]
-        or decision["goal"] != application["goal"]
-        or (application["applied"] is None) != (decision["phase"] == "committed")
-        or (application["reconciled"] is not None) != (decision["phase"] == "reconciled")
-    ):
+        action = _array(event["action"])
+        if scope is not None and action[0] not in ("apply", "reconcile"):
+            raise ValueError("recording already withdrawn")
+        match action:
+            case ["approve", actor, account, cap, expiry]:
+                if phase == "held" or account != progress["binding"]["account"]:
+                    raise ValueError("unrelated approval")
+                reviewer, maximum, expires = identifier(actor), natural(cap), natural(expiry)
+                approval, application, phase = revision, None, "approved"
+            case ["activate" | "recheck" as kind, actor]:
+                if actor != reviewer or approval is None or (kind == "activate") != (application is None):
+                    raise ValueError("invalid activation")
+                application = dict(goal="record", committed=revision, applied=None, reconciled=None)
+                phase = "committed"
+            case ["stop", actor, "strategy" | "account" | "world" as level]:
+                identifier(actor)
+                scope = level
+                application = dict(goal="stop", committed=revision, applied=None, reconciled=None)
+                phase = "committed"
+            case ["apply"] if phase == "committed":
+                application["applied"], phase = revision, "propagated"
+            case ["reconcile"] if phase == "propagated":
+                application["reconciled"], phase = revision, "reconciled"
+            case ["tick", "operator", _, _, _, _, _, _, _]:
+                continue
+            case _:
+                raise ValueError("invalid delivery order")
+
+    expected = dict(
+        phase=phase, scope=scope, reviewer=reviewer, maximum=maximum, expires=expires,
+        target_version=application["committed"] if application else None,
+        goal=application["goal"] if application else None,
+        unacknowledged=phase in ("committed", "propagated"),
+    )
+    if any(not _same(value, decision[key]) for key, value in expected.items()):
         raise ValueError("inconsistent delivery")
     return dict(approval=approval, application=application)
 

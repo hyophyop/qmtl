@@ -16,49 +16,157 @@ struct Application {
     reconciled: Option<u64>,
 }
 
+struct Approval<'a> {
+    revision: u64,
+    actor: &'a str,
+    maximum: u64,
+    expires: u64,
+}
+
+enum Delivery {
+    Committed,
+    Applied(u64),
+    Reconciled(u64, u64),
+}
+
+struct Commitment<'a> {
+    revision: u64,
+    stop: Option<&'a str>,
+    delivery: Delivery,
+}
+
+impl Commitment<'_> {
+    fn report(self) -> (&'static str, Application) {
+        let (phase, applied, reconciled) = match self.delivery {
+            Delivery::Committed => ("committed", None, None),
+            Delivery::Applied(n) => ("propagated", Some(n), None),
+            Delivery::Reconciled(n, m) => ("reconciled", Some(n), Some(m)),
+        };
+        (
+            phase,
+            Application {
+                goal: if self.stop.is_some() {
+                    "stop"
+                } else {
+                    "record"
+                },
+                committed: self.revision,
+                applied,
+                reconciled,
+            },
+        )
+    }
+}
+
 fn reviews(p: &Value) -> Option<(Option<u64>, Option<Application>)> {
     let events = p["trace"]["events"].as_array()?;
-    if p["decision"]["revision"].as_u64()? != events.len() as u64 + 1 {
+    let decision = &p["decision"];
+    if decision["revision"].as_u64()? != events.len() as u64 + 1 {
         return None;
     }
-    let mut approval = None;
-    let mut application = None;
+    let held = !decision.get("candidate_hold")?.is_null();
+    let mut approval: Option<Approval> = None;
+    let mut current: Option<Commitment> = None;
     for (revision, event) in (2u64..).zip(events) {
         if event["revision"].as_u64()? != revision - 1 || event.get("proof")? != p.get("proof")? {
             return None;
         }
-        match event["action"][0].as_str()? {
-            "approve" => {
-                approval = Some(revision);
-                application = None;
+        let (kind, args) = event["action"].as_array()?.split_first()?;
+        let kind = kind.as_str()?;
+        if current.as_ref().is_some_and(|c| c.stop.is_some())
+            && !matches!(kind, "apply" | "reconcile")
+        {
+            return None;
+        }
+        match (kind, args) {
+            ("approve", [actor, account, cap, end])
+                if !held && account == p["binding"].get("account")? =>
+            {
+                approval = Some(Approval {
+                    revision,
+                    actor: name(actor)?,
+                    maximum: cap.as_u64()?,
+                    expires: end.as_u64()?,
+                });
+                current = None;
             }
-            kind @ ("activate" | "recheck" | "stop") => {
-                application = Some(Application {
-                    goal: if kind == "stop" { "stop" } else { "record" },
-                    committed: revision,
-                    applied: None,
-                    reconciled: None,
+            ("activate" | "recheck", [actor])
+                if actor == approval.as_ref()?.actor
+                    && (kind == "activate") == current.is_none() =>
+            {
+                current = Some(Commitment {
+                    revision,
+                    stop: None,
+                    delivery: Delivery::Committed,
                 });
             }
-            "apply" => application.as_mut()?.applied = Some(revision),
-            "reconcile" => application.as_mut()?.reconciled = Some(revision),
-            "tick" => (),
+            ("stop", [actor, scope])
+                if matches!(scope.as_str()?, "strategy" | "account" | "world") =>
+            {
+                name(actor)?;
+                current = Some(Commitment {
+                    revision,
+                    stop: Some(scope.as_str()?),
+                    delivery: Delivery::Committed,
+                });
+            }
+            ("apply", []) => {
+                let delivery = &mut current.as_mut()?.delivery;
+                if !matches!(delivery, Delivery::Committed) {
+                    return None;
+                }
+                *delivery = Delivery::Applied(revision);
+            }
+            ("reconcile", []) => {
+                let delivery = &mut current.as_mut()?.delivery;
+                let Delivery::Applied(n) = *delivery else {
+                    return None;
+                };
+                *delivery = Delivery::Reconciled(n, revision);
+            }
+            ("tick", [actor, _, _, _, _, _, _, _]) if actor == "operator" => (),
             _ => return None,
         }
     }
-    let decision = &p["decision"];
-    let target = decision.get("target_version")?;
-    let goal = decision.get("goal")?;
-    match &application {
-        None if target.is_null() && goal.is_null() => {}
-        Some(delivery)
-            if target == delivery.committed
-                && goal == delivery.goal
-                && delivery.applied.is_none() == (decision["phase"] == "committed")
-                && delivery.reconciled.is_some() == (decision["phase"] == "reconciled") => {}
+    let reviewer = decision.get("reviewer")?;
+    let maximum = decision.get("maximum")?;
+    let expires = decision.get("expires")?;
+    match &approval {
+        Some(g) if reviewer == g.actor && maximum == g.maximum && expires == g.expires => (),
+        None if reviewer.is_null() && maximum.is_null() && expires.is_null() => (),
         _ => return None,
     }
-    Some((approval, application))
+    let scope = decision.get("scope")?;
+    let goal = decision.get("goal")?;
+    let target = decision.get("target_version")?;
+    let (phase, application) = if let Some(c) = current {
+        if !c.stop.map_or_else(|| scope.is_null(), |s| scope == s) {
+            return None;
+        }
+        let (phase, report) = c.report();
+        if goal != report.goal || target != report.committed {
+            return None;
+        }
+        (phase, Some(report))
+    } else {
+        if !scope.is_null() || !goal.is_null() || !target.is_null() {
+            return None;
+        }
+        let phase = if approval.is_some() {
+            "approved"
+        } else if held {
+            "held"
+        } else {
+            "candidate"
+        };
+        (phase, None)
+    };
+    if decision["phase"] != phase
+        || decision["unacknowledged"] != matches!(phase, "committed" | "propagated")
+    {
+        return None;
+    }
+    Some((approval.map(|grant| grant.revision), application))
 }
 
 fn obligations(p: &Value) -> Option<Value> {
