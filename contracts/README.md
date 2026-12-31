@@ -55,6 +55,7 @@
 | [전략과 실행](../docs/ko/architecture/sdk.md) | [전략](fixtures/strategy.json) · [모의 실행](fixtures/recording_service.json) · [공동 주문](fixtures/joint_order.json) | 작성자가 제출한 정의, 중단·철회·인계와 공동 주문 귀속 |
 | [배치와 입력](../docs/ko/architecture/placement.md) | [배치](fixtures/placement.json) · [입력 채널](fixtures/market_channels.json) · [부하](fixtures/strategy_load.json) | 소비자별 적격성·비용, 채널 생존 시간, 필수 입력과 행동별 기한 |
 | [소비자별 배치 전환](../docs/ko/architecture/placement.md) | [placement_handoff.json](fixtures/placement_handoff.json) | 허가와 입력·기한·회복·비용 심사, 예열부터 세대 인계까지 |
+| [운영자 기록](../docs/ko/verification/services.md) | [operator_evidence.json](fixtures/operator_evidence.json) | 64개 배치 후보와 전략 16개의 배분 표본, 전체 크기 초과와 재시작 후 복구 |
 | [전략 생애주기](../docs/ko/contracts/core_loop.md) | [campaign.json](fixtures/campaign.json) | 동일한 B1의 두 작성 슬롯과 과거 재생, 승인·적용·중단과 최초 차이 |
 | [계정 평가와 운영 근거](../docs/ko/contracts/core_loop.md) | [campaign_consistency.json](fixtures/campaign_consistency.json) | A·B 재개 순서와 가격 경로별 귀속, 마지막 수신과 적용, 겹친 중단과 영수증 유실 |
 | [운영 저널 전환](../docs/ko/verification/services.md) | [operator_upgrade.json](fixtures/operator_upgrade.json) | M7 저널의 전환 중단과 복구, 구버전 차단과 기존 의무 |

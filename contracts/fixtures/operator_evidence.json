@@ -1,0 +1,27 @@
+{
+  "concepts":["PLAN-COMPUTE-PLACEMENT","CTRL-WORLD-ALLOCATION-TWO-STEP"],
+  "input":{
+    "modes":["pseudo-distributed","distributed"],
+    "allocation":{
+      "strategies":16,"period_counts":[32,256],"capital":10000,
+      "gross":50,"fee":1,"opposite_shocks":[10,-10],
+      "initial":[100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100],
+      "caps":[50,50,50,50,50,50,50,50,200,200,200,200,200,200,200,200],
+      "turnover":400,"reserved":320
+    },
+    "placement":{
+      "consumers":["A","B","C","D"],"sites":"LIR","count":64,
+      "changed_reader":"C","backlog":1,"wide_positions":384
+    }
+  },
+  "expected":{
+    "control_bytes":8192,"message_bytes":2097152,
+    "allocation":{
+      "limits":[50,50,50,50,50,50,50,50,150,150,150,150,150,150,150,150],
+      "summary":[8,1600,0,320,1280,0],"excess":[270,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      "turnover":400,"account_version":12
+    },
+    "placement":{"qualified":64,"remaining":63,"reason":"backlog"},
+    "overflow":"message_limit","committed_after_overflow":1,"after_retry":2
+  }
+}

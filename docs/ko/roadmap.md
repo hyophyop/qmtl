@@ -353,7 +353,7 @@ M10에서 측정한 수신·처리 비용을 후속 경로 실험의 기준으�
 
 ## M52
 
-**[연속 배분과 전략별 성과 대사](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260) · [#2273](https://github.com/hyophyop/qmtl/issues/2273)
+**[연속 배분과 전략별 성과 대사](https://github.com/hyophyop/qmtl/milestone/57)** · [#2259](https://github.com/hyophyop/qmtl/issues/2259) · [#2260](https://github.com/hyophyop/qmtl/issues/2260) · [#2273](https://github.com/hyophyop/qmtl/issues/2273) · [#2277](https://github.com/hyophyop/qmtl/issues/2277)
 
 계획·승인·적용의 이력을 계정에 연결하고 확정 귀속과 제외 재생을 검산한다. 선택형 [최대분산 정책](architecture/portfolio.md)의 수학적 해와 별도로 고정한 후속 구간도 대조한다.
 
