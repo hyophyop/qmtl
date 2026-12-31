@@ -68,6 +68,13 @@
       "notices":[["F8",null],["F8","other"],["F8","O9"],["F8","O8"],["F8","O8"]]
     },
     "obligation_cases":{
+      "missing_opening":["shared","progress.account.opening.1"],
+      "duplicated_opening":["shared","opening.repeat"],
+      "unknown_opening":["first","opening.extra"],
+      "missing_unit":["first","opening.remove_lot"],
+      "non_integer_opening":["shared","progress.account.opening.1.1",true],
+      "missing_basis":["first","progress.account.opening.0.2",0],
+      "repeat_sibling_fill":["partial_pending","split.notice"],
       "request_reuse":["closed","request.reuse"],
       "cancel_reuse":["cancel","request.reuse"],
       "absent_after_activation":["active","hide.assignment"],
