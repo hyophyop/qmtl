@@ -76,7 +76,7 @@
       "unordered_coordinates":[-3,["reversed"]]
     },
     "source":"campaign.json","account":"desk","slot":"A","limit":2,
-    "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay"],
+    "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay","quote_gap"],
     "sequence":["lookup","approve","activate","apply","first_record","stop","apply","reconcile","late_fill"],
     "modes":["pseudo-distributed","distributed"],"clients":["python","rust"],
     "recovery":["lose_reply","lookup_by_key","confirm","concurrent_lookup","approve","activate","first_record","restart","deny_read","restore_read","stop","reconcile","late_fill","reopen"]
@@ -100,7 +100,8 @@
       ["ready","failed",false,"evaluation_failed",true],
       ["ready","passed",false,"unqualified",true],
       ["ready","passed",false,"artifact_mismatch",true],
-      ["ready","passed",false,"replay_only",true]
+      ["ready","passed",false,"replay_only",true],
+      ["ready","unconfirmed",false,"gap",false]
     ],
     "simulation":{"commands":1,"assumed_fills":1},
     "approval":[null,2,2,2,2,2,2,2,2],
