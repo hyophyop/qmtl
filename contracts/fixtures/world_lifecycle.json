@@ -8,6 +8,11 @@
       ["application",{"goal":"record","committed":3,"applied":4,"reconciled":5}],
       ["obligations",{"charged":7,"owned":1,"orders":[]}]
     ],
+    "invalid_reviews":[
+      "activation_without_approval","recheck_before_activation","reconcile_before_apply",
+      "reversed_prior_delivery","duplicate_apply","duplicate_reconcile",
+      "wrong_approver","wrong_account","wrong_maximum","wrong_expiry","wrong_stop_scope","resume_after_stop"
+    ],
     "source":"campaign.json","account":"desk","slot":"A","limit":2,
     "trials":["normal","no_backfill","first_event","wrong_rules","old_build","replay"],
     "sequence":["lookup","approve","activate","apply","first_record","stop","apply","reconcile","late_fill"],
