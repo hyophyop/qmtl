@@ -132,3 +132,22 @@ uv run --locked python -m scripts.diversification_comparison
 uv run --locked python -m pytest -q -W error tests/runtime/test_diversification.py tests/runtime/test_diversification_optimum.py
 uv run --locked python -m pytest -q -W error tests/runtime/test_allocation_series.py tests/runtime/test_world_book.py tests/runtime/test_contribution.py tests/runtime/test_portfolio_service.py tests/runtime/test_rebalancing.py tests/runtime/test_observation_vector.py tests/runtime/test_placement_handoff.py tests/runtime/test_subscriptions.py
 ```
+
+## M53
+
+- [#2261](https://github.com/hyophyop/qmtl/issues/2261) [거래·호가창을 재생](../contracts/market_data.md)하면 거래 7, 9, 8이 검사 순서로 남는다. 아래 입력은 처음 일곱 행에서 48번까지 연결한다. 호가 수량은 절대량이며 늦은 연결 범위는 원래 수신 위치를 유지한다. 다섯 구간의 모든 120가지 순서, 같은 끝의 다른 묶음, 스냅샷 재요청, 교차, 충돌과 복구 한도를 대조했다. 연결된 구간 밖의 깊이나 거래 이력의 연속성은 입증할 수 없다.
+- [#2262](https://github.com/hyophyop/qmtl/issues/2262) DAG 운영자의 `path_handoff`는 [기록된 경로](../architecture/network.md)만 교체한다. 준비 중과 전환 직후에는 일곱 자리를 유지하고 5번이 닫히면 여섯 자리다. 최초 선택에서 빠진 7번의 1세대는 재사용할 수 없다. 2세대의 동일한 첫 유효본으로 경로가 바뀌어도 41번은 1,015µs에 만료된다. 두 모드에서 준비·전환·종료 직후 재시작했다. 실행기 원장은 불명확한 원주문의 수량 5개를 예약한 채 대사를 요구했고 재발행 없이 늦은 체결을 반영했다. 운영자 전용 명령 분류를 서비스와 처리기가 공유한다.
+- 공백을 메울 때마다 후보 목록을 모두 훑던 처리를 범위 시작점 순서와 검사 순번 우선순위 큐로 바꿨다. 역순 1,024건에서 마지막 공백을 메울 때 기존 순차 검색은 후보 524,800건을 확인했다. 변경 후 각 구간을 한 번씩 큐에 넣고 꺼낸다. 큐 변경만으로는 재생 2,906건의 응답이 모두 같았다. 반복 초과 때의 복구 기준을 바로잡은 뒤에는 2,162건이 바이트 단위로 같고 744건의 1,304단계에서 복구 하한만 달라졌다. 52까지 손상된 뒤 45까지의 정보로 다시 넘쳐도 45와 51은 보류하고 52에서 재개한다. 빈 거래 입력의 사용 불가 판정은 별도로 검사했다. 시세와 경로 기록 모두 실제 연결, 외부 실측, 실주문 없이 확인했다.
+
+[운영자 기록 한도](services.md)를 통합하며 경로 교체의 내부 재생도 검사했다. 각 8 KiB인 잘못된 호가 256건은 어느 것도 선택되지 않는다. 이때 설정을 합치면 한 전송 메시지를 넘지만, 이 경로는 커널 호출 없이 DAG 소유자가 처리한다. 256번째 기록에 `message_limit`이 발생하던 문제를 수정했다. 257번째는 `buffer_limit`으로 거절하고 재시작 뒤 256번째 상태를 복구했다.
+
+```sh
+export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
+uv run --locked python -m pytest -q -W error tests/runtime/test_market_recovery.py tests/runtime/test_path_handoff.py
+uv run --locked python - <<'PY' | uv run --locked python -m qmtl_runtime.market_recovery
+import json
+from scripts.dispatch_cases import case
+source, _ = case('market_recovery')
+print(json.dumps(dict(**source['scope'], channel='depth', rows=source['depth'][:7])))
+PY
+```

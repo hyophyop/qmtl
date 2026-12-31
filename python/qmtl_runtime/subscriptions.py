@@ -1,5 +1,5 @@
 """Verified operator journals. Only the DAG owner handles publications and
-placement. The world owner handles recorded allocations in its own database.
+placement and path changes. The world owner records allocations separately.
 Each operation accepts inert facts and returns the authoritative current view.
 """
 
@@ -9,6 +9,7 @@ from hashlib import sha256
 import sqlite3
 
 from .kernel import Kernel
+from .path_handoff import replay as handoff
 from .transport import LIMIT, Failure, decode, encode, fields, identifier
 
 
@@ -33,6 +34,7 @@ def chain(prior: bytes, request: str, event: bytes, result: bytes) -> bytes:
     return digest.digest()
 
 
+DAG_RECORDINGS = ("subscription", "placement", "path_handoff")
 _OPERATIONS = {"subscription": "subscriptions", "placement": "placementHandoff", "allocation": "allocationSeries"}
 
 
@@ -59,7 +61,7 @@ class Recordings:
         run = identifier(body["run"])
         # The reserved separator cannot occur in a public run name.
         kind = identifier(body["op"])
-        if kind not in _OPERATIONS:
+        if kind != "path_handoff" and kind not in _OPERATIONS:
             raise Failure("invalid_action")
         if kind != "subscription":
             run = f"{kind}:{run}"
@@ -122,12 +124,18 @@ class Recordings:
         add = append and old is None
         # Reject an already oversized prefix before expanding its rows.
         # The kernel transport checks the exact envelope including separators.
-        if add and len(plan) + len(event) + sum(len(r["event"]) for r in rows) > LIMIT:
+        if (
+            add and kind in _OPERATIONS
+            and len(plan) + len(event) + sum(len(r["event"]) for r in rows) > LIMIT
+        ):
             raise Failure("message_limit", stage=kind)
         entries = [decode(r["event"]) for r in rows]
         if add:
             entries.append(body["event"])
-        frames = self.kernel(_OPERATIONS[kind], plan=decode(plan), events=entries)["frames"]
+        if kind == "path_handoff":
+            frames = handoff(decode(plan), entries)
+        else:
+            frames = self.kernel(_OPERATIONS[kind], plan=decode(plan), events=entries)["frames"]
         if len(frames) != len(entries) or any(
             encode(frames[i]) != r["result"] for i, r in enumerate(rows)
         ):
