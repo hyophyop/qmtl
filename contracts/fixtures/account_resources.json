@@ -9,10 +9,12 @@
     "sell":{"id":"SY","quantity":2,"price":10,"scope":["W2","B2","cash","Y"],"side":"sell"},
     "disputed":["BX","buy1",2,13,1],
     "purchases":["BX","buy1",2,11,1],
+    "during_commit":{"conflict":["BX","buy1",2,11,0],"additional":["BX","buy2",1,12,1]},
     "sales":["SY","sell1",1,11,1]
   },
   "expected":{
     "pending":[["BX","buy1"]],"freeze":"reconciliation_required",
+    "during_commit":{"confirmed_cash":[100,52,23,0,25],"second_cash":[100,39,36,0,25],"pending":[["BX","buy1"],["BX","buy2"]]},
     "amend_block":"unsupported_amendment",
     "cash_block":"insufficient_cash","stock_block":"insufficient_inventory","lots_block":"insufficient_limit",
     "reserved":{"cash":[100,78,0,0,22],"risk":[0,6,6]},
