@@ -47,7 +47,7 @@ def capture(owner, world, spec):
     observations = {}
 
     def submit(name, account, slot, *, quotes="quotes"):
-        if name in ("draft", "closed"):
+        if name in ("draft", "closed", "both_orders"):
             strategy = Cross("X", "Y", 2, 1, 100)
         else:
             strategy = Quotes(*data[quotes])
@@ -111,6 +111,13 @@ def capture(owner, world, spec):
         observed = save(name, handle.resume())
         position = observed["progress"]["lifecycle"]["obligations"]
         assert position == dict(orders=want["orders"], owned=want["owned"], charged=3)
+    if "both_orders" in spec["expected"]:
+        want = spec["expected"]["both_orders"]
+        handle = submit("both_orders", "paired", "same_notice")
+        start(handle)
+        status = save("both_orders", handle.resume())["progress"]
+        assert [[p[3], p[2]] for p in status["posted"] if p[1] == "fill"] == want["pairs"]
+        assert status["lifecycle"]["obligations"] == dict(orders=[], owned=want["owned"], charged=3)
     assert list(observations) == list(spec["expected"]["cases"])
     return channel.call(dict(op="health")), observations
 
@@ -152,6 +159,12 @@ def edit(payload, path, values):
                 p["lifecycle"]["obligations"]["orders"] = [[first["reference"], 1, False]]
         case "repeat.fill" | "repeat.release":
             p["posted"].append(deepcopy(p["posted"][4]))
+        case "request.reuse":
+            first, second, *_ = p["account"]["links"]
+            assert first["action"] == "new" and second["action"] in ("amend", "cancel")
+            alias = first["reference"]
+            second["reference"] = p["posted"][3][2] = p["orders"][1][0] = alias
+            p["rows"][second["frame"] - 1]["command"][0] = alias
         case "repeat.member":
             members = p["account"]["members"]
             members.append(deepcopy(members[0]))

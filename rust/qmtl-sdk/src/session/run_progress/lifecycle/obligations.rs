@@ -68,7 +68,8 @@ struct Ledger<'a> {
     // A sibling's cancel request has no target in the account until its final notice.
     cancellations: HashMap<(&'a str, &'a str), Option<&'a str>>,
     events: HashSet<&'a str>,
-    commands: HashSet<(&'a str, &'a str, &'a str)>,
+    commands: HashSet<(&'a str, &'a str)>,
+    fills: HashSet<(&'a str, &'a str)>,
 }
 
 impl<'a> Ledger<'a> {
@@ -76,7 +77,9 @@ impl<'a> Ledger<'a> {
         let run = name(&link["run"])?;
         let action = link["action"].as_str()?;
         let id = name(&link["reference"])?;
-        self.commands.insert((run, action, id)).then_some(())?;
+        if matches!(action, "new" | "amend" | "cancel") {
+            self.commands.insert((run, id)).then_some(())?;
+        }
         let fields = if let Some(row) = posted {
             let [frame, op, reference, values @ ..] = row.as_array()?.as_slice() else {
                 return None;
@@ -135,7 +138,10 @@ impl<'a> Ledger<'a> {
             ("fill", [fill, settle]) => {
                 let [kind, receipt, key, n, price, cost] = row(fill)?;
                 let [settlement, _, target] = row(settle)?;
-                let order = self.orders.get_mut(name(key)?)?;
+                // A reservation uniquely identifies the order across all runs.
+                let key = name(key)?;
+                self.fills.insert((key, id)).then_some(())?;
+                let order = self.orders.get_mut(key)?;
                 let lots = positive(n)?;
                 (kind == "fill"
                     && settlement == "settle"

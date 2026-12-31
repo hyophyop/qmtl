@@ -40,4 +40,9 @@ def bundle(*, lifecycle=False):
                 events.append(dict(type="cancel_final", at=[at] * 3, id=key, cumulative=lots))
             tapes[label] = recording(events)
             spec["expected"]["cases"][label] = spec["expected"]["two_lots"][label]["recording"]
+        extra = ledger["input"]["order_fills"]["both_orders"]
+        tapes["both_orders"] = dict(pair, events=[*pair["events"], *map(message, extra)])
+        want = ledger["expected"]["order_fills"]["both_orders"]
+        spec["expected"]["both_orders"] = want
+        spec["expected"]["cases"]["both_orders"] = want["recording"]
     return dict(spec, tapes=tapes)

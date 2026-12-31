@@ -11,6 +11,7 @@ OPENING_LOTS = 1
 MAX_LOTS = 12
 PRICE_SCALE = 100
 FEE = 10
+COMMANDS = frozenset(("new", "cancel", "amend"))
 
 
 def covers_simulation(maximum: int, rows: list) -> bool:
@@ -75,14 +76,16 @@ def _postings(posted):
 def _reconcile(run: str, members: dict, links: list, posted):
     """Use the local posting to recover the cancel target, absent from ledger requests."""
     orders, keys, cancellations = {}, {}, {}
-    commands, events = set(), set()
+    commands, fills, events = set(), set(), set()
     records = _postings(posted)
     for link in links:
         owner = identifier(link["run"])
         slot = members[owner]
         action, ref = link["action"], identifier(link["reference"])
-        _require(link["slot"] == slot and (owner, action, ref) not in commands)
-        commands.add((owner, action, ref))
+        _require(link["slot"] == slot)
+        if action in COMMANDS:
+            _require((owner, ref) not in commands)
+            commands.add((owner, ref))
         fields = None
         local = owner == run
         if local:
@@ -114,6 +117,10 @@ def _reconcile(run: str, members: dict, links: list, posted):
                 orders[key] = replace(order, price=price)
             case "fill", [["fill", receipt, key, lots, price, cost], ["settle", _, settled]]:
                 order = orders[key]
+                # A fill name belongs to its order. The reservation key identifies
+                # the order even when another run uses the same local names.
+                _require((key, ref) not in fills)
+                fills.add((key, ref))
                 _require(order.run == owner and receipt == settled and natural(price) == order.price)
                 _require(natural(cost) == _positive(lots) * FEE)
                 _require(not local or fields == (order.order, lots))

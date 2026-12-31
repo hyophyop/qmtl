@@ -165,6 +165,17 @@ def append(db: sqlite3.Connection, file: File, cause: str, event: dict):
     retained(changed.rowcount == 1)
 
 
+@dataclass(frozen=True, slots=True)
+class Notice:
+    key: str
+    target: str | None
+
+    @classmethod
+    def read(cls, body: dict) -> Notice:
+        target = identifier(body["target"]) if "target" in body else None
+        return cls(identifier(body["notice"]), target)
+
+
 def instruction(actor: str, body: dict) -> list:
     action = identifier(body.get("action"))
     expected = {"op", "action", "id", "run", "revision", "proof"}
@@ -189,8 +200,8 @@ def instruction(actor: str, body: dict) -> list:
             raise Failure("invalid_scope", stage="review")
         return [action, actor, body["scope"]]
     if action == "notice":
-        fields(body, expected | {"notice"})
-        return [action, actor, identifier(body["notice"])]
+        fields(body, expected | {"notice"}, {"target"})
+        return [action, actor, Notice.read(body)]
     raise Failure("unsupported_operation", stage="review")
 
 
