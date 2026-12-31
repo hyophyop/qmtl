@@ -1,0 +1,228 @@
+{
+  "concepts": [
+    "CTRL-WORLD-ALLOCATION-TWO-STEP",
+    "PORTFOLIO-CONTRIBUTION"
+  ],
+  "input": {
+    "plan": {
+      "operation": "allocation@2",
+      "allocation_version": 7,
+      "account_version": 11,
+      "limit": 1050,
+      "reserved": 320,
+      "initial_limits": [350, 350, 350],
+      "binding": {
+        "schema": {
+          "account": "desk",
+          "world": "paper",
+          "market": "X",
+          "currency": "USD",
+          "scale": 100,
+          "lot": 1,
+          "schema": 1,
+          "rule": 1,
+          "round": "per_lot"
+        },
+        "owners": [
+          "A",
+          "B",
+          "C"
+        ],
+        "cut": 125,
+        "source_revision": 8,
+        "policy": 2
+      }
+    },
+    "sample": {
+      "schema": {
+        "account": "desk",
+        "world": "paper",
+        "market": "X",
+        "currency": "USD",
+        "scale": 100,
+        "lot": 1,
+        "schema": 1,
+        "rule": 1,
+        "round": "per_lot"
+      },
+      "owners": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cut": 125,
+      "source_revision": 8,
+      "policy": 2,
+      "estimator": "sample@1",
+      "objective": "mdp@1",
+      "window": [0, 120],
+      "ttl": 5,
+      "previous": [350, 350, 350],
+      "caps": [1050, 1050, 1050],
+      "groups": [],
+      "turnover": 1050,
+      "risk_bps": 2,
+      "series": [
+        {
+          "owner": "A",
+          "source": "recording",
+          "currency": "USD",
+          "capital": 10000,
+          "periods": [
+            [0, 10, 11, 6, 1],
+            [10, 20, 21, 4, 1],
+            [20, 30, 31, 7, 1],
+            [30, 40, 41, 3, 1],
+            [40, 50, 51, 7, 1],
+            [50, 60, 61, 3, 1],
+            [60, 70, 71, 6, 1],
+            [70, 80, 81, 4, 1],
+            [80, 90, 91, 5, 1],
+            [90, 100, 101, 5, 1],
+            [100, 110, 111, 5, 1],
+            [110, 120, 121, 5, 1]
+          ]
+        },
+        {
+          "owner": "B",
+          "source": "recording",
+          "currency": "USD",
+          "capital": 10000,
+          "periods": [
+            [0, 10, 12, 6, 1],
+            [10, 20, 22, 4, 1],
+            [20, 30, 32, 7, 1],
+            [30, 40, 42, 3, 1],
+            [40, 50, 52, 7, 1],
+            [50, 60, 62, 3, 1],
+            [60, 70, 72, 5, 1],
+            [70, 80, 82, 5, 1],
+            [80, 90, 92, 6, 1],
+            [90, 100, 102, 4, 1],
+            [100, 110, 112, 5, 1],
+            [110, 120, 122, 5, 1]
+          ]
+        },
+        {
+          "owner": "C",
+          "source": "recording",
+          "currency": "USD",
+          "capital": 10000,
+          "periods": [
+            [0, 10, 13, 6, 1],
+            [10, 20, 23, 4, 1],
+            [20, 30, 33, 5, 1],
+            [30, 40, 43, 5, 1],
+            [40, 50, 53, 5, 1],
+            [50, 60, 63, 5, 1],
+            [60, 70, 73, 5, 1],
+            [70, 80, 83, 5, 1],
+            [80, 90, 93, 5, 1],
+            [90, 100, 103, 5, 1],
+            [100, 110, 113, 8, 1],
+            [110, 120, 123, 2, 1]
+          ]
+        }
+      ]
+    },
+    "group": [
+      [
+        "A",
+        "B"
+      ],
+      490
+    ],
+    "forward": {
+      "seed": "first 8 hex digits of the commit adding this file",
+      "periods": 12,
+      "recurrence": "s = (1664525*s + 1013904223) mod 2^32",
+      "draw_order": [
+        "mark_A",
+        "exit_A",
+        "mark_C",
+        "exit_C"
+      ],
+      "mark": "1000 + (s mod 101) - 50",
+      "exit": "1000 + (s mod 151) - 60",
+      "owners": [
+        "A",
+        "C"
+      ],
+      "start_ms": 200,
+      "step_ms": 300,
+      "arrival_ms": [0, 50],
+      "delay_ms": [2, 2],
+      "deadline_ms": 5,
+      "mark_ms": 100,
+      "settle_ms": 200,
+      "end_ms": 300,
+      "late_ms": 250,
+      "cash": 1060500,
+      "fee_per_leg": 10,
+      "entry": 1000,
+      "size": 1050,
+      "loss_limit": 25000,
+      "previous": [525, 525],
+      "caps": [900, 900],
+      "turnover": 525,
+      "priority": {
+        "performance": 48,
+        "volatility": 2,
+        "risk_budget": 1800,
+        "target": 900,
+        "correlation_bps": 1000
+      }
+    }
+  },
+  "expected": {
+    "sample_variance": [20, 11],
+    "correlation_tenths": [
+      [10, 9, 1],
+      [9, 10, 1],
+      [1, 1, 10]
+    ],
+    "weights": [
+      [9, 35],
+      [9, 35],
+      [17, 35]
+    ],
+    "limits": [270, 270, 510],
+    "turnover": 160,
+    "variance": [376, 385],
+    "dr_squared": [175, 94],
+    "max_weight_error_e12": 2,
+    "capped": {
+      "cap_C": 420,
+      "limits": [315, 315, 420],
+      "turnover": 70,
+      "variance": [1, 1],
+      "dr_squared": [20, 11]
+    },
+    "group_limits": [245, 245, 560],
+    "zero_turnover": [350, 350, 350],
+    "ten_units": [3, 2, 5],
+    "equal_and_inverse": [350, 350, 350],
+    "negative_AB_dr_squared": [20, 1],
+    "double_A_with_B": [350, 700],
+    "comparison": {
+      "priority": [900, 150],
+      "mdp": [525, 525]
+    },
+    "hold": {
+      "missing": "missing_input",
+      "misaligned": "unaligned_period",
+      "short": "insufficient_history",
+      "stale": "stale_input",
+      "future": "future_input",
+      "zero": "zero_volatility",
+      "duplicate": "unstable_covariance",
+      "caps": "infeasible",
+      "risk": "risk_budget",
+      "simulated": "wrong_domain",
+      "currency": "incompatible_schema",
+      "capital": "incompatible_schema",
+      "cost": "ineligible",
+      "fallback": "preserve"
+    }
+  }
+}

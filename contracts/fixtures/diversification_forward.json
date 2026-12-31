@@ -1,0 +1,101 @@
+{
+  "concepts": [
+    "CTRL-WORLD-ALLOCATION-TWO-STEP",
+    "PORTFOLIO-CONTRIBUTION"
+  ],
+  "input": {
+    "contract": "913fffc58a7b22dd5150967830f3a0d9488ce882",
+    "columns": [
+      "mark_A",
+      "exit_A",
+      "mark_C",
+      "exit_C"
+    ],
+    "quotes": [
+      [1007, 1071, 1036, 1065],
+      [1034, 1051, 1039, 1079],
+      [1002, 1057, 999, 1058],
+      [1047, 1045, 1048, 954],
+      [980, 959, 952, 1050],
+      [1013, 995, 1002, 963],
+      [1015, 1006, 959, 989],
+      [997, 1048, 1045, 1077],
+      [964, 1046, 1003, 1029],
+      [1020, 1058, 1044, 1017],
+      [974, 948, 1020, 954],
+      [973, 988, 956, 947]
+    ]
+  },
+  "expected": {
+    "priority": {
+      "weights": [900, 150],
+      "initial_turnover": 375,
+      "later_turnover": 0,
+      "included": {
+        "pnl": 20100,
+        "fees": 252000,
+        "max_drawdown": 148950,
+        "sample_variance": [19621342500, 11]
+      },
+      "omit_A_cash": {
+        "pnl": -8700,
+        "fees": 36000,
+        "max_drawdown": 35700,
+        "sample_variance": [656092500, 11]
+      },
+      "omit_C_cash": {
+        "pnl": 28800,
+        "fees": 216000,
+        "max_drawdown": 117000,
+        "sample_variance": [15490980000, 11]
+      },
+      "omit_A_reassign": {
+        "pnl": -60900,
+        "fees": 252000,
+        "max_drawdown": 249900,
+        "sample_variance": [32148532500, 11]
+      },
+      "omit_C_reassign": {
+        "pnl": 33600,
+        "fees": 252000,
+        "max_drawdown": 136500,
+        "sample_variance": [21084945000, 11]
+      }
+    },
+    "mdp": {
+      "weights": [525, 525],
+      "initial_turnover": 0,
+      "later_turnover": 0,
+      "included": {
+        "pnl": -13650,
+        "fees": 252000,
+        "max_drawdown": 190050,
+        "sample_variance": [20401670625, 11]
+      },
+      "omit_A_cash": {
+        "pnl": -30450,
+        "fees": 126000,
+        "max_drawdown": 124950,
+        "sample_variance": [8037133125, 11]
+      },
+      "omit_C_cash": {
+        "pnl": 16800,
+        "fees": 126000,
+        "max_drawdown": 68250,
+        "sample_variance": [5271236250, 11]
+      },
+      "omit_A_reassign": {
+        "pnl": -60900,
+        "fees": 252000,
+        "max_drawdown": 249900,
+        "sample_variance": [32148532500, 11]
+      },
+      "omit_C_reassign": {
+        "pnl": 33600,
+        "fees": 252000,
+        "max_drawdown": 136500,
+        "sample_variance": [21084945000, 11]
+      }
+    }
+  }
+}
