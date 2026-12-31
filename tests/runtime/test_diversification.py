@@ -7,7 +7,7 @@ from itertools import product
 import pytest
 
 from qmtl_runtime.kernel import Kernel
-from qmtl_runtime.transport import Failure
+from qmtl_runtime.transport import Failure, encode
 from scripts.dispatch_cases import case
 
 DATA, WANT = case("maximum_diversification")
@@ -150,10 +150,11 @@ def test_invalid_evidence_preserves_limits(assess, variant):
 
 def cycle(ident="P", sample=SAMPLE, version=7, account_version=11):
     ref = {k: sample[k] for k in DATA["plan"]["binding"]}
-    common = dict(id=ident, target=1050, allocation_version=version, account_version=account_version)
+    budget = sum(sample["previous"])
+    common = dict(id=ident, target=budget, allocation_version=version, account_version=account_version)
     return (
         dict(common, kind="plan", sample=sample),
-        dict(common, kind="approve", binding=ref, maximum=1050),
+        dict(common, kind="approve", binding=ref, maximum=budget),
         dict(common, kind="apply", binding=ref),
     )
 
@@ -311,24 +312,72 @@ def test_public_dates_and_schema_are_checked_before_optimization(assess):
     assert assess(window=[1, 120])["reason"] == "unaligned_period"
 
 
-def independent_sleeves(count):
+EVIDENCE, EXPECTED = case("operator_evidence")
+WIDE = EVIDENCE["allocation"]
+
+
+def independent_sleeves(count, periods=None):
+    length = 2 * count if periods is None else periods
     names = [f"S{i:02d}" for i in range(count)]
     tapes = []
     for i, name in enumerate(names):
         # One opposite pair of deviations per sleeve, zero cross-products.
-        periods = []
-        for n in range(2 * count):
-            change = (10 if n % 2 == 0 else -10) if n // 2 == i else 0
-            periods.append([10 * n, 10 * n + 10, 10 * n + 12, 50 + change, 1])
-        tapes.append(dict(owner=name, source="recording", currency="USD", capital=10000, periods=periods))
-    return dict(owners=names, series=tapes, risk_bps=50, window=[0, 20 * count], cut=20 * count + 5)
+        rows = []
+        for n in range(length):
+            change = WIDE["opposite_shocks"][n % 2] if n // 2 == i else 0
+            rows.append([10 * n, 10 * n + 10, 10 * n + 12, WIDE["gross"] + change, WIDE["fee"]])
+        tapes.append(dict(owner=name, source="recording", currency="USD", capital=WIDE["capital"], periods=rows))
+    return dict(owners=names, series=tapes, risk_bps=50, window=[0, 10 * length], cut=10 * length + 5)
 
 
-def test_sixteen_independent_sleeves_with_eight_binding_caps(assess):
-    result = assess(**independent_sleeves(16), previous=[100] * 16, caps=[50] * 8 + [200] * 8, turnover=400)
+def large_sample(periods):
+    return SAMPLE | independent_sleeves(WIDE["strategies"], periods) | dict(
+        previous=WIDE["initial"], caps=WIDE["caps"], turnover=WIDE["turnover"]
+    )
+
+
+@pytest.mark.parametrize("periods", WIDE["period_counts"])
+def test_sixteen_independent_sleeves_with_eight_binding_caps(assess, periods):
+    result = assess(**large_sample(periods))
     assert result["status"] == "optimal"
-    assert result["limits"] == [50] * 8 + [150] * 8
-    assert result["turnover"] == 400 and sum(result["limits"]) == 1600
+    assert result["limits"] == EXPECTED["allocation"]["limits"]
+    assert result["turnover"] == EXPECTED["allocation"]["turnover"] and sum(result["limits"]) == 1600
+
+
+@pytest.mark.parametrize("mode", EVIDENCE["modes"])
+def test_record_full_history_after_preview_and_replay_without_releasing_excess(tmp_path, kernel_path, mode):
+    from qmtl_runtime.deployment import Deployment
+
+    sample = large_sample(max(WIDE["period_counts"]))
+    proposal, approval, apply = cycle(sample=sample)
+    config = DATA["plan"] | dict(
+        limit=proposal["target"], initial_limits=sample["previous"], binding=approval["binding"],
+        reserved=WIDE["reserved"],
+    )
+    assert EXPECTED["control_bytes"] < len(encode(proposal)) < EXPECTED["message_bytes"]
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        def operate(**args):
+            return owner.operate("world", dict(op="portfolio", action="allocation", account="desk", **args))
+
+        expected = EXPECTED["allocation"]
+        preview = owner.operate("world", dict(op="portfolio", action="diversification", input=sample))
+        saved = operate(plan=config, request="first", event=proposal)
+        assert saved["frame"]["installed_limits"] == WIDE["initial"]
+        assert saved["frame"]["proposal"] == preview["result"] | {"id": "P", "target": config["limit"]}
+        owner.stop("world", crash=True)
+        owner.start("world")
+        assert operate() == saved | {"cache": "replay"}
+        with pytest.raises(Failure, match="missing_approval"):
+            operate(request="install", event=apply)
+        assert operate(request="ok", event=approval)["frame"]["result"] == "approved"
+        refreshed = operate(request="install", event=apply)
+        frame = refreshed["frame"]
+        assert frame["installed_limits"] == expected["limits"]
+        assert frame["excess"] == expected["excess"] and not frame["trade"]
+        assert frame["receipt"] == {key: expected[key] for key in ("summary", "account_version")} | {"id": "P"}
+        assert operate(evict=True) == refreshed | {"cache": "replay"}
+        assert operate(request="install", event=apply) == refreshed | {"cache": "replay"}
+        assert operate(request="first", event=proposal)["original"] == saved["frame"]
 
 
 def test_tied_remainders_cannot_overrun_a_group(assess):

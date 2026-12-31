@@ -119,6 +119,12 @@ The [twelve sealed forward periods](https://github.com/hyophyop/qmtl/blob/next/c
 
 Maximum diversification reduced initial turnover on this path but produced a loss and a larger drawdown. Omission replays holding cash or redistributing it to the remaining strategy matched independent totals. These synthetic forward results belong to a recording. Operational defaults and live authority are unchanged.
 
+### Recording operator evidence for placement and allocation
+
+In the [independent controls](services.md) for [#2277](https://github.com/hyophyop/qmtl/issues/2277) the kernel accepted a 20,491-byte placement review and plans for 16 strategies of 11,211 bytes (32 periods) and 86,829 bytes (256 periods). The operator journal initially rejected them because it applied the control event limit to all evidence. In both modes we recorded the 256-period proposal and restarted World. Installation required separate approval. Once approved, eight strategies received 50 each and the rest 150 each. The first strategy retained its excess of 270 and reservation of 320. A retry returned the same receipt.
+
+After restarting the DAG owner, only the candidate with a residual backlog for C lost eligibility among 64 candidates. Two separate reviews with 384 observations per consumer used 1,163,787 and 1,163,785 bytes. Adding the second to the replay exceeded 2 MiB. Both an oversized request and an oversized combined replay preserved the last publication state and allowed a smaller candidate set under the same request key. The digest now consumes each part in order without copying the entire evidence payload. All 264 journal digests matched the previous calculation.
+
 ```sh
 cabal test all --test-show-details=direct
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"

@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -18,6 +19,18 @@ CASE = json.loads(Path("contracts/fixtures/subscription.json").read_bytes())
 DATA, WANT = CASE["input"], CASE["expected"]
 RULES = json.loads(Path("contracts/fixtures/tag_query.json").read_bytes())["expected"]
 KEY = {name: [name, v] for name, v, _, _ in DATA["catalog"]}
+
+
+def test_journal_preserves_the_original_record_format_for_large_events():
+    from qmtl_runtime.subscriptions import chain
+
+    prior = sha256(b"plan").digest()
+    for index, size in enumerate((7, 8192, 8193, 86829, 1163787)):
+        event, result = b"0" * size, b'{"trade":false}'
+        request = f"request{index}"
+        expected = sha256(prior + request.encode() + b"\0" + event + b"\0" + result).digest()
+        prior = chain(prior, request, event, result)
+        assert prior == expected
 
 
 def plan(mode="collection"):

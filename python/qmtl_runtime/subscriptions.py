@@ -9,7 +9,7 @@ from hashlib import sha256
 import sqlite3
 
 from .kernel import Kernel
-from .transport import Failure, decode, encode, fields, identifier
+from .transport import LIMIT, Failure, decode, encode, fields, identifier
 
 
 DDL = """
@@ -24,10 +24,26 @@ create table if not exists subscription_log(
 
 
 def chain(prior: bytes, request: str, event: bytes, result: bytes) -> bytes:
-    return sha256(prior + request.encode() + b"\0" + event + b"\0" + result).digest()
+    # Preserve the journal format without copying a whole evidence event
+    # each time a separator or a stored result is added.
+    digest = sha256(prior + request.encode() + b"\0")
+    digest.update(event)
+    digest.update(b"\0")
+    digest.update(result)
+    return digest.digest()
 
 
 _OPERATIONS = {"subscription": "subscriptions", "placement": "placementHandoff", "allocation": "allocationSeries"}
+
+
+def _event_bytes(operation: str, value: object) -> bytes:
+    """Only multi-consumer reviews and allocation plans carry bulk evidence."""
+    raw = encode(value)
+    if len(raw) > 8192:
+        tag = value.get("kind") if isinstance(value, dict) else None
+        if (operation, tag) not in (("placement", "review"), ("allocation", "plan")):
+            raise Failure("message_limit", stage=operation)
+    return raw
 
 
 class Recordings:
@@ -52,9 +68,7 @@ class Recordings:
         if append:
             fields(body, {"op", "run", "request", "event"}, {"plan"})
             request = identifier(body["request"])
-            event = encode(body["event"])
-            if len(event) > 8192:
-                raise Failure("message_limit", stage=kind)
+            event = _event_bytes(kind, body["event"])
         else:
             fields(body, {"op", "run"}, {"evict"})
             if type(body.get("evict", False)) is not bool:
@@ -106,6 +120,10 @@ class Recordings:
         if (old or not append) and self.cached and self.cached[:2] == (run, proof):
             return reply(decode(self.cached[2]), "replay" if old else "hit")
         add = append and old is None
+        # Reject an already oversized prefix before expanding its rows.
+        # The kernel transport checks the exact envelope including separators.
+        if add and len(plan) + len(event) + sum(len(r["event"]) for r in rows) > LIMIT:
+            raise Failure("message_limit", stage=kind)
         entries = [decode(r["event"]) for r in rows]
         if add:
             entries.append(body["event"])

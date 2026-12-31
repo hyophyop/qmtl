@@ -5,7 +5,7 @@ from itertools import islice, product
 
 import pytest
 
-from qmtl_runtime.transport import Failure
+from qmtl_runtime.transport import Failure, encode
 from scripts.dispatch_cases import case
 
 DATA, WANT = case("placement_handoff")
@@ -120,21 +120,101 @@ def test_publication_is_not_permission_to_recompute_or_substitute_history(engine
     assert ["II", "A", "recompute_forbidden"] in frame["review"]["rejected"]
 
 
-def test_many_placements_share_reader_eligibility_and_recheck_each_window(engine):
-    layouts = ["".join(chars) for chars in islice(product("LIR", repeat=4), 64)]
-    clients = [A | {"name": key} for key in "ABCD"]
-    readers = [[key, *DATA["consumer"][1:]] for key in "ABCD"]
-    plan = PLAN | dict(consumers=clients, approved=layouts, current="LLLL")
+EVIDENCE, LIMITS = case("operator_evidence")
+
+
+def placement_review():
+    control = EVIDENCE["placement"]
+    names = control["consumers"]
+    sites = product(control["sites"], repeat=len(names))
+    layouts = ["".join(path) for path in islice(sites, control["count"])]
+    clients = [A | {"name": name} for name in names]
+    readers = [[name, *DATA["consumer"][1:]] for name in names]
+    plan = PLAN | dict(consumers=clients, approved=layouts, current=layouts[0])
     sample = review()["trials"][0]
-    event = review() | {"trials": [sample | dict(layout=l, readers=readers) for l in layouts]}
-    other = deepcopy(event)
-    other["id"] = "second"
-    other["trials"][-1]["readers"] = deepcopy(readers)
-    other["trials"][-1]["readers"][2][2] = 1
+    event = review() | {"trials": [sample | dict(layout=layout, readers=readers) for layout in layouts]}
+    changed = deepcopy(readers)
+    changed[names.index(control["changed_reader"])][2] = control["backlog"]
+    last = event["trials"][-1] | dict(readers=changed)
+    other = event | dict(id="second", trials=[*event["trials"][:-1], last])
+    return plan, event, other
+
+
+def test_many_placements_share_reader_eligibility_and_recheck_each_window(engine):
+    plan, event, other = placement_review()
     first, second = run(engine, event, other, plan=plan)
-    assert len(first["review"]["qualified"]) == 64
-    assert second["review"]["rejected"] == [[layouts[-1], "C", "backlog"]]
-    assert len(second["review"]["qualified"]) == 63
+    expected = LIMITS["placement"]
+    assert len(first["review"]["qualified"]) == expected["qualified"]
+    assert second["review"]["rejected"] == [[plan["approved"][-1], "C", expected["reason"]]]
+    assert len(second["review"]["qualified"]) == expected["remaining"]
+
+
+@pytest.mark.parametrize("mode", EVIDENCE["modes"])
+def test_review_evidence_survives_operator_restart_and_rechecks_one_reader(tmp_path, kernel_path, mode):
+    from qmtl_runtime.deployment import Deployment
+
+    plan, first, next_event = placement_review()
+    assert LIMITS["control_bytes"] < len(encode(first)) < LIMITS["message_bytes"]
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        def ask(**args):
+            return owner.operate("dag", dict(op="placement", run="evidence", **args))
+
+        saved = ask(plan=plan, request="start", event=first)
+        want = LIMITS["placement"]
+        assert len(saved["frame"]["review"]["qualified"]) == want["qualified"]
+        owner.stop("dag", crash=True)
+        owner.start("dag")
+        assert ask() == saved | {"cache": "replay"}
+        result = ask(request="repeat", event=next_event)["frame"]["review"]
+        assert len(result["qualified"]) == want["remaining"]
+        assert result["rejected"] == [[plan["approved"][-1], "C", want["reason"]]]
+        assert ask(request="repeat", event=next_event)["total"] == 2
+
+
+@pytest.mark.parametrize("mode", EVIDENCE["modes"])
+def test_history_limit_rejects_before_a_write_and_keeps_request_available(tmp_path, kernel_path, mode):
+    from qmtl_runtime.deployment import Deployment
+
+    plan, event, _ = placement_review()
+    positions = list(range(1, EVIDENCE["placement"]["wide_positions"] + 1))
+    plan = plan | dict(required=positions)
+    rows = [[pos, 9, 5, 2] for pos in positions]
+    readers = [[name, rows, 0, 6] for name in EVIDENCE["placement"]["consumers"]]
+    trials = [trial | dict(readers=readers) for trial in event["trials"]]
+    initial = event | dict(trials=trials)
+    other = initial | dict(id="second")
+    # Each review fits the transport. The combined kernel replay does not.
+    assert LIMITS["message_bytes"] // 2 < len(encode(initial)) < LIMITS["message_bytes"]
+    with Deployment(tmp_path, kernel_path, mode=mode, diagnostics=True) as owner:
+        def ask(**args):
+            return owner.operate("dag", dict(op="placement", run="limit", **args))
+
+        original = ask(plan=plan, request="first", event=initial)
+        for oversized in (other, other | {"trials": trials * 2}):
+            with pytest.raises(Failure, match=LIMITS["overflow"]):
+                ask(request="other", event=oversized)
+        recovered = ask(evict=True)
+        assert recovered["total"] == LIMITS["committed_after_overflow"]
+        assert recovered["frame"] == original["frame"]
+        retry = ask(request="other", event=other | {"trials": trials[:1]})
+        assert retry["total"] == LIMITS["after_retry"]
+        assert retry["frame"]["review"]["qualified"] == [plan["current"]]
+
+
+def test_large_invalid_control_or_subscription_never_uses_the_evidence_allowance(engine):
+    import sqlite3
+    from contextlib import closing
+    from qmtl_runtime.subscriptions import Recordings
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        journal = Recordings(db, engine)
+        for op, kind in (("subscription", "plan"), ("placement", "deliver"), ("allocation", "approve"),
+                         ("allocation", "apply"), ("placement", ["review"])):
+            event = {"kind": kind, "id": "x" * LIMITS["control_bytes"]}
+            with pytest.raises(Failure, match=LIMITS["overflow"]):
+                journal.handle(dict(op=op, run="x", event=event, request="r"))
+        assert not db.execute("select * from subscription_runs").fetchall()
 
 
 def test_rates_and_matched_windows_are_required_for_profitable_switches(engine):
