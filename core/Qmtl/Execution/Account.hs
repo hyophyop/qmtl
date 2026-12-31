@@ -9,7 +9,7 @@ module Qmtl.Execution.Account
   , Command(..), commandId, commandOrder, Issued, instruction, issuedVersion
   , restoreWorking, reserve, consume, discardUnsent, Notice(..), Update(..), applyNotice
   , positionDelta, consumed, orderList
-  , Claim(..), dispute, disputed, reconcile
+  , Claim(..), dispute, disputed, reconcile, matchesFill
   ) where
 
 import Control.Monad (unless, when)
@@ -130,6 +130,9 @@ balances = R.holdings . wallet
 unsettled, disputed :: Account -> [FillKey]
 unsettled = M.keys . payments
 disputed = S.toAscList . disputes
+
+matchesFill :: FillKey -> Natural -> Maybe Charge -> Account -> Bool
+matchesFill key' n terms a = M.lookup key' (trades a)==Just (Match n terms)
 
 -- A contradictory notification invalidates any prior decision to spend.
 -- Only an issued order can acquire a dispute. Preserve the original amounts.

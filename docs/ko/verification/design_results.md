@@ -88,6 +88,8 @@ cabal test all
 - [실행 경계](https://github.com/hyophyop/qmtl/issues/2258)의 최초 검증 분류 중 어댑터에는 구현도 필요했다. 알 수 없는 판본을 거부하던 경로에 신규·취소가 가능한 정정 미지원 제품을 구분했다. 정정 실패 뒤 원래 주문의 취소 권한은 별도로 확인한다. 격리 소켓에 12바이트만 쓴 매도는 재발행하지 않고 조회 뒤 늦은 체결과 정산을 한 번씩 반영했다.
 - 정산 대기는 미해결 내역만 따로 보관한다. 한 주문을 40번 나눠 체결하고 매번 바로 정산하면 해당 목록을 만들기 위해 살피는 항목은 누적 1,640개에서 40개로 줄어든다. 충돌 없는 585개 이력 6,120개 단계에서 새 미해결 목록이 빈 값이고 기존 필드가 일치했다. 이는 구조와 계산량 대조이며 외부 거래소의 비용·결제·지연 실측은 생략했다.
 
+주문과 재고가 같은 체결을 확인하기 전, `buy1`의 수수료가 1에서 0으로 바뀌고 새 체결 `buy2`가 도착하면 두 ID를 모두 대사한다. 어느 쪽이 먼저 반영했든 재시작 뒤 `buy1`을 한 번만 공개하며 예약은 52, 지급액은 23이다. 원래 `buy1`을 확인해도 추가 판단은 없다. `buy2`를 따로 확인한 뒤 예약은 39, 지급액은 36이며 이때 정산할 수 있다.
+
 ```sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
 cabal test all --test-show-details=direct

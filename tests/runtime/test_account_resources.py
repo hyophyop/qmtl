@@ -196,6 +196,44 @@ def test_incomplete_fill_cannot_release_resources_after_restart(tmp_path, kernel
         assert owner.apply("repeat", fill(10)).frame["version"] == final["version"]
 
 
+@pytest.mark.parametrize("side", ["inventory", "orders"])
+def test_notices_between_fill_owners_survive_replay_until_reconciled(tmp_path, kernel_path, side):
+    path = tmp_path / "mixed"
+    started = fill(5) | dict(type="stage", side=side)
+    evidence, expected = DATA["during_commit"], WANT["during_commit"]
+    order, extra, *terms = evidence["additional"]
+    changed = fill(7) | {"fee": evidence["conflict"][-1]}
+    later = fact(8, "trade", order=order, id=extra, size=terms[0], price=terms[1], fee=terms[2])
+    with Journal(path, kernel_path, ACCOUNT, create=True) as owner:
+        rows = record(owner, [*GRANTS, reserve(BUY), send(BUY), started, fill(6), changed,
+                              changed | dict(type="stage", side=side), later])
+        same, conflict, repeated, additional = [item.frame for item in rows[-4:]]
+        assert all(frame["mixed"] and frame["reason"] == "mixed_fill"
+                   for frame in (same, conflict, repeated, additional))
+        assert same["resources"]["disputed"] == []
+        assert conflict["resources"]["disputed"] == WANT["pending"]
+        assert conflict["version"] == repeated["version"]
+        assert additional["resources"]["disputed"] == expected["pending"]
+        compare(additional, "reserved")
+    with Journal(path, kernel_path, ACCOUNT) as owner:
+        finished = owner.apply("finish", fact(9, "finish", order=order, id=started["id"])).frame
+        assert finished["trigger"] == DATA["purchases"][:2]
+        assert finished["resources"]["cash"] == expected["confirmed_cash"]
+        assert finished["resources"]["disputed"] == expected["pending"]
+        assert owner.apply("early", settle(10)).frame["reason"] == WANT["freeze"]
+        assert owner.apply("block", reserve(SECOND, 11, finished["version"])).frame["reason"] == WANT["freeze"]
+        owner.apply("authority", grant(BUY, 12, "reconcile"))
+        repeated = owner.apply("same", resolve(13)).frame
+        assert "trigger" not in repeated and repeated["resources"]["disputed"] == [[order, extra]]
+        assert owner.apply("wait", settle(14)).frame["reason"] == WANT["freeze"]
+        confirmed = fact(15, "reconcile_trade", order=order, id=extra, fill=terms, cut=cut())
+        second = owner.apply("second", confirmed).frame
+        assert second["trigger"] == [order, extra]
+        assert second["resources"]["cash"] == expected["second_cash"]
+        assert not second["resources"]["disputed"]
+        assert owner.apply("settled", settle(16)).frame["result"] == "stored"
+
+
 def test_gross_limit_shrink_revocation_expiry_and_owner_change_do_not_book_a_fill(engine):
     stale, allowed = observe(engine, reserve(BUY), revoke(BUY, 3, revision=2), send(BUY))[-2:]
     assert stale["reason"] == "stale_policy"

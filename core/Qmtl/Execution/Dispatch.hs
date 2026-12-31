@@ -68,16 +68,21 @@ transition s (now,event)
   | otherwise = either deny id (apply now advanced event)
   where
     advanced = s {nextAt=now}
-    deny reason = Step advance (Blocked reason)
+    deny reason = Step retained (Blocked reason)
       where
-        flag k ident = advanced {current=dispute (k,ident) (current s)}
-        advance
-          | mixed s = advanced
-          | otherwise = case event of
-              Response (Trade k ident _) -> flag k ident
-              Response (PricedTrade k ident _ _) -> flag k ident
-              Stage _ k ident _ _ -> flag k ident
-              _ -> advanced
+        retained = case event of
+          Response (Trade k ident n) -> flag (k,ident) n Nothing
+          Response (PricedTrade k ident n terms) -> flag (k,ident) n (Just terms)
+          Stage _ k ident n terms -> flag (k,ident) n terms
+          _ -> advanced
+        -- Finish publishes the staged account. Keep a new dispute across
+        -- that transition without booking another fill or firing a trigger.
+        flag key n terms = case partial s of
+          Nothing -> flagged
+          Just (Pending side k ident staged)
+            | matchesFill key n terms staged -> advanced
+            | otherwise -> flagged {partial=Just (Pending side k ident (dispute key staged))}
+          where flagged = advanced {current=dispute key (current s)}
 
 replay :: State -> [(Integer,Fact)] -> [Step]
 replay state = snd . mapAccumL step state

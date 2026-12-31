@@ -88,6 +88,8 @@ With `resources` the [shared recording account](https://github.com/hyophyop/qmtl
 - The [execution boundary](https://github.com/hyophyop/qmtl/issues/2258) review uncovered an implementation gap in the adapter initially marked for verification. Distinguish an unsupported revision from a profile permitting new orders and cancellations without amendments. Check cancellation separately after an amendment refusal. A sale interrupted after 12 bytes on a local socket cannot be reissued. Following inquiry, a late fill and its settlement apply once.
 - Keep only outstanding payments in the settlement index. When 40 partial fills on one order settle immediately in sequence, enumerating pending payments visits 40 entries across all steps, down from 1,640. In 585 histories with 6,120 steps without conflicts, the new disputes list was empty and prior fields matched. These are structural work counts. External venue costs, settlement and latency were not measured.
 
+Before both owners confirm the same fill, a change in the fee for `buy1` from 1 to 0 and a new `buy2` both require reconciliation. With either owner first, publish `buy1` once after restart, leaving 52 reserved and 23 payable. Confirming the original `buy1` adds no decision. Confirming `buy2` separately leaves 39 reserved and 36 payable and allows settlement.
+
 ```sh
 PYTHONPATH=python uv run --locked python -m pytest -q tests/runtime/test_account_resources.py tests/runtime/test_dispatch.py tests/runtime/test_dispatch_ordering.py tests/runtime/test_dispatch_mock.py tests/runtime/test_dispatch_path.py tests/runtime/test_ready_dispatch.py tests/runtime/test_placement.py
 cabal test all --test-show-details=direct
