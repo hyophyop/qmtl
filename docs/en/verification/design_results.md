@@ -160,9 +160,14 @@ PY
 
 [Output declarations](../architecture/sdk.md) have the same shape during recovery and comparison. When an object with keys `basis`, `ticks`, `z` replaced a `[name, unit, expression]` array, Python initially read the keys in sequence and accepted it in both checks. Checking the declaration shape makes both SDKs reject the malformed receipt. The original remains readable. In Python, 96 valid combinations covered 1–32 outputs and three rotations of the units. Replacing one declaration at each position gave 1,584 rejections.
 
+Both SDKs skipped declaration checks without a first decision difference. Each reader now parses each receipt's output list once. With an empty prefix, a complete self-comparison and different inputs, replacing either side with any of six malformed declarations yielded 36 refusals per language. A first difference does not require parsing the list again.
+
+We combined 96 declarations from one to 32 outputs and three unit rotations with four responses, including a first decision difference. All 384 valid Python comparisons stayed valid. Replacing each declaration in turn on either side with an object in the same key order produced 12,672 mutations. The earlier reader accepted 9,504 of them. The corrected reader refused all. Each valid response checks at most 64 declarations with no extra replays or service calls.
+
 ```sh
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib equal_decisions_still_require
 uv run --locked python - <<'PY'
 from qmtl import full, on, quote, state, ticks
 x = quote("X")

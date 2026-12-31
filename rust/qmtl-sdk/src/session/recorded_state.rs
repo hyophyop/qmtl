@@ -157,10 +157,9 @@ fn reported(outputs: &Outputs<'_>, row: &Value) -> Option<()> {
     Some(())
 }
 
-pub(super) fn reports_match(strategy: &Value, row: &Value) -> bool {
+pub(super) fn reports_match(strategy: &Value, row: Option<&Value>) -> bool {
     output_units(strategy)
-        .and_then(|units| reported(&units, row))
-        .is_some()
+        .is_some_and(|units| row.is_none_or(|item| reported(&units, item).is_some()))
 }
 
 fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
@@ -212,7 +211,7 @@ mod tests {
         let mut malformed = program.clone();
         malformed["decision"]["outputs"][0] = json!({"n":null,"ticks":null,"z":null});
         assert!(!continuous(&malformed, std::slice::from_ref(&row)));
-        assert!(!reports_match(&malformed, &row));
+        assert!(!reports_match(&malformed, Some(&row)));
         for wrong in [
             json!(["emit", ["lots", -3]]),
             json!(["emit", ["ticks", true]]),

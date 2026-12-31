@@ -160,9 +160,14 @@ PY
 
 [출력 선언](../architecture/sdk.md)은 복구와 두 실행의 비교에서도 같은 형식이어야 한다. `[이름, 단위, 식]` 배열의 자리에 키가 `basis`, `ticks`, `z`인 객체를 넣자 Python은 키를 차례로 읽어 두 검사에서 잘못 받아들였다. 선언의 형식을 확인한 뒤 두 언어 모두 잘못된 접수증을 거절한다. 원본은 그대로 읽는다. Python에서 1~32개 출력과 단위 세 가지를 순환한 정상 사례 96개를 대조했다. 각 위치를 한 번씩 객체로 바꾼 1,584건은 모두 거절됐다.
 
+첫 판단 차이가 비면 두 SDK 모두 출력 선언 검사를 건너뛰었다. 비교 결과를 읽을 때 양쪽 접수증에서 출력 목록을 한 번씩 파싱한다. 빈 접두 구간, 같은 실행의 전체 결과, 다른 입력의 비교에서 왼쪽과 오른쪽에 각각 여섯 가지 잘못된 선언을 넣은 36건을 언어별로 거부했다. 차이가 있는 경우에도 선언을 다시 파싱하지 않는다.
+
+출력 1~32개와 세 단위의 순환을 조합한 96가지에 첫 판단 차이가 있는 비교까지 네 가지 응답을 적용했다. Python에서 정상 384건은 유지됐다. 각 접수증에서 선언 하나를 같은 키 순서의 객체로 바꾼 12,672건 중 9,504건이 이전에 잘못 통과했고 수정 뒤 모두 거절됐다. 정상 응답 한 건당 출력 선언 검사는 최대 64개다. 재생이나 서비스 호출은 추가하지 않았다.
+
 ```sh
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib equal_decisions_still_require
 uv run --locked python - <<'PY'
 from qmtl import full, on, quote, state, ticks
 x = quote("X")

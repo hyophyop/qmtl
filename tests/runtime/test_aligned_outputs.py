@@ -200,6 +200,33 @@ def test_prefix_requires_the_declared_set_and_types_once_per_judgment(engine):
             verify_history(program.wire(), bad)
 
 
+def test_equal_decisions_still_require_valid_output_declarations_on_both_sides(world):
+    _, paper = world
+    handle = paper.submit(aligned_outputs(), data=Recording(tape()))
+    report = handle.compare(handle)
+    assert report["first"]["decision"] is None
+    original = handle.receipt
+    empty = deepcopy(report)
+    empty.update(status="prefix", aligned=0)
+    for side in ("left", "right"):
+        empty[side].update(rows=0, complete=False)
+    expected = WANT["without_difference"]
+    other = paper.submit(aligned_outputs(), data=Recording(tape(ready=True)))
+    different = handle.compare(other)
+    assert different["status"] == "different_input" and different["aligned"] == 0
+    assert report["aligned"] == expected["complete"] and empty["aligned"] == expected["prefix"]
+    for reply, right in ((report, original), (empty, original), (different, other.receipt)):
+        check(reply, original, right)
+        for declarations in DATA["invalid_declarations"]:
+            for side in (0, 1):
+                receipts = [original, right]
+                malformed = deepcopy(receipts[side])
+                malformed["plan"]["strategy"]["decision"]["outputs"] = declarations
+                receipts[side] = malformed
+                with pytest.raises(Failure, match=expected["invalid_declaration"]):
+                    check(reply, *receipts)
+
+
 def test_output_only_divergence_and_inconsistent_receipt(world):
     _, paper = world
     recording = Recording(tape())
