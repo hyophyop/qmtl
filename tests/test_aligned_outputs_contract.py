@@ -59,6 +59,16 @@ def test_only_applied_inputs_may_advance_their_dependents():
     )
 
 
+def test_only_ready_outputs_call_the_registered_division():
+    name, version, shape, divisor = DATA["output_operation"]
+    assert (name, version, shape) == ("desk.half_edge", 1, "floor_div")
+    expected = WANT["output_operation"]
+    assert expected["bindings"] == 1
+    assert expected["calls"] == [
+        [row, gap, gap // divisor] for row, gap, *_ in WANT["outputs"] if type(gap) is int
+    ]
+
+
 def test_cancel_request_preserves_quantity_and_duplicate_fill_is_inert():
     command = dict(WANT["commands"])
     reserved = 0

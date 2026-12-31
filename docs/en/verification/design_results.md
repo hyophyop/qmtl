@@ -164,10 +164,15 @@ Both SDKs skipped declaration checks without a first decision difference. Each r
 
 We combined 96 declarations from one to 32 outputs and three unit rotations with four responses, including a first decision difference. All 384 valid Python comparisons stayed valid. Replacing each declaration in turn on either side with an object in the same key order produced 12,672 mutations. The earlier reader accepted 9,504 of them. The corrected reader refused all. Each valid response checks at most 64 declarations with no extra replays or service calls.
 
+A receipt can be read before any comparison or decision. Fresh sessions looked up evaluations and simulations by request ID. Each of the four readers had accepted 12 invalid replies from six list changes at acceptance. Lookup and recovery now use the same declaration checks. We also changed the IR version and operation kind and tried 33 outputs, both at acceptance and after completion. Each synchronous and asynchronous Python and Rust reader rejected 40 invalid replies and read 12 valid replies, including older strategies without outputs and fresh reads immediately after rejection. Each reply needs one pass through its declaration list regardless of row count. Python also read all 192 valid receipts with 1–32 declarations and three unit rotations. It rejected 19,008 changes to a single shape, name or unit and 3,162 duplicate names.
+
+Rust had missed `desk.half_edge` when only a named output used it. Including named expressions in [first-use order](../architecture/sdk.md#strategy-features) lets both SDKs bind it once at `/decision/outputs/0/2`. Rows 3, 5, 11 and 14 map 3, −1, 2 and 3 ticks to 1, −1, 1 and 1 ticks. No calls occur on unready rows. Plan checks cover operations in unselected branches and reject omissions, reordering and duplicates.
+
 ```sh
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
-cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib equal_decisions_still_require
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib -- equal_decisions_still_require pending_receipts_check bindings_follow_first_use
+bash scripts/check_install.sh
 uv run --locked python - <<'PY'
 from qmtl import full, on, quote, state, ticks
 x = quote("X")

@@ -33,6 +33,20 @@ def check_offline(install, folder, sdk, path):
                 ), reply
 
 
+def verify_operation(reply, expected_call):
+    bindings = reply["receipt"]["plan"]["operations"]
+    assert len(bindings) == expected_call["bindings"]
+    assert bindings[0]["semantic"] == DATA["output_operation"]
+    calls = []
+    for index, row in enumerate(reply["progress"]["rows"], 1):
+        for call in row.get("calls", []):
+            assert call["operation"] == DATA["output_operation"]
+            delta, = call["arguments"]
+            calls.append([index, delta, call["result"]])
+            assert row["outputs"]["basis"] == ["emit", ["ticks", call["result"]]]
+    assert calls == expected_call["calls"]
+
+
 def aligned_output_checks(install: Installed):
     sdk = clients(install)
     folder = install.root / "aligned"
@@ -41,6 +55,10 @@ def aligned_output_checks(install: Installed):
     recording = store(folder, "recording", tape())
     ready = store(folder, "ready", tape(ready=True))
     check_offline(install, folder, sdk, path)
+    registered = deepcopy(DATA["declaration"])
+    basis = registered["decision"]["outputs"][0]
+    basis[2] = ["op", DATA["output_operation"], basis[2]]
+    with_call = store(folder, "registered", registered)
     cuts = []
     with external(install, "aligned_outputs") as (profile, service):
         def run(cmd, action, key, data=recording, source=path):
@@ -57,6 +75,12 @@ def aligned_output_checks(install: Installed):
             assert result["progress"]["rows"] == rows and not result["progress"]["orders"]
             for field in ("first_valid", "preparation", "first_input_hold", "first_command_hold"):
                 assert result["summary"][field] == WANT[field]
+        expected_call = WANT["output_operation"]
+        for command, key in ((a, "call_py"), (b, "call_rs")):
+            required = install.invoke([*command, "-", "explain", with_call, "-", "-"])
+            assert dict(required["required_features"])["operations@1"] == expected_call["site"]
+            reply = run(command, "evaluate", key, source=with_call)
+            verify_operation(reply, expected_call)
         changed = deepcopy(DATA["declaration"])
         changed["decision"]["outputs"][0][2] = DATA["reverse"]
         other = store(folder, "reverse", changed)

@@ -166,9 +166,8 @@ fn rows_match(receipt: &Value, progress: &Value) -> bool {
     let Some(rows) = list(progress, "rows") else {
         return false;
     };
-    rows.is_empty()
-        || (rows.iter().all(super::comparison::observation)
-            && super::recorded_state::continuous(&receipt["plan"]["strategy"], rows))
+    rows.iter().all(super::comparison::observation)
+        && super::recorded_state::continuous(&receipt["plan"]["strategy"], rows)
 }
 
 pub(super) fn check(progress: &Value, receipt: &Value) -> Result<State> {
@@ -285,6 +284,36 @@ pub(super) fn evidence_matches(action: &Value, progress: &Value, summary: &Value
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn pending_receipts_check_output_declarations_before_lending_a_handle() {
+        let progress = json!({"state":"accepted","stage":"accepted","allowed":false,
+                             "complete":false,"orders":[]});
+        let outputs = json!([["basis", "ticks", ["ticks", 1]]]);
+        for action in ["evaluate", "simulate"] {
+            let read = |strategy: Value| {
+                check(
+                    &progress,
+                    &json!({"action":action,"plan":{"strategy":strategy}}),
+                )
+            };
+            let composed = |ir: Value, op: &str| {
+                json!({"ir":ir,
+                    "decision":{"op":op,"outputs":outputs}
+                })
+            };
+            assert!(read(composed(json!(3), "compose@1")).is_ok());
+            assert!(read(json!({"ir":2})).is_ok());
+            for bad in [
+                json!({"ir":3,"decision":{"op":"compose@1","outputs":[]}}),
+                composed(json!(2), "compose@1"),
+                composed(json!("3"), "compose@1"),
+                composed(json!(3), "handle@1"),
+            ] {
+                assert_eq!(read(bad).unwrap_err().error, "invalid_response");
+            }
+        }
+    }
 
     #[test]
     fn a_matching_summary_cannot_promote_acceptance() {

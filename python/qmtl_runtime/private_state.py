@@ -104,9 +104,12 @@ def first_difference(left: dict, right: dict, item: dict | None) -> bool:
 
 
 def output_units(strategy: dict) -> dict[str, Unit]:
-    if "outputs" not in strategy["decision"]:
+    decision = strategy["decision"]
+    if "outputs" not in decision:
         return {}
-    ports = strategy["decision"]["outputs"]
+    if type(strategy["ir"]) is not int or strategy["ir"] != 3 or decision["op"] != "compose@1":
+        raise ValueError("invalid output owner")
+    ports = decision["outputs"]
     if not isinstance(ports, list) or not 1 <= len(ports) <= 32:
         raise ValueError("invalid output list")
     units = {}
@@ -160,6 +163,8 @@ def reported(outputs: dict[str, Unit], row: dict) -> bool:
 def continuous(strategy: dict, rows: list[dict]) -> bool:
     """Start at the declared seeds. Each row retains the entire state or advances once."""
     try:
+        # A receipt may predate its first row. Older pending replies can omit the strategy.
+        outputs = output_units(strategy) if "decision" in strategy else {}
         if not rows:
             return True
         ir = strategy["ir"]
@@ -169,7 +174,6 @@ def continuous(strategy: dict, rows: list[dict]) -> bool:
             return all("private" not in row and "outputs" not in row for row in rows)
         previous = seeds(strategy)
         units = _units(previous)
-        outputs = output_units(strategy)
         version = 0
         for row in rows:
             if not reported(outputs, row):

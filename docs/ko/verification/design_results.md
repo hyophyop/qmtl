@@ -164,10 +164,15 @@ PY
 
 출력 1~32개와 세 단위의 순환을 조합한 96가지에 첫 판단 차이가 있는 비교까지 네 가지 응답을 적용했다. Python에서 정상 384건은 유지됐다. 각 접수증에서 선언 하나를 같은 키 순서의 객체로 바꾼 12,672건 중 9,504건이 이전에 잘못 통과했고 수정 뒤 모두 거절됐다. 정상 응답 한 건당 출력 선언 검사는 최대 64개다. 재생이나 서비스 호출은 추가하지 않았다.
 
+첫 판단이 없는 접수증은 비교를 시작하기 전에도 검사가 필요하다. 별도 세션에서 평가와 모사를 요청 ID로 조회했다. 접수 단계에 잘못된 목록을 여섯 가지로 바꾸자 네 경로에서 각각 12건을 잘못 허용했다. 조회와 복구가 같은 선언 검사를 쓰도록 바꿨다. 다른 판본과 연산 종류, 33개 출력도 추가해 접수 직후와 완료 뒤에 대조했다. Python과 Rust의 동기·비동기 조회에서 각각 잘못된 응답 40건을 거절하고 정상 응답 12건을 읽었다. 출력이 없는 이전 전략과 거절 직후의 재조회도 포함한다. 한 응답에서 행 수와 관계없이 출력 목록을 한 번 읽는다. Python에서 선언 1~32개와 세 단위의 순서를 바꾼 정상 접수증 192건도 모두 읽었다. 한 곳의 형식·이름·단위를 바꾼 19,008건과 이름을 중복시킨 3,162건은 거절했다.
+
+등록한 `desk.half_edge`를 명명된 출력에만 쓰면 Rust가 계획에서 누락된 연산으로 취급했다. [연산을 확인하는 순서](../architecture/sdk.md#strategy-features)에 출력 식을 포함한 뒤 두 SDK 모두 `/decision/outputs/0/2`에서 명세를 한 번 결합한다. 3·5·11·14행의 3·−1·2·3틱은 1·−1·1·1틱이다. 미준비인 행에 호출이 없다. 선택되지 않은 가지의 등록 연산도 계획에서 확인하고 누락·순서 변경·중복을 거절한다.
+
 ```sh
 export QMTL_KERNEL="$(cabal list-bin exe:qmtl-kernel)" PYTHONPATH="$PWD/python"
 uv run --locked python -m pytest -q -W error tests/test_aligned_outputs_contract.py tests/runtime/test_aligned_outputs.py
-cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib equal_decisions_still_require
+cargo test --locked --manifest-path rust/qmtl-sdk/Cargo.toml --lib -- equal_decisions_still_require pending_receipts_check bindings_follow_first_use
+bash scripts/check_install.sh
 uv run --locked python - <<'PY'
 from qmtl import full, on, quote, state, ticks
 x = quote("X")

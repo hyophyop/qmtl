@@ -6,16 +6,18 @@ from itertools import permutations
 import pytest
 
 from examples.python.event_rules import aligned_outputs
-from examples.python.operations import half_edge
+from examples.python.operations import half_edge, third
 from qmtl import (
     Failure, Program, Recording, bid, choose, explain, full, lots, minutes, on, quote, state, ticks,
 )
+from qmtl.run_progress import rows_match
+from qmtl.world import _matches
 from qmtl_runtime.checkpoint import verify_history
 from qmtl_runtime.comparison_reply import check
 from qmtl_runtime.operation_rules import used
 from qmtl_runtime.requirements import history_for
 from qmtl_runtime.transport import encode
-from scripts.aligned_output_cases import DATA, WANT, invalid, tape, verify
+from scripts.aligned_output_cases import DATA, WANT, invalid, invalid_receipts, tape, verify
 
 
 def replay(engine, program, data):
@@ -137,6 +139,24 @@ def test_existing_alignment_blocks_the_event_even_with_constant_outputs(engine):
     assert last["outputs"]["constant"] == ["emit", ["ticks", 4]]
 
 
+def test_binding_order_includes_output_only_uses_before_buy():
+    x = quote("X")
+    rule = (
+        on(x)
+        .observe("op", choose(x.bid >= ticks(1), x.bid, half_edge(x.ask)))
+        .emit(full(bid("buy", third(x.ask), lots(1))))
+    )
+    strategy = rule.wire()
+    dag = dict(kind="evaluate", placement="local", source="day1@7", strategy=strategy)
+    binding = dict(requested="local", data=dag["source"])
+    plan = dict(kind="evaluate", placement="local", strategy=strategy)
+    half, other = [operation.binding() for operation in used(strategy)]
+    assert half["semantic"] == DATA["output_operation"] and other["semantic"][0] == "lab.third"
+    assert _matches(dag, dict(plan, operations=[half, other]), binding)
+    for wrong in ([other], [other, half], [half, half, other]):
+        assert not _matches(dag, dict(plan, operations=wrong), binding)
+
+
 def test_output_only_age_call_and_history_are_required_even_in_an_unselected_arm(engine):
     x = quote("X")
     width = minutes("X").closed(2).allow_previous(max_age_ms=62000).range_ticks()
@@ -169,6 +189,43 @@ def test_no_cross_market_bars_and_no_partial_result_on_fault(engine):
     with pytest.raises(Failure, match="overflow"):
         replay(engine, p, data)
     verify(replay(engine, aligned_outputs(), tape()))
+
+
+@pytest.mark.parametrize("action", DATA["receipt_cases"]["actions"])
+def test_pending_receipts_check_every_declaration_through_the_port_limit(action):
+    def accepted(ports, ir=3, op="compose@1"):
+        strategy = dict(ir=ir, decision=dict(op=op, updates=[], outputs=ports))
+        return rows_match(dict(action=action, plan=dict(strategy=strategy)), {"rows": []})
+
+    units = (("bool", True), ("ticks", -42), ("lots", 3))
+    for offset in range(len(units)):
+        entries = []
+        for i in range(DATA["receipt_cases"]["too_many"]):
+            kind, value = units[(i + offset) % len(units)]
+            entries.append([f"v{i}", kind, [kind, value]])
+        assert not accepted(entries)
+        for n in range(1, len(entries)):
+            ports = entries[:n]
+            assert accepted(ports)
+            for ir, op in [*DATA["receipt_cases"]["invalid_owners"], (3.0, "compose@1")]:
+                assert not accepted(ports, ir, op)
+            for i, (name, kind, term) in enumerate(ports):
+                for invalid in (
+                    {name: None, kind: None, "z": None}, [name, kind], [name, "unit", term],
+                    ["buy", kind, term], ["z" * 81, kind, term], ["_bad", kind, term],
+                ):
+                    assert not accepted([*ports[:i], invalid, *ports[i + 1:]])
+                if n > 1:
+                    assert not accepted([*ports[:i], ports[(i + 1) % n], *ports[i + 1:]])
+
+
+def test_pending_and_finished_histories_require_the_same_declarations(engine):
+    rows = replay(engine, aligned_outputs(), tape())
+    for prefix in ([], rows):
+        verify_history(DATA["declaration"], prefix)
+        for strategy in invalid_receipts():
+            with pytest.raises(Failure, match=WANT["receipt"]["recovery"]):
+                verify_history(strategy, prefix)
 
 
 def test_prefix_requires_the_declared_set_and_types_once_per_judgment(engine):

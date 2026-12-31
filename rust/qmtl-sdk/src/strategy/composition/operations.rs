@@ -329,8 +329,14 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
         ops.push(Operation::check(&d["handler"], Port::Handler)?);
     } else if plan["strategy"]["ir"] == 3 {
         if d["op"] == "compose@1" {
-            for row in d["updates"].as_array().ok_or_else(Failure::broken)? {
-                visit(&row[2], &mut ops)?
+            for group in std::iter::once(&d["updates"]).chain(d.get("outputs")) {
+                for row in group.as_array().ok_or_else(Failure::broken)? {
+                    let [_, _, expression] = row.as_array().ok_or_else(Failure::broken)?.as_slice()
+                    else {
+                        return Err(Failure::broken());
+                    };
+                    visit(expression, &mut ops)?;
+                }
             }
         }
         visit(&d["output"], &mut ops)?;
@@ -344,4 +350,39 @@ pub(crate) fn verify_bindings(plan: &Value) -> Result<()> {
         return Err(Failure::broken());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bindings_follow_first_use_across_writes_named_values_and_buy() {
+        let op = |name: &str| json!([name, 1, "floor_div", 2]);
+        let call = |name: &str| json!(["op", op(name), ["ticks", 7]]);
+        let binding = |name: &str| Operation::parse(&op(name)).unwrap().binding();
+        let (a, b, c) = ("desk.state", "desk.value", "desk.price");
+        let mut plan = json!({
+            "strategy":{"ir":3, "decision":{"op":"compose@1",
+                "updates":[["s",["ticks",0],call(a)]],
+                "outputs":[["op","ticks",["choose",["bool",true],call(a),call(b)]]],
+                "output":["bid","buy",call(c),["lots",1]]
+            }},
+            "operations":[binding(a),binding(b),binding(c)]
+        });
+        verify_bindings(&plan).unwrap();
+        for entries in [
+            vec![a, c],
+            vec![a, c, b],
+            vec![a, a, b, c],
+            vec![b, c],
+            vec![a, b],
+        ] {
+            plan["operations"] = Value::Array(entries.into_iter().map(binding).collect());
+            assert_eq!(
+                verify_bindings(&plan).unwrap_err().error,
+                "invalid_response"
+            );
+        }
+    }
 }

@@ -98,6 +98,9 @@ type Outputs<'a> = BTreeMap<&'a str, &'a str>;
 fn output_units(strategy: &Value) -> Option<Outputs<'_>> {
     let mut outputs = Outputs::new();
     if let Some(items) = strategy["decision"].get("outputs") {
+        if strategy["ir"].as_u64()? != 3 || strategy["decision"]["op"] != "compose@1" {
+            return None;
+        }
         let items = items.as_array()?;
         if items.is_empty() || items.len() > 32 {
             return None;
@@ -162,12 +165,11 @@ pub(super) fn reports_match(strategy: &Value, row: Option<&Value>) -> bool {
         .is_some_and(|units| row.is_none_or(|item| reported(&units, item).is_some()))
 }
 
-fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
+fn history(strategy: &Value, rows: &[Value], outputs: &Outputs<'_>) -> Option<()> {
     let mut slots = seeds(strategy)?;
-    let outputs = output_units(strategy)?;
     let mut version = 0;
     for row in rows {
-        reported(&outputs, row)?;
+        reported(outputs, row)?;
         let state = &row["private"];
         let number = state["version"].as_u64()?;
         let write = number != version;
@@ -181,11 +183,17 @@ fn history(strategy: &Value, rows: &[Value]) -> Option<()> {
 }
 
 pub(super) fn continuous(strategy: &Value, rows: &[Value]) -> bool {
+    let Some(outputs) = output_units(strategy) else {
+        return false;
+    };
+    if rows.is_empty() {
+        return true;
+    }
     match strategy["ir"].as_u64() {
         Some(2) => rows
             .iter()
             .all(|r| r.get("private").is_none() && r.get("outputs").is_none()),
-        Some(3) => history(strategy, rows).is_some(),
+        Some(3) => history(strategy, rows, &outputs).is_some(),
         _ => false,
     }
 }

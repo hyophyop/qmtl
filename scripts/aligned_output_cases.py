@@ -35,6 +35,21 @@ def tape(*, ready=False):
     )
 
 
+def invalid_receipts():
+    """Each change keeps the rest of the original declaration intact."""
+    case = DATA["receipt_cases"]
+    for ir, op in case["invalid_owners"]:
+        strategy = deepcopy(DATA["declaration"])
+        strategy["ir"] = ir
+        strategy["decision"]["op"] = op
+        yield strategy
+    oversized = [[f"v{i}", "ticks", ["ticks", i]] for i in range(case["too_many"])]
+    for declarations in [*DATA["invalid_declarations"], oversized]:
+        strategy = deepcopy(DATA["declaration"])
+        strategy["decision"]["outputs"] = declarations
+        yield strategy
+
+
 def invalid(name):
     raw = deepcopy(DATA["declaration"])
     d = raw["decision"]

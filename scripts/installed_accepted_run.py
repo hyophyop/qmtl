@@ -20,6 +20,7 @@ from installed_comparison_state import check_comparison_state
 from installed_run_commands import check_commands
 from installed_run_progress import check_progress
 from installed_run_reference import Readers
+from installed_output_receipts import check_output_receipts
 from installed_wait_deadline import check_waits
 from qmtl import AsyncSession, Failure, Quotes, Session, simulate, worker
 from qmtl_runtime.deployment import Deployment, Project
@@ -169,6 +170,7 @@ def restart(owner, path, rust, expected):
         )
         check_commands(folder, rust, owner.client(), session.world("paper"))
         check_comparison_state(folder, rust, owner.client(), session.world("paper"))
+        check_output_receipts(folder, rust, owner, session.world("paper"))
         check_restarts(folder, rust, owner, session.world("paper"))
 
 

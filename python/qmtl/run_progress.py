@@ -101,15 +101,13 @@ def rows_match(receipt: dict, progress: dict) -> bool:
     if receipt["action"] not in ("evaluate", "simulate"):
         return True
     rows = progress.get("rows", [])
-    if not rows:
-        return True
     # The ordered journal and the state history already check commands and private values.
     for row in rows:
         if not observation(row):
             return False
         if "blocked" in row and (not isinstance(row["blocked"], str) or not row["blocked"]):
             return False
-    return continuous(receipt["plan"]["strategy"], rows)
+    return continuous(receipt.get("plan", {}).get("strategy", {}), rows)
 
 
 def consistent(action: str, progress: dict) -> bool:
