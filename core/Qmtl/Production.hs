@@ -3,8 +3,8 @@
 -- Publish and restore are distinct. Replaying the last two *published* values
 -- requires no source quotes and confers no source or production authority.
 module Qmtl.Production
-  ( Tape, Mode(..), Entry, entry, State(..), Outcome(..), empty, state
-  , writer, committed, tailValues, readers, subscribe, unsubscribe
+  ( Tape, Mode(..), Entry, entry, publication, details, State(..), Outcome(..), empty, state
+  , writer, committed, tailValues, published, publishedAt, readers, subscribe, unsubscribe
   , handover, confirm, append, startPositions
   ) where
 
@@ -17,13 +17,21 @@ import Qmtl.Strategy.Definition (validName)
 
 data Mode = Collected | OnDemand deriving (Eq, Show)
 data State = Producing | Recovering | Released deriving (Eq, Show)
-data Entry = Entry !Natural !Integer !Natural deriving (Eq, Show)
+data Entry = Entry !Natural !Integer !Natural !(Maybe Natural) deriving (Eq, Show)
 data Outcome = Added | Duplicate | Gap | Conflict | Fenced | NeedHistory deriving (Eq, Show)
 
 entry :: Natural -> Integer -> Natural -> Either Text Entry
-entry n time ticks
+entry n time ticks = publication n time ticks Nothing
+
+-- Position and correction target are in the same immutable, contiguous tape.
+publication :: Natural -> Integer -> Natural -> Maybe Natural -> Either Text Entry
+publication n time ticks original
   | n==0 = Left "invalid_position"
-  | otherwise = Right (Entry n time ticks)
+  | Just p <- original, p==0 || p>=n = Left "invalid_correction"
+  | otherwise = Right (Entry n time ticks original)
+
+details :: Entry -> (Integer,Natural,Maybe Natural)
+details (Entry _ t v original) = (t,v,original)
 
 -- A live generation has one holder. Each reader has a first required position.
 -- Removing the last on-demand reader retires the writer but retains the log.
@@ -44,9 +52,16 @@ writer (Tape _ w _ _ _) = serial w
 committed :: Tape -> Natural
 committed (Tape _ _ _ _ rows) = maybe 0 fst (M.lookupMax rows)
 
+-- A contiguous prefix, independent of writer receipts and consumer delivery.
+published :: Tape -> [(Natural,Entry)]
+published (Tape _ _ _ _ rows) = M.toAscList rows
+
+publishedAt :: Natural -> Tape -> Maybe Entry
+publishedAt n (Tape _ _ _ _ rows) = M.lookup n rows
+
 tailValues :: Tape -> [Natural]
 tailValues (Tape _ _ _ _ rows) =
-  reverse [v | (_,Entry _ _ v) <- take 2 (M.toDescList rows)]
+  reverse [v | (_,Entry _ _ v _) <- take 2 (M.toDescList rows)]
 
 startPositions :: Tape -> [(Text,Natural)]
 startPositions (Tape _ _ _ r _) = M.toAscList r
@@ -85,12 +100,16 @@ confirm supplied n history t@(Tape how current s r rows) = do
   pure (Tape how current Producing r rows)
 
 append :: Generation -> Entry -> Tape -> (Tape,Outcome)
-append offered row@(Entry n time _) t@(Tape how w s r logRows)
+append offered row@(Entry n time _ original) t@(Tape how w s r logRows)
   | w/=offered || s==Released = (t,Fenced)
   | s==Recovering = (t,NeedHistory)
   | Just old <- M.lookup n logRows =
       if old==row then (t,Duplicate) else hold Conflict
   | n/=committed t+1 = hold Gap
-  | Just (_,Entry _ latest _) <- M.lookupMax logRows, time<latest = hold Conflict
+  -- An amendment can describe an older event without moving the time
+  -- frontier for ordinary publications backwards.
+  | Nothing <- original, latest:_ <- ordinaryTimes, time<latest = hold Conflict
   | otherwise = (Tape how w s r (M.insert n row logRows), Added)
-  where hold problem = (Tape how w Recovering r logRows, problem)
+  where
+    ordinaryTimes = [at | (_,Entry _ at _ Nothing) <- M.toDescList logRows]
+    hold problem = (Tape how w Recovering r logRows, problem)

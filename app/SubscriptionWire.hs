@@ -4,8 +4,11 @@ module SubscriptionWire (run) where
 import Control.Monad (unless, when)
 import Data.Aeson hiding (Result)
 import Data.Aeson.Types (Parser)
+import qualified Data.Aeson.KeyMap as KM
 import Data.Text (Text)
 import Numeric.Natural (Natural)
+import qualified HandoffWire as H
+import qualified Qmtl.Observation.Handoff as O
 import Qmtl.Discovery
 import Qmtl.Plan (tags)
 import qualified Qmtl.Production as P
@@ -33,14 +36,23 @@ query (name,match,expect,membership,names) = do
     _ -> fail "unsupported_query"
   pure (name, Query ts check how cardinality)
 
-line :: (Text,Natural,[Text],[MemberRow],Text) -> Parser Line
-line (name,v,labels,parents,mode) = do
+readPort :: (Text,Text,Text) -> Parser Port
+readPort (schema,unit,timing) = reason (port schema unit timing)
+
+type Declaration = (Text,Natural,[Text],[MemberRow],Text)
+
+line :: Port -> Declaration -> Parser Line
+line contract (name,v,labels,parents,mode) = do
   ts <- reason (tags labels)
   source <- case mode of
     "collection" -> pure P.Collected
     "demand" -> pure P.OnDemand
     _ -> fail "unsupported_operation"
-  pure (Line (Member name v) ts (map (uncurry Member) parents) source)
+  pure (Line (Member name v) ts (map (uncurry Member) parents) source contract)
+
+addition :: (Text,Natural,[Text],[MemberRow],Text,(Text,Text,Text)) -> Parser Line
+addition (name,v,labels,parents,mode,contract) =
+  readPort contract >>= flip line (name,v,labels,parents,mode)
 
 readScope :: Object -> Parser Scope
 readScope o = do
@@ -49,11 +61,14 @@ readScope o = do
 
 initial :: Object -> Parser Book
 initial o = do
-  strict o ["scope","operation","catalog","queries"]
+  strict o ["scope","operation","catalog","queries","port"]
   operation <- o .: "operation"
   unless (operation==("published_spread_ticks@1"::Text)) (fail "unsupported_operation")
   key <- readScope o
-  catalog <- o .: "catalog" >>= mapM line
+  contract <- if KM.member "port" o then o .: "port" >>= readPort else pure spreadPort
+  unless (contract==spreadPort) (fail "invalid_port")
+  catalog <- o .: "catalog" >>= mapM (line contract)
+  when (null catalog && not (KM.member "port" o)) (fail "invalid_catalog")
   readers <- o .: "queries" >>= mapM query
   when (length catalog>8 || length readers>6) (fail "buffer_limit")
   reason (open key catalog readers)
@@ -64,14 +79,21 @@ event o = do
   let member = uncurry Member <$> o .: "member"
       rows key = map (uncurry Member) <$> o .: key
       owner = o .: "writer" >>= reason . generation
+      resolution = do
+        v <- o .: "revision"
+        seen <- rows "visible"
+        grants <- rows "allowed"
+        reason (screen v seen grants)
   case kind of
+    "catalog" -> do
+      strict o ["kind","scope","revision","visible","allowed","add"]
+      Catalog <$> readScope o <*> resolution <*> (o .: "add" >>= mapM addition)
+    "lookup_failed" -> do
+      strict o ["kind","scope","name"]
+      LookupFailed <$> readScope o <*> o .: "name"
     "snapshot" -> do
       strict o ["kind","scope","revision","visible","allowed"]
-      key <- readScope o
-      v <- o .: "revision"
-      seen <- rows "visible"
-      grants <- rows "allowed"
-      Snapshot key <$> reason (screen v seen grants)
+      Snapshot <$> readScope o <*> resolution
     "notice" -> do
       strict o ["kind","name","query","revision","members"]
       name <- o .: "name"
@@ -80,8 +102,11 @@ event o = do
         Just (target,_) | target/=name -> fail "wrong_scope"
         _ -> Notice name (snd <$> criteria) <$> o .: "revision" <*> rows "members"
     "publish" -> do
-      strict o ["kind","member","writer","n","time","ticks"]
-      Publish <$> member <*> owner <*> o .: "n" <*> o .: "time" <*> o .: "ticks"
+      strict o ["kind","member","writer","n","time","ticks","corrects"]
+      let publication make = make <$> member <*> owner <*> o .: "n" <*> o .: "time" <*> o .: "ticks"
+      if KM.member "corrects" o
+        then publication Correct <*> o .: "corrects"
+        else publication Publish
     "transfer" -> do
       strict o ["kind","member","writer"]
       Transfer <$> member <*> owner
@@ -107,6 +132,7 @@ view (View revision inputs result) =
       Multiple -> ("ambiguous",Nothing)
       Denied -> ("stopped",Nothing)
       Reload -> ("refresh",Nothing)
+      Unready why -> (why,Nothing)
 
 trial :: Book -> Result -> Value
 trial b (Result outcome changes applied) =
@@ -123,11 +149,18 @@ run :: Object -> Parser Value
 run o = do
   strict o ["op","plan","events"]
   book <- o .: "plan" >>= initial
-  xs <- o .: "events" >>= mapM event
+  xs <- o .: "events"
   when (length xs>64) (fail "buffer_limit")
-  let go _ [] = pure []
-      go b (x:rest) = do
-        (next,result) <- reason (step b x)
-        (trial next result :) <$> go next rest
-  frames <- go book xs
+  let go _ _ [] = pure []
+      go b consumer (x:rest) = do
+        command <- H.action x
+        case command of
+          Just item -> do
+            (next,result) <- reason (O.step b consumer item)
+            (H.response result :) <$> go b next rest
+          Nothing -> do
+            item <- event x
+            (next,result,incoming) <- reason (transition b item)
+            (trial next result :) <$> go next (O.refresh next incoming consumer) rest
+  frames <- go book O.empty xs
   pure (object ["frames" .= frames])

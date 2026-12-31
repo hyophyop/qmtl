@@ -13,7 +13,7 @@ library
   import: settings
   default-extensions: Safe
   hs-source-dirs: core
-  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Production,
+  exposed-modules: Qmtl.Bar, Qmtl.Stream, Qmtl.Observation, Qmtl.Observation.Handoff, Qmtl.Plan, Qmtl.Discovery, Qmtl.Publication, Qmtl.Production,
                    Qmtl.Forecast.Training, Qmtl.Forecast.Decision,
                    Qmtl.Subscription, Qmtl.Strategy.Definition, Qmtl.Strategy.Composition, Qmtl.Strategy.Input,
                    Qmtl.Strategy.BarWindow,
@@ -37,7 +37,7 @@ executable qmtl-kernel
   import: settings
   hs-source-dirs: app
   main-is: Kernel.hs
-  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, CampaignWire, SubscriptionWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
+  other-modules: Protocol, ForecastWire, PolicyWire, BookWire, RebalanceWire, CampaignWire, SubscriptionWire, HandoffWire, StrategyWire, CompositionWire, ReplayWire, DispatchWire, IntentWire, PlacementWire, Probe, Probe.Channel, Probe.Execution, Probe.Budget, Probe.BudgetOwner
   build-depends: qmtl-core, aeson >= 2.2 && < 2.4, bytestring
   build-depends: stm, unix, array
   ghc-options: -rtsopts -threaded
