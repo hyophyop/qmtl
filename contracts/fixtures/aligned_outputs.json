@@ -26,6 +26,7 @@
     },
     "config":{"cut":1000,"inventory":1,"capacity":6,"first_order":8,"max_age":100,"policy_end":100000000},
     "history":[[0,1000,1000,1,true,10,4,6]],
+    "output_operation":["desk.half_edge",1,"floor_div",2],
     "receipt_cases":{
       "stages":["accepted","reconciled"],
       "actions":["evaluate","simulate"],
@@ -83,6 +84,7 @@
     "first_input_hold":{"row":5,"reason":"closed.minute","missing_end_ms":60000},
     "first_command_hold":{"row":14,"reason":"cancel_pending"},
     "review":"evaluation_failed", "aligned_review":"candidate",
+    "output_operation":{"site":"/decision/outputs/0/2","bindings":1,"calls":[[3,3,1],[5,-1,-1],[11,2,1],[14,3,1]]},
     "receipt":{"declared":"read","omitted":"read","invalid":"invalid_response","recovery":"recovery_required"},
     "without_difference":{"prefix":0,"complete":18,"invalid_declaration":"invalid_response"},
     "compare":{"row":3,"left":["emit",["ticks",3]],"right":["emit",["ticks",-3]],"private":null,"command":null},
