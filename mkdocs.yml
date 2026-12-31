@@ -39,6 +39,7 @@ nav:
       - architecture/network.md
   - Decisions and evidence:
       - design/README.md
+      - design/contract_rules.md
       - architecture/implementation_traceability.md
       - verification/product.md
       - verification/consistency.md

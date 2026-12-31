@@ -8,6 +8,7 @@
 - **D2 후속 설계** — [전략 작성과 제출](../contracts/strategy_authoring.md)은 기본 사용법과 직접 조합을 같은 [Haskell 검증 경계](../architecture/sdk.md)로 연결한다. D1~D5와 기존 전송 규칙을 유지한다. [월드 제출](../verification/world_submission.md)과 [조합과 복구](../verification/composition.md)의 설치 시험 범위를 확인한다. 범용 실행은 별도 검증이 필요하다.
 - **M10 추가 설계** — [멀티 웹소켓 수신](../contracts/market_data.md)은 기존 관측 규칙을 여러 연결에 적용한다. 실제 채널별 지원 범위와 지연 이득은 검증할 항목이다.
 - **M11~M13 설계 제안** — [경로 변경](../architecture/network.md)에서 관측과 발행 권한을 보존한다. [추가 비용과 원복](../verification/network_cost.md)을 검증한 조건에서만 기법을 채택한다.
+- **탐색 검토** — [계약과 시장 규칙의 해석](contract_rules.md)은 사례와 대안을 비교한다. 채택과 구현은 보류했다.
 
 ## Haskell과 LiquidHaskell을 선택한 이유
 

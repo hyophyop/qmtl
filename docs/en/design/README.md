@@ -8,6 +8,7 @@
 - **D2 follow-up design** — [Strategy authoring and submission](../contracts/strategy_authoring.md) connects basic use and direct composition to the same [Haskell validation boundary](../architecture/sdk.md). Preserve D1–D5 and existing wire rules. See the package checks for [world submission](../verification/world_submission.md) and [composition and recovery](../verification/composition.md). General execution requires separate verification.
 - **M10 extension** — [Multiple WebSockets](../contracts/market_data.md) apply the observation rules across connections. Channel coverage and latency gains await verification.
 - **M11–M13 proposal** — Preserve observations and authority across [route changes](../architecture/network.md). Adopt techniques only where [overhead and rollback](../verification/network_cost.md) have been tested.
+- **Exploratory review** — [Contract and market rule interpretation](contract_rules.md) compares examples and alternatives. Adoption and implementation are deferred.
 
 ## Why Haskell and LiquidHaskell
 
