@@ -30,8 +30,12 @@ QMTL은 전략을 한 번 정의해 재생과 기록용 실행의 판단을 비�
 
 ```sh
 PYTHONPATH="$PWD/python" uv run --locked python -m scripts.verify_product --summary
-uv run --locked python -m scripts.roadmap_status
+uv run --locked python -m scripts.roadmap_status --audit
 ```
+
+[설계 대조표](docs/ko/verification/design_audit.md) · [Design audit](docs/en/verification/design_audit.md)
+
+M46에서 `partial`이던 42개 규칙은 `--audit`로 처음 판정과 상세 검토 결과, 현재 구현 상태를 비교할 수 있습니다. GitHub에 연결하지 않고 저장소에 남은 근거만 확인하려면 `uv run --locked python -m scripts.roadmap_status --design-only --audit`를 실행하세요.
 
 ## 기준선과 이력
 

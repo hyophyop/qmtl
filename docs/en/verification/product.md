@@ -1,5 +1,7 @@
 # Evidence for research and recording runs
 
+See the [design audit](design_audit.md) and [milestone results](design_results.md) for changes and regression tests in M47–M56. The earlier measurements below apply only to the builds and loads tested.
+
 [Roadmap M7](../roadmap.md#m7) verified **two DAGs in Python and Rust, training at frozen observation times, and B1 approval, recording, withdrawal and reconciliation**. Local projects and external services used the same declarations. External orders numbered zero. These results grant no live approval, deadline guarantee or recovery guarantee for physical host loss.
 
 - Start with the [first mean](../getting_started.md), then [training and grading](forecast.md), then [strategy and world reconciliation](campaign.md). The exercises have separate inputs and grants. B1 does not use the first mean as a trading signal.
