@@ -24,12 +24,18 @@
     "trial":{"input":"paired1","load":"burst1","expires":28},
     "late":["RR","B",40,13],
     "at":10,"new_generation":4,
+    "resident":{"age":1,"again":11},
+    "commit_windows":[15,16,20],
+    "alternative":["LI",[[154,2,1,1],[154,2,1,1],[154,2,1,1]],0],
     "conflict":[42,[["X",3,42,"x42"],["Y",2,7,"changed"]],"none",null],
     "next":[42,[["X",3,42,"x42"],["Y",2,7,"y7"]],"none",null]
   },
   "expected":{
     "preview":{"kind":"prepare","layout":"II","gain":100},
     "rejected":[["RR","B","deadline"]],
+    "resident":["kept","prepared"],
+    "commit_windows":[["committed","II",5,10],["review_required","LL",4,null],["review_required","LL",0,null]],
+    "alternative":{"kind":"prepare","layout":"LI","gain":20},
     "prices":{"LL":[170,170,170],"II":[150,152,148]},
     "previous":[["A",3,41],["B",3,41]],
     "new":[["A",4,41],["B",4,41]],
